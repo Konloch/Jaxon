@@ -21,7 +21,7 @@ public class HostIO extends OsIO
 	public boolean failed;
 	public File environment;
 	public File output;
-	String mainClass;
+	String mainClass, projectVersion;
 	private String kernelPath;
 	private byte[] kernelSource;
 

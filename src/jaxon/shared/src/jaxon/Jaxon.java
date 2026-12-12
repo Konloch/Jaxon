@@ -9,7 +9,6 @@ import sjc.compbase.Context;
  */
 public class Jaxon
 {
-	static final String VERSION = "1.1.2";
 	private static final String USAGE = "Run jaxon help for commands and examples.";
 
 	public static void main(String[] args)
@@ -39,7 +38,7 @@ public class Jaxon
 	{
 		if(args.length == 0 || args[0].equals("help") || args[0].equals("--help"))
 		{
-			Help.print(VERSION);
+			Help.print(Host.version());
 			return 0;
 		}
 
@@ -60,7 +59,7 @@ public class Jaxon
 
 		if(args.length == 1 && version)
 		{
-			System.out.println("Jaxon Version: " + VERSION);
+			System.out.println("Jaxon Version: " + Host.version());
 			return 0;
 		}
 

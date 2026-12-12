@@ -8,6 +8,7 @@ import java.nio.charset.*;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.HashMap;
+import yaml.Yaml;
 
 /**
  * @author Konloch
@@ -16,6 +17,26 @@ import java.util.HashMap;
 class Host
 {
 	private static final HashMap<Path, ProjectLock> locks = new HashMap<>();
+
+	static String version()
+	{
+		File build = executable().getParentFile();
+
+		if (build == null || !build.getName().equals("build"))
+			return "bootstrap";
+
+		File manifest = new File(build.getParentFile(), "jaxon.yaml");
+
+		try
+		{
+			Yaml version = ProjectBuild.manifest(ProjectBuild.read(manifest.getPath())).get("version");
+			return version == null ? "" : version.stringValue();
+		}
+		catch (IOException e)
+		{
+			return "bootstrap";
+		}
+	}
 
 	static String separator()
 	{

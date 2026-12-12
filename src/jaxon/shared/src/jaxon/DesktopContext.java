@@ -8,17 +8,27 @@ import sjc.compbase.*;
  */
 public class DesktopContext extends Context
 {
-	private final String mainClass;
+	private final String mainClass, projectVersion;
 
 	public DesktopContext(HostIO host)
 	{
 		super(host);
 		mainClass = host.mainClass;
+		projectVersion = host.projectVersion;
 	}
 
 	@Override
 	protected boolean beforeUnitResolving()
 	{
+		if (projectVersion != null)
+		{
+			Unit info = root.searchUnit(StringList.buildStringList("java.platform.BuildInfo"));
+			Vrbl version = info == null ? null : info.searchVariable("VERSION", this);
+
+			if (version != null && version.init instanceof ExStr)
+				((ExStr) version.init).value = projectVersion;
+		}
+
 		if (mainClass == null)
 			return true;
 

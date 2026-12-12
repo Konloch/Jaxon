@@ -5,6 +5,7 @@ import java.nio.channels.FileChannel;
 import java.nio.file.*;
 import java.platform.FilePermissions;
 import java.platform.Platform;
+import yaml.Yaml;
 
 /**
  * @author Konloch
@@ -12,6 +13,19 @@ import java.platform.Platform;
  */
 class Host
 {
+	static String version()
+	{
+		String version = Platform.getBuild().getVersion();
+
+		if (version.length() > 0)
+			return version;
+
+		// Compilers that predate BuildInfo can still embed Jaxon's own manifest.
+		String manifest = MAGIC.getNamedString("jaxon.yaml");
+		Yaml field = manifest == null ? null : Yaml.parse(manifest).get("version");
+		return field == null ? "bootstrap" : field.stringValue();
+	}
+
 	static String separator()
 	{
 		return Platform.fileSystem().separator() == '/' ? "/" : "\\";

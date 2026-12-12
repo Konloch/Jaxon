@@ -15,7 +15,7 @@ class ProjectBuild
 	private static final String[] PROJECT_FIELDS = {"name", "main", "version", "symbols", "sources", "targets", "dependencies"};
 	private static final String[] TARGET_FIELDS = {"version", "arch", "console", "format", "profile", "backend", "runtime", "bootloader", "output", "native"};
 	String id, name, version;
-	private String profile, qualified, mainClass;
+	private String profile, qualified, mainClass, projectVersion;
 	private File output, map, bootloader;
 	private NativeDependencies libraries;
 	private boolean symbols;
@@ -106,6 +106,7 @@ class ProjectBuild
 
 			File sdk = packages.root(build.id);
 			HostIO host = new HostIO();
+			host.projectVersion = build.projectVersion;
 
 			if (build.mainClass != null || (build.backend == null && desktop(build.name)))
 			{
@@ -179,6 +180,7 @@ class ProjectBuild
 		for(Yaml target : targets)
 		{
 			ProjectBuild build = new ProjectBuild();
+			build.projectVersion = version;
 			build.sourceRoots = roots;
 			build.symbols = symbols != null && symbols.booleanValue();
 
@@ -186,12 +188,12 @@ class ProjectBuild
 			{
 				String key = target.stringValue();
 				int dash = versionSuffix(key);
-				build.configure(dash < 0 ? key : key.substring(0, dash), null, version);
+				build.configure(dash < 0 ? key : key.substring(0, dash), null);
 				if(dash >= 0)
 					build.version = key.substring(dash + 1);
 			}
 			else
-				build.configure(target.key(), target, version);
+				build.configure(target.key(), target);
 
 			if (desktop(build.name))
 				build.mainClass = mainClass;
@@ -386,7 +388,7 @@ class ProjectBuild
 		return value;
 	}
 
-	private void configure(String key, Yaml options, String projectVersion) throws IOException
+	private void configure(String key, Yaml options) throws IOException
 	{
 		id = targetName(key);
 		if (id == null)

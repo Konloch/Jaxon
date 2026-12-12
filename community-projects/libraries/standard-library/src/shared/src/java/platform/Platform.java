@@ -6,6 +6,7 @@ package java.platform;
  */
 public class Platform
 {
+	private static BuildInfo build;
 	private static Console console;
 	private static FileSystem fileSystem;
 	private static Network network;
@@ -16,6 +17,14 @@ public class Platform
 	private static FileOperations files;
 	private static FilePermissions permissions;
 	private static Installation installation;
+
+	public static BuildInfo getBuild()
+	{
+		if (build == null)
+			build = new BuildInfo();
+
+		return build;
+	}
 
 	public static NativeLibraries libraries()
 	{
