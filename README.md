@@ -110,8 +110,6 @@ Jaxon Management
 + Generics do not exist
 + Collections, lists & maps do not exist in the standard library
 + Source code only - compiles directly to native instead of bytecode
-    + No virtual machines either
-    + Use Java source libraries or call [native libraries](docs/native-libraries.md) on desktop targets.
 + SJC compiles a subset of Java:
     + Executables for Windows, Linux & Mac (Native IA32, x86_64 & ARM64)
         + Win32 console application
