@@ -1914,11 +1914,12 @@ public class AMD64 extends X86Base
 				if ((reg = getReg(2, dstR, StdTypes.T_DPTR, true)) == 0)
 					return;
 				if (reg != (REX | R_EDX))
-					ins(I_MOVregreg, REX | R_EDX, reg);
+					ins(I_MOVregreg, reg, REX | R_EDX);
+
 				if ((reg = getReg(1, dstR, StdTypes.T_DPTR, true)) == 0)
 					return;
 				if (reg != (REX | R_EAX))
-					ins(I_MOVregreg, REX | R_EAX, reg);
+					ins(I_MOVregreg, reg, REX | R_EAX);
 				return;
 		}
 		//default

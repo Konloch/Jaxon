@@ -124,6 +124,9 @@ public class JMthd extends Mthd
 		JMthd n;
 		
 		n = new JMthd(name, modifier, fileID, line, col);
+		n.declaration = declaration == null ? this : declaration;
+		n.typeParams = typeParams;
+		n.throwsList = throwsList;
 		n.retType = retType;
 		n.param = param;
 		n.parCnt = parCnt; //if already resolved, this will be valid, too
@@ -142,6 +145,10 @@ public class JMthd extends Mthd
 		
 		//set owner
 		owner = inUnit;
+
+		if (typeParams != null && !Generics.resolveParams(typeParams, inUnit, this, ctx))
+			return false;
+
 		//check abstract method in abstract class and non-final modifier
 		if ((modifier & (Modifier.M_ABSTR | Modifier.M_FIN)) == (Modifier.M_ABSTR | Modifier.M_FIN))
 		{
@@ -215,7 +222,7 @@ public class JMthd extends Mthd
 				printNamePar(ctx.out);
 				return false;
 			}
-			if (!retType.resolveType(inUnit, ctx))
+			if (!retType.resolveType(inUnit, this, ctx))
 				return false;
 		}
 		//check parameter-types
@@ -223,7 +230,7 @@ public class JMthd extends Mthd
 		par = param;
 		while (par != null)
 		{
-			if (!par.type.resolveType(inUnit, ctx) || !param.checkNameAgainstParam(param, ctx) || !par.enterSize(Param.L_PARAM, ctx))
+			if (!par.type.resolveType(inUnit, this, ctx) || !param.checkNameAgainstParam(param, ctx) || !par.enterSize(Param.L_PARAM, ctx))
 			{
 				ctx.out.print(" in method ");
 				printNamePar(ctx.out);
@@ -240,6 +247,13 @@ public class JMthd extends Mthd
 			parCnt++;
 		}
 		parSize = -offset;
+
+		if (((modifier & Modifier.M_NAT) != 0 || (marker & (Marks.K_INTR | Marks.K_NTCB)) != 0) && Generics.genericSignature(this))
+		{
+			printPos(ctx, "native and interrupt methods require concrete signatures");
+			return false;
+		}
+
 		//correct by constant offset
 		par = param;
 		while (par != null)
@@ -255,7 +269,20 @@ public class JMthd extends Mthd
 			{ //name and types identical
 				printPos(ctx, "method ");
 				printNamePar(ctx.out);
-				ctx.out.print(" already declared");
+
+				if (Generics.genericSignature(this) || Generics.genericSignature(om))
+				{
+					ctx.out.print(" has the same erasure as ");
+					om.printNamePar(ctx.out);
+					ctx.out.print(" declared at ");
+					om.printPos(ctx, null);
+					ctx.out.print(" (");
+					Generics.printErased(this, ctx.out);
+					ctx.out.print(')');
+				}
+				else
+					ctx.out.print(" already declared");
+
 				return false;
 			}
 			om = om.nextMthd;
@@ -264,6 +291,12 @@ public class JMthd extends Mthd
 		curThrows = throwsList;
 		while (curThrows != null)
 		{
+			if (curThrows.qid.name.next == null && Generics.find(curThrows.qid.name.str, inUnit, this) != null)
+			{
+				curThrows.qid.printPos(ctx, "type parameters are not supported in throws");
+				return false;
+			}
+
 			if (!curThrows.qid.resolveAsUnit(inUnit, ctx) || !curThrows.qid.unitDest.resolveInterface(ctx))
 				return false;
 			if (!ctx.excThrowable.isParent(curThrows.qid.unitDest, ctx))
@@ -469,10 +502,12 @@ public class JMthd extends Mthd
 				{ //nothing more than the super-call and empty statements
 					mPar = param;
 					cPar = call.par;
+					Param target = call.dest.param;
 					while (mPar != null)
 					{
-						if (cPar == null)
-							break; //parameters in call are less than in ourself
+						if (cPar == null || target == null || !Generics.erasedSame(mPar.type, target.type))
+							break;
+
 						if (cPar.expr instanceof ExVar)
 						{
 							ep = (ExVar) cPar.expr;
@@ -481,11 +516,14 @@ public class JMthd extends Mthd
 						}
 						else
 							break;
+
 						mPar = mPar.nextParam;
 						cPar = cPar.nextParam;
+						target = target.nextParam;
 					}
+
 					//if all parameters are identical, redirection is possible, try to redirect until end
-					if (mPar == null && cPar == null)
+					if (mPar == null && cPar == null && target == null)
 					{
 						redirect = call.dest;
 						while (redirect.redirect != null)

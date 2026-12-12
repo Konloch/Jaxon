@@ -1,36 +1,27 @@
 package jaxon;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * @author Konloch
  * @since 12/10/2026
  */
 class SourcePaths
 {
-	private String[] paths = new String[16];
-	private int size;
+	private final List<String> paths = new ArrayList<>();
 
 	boolean add(String path)
 	{
-		for(int i = 0; i < size; i++)
-			if(paths[i].equals(path))
-				return false;
+		if(paths.indexOf(path) >= 0)
+			return false;
 
-		append(path);
-		return true;
+		return paths.add(path);
 	}
 
 	void append(String path)
 	{
-		if(size == paths.length)
-		{
-			String[] grown = new String[size * 2];
-			for(int i = 0; i < size; i++)
-				grown[i] = paths[i];
-
-			paths = grown;
-		}
-
-		paths[size++] = path;
+		paths.add(path);
 	}
 
 	void addDirectory(String path)
@@ -39,29 +30,34 @@ class SourcePaths
 			throw new NullPointerException("Missing source directory");
 
 		String prefix = path + Host.separator();
-		for(int i = 0; i < size; i++)
-			if(paths[i].equals(path) || path.startsWith(paths[i] + Host.separator()))
+		for(String root : paths)
+			if(root.equals(path) || path.startsWith(root + Host.separator()))
 				return;
 
 		int kept = 0;
-		for(int i = 0; i < size; i++)
-			if(!paths[i].startsWith(prefix))
-				paths[kept++] = paths[i];
+		for(int i = 0; i < paths.size(); i++)
+		{
+			String root = paths.get(i);
+			if(!root.startsWith(prefix))
+				paths.set(kept++, root);
+		}
 
-		size = kept;
-		append(path);
+		while(paths.size() > kept)
+			paths.remove(paths.size() - 1);
+
+		paths.add(path);
 	}
 
 	int size()
 	{
-		return size;
+		return paths.size();
 	}
 
 	String[] array()
 	{
-		String[] result = new String[size];
-		for(int i = 0; i < size; i++)
-			result[i] = paths[i];
+		String[] result = new String[paths.size()];
+		for(int i = 0; i < result.length; i++)
+			result[i] = paths.get(i);
 
 		return result;
 	}

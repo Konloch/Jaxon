@@ -2,6 +2,8 @@ package jaxon;
 
 import java.io.*;
 import java.nio.file.Files;
+import java.util.HashSet;
+import java.util.Set;
 import yaml.Yaml;
 
 /**
@@ -20,10 +22,9 @@ class NativeDependencies
 		sources = new File[list.size()];
 		targets = new File[list.size()];
 
-		SourcePaths names = new SourcePaths();
-		for (int i = 0; i < list.size(); i++)
+		Set<String> names = new HashSet<>();
+		for (Yaml item : list)
 		{
-			Yaml item = list.get(i);
 			if (item.type() != Yaml.STRING)
 				throw new IOException("Each native entry must name a library");
 

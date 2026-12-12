@@ -42,15 +42,16 @@ class PackageZip
 	static void extract(File archive, File target, String subtree) throws IOException
 	{
 		ZipFile zip = new ZipFile(archive);
+
 		try
 		{
 			byte[] buffer = new byte[32768];
 			int files = 0;
 			long total = 0;
-			Enumeration entries = zip.entries();
+			Enumeration<? extends ZipEntry> entries = zip.entries();
 			while (entries.hasMoreElements())
 			{
-				ZipEntry item = (ZipEntry) entries.nextElement();
+				ZipEntry item = entries.nextElement();
 				if (item.isDirectory())
 					continue;
 

@@ -505,7 +505,6 @@ public class Clss extends JUnit
 	
 	protected boolean checkDeclarations(Context ctx)
 	{
-		QualIDList chkIntfParentList;
 		Unit checkClss;
 		Mthd checkMthd, destMthd;
 		Vrbl checkVrbl, tmpVrbl;
@@ -550,27 +549,25 @@ public class Clss extends JUnit
 			explConstr = extsID.unitDest.explConstr;
 			explStdConstr = extsID.unitDest.explStdConstr;
 		}
+
+		TypeRef self = Generics.self(this, ctx);
+
+		if (!MethodBridge.checkParents(self, ctx))
+			return false;
+
 		//check extension of methods
 		checkMthd = mthds;
 		while (checkMthd != null)
 		{
-			if (((checkMthd.modifier & Modifier.M_STAT) == 0) && (extsID != null))
-			{ //check extend if not static
-				destMthd = extsID.unitDest.searchMethod(checkMthd, ctx);
-			}
+			if (!checkMthd.isConstructor && extsID != null)
+				destMthd = MethodBridge.find(self, extsID.unitDest, checkMthd, true, ctx);
 			else
 				destMthd = null;
-			if (destMthd != null && (destMthd.modifier & Modifier.M_PRIV) == 0)
+
+			if (destMthd != null && (destMthd.modifier & checkMthd.modifier & Modifier.M_STAT) == 0)
 			{ //this will overwrite another method
-				if (checkMthd.retType.compareType(destMthd.retType, false, ctx) != TypeRef.C_EQ)
-				{
-					checkMthd.printPos(ctx, "method ");
-					ctx.out.print(checkMthd.name);
-					ctx.out.print(" differs to parent in return-type only in class ");
-					ctx.out.println(name);
-					ctx.out.println();
+				if (!MethodBridge.compatible(self, checkMthd, destMthd, ctx))
 					sigOK = false;
-				}
 				else
 				{
 					if ((checkMthd.modifier & (Modifier.M_PUB | Modifier.M_PROT | Modifier.M_PACP | Modifier.M_PRIV)) > (destMthd.modifier & (Modifier.M_PUB | Modifier.M_PROT | Modifier.M_PACP | Modifier.M_PRIV)))
@@ -594,12 +591,25 @@ public class Clss extends JUnit
 								checkMthd.modifier |= Modifier.MA_PACP;
 								break;
 						}
-					(checkMthd.ovldMthd = destMthd).modifier |= Modifier.M_OVERLD | Modifier.M_NDDESC;
+
+					Mthd entry = MethodBridge.entry(this, checkMthd, destMthd, ctx);
+
+					if (entry == null)
+						return false;
+
+					if (entry != checkMthd)
+						checkMthd.sourceOverride = destMthd;
+
+					(entry.ovldMthd = destMthd).modifier |= Modifier.M_OVERLD | Modifier.M_NDDESC;
 				}
 			}
-			//else checkMthd.ovldMthd=null; //this is a new method, already initialized to null
+
 			checkMthd = checkMthd.nextMthd;
 		}
+
+		if (!sigOK)
+			return false;
+
 		fulfilled = true;
 		//if not abstract, check implementation of abstract methods of abstract parent
 		if (extsID != null && (extsID.unitDest.modifier & Modifier.M_ABSTR) != 0 && (modifier & Modifier.M_ABSTR) == 0)
@@ -612,7 +622,9 @@ public class Clss extends JUnit
 				{
 					if ((checkMthd.modifier & Modifier.M_ABSTR) != 0)
 					{
-						if ((destMthd = searchMethod(checkMthd, ctx)) == checkMthd)
+						destMthd = MethodBridge.find(self, this, checkMthd, false, ctx);
+
+						if (destMthd == null || destMthd == checkMthd)
 						{
 							printPos(ctx, "abstract method ");
 							checkMthd.printNamePar(ctx.out);
@@ -634,23 +646,17 @@ public class Clss extends JUnit
 					checkClss = null;
 			}
 		}
+
 		//check implementation of interface methods
 		chkIntf = extsImplIDList;
 		while (chkIntf != null)
 		{
-			if (!checkImplementation(chkIntf.qid.unitDest, ctx))
+			if (!checkImplementation(self, chkIntf.qid.unitDest, ctx))
 				fulfilled = false;
-			else
-			{
-				chkIntfParentList = chkIntf.qid.unitDest.extsImplIDList;
-				while (chkIntfParentList != null)
-				{ //check all parents - implementation is done already, but we need the pointers and indices
-					fulfilled &= checkImplementation(chkIntfParentList.qid.unitDest, ctx);
-					chkIntfParentList = chkIntfParentList.nextQualID;
-				}
-			}
+
 			chkIntf = chkIntf.nextQualID;
 		}
+
 		//check existence of outer class
 		if (outerUnit != null && (modifier & Modifier.M_STAT) == 0)
 		{ //check extends and on demand add internal variable "$outer"
@@ -1437,7 +1443,13 @@ public class Clss extends JUnit
 				refc = refc.next;
 			}
 		}
-		return implemented != null ? implemented : inheritedIntfMaps;
+
+		// Unused interfaces have no map. Subclasses need the first map actually emitted.
+		for (IndirUnitMapList entry = implemented; entry != null; entry = entry.next)
+			if (entry.outputGenerated)
+				return entry;
+
+		return inheritedIntfMaps;
 	}
 	
 	public void writeDebug(Context ctx, DebugWriter dbw)
@@ -1480,7 +1492,7 @@ public class Clss extends JUnit
 		dbw.endUnit();
 	}
 	
-	private boolean checkImplementation(Unit checkIntf, Context ctx)
+	private boolean checkImplementation(TypeRef self, Unit checkIntf, Context ctx)
 	{
 		Mthd checkMthd, destMthd;
 		boolean fulfilled = true;
@@ -1501,7 +1513,8 @@ public class Clss extends JUnit
 		checkMthd = checkIntf.mthds;
 		while (checkMthd != null)
 		{
-			destMthd = searchMethod(checkMthd, ctx);
+			destMthd = MethodBridge.find(self, this, checkMthd, false, ctx);
+
 			if (destMthd != null)
 			{
 				if ((destMthd.modifier & Modifier.M_STAT) != 0)
@@ -1512,16 +1525,8 @@ public class Clss extends JUnit
 					ctx.out.println(name);
 					fulfilled = false;
 				}
-				else if (destMthd.retType.compareType(checkMthd.retType, false, ctx) != TypeRef.C_EQ)
-				{
-					destMthd.printPos(ctx, "method ");
-					ctx.out.print(destMthd.name);
-					ctx.out.print(" differs in return-type compared to interface ");
-					ctx.out.print(checkIntf.name);
-					ctx.out.print(" in unit ");
-					ctx.out.println(name);
+				else if (!MethodBridge.compatible(self, destMthd, checkMthd, ctx))
 					fulfilled = false;
-				}
 				else if ((destMthd.modifier & Modifier.M_PUB) == 0)
 				{
 					destMthd.printPos(ctx, "method ");
@@ -1534,6 +1539,11 @@ public class Clss extends JUnit
 				}
 				else
 				{
+					destMthd = MethodBridge.entry(this, destMthd, checkMthd, ctx);
+
+					if (destMthd == null)
+						return false;
+
 					me.map[checkMthd.relOff] = destMthd;
 					destMthd.modifier |= Modifier.MA_ACCSSD | Modifier.M_NDDESC | Modifier.MA_INTFMD;
 					switch (checkMthd.modifier & (Modifier.M_PUB | Modifier.M_PROT | Modifier.M_PACP))
@@ -1555,6 +1565,7 @@ public class Clss extends JUnit
 			{ //if class is abstract, silently insert method to fulfill interface
 				destMthd = checkMthd.copy();
 				destMthd.owner = this;
+				destMthd.modifier |= Modifier.M_ABSTR;
 				destMthd.nextMthd = mthds;
 				mthds = destMthd;
 				//do not step on to next method but check inserted method again (required to check modifier and insert relOff in map
@@ -1571,13 +1582,19 @@ public class Clss extends JUnit
 				checkMthd = checkMthd.nextMthd;
 			}
 		}
-		//check state
-		if (fulfilled)
+
+		if (!fulfilled)
+			return false;
+
+		implemented = me;
+
+		for (QualIDList list = checkIntf.extsImplIDList; list != null; list = list.nextQualID)
 		{
-			implemented = me; //already checked ones are chained (see constructor of JIntfList)
-			return true;
+			if (!checkImplementation(self, list.qid.unitDest, ctx))
+				return false;
 		}
-		return false;
+
+		return true;
 	}
 	
 	private boolean genIntfOutput(IndirUnitMapList current, Context ctx)

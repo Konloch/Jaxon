@@ -79,10 +79,19 @@ public class ExArrayInit extends ExConstInitObj
 		
 		if (forcedType != null)
 		{
-			if (forcedType.qid != null && forcedType.qid.unitDest == null && !forcedType.resolveType(unitContext, ctx))
+			if (forcedType.qid != null && forcedType.qid.unitDest == null && !forcedType.resolveType(unitContext, mthdContext, ctx))
 				return false;
+
 			preferredType = forcedType;
 		}
+
+		if (preferredType != null && preferredType.arrDim > 0 && !Generics.reifiable(preferredType))
+		{
+			preferredType.printPos(ctx, "cannot create generic array of type ");
+			preferredType.printType(ctx.out);
+			return false;
+		}
+
 		//enter in array-list of unit (has to be done before param-resolve to ensure correct order in list)
 		dest.owner = unitContext;
 		if (mthdContext != unitContext.initStat && mthdContext != unitContext.initDyna)

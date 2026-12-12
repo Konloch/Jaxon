@@ -46,6 +46,9 @@ import sjc.relations.RelationManager;
 import sjc.symbols.SymbolFactory;
 import sjc.symbols.SymbolInformer;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Context: root of all information needed for a compilation
  *
@@ -94,6 +97,7 @@ public class Context
 	public Unit rteSArray, rteSClassDesc, rteSIntfDesc, rteSIntfMap, rteSMthdBlock;
 	public Unit rteDynamicRuntime, rteDynamicAri, structClass, flashClass;
 	public Unit excThrowable, excChecked;
+	Generics.Bounds bounds;
 	public int rteSIMowner, rteSIMnext; //index in rteSIntfMap
 	public Mthd rteDRNewInstMd, rteDRNewArrayMd, rteDRNewMultArrayMd;
 	public Mthd rteDRIsInstMd, rteDRIsImplMd, rteDRIsArrayMd, rteDRCheckArrayStoreMd;
@@ -132,7 +136,7 @@ public class Context
 	protected UnitList unitList, lastUnit;
 	private int compressedImageOrigLen;
 	private byte[] compressedImageInfo;
-	private StringList fileList;
+	private final List<String> fileList = new ArrayList<>();
 	private Context decompressor;
 	
 	public int ramStart, relocateOption, codeStart;
@@ -153,8 +157,6 @@ public class Context
 		doBoundCheck = true;
 		doArrayStoreCheck = true;
 		startMethod = "kernel.Kernel.main";
-		if (fileList == null)
-			fileList = new StringList("internal init"); //tablePos is initialized with -1
 	}
 	
 	public int compile(String[] argv, String versionInfo)
@@ -408,15 +410,23 @@ public class Context
 			error |= !ulist.unit.validateModifier(this);
 			ulist = ulist.next;
 		}
+
 		if (!error && !err)
 		{
+			bounds = new Generics.Bounds();
 			ulist = unitList;
 			while (ulist != null)
 			{
 				error |= !ulist.unit.resolveInterface(this);
 				ulist = ulist.next;
 			}
+
+			if (!error && !err)
+				error = !bounds.check(this);
+
+			bounds = null;
 		}
+
 		if (error || err)
 		{
 			out.println("...resolving interfaces failed");
@@ -1542,10 +1552,9 @@ public class Context
 	}
 	
 	public void addFile(StringList fileName)
-	{ //recycle list, next is not used
-		fileName.tablePos = fileList.tablePos + 1;
-		fileName.next = fileList;
-		fileList = fileName;
+	{
+		fileName.tablePos = fileList.size();
+		fileList.add(fileName.str);
 	}
 	
 	public void attachSource(int fileID, byte[] data)
@@ -1672,44 +1681,23 @@ public class Context
 	
 	public String getPlainNameOfFile(int fileID)
 	{
-		StringList s;
-		int first, last;
-		
-		if (fileID != -1)
-		{
-			s = fileList;
-			while (s != null)
-			{
-				if (s.tablePos == fileID)
-				{
-					first = s.str.lastIndexOf('/');
-					if (first == -1)
-						first = s.str.lastIndexOf('\\');
-					first++;
-					last = s.str.lastIndexOf('.');
-					return s.str.substring(first, last);
-				}
-				s = s.next;
-			}
-		}
-		return null;
+		String name = getNameOfFile(fileID);
+		if (name == null)
+			return null;
+
+		int first = name.lastIndexOf('/');
+		if (first == -1)
+			first = name.lastIndexOf('\\');
+
+		return name.substring(first + 1, name.lastIndexOf('.'));
 	}
 	
 	public String getNameOfFile(int fileID)
 	{
-		StringList s;
-		
-		if (fileID != -1)
-		{
-			s = fileList;
-			while (s != null)
-			{
-				if (s.tablePos == fileID)
-					return s.str;
-				s = s.next;
-			}
-		}
-		return null;
+		if (fileID < 0 || fileID >= fileList.size())
+			return null;
+
+		return fileList.get(fileID);
 	}
 	
 	public byte[] getAttachedSourceOfFile(int fileID)

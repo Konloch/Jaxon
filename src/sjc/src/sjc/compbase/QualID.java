@@ -42,6 +42,7 @@ public class QualID extends Token
 	public int type;
 	public Pack packDest; //used for PACKAGE and IMPORTPACK
 	public Unit unitDest; //used for UNIT and IMPORTUNIT
+	public TypeRef parentType;
 	
 	public QualID(StringList is, int it, int fid, int il, int ic)
 	{
@@ -70,11 +71,17 @@ public class QualID extends Token
 			packDest.printFullName(v);
 		else if (unitDest != null)
 		{
-			if (unitDest.pack != null)
+			if (unitDest.outerUnit != null)
+			{
+				unitDest.outerUnit.getQIDTo().printFullQID(v);
+				v.print('.');
+			}
+			else if (unitDest.pack != null)
 			{
 				unitDest.pack.printFullQID(v);
 				v.print('.');
 			}
+
 			v.print(unitDest.name);
 		}
 		else if (name != null)

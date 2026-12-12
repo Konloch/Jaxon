@@ -124,12 +124,27 @@ public class ExChoose extends ExBin
 				getTypeOf(ri);
 				break;
 			default:
+				if (preferredType != null && preferredType.args != null && Generics.assignable(preferredType, ce, ctx) &&
+						Generics.assignable(preferredType, ri, ctx))
+				{
+					getTypeOf(preferredType);
+					break;
+				}
+
 				printPos(ctx, "cannot implicitly convert ");
 				ce.printType(ctx.out);
 				ctx.out.print("!=");
 				ri.printType(ctx.out);
 				return false;
 		}
+
+		if (isIntfType() || ce.isIntfType() || ri.isIntfType())
+		{
+			ce = ExEnc.adapt(ce, this, unitContext, ctx);
+			ri = ExEnc.adapt(ri, this, unitContext, ctx);
+			return ce != null && ri != null;
+		}
+
 		return true;
 	}
 	

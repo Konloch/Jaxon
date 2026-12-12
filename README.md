@@ -107,19 +107,27 @@ Jaxon Management
 
 ## Java Differences
 
-+ Generics do not exist
-+ Collections, lists & maps do not exist in the standard library
-+ Source code only - compiles directly to native instead of bytecode
-+ SJC compiles a subset of Java:
-    + Executables for Windows, Linux & Mac (Native IA32, x86_64 & ARM64)
-        + Win32 console application
-        + Win32 GUI application
-        + Linux 32 bit and 64 bit binaries
-    + Bootloader for Custom Operating Systems
-        + Native IA32 image to boot
-        + Native AMD64 image to boot
-    + Embedded Systems (ARM 7)
-        + Atmega Atmel Hexout (Controllers such as LPC2103)
++ SJC compiles a subset of Java directly to native machine code
+    + Windows Executables (PE32 & PE32+)
+        + Win32 Console Application (IA32)
+        + Win32 GUI Application (IA32)
+        + Win64 Console Application (AMD64)
+        + Win64 GUI Application (AMD64)
+    + Linux Executables (ELF)
+        + Native 32-bit binaries (IA32)
+        + Native 64-bit binaries (AMD64)
+        + Dynamic linking with native shared libraries
+    + macOS Executables (Mach-O)
+        + Native 64-bit Intel binaries (AMD64)
+        + Native Apple Silicon binaries (ARM64)
+    + Bootloaders & Custom Operating Systems
+        + Native 32-bit bootable images (IA32)
+        + Native 64-bit bootable images (AMD64)
+        + Bootable ISO images (IA32)
+        + Custom bootloader support (IA32)
+    + Embedded Systems
+        + ARM7 native code generation
+        + Atmel ATmega AVR microcontrollers (Intel HEX output)
 
 ---
 

@@ -99,10 +99,11 @@ public class ExCheckType extends Expr
 		{
 			ctx.rteSArray.modifier |= Modifier.MA_ACCSSD;
 			checkMode = C_ISARRAY;
+
 			if (dstUnit != null && (dstUnit.modifier & Modifier.M_INDIR) != 0 && !ctx.genIntfParents)
 			{
-				printPos(ctx, "interface array conversion without parents array option");
-				ctx.out.println();
+				printPos(ctx, "interface array conversion requires interface parents (-j)");
+				return false;
 			}
 		}
 		else

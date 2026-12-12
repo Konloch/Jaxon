@@ -180,6 +180,8 @@ public abstract class JUnit extends Unit
 	
 	public void resetResolveState(boolean newOutput, Context ctx)
 	{
+		MethodBridge.reset(this);
+
 		if (newOutput)
 		{
 			offsetsAssigned = false;
@@ -355,6 +357,14 @@ public abstract class JUnit extends Unit
 			intfResolveState = R_ERROR;
 			return false;
 		}
+
+		if (!Generics.resolveDeclaration(this, ctx))
+		{
+			ctx.out.println();
+			intfResolveState = R_ERROR;
+			return false;
+		}
+
 		//check methods
 		mthd = mthds;
 		while (mthd != null)
@@ -382,7 +392,9 @@ public abstract class JUnit extends Unit
 				return false;
 			}
 			//check basics, enter size
-			if (!var.type.resolveType(this, ctx) || !var.checkNameAgainstVrbl(vars, ctx) || !var.checkNameAgainstUnits(innerUnits, ctx) || !var.enterSize(var.location == Vrbl.L_NOTRDY ? Vrbl.L_UNIT : var.location, ctx) || ((var.modifier & Modifier.M_STAT) == 0 && var.init != null && !var.init.isConstZero() && !checkInstVarInit(var, ctx)))
+			mthd = (var.modifier & Modifier.M_STAT) != 0 ? initStat : initDyna;
+
+			if (!var.type.resolveType(this, mthd, ctx) || !var.checkNameAgainstVrbl(vars, ctx) || !var.checkNameAgainstUnits(innerUnits, ctx) || !var.enterSize(var.location == Vrbl.L_NOTRDY ? Vrbl.L_UNIT : var.location, ctx) || ((var.modifier & Modifier.M_STAT) == 0 && var.init != null && !var.init.isConstZero() && !checkInstVarInit(var, ctx)))
 			{
 				ctx.out.print(" in unit ");
 				ctx.out.println(name);
@@ -457,7 +469,7 @@ public abstract class JUnit extends Unit
 						ctx.out.println(name);
 						success = false;
 					}
-					else if (!SJava.checkVarInitType(var, (marker & Marks.K_EXPC) != 0, this, ctx))
+					else if (!SJava.checkVarInitType(var, marker & Marks.K_EXPC, this, ctx))
 					{
 						ctx.out.println(" in initialization of unit-variable");
 						success = false;
@@ -497,6 +509,13 @@ public abstract class JUnit extends Unit
 	protected boolean resolveExtsIplsQID(QualID qid, Context ctx)
 	{ //called by Clss and TIntf only
 		int accessLevel;
+
+		if (qid != ctx.langRoot.getQIDTo() && qid.name.next == null && Generics.find(qid.name.str, this, null) != null)
+		{
+			qid.printPos(ctx, "a type parameter cannot be a superclass or interface");
+			return false;
+		}
+
 		//search for unit
 		if ((qid.unitDest = searchUnitInView(qid.name, false)) != null //use normal search function
 				|| (qid.unitDest = ctx.defUnits.searchUnit(qid.name)) != null //search in default units

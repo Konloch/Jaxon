@@ -1,6 +1,8 @@
 package jaxon;
 
 import java.io.*;
+import java.util.HashSet;
+import java.util.Set;
 import yaml.Yaml;
 
 /**
@@ -172,8 +174,9 @@ class ProjectBuild
 			throw new IOException("Expected a dependency mapping in jaxon.yaml");
 
 		ProjectBuild[] builds = new ProjectBuild[targets.size()];
-		SourcePaths names = new SourcePaths();
-		for(int i = 0; i < builds.length; i++)
+		Set<String> names = new HashSet<>();
+		int i = 0;
+		for(Yaml target : targets)
 		{
 			ProjectBuild build = new ProjectBuild();
 			build.sourceRoots = roots;
@@ -181,17 +184,14 @@ class ProjectBuild
 
 			if(targets.type() == Yaml.SEQUENCE)
 			{
-				String key = targets.get(i).stringValue();
+				String key = target.stringValue();
 				int dash = versionSuffix(key);
 				build.configure(dash < 0 ? key : key.substring(0, dash), null, version);
 				if(dash >= 0)
 					build.version = key.substring(dash + 1);
 			}
 			else
-			{
-				String key = targets.keyAt(i);
-				build.configure(key, targets.get(key), version);
-			}
+				build.configure(target.key(), target, version);
 
 			if (desktop(build.name))
 				build.mainClass = mainClass;
@@ -210,7 +210,7 @@ class ProjectBuild
 					throw new IOException("Overlapping target outputs: " + other.id + " and " + build.id);
 			}
 
-			builds[i] = build;
+			builds[i++] = build;
 		}
 
 		for (ProjectBuild image : builds)
@@ -318,9 +318,9 @@ class ProjectBuild
 		if(map.type() != Yaml.MAPPING)
 			throw new IOException("Expected a mapping in jaxon.yaml");
 
-		for(int i = 0; i < map.size(); i++)
+		for(Yaml field : map)
 		{
-			String key = map.keyAt(i);
+			String key = field.key();
 			boolean found = false;
 			for(String name : allowed)
 				if(name.equals(key))
@@ -598,7 +598,7 @@ class ProjectBuild
 		if (bootloader != null && !bootloader.isFile())
 			throw new IOException("Missing bootloader: " + bootloader.getPath());
 
-		SourcePaths selected = new SourcePaths();
+		Set<String> selected = new HashSet<>();
 		boolean atmega = name.equals("atmega");
 		boolean firmware = atmega || name.equals("baremetal");
 		SourcePaths sdk = runtime == null && bootloader == null && (backend == null || firmware) ? inputs : new SourcePaths();
@@ -629,9 +629,9 @@ class ProjectBuild
 		}
 
 		if(deps != null && deps.type() == Yaml.MAPPING)
-			for(int i = 0; i < deps.size(); i++)
+			for(Yaml dependency : deps)
 			{
-				String dep = deps.keyAt(i);
+				String dep = dependency.key();
 				if(targetName(dep) != null || dep.equals("shared"))
 					throw new IOException("Reserved SDK dependency: " + dep);
 
@@ -732,9 +732,8 @@ class ProjectBuild
 			throw new IOException("sources must be a list of project directories in jaxon.yaml");
 
 		SourcePaths roots = new SourcePaths();
-		for(int i = 0; i < sources.size(); i++)
+		for(Yaml item : sources)
 		{
-			Yaml item = sources.get(i);
 			if(item.type() != Yaml.STRING)
 				throw new IOException("Each sources entry must be a project directory");
 

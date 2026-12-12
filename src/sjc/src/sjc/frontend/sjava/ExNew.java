@@ -109,8 +109,28 @@ public class ExNew extends ExAbsCall
 		int accessLevel;
 		
 		//resolve type to instantiate
-		if (!obj.resolveType(unitContext, ctx))
+		if (!obj.resolveType(unitContext, mthdContext, ctx))
 			return false;
+
+		if (obj.param != null || asArray && !Generics.reifiable(obj))
+		{
+			obj.printPos(ctx, asArray ? "cannot create a generic array of " : "cannot instantiate type variable ");
+			obj.printType(ctx.out);
+			return false;
+		}
+
+		if (!asArray && obj.args != null)
+		{
+			for (int i = 0; i < obj.args.length; i++)
+			{
+				if (obj.args[i].wildcard != 0)
+				{
+					obj.args[i].printPos(ctx, "cannot instantiate a wildcard type");
+					return false;
+				}
+			}
+		}
+
 		//resolve parameter and constructor
 		//initialized: implContextSwitch=false; //always call dynamically
 		//initialized: callExplicitConstr=false; //is set below if explicit constructor used
@@ -183,6 +203,10 @@ public class ExNew extends ExAbsCall
 					return false;
 				}
 			}
+
+			receiver = obj;
+			expectedType = preferredType;
+
 			//resolve constructor and possibly existing parameters
 			if (!resolveInMthd(obj.qid.getLastPID(), true, destTypeUnit, destTypeUnit.initDyna, unitContext, mthdContext, resolveFlags, false, ctx))
 				return false;

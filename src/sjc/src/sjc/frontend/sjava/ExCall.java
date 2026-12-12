@@ -61,6 +61,7 @@ public class ExCall extends ExAbsCall
 	protected String id;
 	protected int magicType; //==0 if not a magic call
 	private boolean noCall; //only used for dummy-super()-calls
+	private ExRead read;
 	
 	protected ExCall(int fid, int il, int ic)
 	{
@@ -74,7 +75,18 @@ public class ExCall extends ExAbsCall
 	
 	public boolean resolve(Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
 	{
-		return mthdResolve(unitContext, mthdContext, unitContext, mthdContext, resolveFlags, false, ctx);
+		expectedType = preferredType;
+
+		if (!mthdResolve(unitContext, mthdContext, unitContext, mthdContext, resolveFlags, false, ctx))
+			return false;
+
+		if (ExRead.required(dest.retType, this, preferredType, ctx))
+		{
+			read = new ExRead(this, dest.retType);
+			return read.prepare(unitContext, ctx);
+		}
+
+		return true;
 	}
 	
 	public boolean mthdResolve(Unit inUnit, Mthd inMthd, Unit unitContext, Mthd mthdContext, int resolveFlags, boolean partOfSuper, Context ctx)
@@ -86,7 +98,7 @@ public class ExCall extends ExAbsCall
 		//check if implicit context switch implContextSwitch
 		implContextSwitch = ((dest.modifier & Modifier.M_STAT) != 0) && (dest.owner != unitContext || (mthdContext.modifier & Modifier.M_STAT) == 0);
 		//get return-type
-		getTypeOf(dest.retType);
+		getTypeOf(resultType);
 		effectType = EF_NORM;
 		mthdContext.modifier |= Modifier.M_HSCALL;
 		return true;
@@ -124,6 +136,9 @@ public class ExCall extends ExAbsCall
 		}
 		else
 			calledConstrUnit = inUnit;
+
+		receiver = Generics.self(inUnit, ctx);
+
 		//resolve call
 		if (!resolveInMthd(calledConstrUnit.name, true, calledConstrUnit, calledConstrUnit.initDyna, inUnit, inMthd, RF_NONE, true, ctx))
 			return false;
@@ -147,6 +162,15 @@ public class ExCall extends ExAbsCall
 	}
 	
 	public void genOutputVal(int reg, Context ctx)
+	{
+		if (read != null && reg != 0)
+			read.genOutputVal(reg, ctx);
+		else
+			genOutputRaw(reg, ctx);
+	}
+
+	@Override
+	public void genOutputRaw(int reg, Context ctx)
 	{ //not called from ExDeref
 		int restore;
 		

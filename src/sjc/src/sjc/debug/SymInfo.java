@@ -302,6 +302,14 @@ public class SymInfo extends DebugWriter
 		var.type.printType(out);
 		out.print(" ");
 		out.print(var.name);
+
+		if (var.type.param != null || var.type.args != null)
+		{
+			out.print(" (stored as ");
+			Generics.erase(var.type).printType(out);
+			out.print(')');
+		}
+
 		if ((var.modifier & Modifier.MA_ACCSSD) == 0)
 		{
 			out.print(SKIPCAND);
@@ -329,6 +337,31 @@ public class SymInfo extends DebugWriter
 		unitMthdCode = 0;
 	}
 	
+	private void printSignature(Mthd mthd)
+	{
+		mthd.printSig(out);
+
+		if (mthd.bridgeTarget != null)
+		{
+			out.print(" (bridge to ");
+			mthd.bridgeTarget.printSig(out);
+			out.print(')');
+		}
+		else if (Generics.genericSignature(mthd))
+		{
+			out.print(" (erased to ");
+
+			if (mthd.retType != null)
+			{
+				Generics.erase(mthd.retType).printType(out);
+				out.print(' ');
+			}
+
+			Generics.printErased(mthd, out);
+			out.print(')');
+		}
+	}
+
 	public void hasMethod(Mthd mthd, boolean indir)
 	{
 		char[] mthdSig;
@@ -341,7 +374,7 @@ public class SymInfo extends DebugWriter
 		{
 			out.printHexFix(mthd.relOff, 8);
 			out.print(": ");
-			mthd.printSig(out);
+			printSignature(mthd);
 			if ((mthd.modifier & Modifier.MA_ACCSSD) == 0)
 				out.println(" (never used)");
 			else
@@ -361,7 +394,7 @@ public class SymInfo extends DebugWriter
 				out.printHexFix(ctx.mem.getAddrAsInt(mthd.outputLocation, 0), 8);
 			}
 			out.print(": ");
-			mthd.printSig(out);
+			printSignature(mthd);
 			if ((mthd.modifier & (Modifier.M_ABSTR | Modifier.M_OVERLD | Modifier.MA_ACCSSD)) == 0 && !ovldMthdAccessed(mthd.ovldMthd))
 				out.print(SKIPCAND);
 			else

@@ -70,9 +70,8 @@ class ManifestPins
 
 		if(target && group.type() == Yaml.SEQUENCE)
 		{
-			for(int i = 0; i < group.size(); i++)
+			for(Yaml item : group)
 			{
-				Yaml item = group.get(i);
 				String old = item.stringValue();
 				int dash = ProjectBuild.versionSuffix(old);
 				String id = dash < 0 ? old : old.substring(0, dash);
@@ -95,10 +94,11 @@ class ManifestPins
 			throw new IOException("Invalid " + section + " in jaxon.yaml");
 
 		Yaml old = group.get(name);
+
 		if(target && old == null)
-			for(int i = 0; i < group.size(); i++)
-				if(name.equals(ProjectBuild.targetName(group.keyAt(i))))
-					old = group.get(group.keyAt(i));
+			for(Yaml item : group)
+				if(name.equals(ProjectBuild.targetName(item.key())))
+					old = item;
 
 		if(old == null)
 		{
@@ -138,7 +138,21 @@ class ManifestPins
 	void remove(String name) throws IOException
 	{
 		Yaml group = ProjectBuild.manifest(source).get("dependencies");
-		if(group == null || group.type() != Yaml.MAPPING || group.get(name) == null)
+		Yaml previous = null, dependency = null;
+
+		if(group != null && group.type() == Yaml.MAPPING)
+			for(Yaml item : group)
+			{
+				if(item.key().equals(name))
+				{
+					dependency = item;
+					break;
+				}
+
+				previous = item;
+			}
+
+		if(dependency == null)
 			throw new IOException("Not a direct dependency: " + name);
 
 		if(group.size() == 1)
@@ -147,15 +161,11 @@ class ManifestPins
 			return;
 		}
 
-		int index = 0;
-		while(!group.keyAt(index).equals(name))
-			index++;
-
-		int start = group.startOffset(), end = group.get(index).endOffset();
+		int start = group.startOffset(), end = dependency.endOffset();
 
 		if(source.charAt(start) == '{')
 		{
-			if(index == 0)
+			if(previous == null)
 			{
 				start++;
 				while(source.charAt(end) != ',')
@@ -166,16 +176,16 @@ class ManifestPins
 					end++;
 			}
 			else
-				start = group.get(index - 1).endOffset();
+				start = previous.endOffset();
 		}
 		else
 		{
-			if(index == 0)
+			if(previous == null)
 				while(start > 0 && source.charAt(start - 1) == ' ')
 					start--;
 			else
 			{
-				start = nextLine(group.get(index - 1).endOffset());
+				start = nextLine(previous.endOffset());
 				int text = start;
 				while(text < end)
 				{

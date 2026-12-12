@@ -68,29 +68,55 @@ public class SJava extends Language
 		return name.equals(KEY_THIS) || name.equals(KEY_SUPER) || name.equals(KEY_MAGIC) || name.equals(KEY_STRUCT) || name.equals(KEY_FLASH) || name.equals(KEY_SJC);
 	}
 	
-	protected static boolean checkVarInitType(Vrbl var, boolean explConv, Unit unitContext, Context ctx)
+	static void checkUnchecked(TypeRef target, Expr value, Context ctx)
 	{
-		int cmpRes;
-		boolean success = true;
-		
-		if (var.init != null && (cmpRes = var.type.compareType(var.init, true, ctx)) != TypeRef.C_EQ)
-		{
-			TypeRef destType = null;
-			if (cmpRes == TypeRef.C_TT)
-			{
-				if (!var.type.isIntfType())
-					return true;
-				destType = var.type;
-			}
-			else if (!var.type.isObjType() && !explConv)
-				destType = var.init.getBaseTypeConvertionType(var.type, false);
-			if (destType == null || (var.init = ExEnc.getConvertedResolvedExpr(var.init, destType, unitContext, ctx)) == null)
-				success = false;
-		}
-		if (success)
+		if (target.args == null || value.args != null || value.baseType != TypeRef.T_QID || Generics.reifiable(target))
+			return;
+
+		TypeRef parent = Generics.view(value, target.qid.unitDest, ctx);
+		if (parent == null || parent.args != null)
+			return;
+
+		value.printPos(ctx, "warning: unchecked conversion from ");
+		value.printType(ctx.out);
+		ctx.out.print(" to ");
+		target.printType(ctx.out);
+		ctx.out.println();
+	}
+
+	protected static boolean checkVarInitType(Vrbl var, int marker, Unit unitContext, Context ctx)
+	{
+		if (var.init == null)
 			return true;
-		if (var.init != null)
-			var.init.printPos(ctx, "incompatible or not implicitly convertible types");
+
+		if ((marker & Marks.K_NUCH) == 0)
+			checkUnchecked(var.type, var.init, ctx);
+
+		int cmpRes = var.type.compareType(var.init, true, ctx);
+
+		if (cmpRes == TypeRef.C_EQ)
+			return true;
+
+		if (cmpRes == TypeRef.C_TT)
+		{
+			var.init = ExEnc.adapt(var.init, var.type, unitContext, ctx);
+			return var.init != null;
+		}
+
+		if (!var.type.isObjType() && (marker & Marks.K_EXPC) == 0)
+		{
+			TypeRef destType = var.init.getBaseTypeConvertionType(var.type, false);
+			if (destType != null)
+			{
+				var.init = ExEnc.getConvertedResolvedExpr(var.init, destType, unitContext, ctx);
+				return var.init != null;
+			}
+		}
+
+		var.init.printPos(ctx, "initializer requires ");
+		var.type.printType(ctx.out);
+		ctx.out.print(", found ");
+		var.init.printType(ctx.out);
 		return false;
 	}
 	

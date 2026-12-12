@@ -90,6 +90,10 @@ public class TypeRef extends Token
 	public final static int C_EQ = 0; //type equal
 	public final static int C_TT = 1; //conversion possible, take this type
 	public final static int C_OT = 2; //conversion possible, take type of compared expression
+
+	public final static int WILDCARD = 1;
+	public final static int EXTENDS = 2;
+	public final static int SUPER = 3;
 	
 	//array specials
 	public final static int S_NOSPECIAL = 0; //no inline array, no flash object
@@ -103,6 +107,9 @@ public class TypeRef extends Token
 	public int baseType, arrDim;
 	public int typeSpecial; //required to check struct and inline arrays and flash-objects, initialized to 0 "everything normal"
 	public QualID qid; //used if type is non-standard
+	public TypeRef[] args;
+	public TypeParameter param;
+	public int wildcard;
 	
 	public TypeRef(int fid, int il, int ic)
 	{
@@ -112,6 +119,24 @@ public class TypeRef extends Token
 	public void printType(TextPrinter v)
 	{
 		int i;
+
+		if (wildcard == WILDCARD)
+		{
+			v.print('?');
+			return;
+		}
+
+		if (wildcard != 0)
+			v.print(wildcard == EXTENDS ? "? extends " : "? super ");
+
+		if (param != null && param.source != null)
+		{
+			param.source.printType(v);
+			for (i = param.bound.arrDim; i < arrDim; i++)
+				v.print("[]");
+
+			return;
+		}
 		
 		switch (baseType)
 		{
@@ -122,7 +147,23 @@ public class TypeRef extends Token
 				v.print("void");
 				return;
 			case T_QID:
-				qid.printFullQID(v);
+				if (param != null)
+					v.print(param.name);
+				else
+					qid.printFullQID(v);
+
+				if (args != null)
+				{
+					v.print('<');
+					for (i = 0; i < args.length; i++)
+					{
+						if (i != 0)
+							v.print(", ");
+
+						args[i].printType(v);
+					}
+					v.print('>');
+				}
 				break;
 			default:
 				StdTypes.printStdType(baseType, v);
@@ -158,13 +199,44 @@ public class TypeRef extends Token
 	
 	public boolean resolveType(Unit inUnit, Context ctx)
 	{
+		return resolveType(inUnit, null, ctx);
+	}
+
+	public boolean resolveType(Unit inUnit, Mthd inMthd, Context ctx)
+	{
 		if (baseType != T_QID)
 			return true;
-		if (!qid.resolveAsUnit(inUnit, ctx))
+
+		if (!resolveName(inUnit, inMthd, ctx))
 			return false;
+
 		if (arrDim > 0)
 			qid.unitDest.modifier |= Modifier.MA_ACCSSD; //array of qid requires class descriptor to be generated
-		return inUnit.minimumAccessLevel(qid, qid.unitDest.name, qid.unitDest, qid.unitDest.modifier, true, ctx) != Modifier.M_ERROR;
+
+		if (param == null && inUnit.minimumAccessLevel(qid, qid.unitDest.name, qid.unitDest, qid.unitDest.modifier, true, ctx) == Modifier.M_ERROR)
+			return false;
+
+		return args == null || Generics.resolveArguments(this, inUnit, inMthd, ctx);
+	}
+
+	boolean resolveName(Unit inUnit, Mthd inMthd, Context ctx)
+	{
+		if (wildcard == WILDCARD)
+		{
+			qid = ctx.objectType.qid;
+			return true;
+		}
+
+		if (param != null || qid.unitDest != null)
+			return true;
+
+		if (qid.name.next == null)
+			param = Generics.find(qid.name.str, inUnit, inMthd);
+
+		if (param == null)
+			return qid.resolveAsUnit(inUnit, ctx);
+
+		return Generics.bind(this, inUnit, inMthd, ctx);
 	}
 	
 	public int compareType(TypeRef cmp, boolean searchParent, Context ctx)
@@ -189,6 +261,10 @@ public class TypeRef extends Token
 		{
 			return getRegType(ctx) != cmp.getRegType(ctx) ? C_NP : meNull ? C_OT : C_TT;
 		}
+
+		if (param != null || cmp.param != null || args != null || cmp.args != null)
+			return Generics.compare(this, cmp, searchParent, ctx);
+
 		//check additional array conditions
 		if (arrDim != 0 || cmp.arrDim != 0)
 		{
@@ -198,10 +274,12 @@ public class TypeRef extends Token
 			//ok, deeper check
 			if (arrDim != cmp.arrDim)
 			{
-				if (cmp.baseType == T_QID && (cmp.qid.unitDest == ctx.langRoot || cmp.qid.unitDest == ctx.rteSArray))
+				if (arrDim > cmp.arrDim && cmp.baseType == T_QID && (cmp.qid.unitDest == ctx.langRoot || cmp.qid.unitDest == ctx.rteSArray))
 					return C_OT;
-				if (baseType == T_QID && (qid.unitDest == ctx.langRoot || qid.unitDest == ctx.rteSArray))
+
+				if (cmp.arrDim > arrDim && baseType == T_QID && (qid.unitDest == ctx.langRoot || qid.unitDest == ctx.rteSArray))
 					return C_TT;
+
 				return C_NP;
 			}
 		}
@@ -222,6 +300,14 @@ public class TypeRef extends Token
 			return C_EQ;
 		if (!searchParent)
 			return C_NP;
+
+		// Interfaces have no explicit Object edge.
+		if (qid.unitDest == ctx.langRoot && (cmp.qid.unitDest.modifier & Modifier.M_INDIR) != 0)
+			return C_TT;
+
+		if (cmp.qid.unitDest == ctx.langRoot && (qid.unitDest.modifier & Modifier.M_INDIR) != 0)
+			return C_OT;
+
 		if (qid.unitDest.isParent(cmp.qid.unitDest, ctx))
 			return C_TT;
 		if (cmp.qid.unitDest.isParent(qid.unitDest, ctx))
@@ -372,13 +458,22 @@ public class TypeRef extends Token
 	public void getTypeOf(TypeRef from)
 	{
 		if (from == null)
+		{
 			baseType = T_VOID; //void for constructors
+			qid = null;
+			args = null;
+			param = null;
+			arrDim = typeSpecial = wildcard = 0;
+		}
 		else
 		{
 			baseType = from.baseType;
 			qid = from.qid;
 			arrDim = from.arrDim;
 			typeSpecial = from.typeSpecial;
+			args = from.args;
+			param = from.param;
+			wildcard = from.wildcard;
 		}
 	}
 	

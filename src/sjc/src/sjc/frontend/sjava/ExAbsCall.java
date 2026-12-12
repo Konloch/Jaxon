@@ -86,6 +86,9 @@ public abstract class ExAbsCall extends Expr
 	
 	protected FilledParam par;
 	protected Mthd dest;
+	protected Mthd forwardTarget;
+	protected TypeRef receiver, expectedType, resultType;
+	protected TypeRef[] typeArgs;
 	protected int outerLevel; //used for access of outer units
 	protected Unit outerAccessStart; //used for access of outer units
 	protected boolean implContextSwitch;
@@ -111,14 +114,36 @@ public abstract class ExAbsCall extends Expr
 			ctx.out.print("\" in call");
 			return false;
 		}
-		//resolve parameter
-		pa = par;
-		while (pa != null)
+
+		if (typeArgs != null)
 		{
-			if (!pa.expr.resolve(unitContext, mthdContext, resolveFlags | RF_CHECKREAD, null, ctx))
-				return false;
-			pa = pa.nextParam;
+			for (int i = 0; i < typeArgs.length; i++)
+			{
+				if (!typeArgs[i].resolveType(unitContext, mthdContext, ctx))
+					return false;
+			}
 		}
+
+		boolean allowExtension = inUnit == unitContext || partOfSuper;
+
+		int count = 0;
+		for (pa = par; pa != null; pa = pa.nextParam)
+			count++;
+
+		int index = 0;
+		for (pa = par; pa != null; pa = pa.nextParam)
+		{
+			TypeRef target = null;
+
+			if (forwardTarget == null && (pa.expr instanceof ExAbsCall || pa.expr instanceof ExDeRef))
+				target = argumentType(inUnit, asConstr, name, count, index, unitContext, allowExtension, ctx);
+
+			if (!pa.expr.resolve(unitContext, mthdContext, resolveFlags | RF_CHECKREAD, target, ctx))
+				return false;
+
+			index++;
+		}
+
 		//check if implicit constructor
 		if (asConstr && !inUnit.explConstr)
 		{
@@ -134,6 +159,15 @@ public abstract class ExAbsCall extends Expr
 			}
 			callViaIntf = false;
 			dest = inUnit.initDyna;
+
+			if (receiver != null && receiver.args != null && receiver.args.length == 0)
+			{
+				TypeInference inference = new TypeInference(inUnit.typeParams);
+				receiver.args = inference.infer(this, dest, receiver, true, true, ctx);
+
+				if (receiver.args == null)
+					return false;
+			}
 		}
 		//search matching method/constructor
 		else
@@ -147,10 +181,22 @@ public abstract class ExAbsCall extends Expr
 				}
 				name = inUnit.extsID.unitDest.name; //get name of parent
 			}
-			//search destination
-			callViaIntf = (inUnit.modifier & Modifier.M_INDIR) != 0;
-			if ((dest = searchCalledMethod(inUnit, asConstr, (mthdContext.marker & Marks.K_EXPC) == 0, name, par, ctx)) == null)
-				return false;
+
+			if (forwardTarget != null)
+			{
+				dest = forwardTarget;
+				resultType = Generics.erase(dest.retType);
+			}
+			else
+			{
+				dest = searchCalledMethod(inUnit, asConstr, mthdContext.marker, name, count, unitContext, allowExtension, ctx);
+
+				if (dest == null)
+					return false;
+			}
+
+			callViaIntf = (dest.owner.modifier & Modifier.M_INDIR) != 0;
+
 			if (!checkImplicitConverts(unitContext, ctx))
 				return false;
 		}
@@ -167,8 +213,10 @@ public abstract class ExAbsCall extends Expr
 			ctx.out.print(" directly");
 			return false;
 		}
-		if ((accessLevel = unitContext.minimumAccessLevel(dest, dest.name, dest.owner, dest.modifier, inUnit == unitContext || partOfSuper, ctx)) == Modifier.M_ERROR)
+
+		if ((accessLevel = unitContext.minimumAccessLevel(dest, dest.name, dest.owner, dest.modifier, allowExtension, ctx)) == Modifier.M_ERROR)
 			return false;
+
 		dest.modifier |= accessLevel | Modifier.MA_ACCSSD;
 		omthd = dest.ovldMthd;
 		while (omthd != null)
@@ -188,74 +236,166 @@ public abstract class ExAbsCall extends Expr
 		return true;
 	}
 	
-	private Mthd searchCalledMethod(Unit inUnit, boolean asConstr, boolean allowBaseTypeConv, String mthdName, FilledParam par, Context ctx)
+	private Unit methodParent(Unit unit, Context ctx)
 	{
-		Mthd mthd, dest = null;
-		int parCnt = 0, cur, best = -1, found = 0, curLevel = 0;
-		FilledParam tmpPar;
+		if (unit.extsID != null)
+			return unit.extsID.unitDest;
+
+		if ((unit.modifier & Modifier.M_INDIR) != 0 && receiver != null && receiver.baseType == T_QID)
+			return ctx.langRoot;
+
+		return null;
+	}
+
+	private boolean candidate(Unit unit, Mthd method, boolean asConstr, String name, int count, Context ctx)
+	{
+		if (method.bridgeTarget != null || method.isConstructor != asConstr || method.parCnt != count || !name.equals(method.name))
+			return false;
+
+		// An interface can redeclare an Object method or overload it with a different signature.
+		if (method.owner == ctx.langRoot && (unit.modifier & Modifier.M_INDIR) != 0)
+			return (method.modifier & (Modifier.M_PUB | Modifier.M_STAT)) == Modifier.M_PUB && unit.searchMethod(method, ctx) == null;
+
+		return true;
+	}
+
+	private TypeRef argumentType(Unit inUnit, boolean asConstr, String name, int count, int index, Unit caller, boolean allowExtension, Context ctx)
+	{
+		Mthd match = null;
+
+		for (Unit unit = inUnit; unit != null; unit = methodParent(unit, ctx))
+		{
+			for (Mthd method = unit.mthds; method != null; method = method.nextMthd)
+			{
+				if (!candidate(inUnit, method, asConstr, name, count, ctx) ||
+						caller.minimumAccessLevel(null, method.name, method.owner, method.modifier, allowExtension, ctx) == Modifier.M_ERROR)
+					continue;
+
+				if (match != null && !method.isOverloadedBy(match))
+					return null;
+
+				if (match == null)
+					match = method;
+			}
+
+			if (asConstr)
+				break;
+		}
+
+		if (match == null || match.typeParams != null && (typeArgs == null || typeArgs.length != match.typeParams.length))
+			return null;
+
+		Param param = match.param;
+		for (int i = 0; i < index; i++)
+			param = param.nextParam;
+
+		TypeRef type = param.type;
+		Unit owner = match.sourceOwner();
+
+		if (owner.typeParams != null && (match.modifier & Modifier.M_STAT) == 0)
+		{
+			if (receiver != null && receiver.args != null && receiver.args.length == 0)
+				return null;
+
+			type = Generics.member(receiver == null ? Generics.self(inUnit, ctx) : receiver, owner, type, ctx);
+		}
+
+		if (match.typeParams != null)
+			type = Generics.substitute(type, match.typeParams, typeArgs, ctx);
+
+		return type;
+	}
+
+	private Mthd searchCalledMethod(Unit inUnit, boolean asConstr, int marker, String mthdName, int count, Unit caller, boolean allowExtension, Context ctx)
+	{
+		boolean allowBaseTypeConv = (marker & Marks.K_EXPC) == 0;
+		CallSignature best = null, rejected = null;
+		Mthd hidden = null;
 		Unit curClass = inUnit, lastInner = inUnit;
+		int curLevel = 0;
 		
 		if (asConstr && (inUnit.modifier & Modifier.M_INDIR) != 0)
 		{
 			printPos(ctx, "indirect unit does not have a constructor");
 			return null;
 		}
-		tmpPar = par;
-		while (tmpPar != null)
-		{
-			parCnt++;
-			tmpPar = tmpPar.nextParam;
-		}
-		mthd = inUnit.mthds;
+
 		do
 		{
-			while (mthd != null)
+			for (Mthd method = curClass.mthds; method != null; method = method.nextMthd)
 			{
-				if (asConstr == mthd.isConstructor //check only if method/constructor,
-						&& mthd.parCnt == parCnt && mthdName.equals(mthd.name))
-				{ //name and number of parameters match
-					cur = mthd.checkParamConversions(par, allowBaseTypeConv && (mthd.marker & Marks.K_EXPC) == 0, ctx);
-					if (cur != -1)
-					{ //convertable
-						if (best == -1 || cur < best)
-						{ //nothing found or better match than match bevor, use current
-							dest = mthd;
-							if ((outerLevel = curLevel) > 0)
-								outerAccessStart = inUnit;
-							best = cur;
-							found = 1;
-						}
-						else if (cur == best)
-						{ //match with same count of conversions, possibly ambiguous
-							//check if method is not overloaded => ambiguous
-							if (!dest.isOverloadedBy(mthd) && !mthd.isOverloadedBy(dest))
-								found++;
-						}
-					}
+				if (!candidate(lastInner, method, asConstr, mthdName, count, ctx))
+					continue;
+
+				if (caller.minimumAccessLevel(null, method.name, method.owner, method.modifier, allowExtension, ctx) == Modifier.M_ERROR)
+				{
+					hidden = method;
+					continue;
 				}
-				mthd = mthd.nextMthd;
+
+				CallSignature candidate = new CallSignature(method, lastInner, curLevel);
+
+				if (!candidate.check(this, allowBaseTypeConv, false, ctx))
+				{
+					if (rejected == null || candidate.generic && !rejected.generic)
+						rejected = candidate;
+
+					continue;
+				}
+
+				best = candidate.select(best, ctx);
 			}
-			if (dest != null && (dest.modifier & Modifier.M_STAT) != 0)
+
+			if (best != null && (best.method.modifier & Modifier.M_STAT) != 0)
 				break; //terminate search: found static destination
-			if (curClass.extsID != null)
-			{ //switch to parent
-				mthd = (curClass = curClass.extsID.unitDest).mthds;
-			}
-			else if (lastInner.outerUnit != null && found == 0)
-			{ //switch to last known class and switch to outer, if not method found so far
-				mthd = (lastInner = curClass = lastInner.outerUnit).mthds;
+
+			Unit parent = methodParent(curClass, ctx);
+
+			if (parent != null)
+				curClass = parent;
+			else if (lastInner.outerUnit != null && best == null && receiver == null && !asConstr)
+			{
+				lastInner = curClass = lastInner.outerUnit;
 				curLevel++;
 			}
 			else
 				break; //terminate search: no other class to search in
 		} while (curClass != null);
-		if (found == 1)
-			return dest;
-		if (asConstr && par == null && inUnit.explStdConstr)
+
+		if (best != null && best.next == null)
+		{
+			if ((outerLevel = best.level) > 0)
+				outerAccessStart = inUnit;
+
+			if (best.diamond != null)
+				receiver.args = best.diamond;
+
+			resultType = best.result;
+
+			if ((marker & Marks.K_NUCH) == 0)
+				best.warn(this, ctx);
+
+			return best.method;
+		}
+
+		if (best == null && rejected != null && rejected.generic)
+		{
+			rejected.check(this, allowBaseTypeConv, true, ctx);
+			return null;
+		}
+
+		if (best == null && rejected == null && hidden != null)
+		{
+			caller.minimumAccessLevel(this, hidden.name, hidden.owner, hidden.modifier, allowExtension, ctx);
+			return null;
+		}
+
+		if (best == null && asConstr && par == null && inUnit.explStdConstr && inUnit.extsID != null)
 		{
 			//there is an explicit standard constructor, but we did not find it => search parent
-			return searchCalledMethod(inUnit.extsID.unitDest, true, allowBaseTypeConv, inUnit.extsID.unitDest.name, null, ctx);
+			return searchCalledMethod(inUnit.extsID.unitDest, true, marker, inUnit.extsID.unitDest.name, 0, caller, allowExtension, ctx);
 		}
+
 		printPos(ctx, null);
 		if (asConstr)
 			ctx.out.print(": constructor ");
@@ -265,14 +405,15 @@ public abstract class ExAbsCall extends Expr
 		ctx.out.print("(");
 		if (par != null)
 			par.printTypes(ctx.out);
-		if (found == 0)
+
+		if (best == null)
 		{
 			ctx.out.print(") not found");
 			if (asConstr)
 				ctx.out.print(" (has parent an explicit constructor?)");
 		}
 		else
-			ctx.out.print(") matches multiple times");
+			ctx.out.print(") is ambiguous, use explicit type arguments or a typed local");
 		return null;
 	}
 	
@@ -389,7 +530,9 @@ public abstract class ExAbsCall extends Expr
 			{
 				ctx.arch.genLoadUnitContext(ctx.arch.regClss, dest.relOff + ctx.arch.relocBytes);
 			}
-			if ((forceInline = (dest.marker & Marks.K_FINL) != 0) && ctx.arch.mayInline() && !dest.inGenOutput)
+			forceInline = (dest.marker & Marks.K_FINL) != 0 && (forwardTarget == null || (dest.modifier & Modifier.M_OVERLD) == 0);
+
+			if (forceInline && ctx.arch.mayInline() && !dest.inGenOutput)
 			{
 				dest.genInlineOutput(ctx);
 			}
@@ -414,7 +557,7 @@ public abstract class ExAbsCall extends Expr
 			ctx.arch.genCallIndexed(obj, ctx.rteSIntfMap.instScalarTableSize + dest.relOff * 4, dest.parSize);
 		}
 		//move result to desired register
-		if (reg != 0 && (type = getRegType(ctx)) != 0)
+		if (reg != 0 && (type = dest.retRegType) != 0)
 			ctx.arch.genMoveFromPrimary(reg, type);
 		//else: no desired register existing => void method or result not interesting
 	}
@@ -451,8 +594,6 @@ public abstract class ExAbsCall extends Expr
 	{ //dest and par are valid at this time
 		FilledParam fp = par;
 		Param dp = dest.param;
-		int cmpRes;
-		ExEnc enc; //enclosure for implicit conversion
 		
 		while (fp != null)
 		{
@@ -469,29 +610,14 @@ public abstract class ExAbsCall extends Expr
 						return false;
 				}
 			}
-			if (fp.expr.baseType == T_NULL)
-			{
-				if (dp.type.isIntfType())
-					fp.expr.baseType = T_NDPT;
-				else
-					fp.expr.baseType = T_NNPT;
-			}
 			else
 			{
-				cmpRes = fp.expr.compareType(dp.type, true, ctx); //get type-compare
-				if (cmpRes == TypeRef.C_OT && dp.type.isIntfType())
-				{ //insert implicit conversion of object to interface
-					enc = new ExEnc(fileID, line, col);
-					enc.convertTo = dp.type;
-					enc.ex = fp.expr;
-					if (!enc.implConvResolve(unitContext, ctx))
-					{
-						ctx.out.print(" in inserted implicit conversion");
-						return false;
-					}
-					fp.expr = enc;
-				}
+				fp.expr = ExEnc.adapt(fp.expr, Generics.erase(dp.type), unitContext, ctx);
+
+				if (fp.expr == null)
+					return false;
 			}
+
 			fp = fp.nextParam;
 			dp = dp.nextParam;
 		}

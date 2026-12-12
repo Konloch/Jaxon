@@ -90,7 +90,7 @@ public class StVrbl extends Stmt
 				last.nextVrbl = origMthdVrbl; //enter method vars in list of last resolved variable
 				mthdContext.vars = last; //set up method vars
 			}
-			if (!var.type.resolveType(unitContext, ctx) || !var.checkNameAgainstVrbl(mthdContext.vars, ctx) || !var.checkNameAgainstParam(mthdContext.param, ctx) || !var.enterSize(Vrbl.L_LOCAL, ctx))
+			if (!var.type.resolveType(unitContext, mthdContext, ctx) || !var.checkNameAgainstVrbl(mthdContext.vars, ctx) || !var.checkNameAgainstParam(mthdContext.param, ctx) || !var.enterSize(Vrbl.L_LOCAL, ctx))
 				return FA_ERROR;
 			if (var.minSize < 0)
 				offset += var.minSize * ctx.arch.relocBytes; //this is a reloc, use size given in ctx
@@ -105,8 +105,10 @@ public class StVrbl extends Stmt
 					ctx.out.print(" in var-init");
 					return FA_ERROR;
 				}
-				if (!SJava.checkVarInitType(var, (mthdContext.marker & Marks.K_EXPC) != 0, unitContext, ctx))
+
+				if (!SJava.checkVarInitType(var, mthdContext.marker, unitContext, ctx))
 					return FA_ERROR;
+
 				var.modifier |= Modifier.MF_ISWRITTEN; //initialized variables are written
 			}
 			if (origLastNextVrbl != null)

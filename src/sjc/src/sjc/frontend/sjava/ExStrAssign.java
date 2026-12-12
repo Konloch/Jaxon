@@ -69,7 +69,9 @@ class ExStrAssign extends Expr
 		{
 			super(target.fileID, target.line, target.col);
 
-			getTypeOf(target);
+			// The saved pointer came straight from the field. Select append using its erased type.
+			AccVar field = target.getDestVar();
+			getTypeOf(field != null && field.type.param != null ? Generics.erase(field.type) : target);
 		}
 
 		@Override

@@ -42,6 +42,7 @@ public class StForEnh extends StLoop
 	protected StVrbl var; //declaration of
 	protected Expr iter;
 	private ExDeArray iterDeArray;
+	private Expr iterator, hasNext, next;
 	private int valOffset, iterPtrOffset, stopPtrOffset;
 	
 	protected StForEnh(StBreakable io, StringList ila, int fid, int il, int ic)
@@ -56,32 +57,202 @@ public class StForEnh extends StLoop
 	
 	protected int innerResolve(int flowCode, Unit unitContext, Mthd mthdContext, Context ctx)
 	{
-		Vrbl oldVarState;
+		Vrbl oldVarState = mthdContext.vars;
 		int oldLoopState = flowCode & FA_INSIDE_LOOP;
-		
-		oldVarState = mthdContext.vars;
+		int flags = getExprFromStmtFlowCode(flowCode) | Expr.RF_CHECKREAD;
+
+		// An array needs two addresses. An iterator needs the object and its interface map.
 		stopPtrOffset = -(mthdContext.varSize += (ctx.arch.relocBytes + ctx.arch.stackClearBits) & ~ctx.arch.stackClearBits);
 		iterPtrOffset = -(mthdContext.varSize += (ctx.arch.relocBytes + ctx.arch.stackClearBits) & ~ctx.arch.stackClearBits);
+
 		if ((var.resolve(0, unitContext, mthdContext, ctx) & FA_ERROR) != 0)
 			return FA_ERROR; //var-decl may not change flow
-		valOffset = var.varList.relOff;
-		var.varList.modifier |= Modifier.MF_ISWRITTEN; //treat variable are written
-		iterDeArray = new ExDeArray(fileID, line, col);
-		iterDeArray.le = iter;
-		if (!iterDeArray.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(flowCode) | Expr.RF_CHECKREAD, var.varList.type, ctx))
+
+		// The loop variable comes into scope in the body, after evaluating the source.
+		mthdContext.vars = oldVarState;
+		TypeRef type = var.varList.type;
+		TypeRef preferred = type.copy();
+		preferred.arrDim++;
+
+		if (!iter.resolve(unitContext, mthdContext, flags, preferred, ctx))
 			return FA_ERROR;
-		if (iterDeArray.compareType(var.varList.type, true, ctx) != TypeRef.C_EQ)
+
+		Expr element;
+		if (iter.arrDim > 0)
 		{
-			printPos(ctx, "types do not match in enhanced for loop");
+			iterDeArray = new ExDeArray(fileID, line, col);
+			iterDeArray.le = iter;
+
+			if (!iterDeArray.resolveElement(unitContext, mthdContext, flags, type, ctx))
+				return FA_ERROR;
+
+			element = iterDeArray;
+		}
+		else
+		{
+			if (!resolveIterator(unitContext, mthdContext, flags, type, ctx))
+				return FA_ERROR;
+
+			element = next;
+		}
+
+		if (type.compareType(element, false, ctx) != TypeRef.C_EQ &&
+				(element.typeSpecial != TypeRef.S_NOSPECIAL || element.isStructType() || element.isFlashType() ||
+				!Generics.assignable(type, element, ctx)))
+		{
+			type.printPos(ctx, "enhanced for loop requires ");
+			type.printType(ctx.out);
+			ctx.out.print(", found ");
+			element.printType(ctx.out);
 			return FA_ERROR;
 		}
-		
-		flowCode |= FA_INSIDE_LOOP;
-		if (((flowCode = loStmt.resolve(flowCode, unitContext, mthdContext, ctx)) & FA_ERROR) != 0)
-			return FA_ERROR;
-		
+
+		VrblStateList preState = null;
+
+		if (iter.arrDim == 0)
+		{
+			if ((next = ExEnc.adapt(next, type, unitContext, ctx)) == null)
+				return FA_ERROR;
+
+			preState = ctx.copyVrblListState(oldVarState, mthdContext.checkInitVars);
+		}
+
+		mthdContext.vars = var.varList;
+		valOffset = var.varList.relOff;
+		var.varList.modifier |= Modifier.MF_ISWRITTEN;
+		flowCode = loStmt.resolve(flowCode | FA_INSIDE_LOOP, unitContext, mthdContext, ctx);
 		mthdContext.vars = oldVarState;
-		return (flowCode & ~FA_INSIDE_LOOP) | oldLoopState;
+
+		if (preState != null)
+		{
+			ctx.setVrblStatePotential(oldVarState, mthdContext.checkInitVars, preState);
+			ctx.recycleVrblStatelist(preState);
+		}
+
+		if ((flowCode & FA_ERROR) != 0)
+			return FA_ERROR;
+
+		// The source may be empty even if every iteration returns.
+		return (flowCode & ~(FA_INSIDE_LOOP | FA_NEXT_IS_UNREACHABLE)) | oldLoopState;
+	}
+
+	private boolean resolveIterator(Unit unitContext, Mthd mthdContext, int flags, TypeRef type, Context ctx)
+	{
+		Unit iterable = ctx.defUnits.searchUnit("Iterable");
+		TypeRef view = iterable != null && iter.baseType == TypeRef.T_QID ? Generics.view(iter, iterable, ctx) : null;
+
+		if (view == null || !view.isIntfType() || iter.isStructType() || iter.isFlashType())
+		{
+			iter.printPos(ctx, "enhanced for loop requires an array or java.lang.Iterable, found ");
+			iter.printType(ctx.out);
+			return false;
+		}
+
+		Expr source = ExEnc.adapt(iter, view, unitContext, ctx);
+		if (source == null)
+			return false;
+
+		iterator = call(new LoopValue(source, 0), "iterator");
+		if (!iterator.resolve(unitContext, mthdContext, flags, null, ctx))
+			return false;
+
+		if (!iterator.isIntfType() || iterator.qid.unitDest != ctx.root.searchUnit(StringList.buildStringList("java.util.Iterator")))
+		{
+			iter.printPos(ctx, "Iterable.iterator() must return java.util.Iterator");
+			return false;
+		}
+
+		LoopValue cursor = new LoopValue(iterator, iterPtrOffset);
+		hasNext = call(cursor, "hasNext");
+		next = call(cursor, "next");
+
+		if (!hasNext.resolve(unitContext, mthdContext, flags, null, ctx))
+			return false;
+
+		if (!hasNext.isBoolType())
+		{
+			iter.printPos(ctx, "Iterator.hasNext() must return boolean");
+			return false;
+		}
+
+		return next.resolve(unitContext, mthdContext, flags, type, ctx);
+	}
+
+	private ExDeRef call(Expr receiver, String name)
+	{
+		ExCall call = new ExCall(iter.fileID, iter.line, iter.col);
+		call.id = name;
+
+		ExDeRef result = new ExDeRef(iter.fileID, iter.line, iter.col);
+		result.le = receiver;
+		result.ri = call;
+		return result;
+	}
+
+	private static class LoopValue extends Expr
+	{
+		private final Expr value;
+		private final int offset;
+
+		private LoopValue(Expr value, int offset)
+		{
+			super(value.fileID, value.line, value.col);
+
+			this.value = value;
+			this.offset = offset;
+			getTypeOf(value);
+		}
+
+		@Override
+		public boolean resolve(Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
+		{
+			return true;
+		}
+
+		@Override
+		public void genOutputVal(int reg, Context ctx)
+		{
+			if (offset == 0)
+				value.genOutputVal(reg, ctx);
+			else
+				ctx.arch.genLoadVarVal(reg, ctx.arch.regBase, null, offset, getRegType(ctx));
+		}
+	}
+
+	private void store(Expr value, int offset, Context ctx)
+	{
+		int type = value.getRegType(ctx);
+		int restore = ctx.arch.prepareFreeReg(0, 0, 0, type);
+		int reg = ctx.arch.allocReg();
+		value.genOutputVal(reg, ctx);
+		ctx.arch.genStoreVarVal(ctx.arch.regBase, null, offset, reg, type);
+		ctx.arch.deallocRestoreReg(reg, 0, restore);
+	}
+
+	private void genIterator(Context ctx)
+	{
+		Instruction loopDest = ctx.arch.getUnlinkedInstruction();
+		contDest = ctx.arch.getUnlinkedInstruction();
+		breakDest = ctx.arch.getUnlinkedInstruction();
+
+		int idFlow = ctx.arch.insertFlowHint(Architecture.F_BLOCKSTART, 0);
+		store(iterator, iterPtrOffset, ctx);
+		ctx.arch.genJmp(contDest);
+
+		ctx.arch.insertFlowHint(Architecture.F_LOOPSTART, idFlow);
+		ctx.arch.appendInstruction(loopDest);
+		store(next, valOffset, ctx);
+		loStmt.genOutput(ctx);
+
+		ctx.arch.insertFlowHint(Architecture.F_CONDSTART, idFlow);
+		ctx.arch.appendInstruction(contDest);
+		ctx.arch.insertSourceHint(this);
+		hasNext.genOutputCondJmp(loopDest, true, breakDest, ctx);
+
+		ctx.arch.insertFlowHint(Architecture.F_LOOPEND, idFlow);
+		ctx.arch.appendInstruction(breakDest);
+		ctx.arch.insertFlowHint(Architecture.F_BLOCKEND, idFlow);
+		contDest = breakDest = null;
 	}
 	
 	protected void innerGenOutput(Context ctx)
@@ -90,6 +261,12 @@ public class StForEnh extends StLoop
 		int idFlow, idCond, elemSize;
 		int restore1, addr1, restore2, addr2, valRegType, restoreVal, valReg;
 		
+		if (iter.arrDim == 0)
+		{
+			genIterator(ctx);
+			return;
+		}
+
 		elemSize = iterDeArray.getElemSize(ctx);
 		valRegType = var.varList.type.getRegType(ctx);
 		

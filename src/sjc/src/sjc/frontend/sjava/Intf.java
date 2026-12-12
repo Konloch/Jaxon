@@ -234,7 +234,12 @@ public class Intf extends JUnit
 		Vrbl meV, cmpV;
 		boolean sigOK = true;
 		QualIDList list;
-		
+
+		TypeRef self = Generics.self(this, ctx);
+
+		if (!MethodBridge.checkParents(self, ctx))
+			return false;
+
 		//check declared methods
 		meM = mthds;
 		lastM = null;
@@ -267,15 +272,17 @@ public class Intf extends JUnit
 			meM = list.qid.unitDest.mthds;
 			while (meM != null)
 			{
-				cmpM = searchMethod(meM, ctx);
+				cmpM = MethodBridge.find(self, this, meM, false, ctx);
+
 				if (cmpM != null)
 				{ //meMthod with same name and signature exists
-					if (meM.retType.compareType(cmpM.retType, false, ctx) != TypeRef.C_EQ //not same return-type
-							|| ((cmpM.modifier | meM.modifier) & Modifier.M_PUB) != (meM.modifier & Modifier.M_PUB))
-					{ //reduces visibility
+					if (!MethodBridge.compatible(self, cmpM, meM, ctx))
+						sigOK = false;
+					else if ((cmpM.modifier & Modifier.M_PUB) == 0)
+					{
 						meM.printPos(ctx, "method ");
 						ctx.out.print(meM.name);
-						ctx.out.print(" has not same return-type or reduces visibility in interface ");
+						ctx.out.print(" reduces visibility in interface ");
 						ctx.out.println(name);
 						sigOK = false;
 					}

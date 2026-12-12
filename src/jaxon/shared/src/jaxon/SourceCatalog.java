@@ -2,6 +2,7 @@ package jaxon;
 
 import java.nio.charset.StandardCharsets;
 import java.io.*;
+import java.util.*;
 
 /**
  * @author Konloch
@@ -12,13 +13,11 @@ class SourceCatalog
 	static class Pin
 	{
 		String name, version;
-		Pin next;
 
-		Pin(String name, String version, Pin next)
+		Pin(String name, String version)
 		{
 			this.name = name;
 			this.version = version;
-			this.next = next;
 		}
 	}
 
@@ -26,13 +25,18 @@ class SourceCatalog
 	{
 		String name, version, key;
 		String source, sha256;
-		Pin dependencies;
+		List<Pin> dependencies = new ArrayList<>(0);
 		File root;
-		Release next;
+	}
+
+	private static class Releases
+	{
+		final Map<String, Release> versions = new HashMap<>();
+		Release latest;
 	}
 
 	final File index;
-	private Release releases;
+	private Map<String, Releases> packages = new HashMap<>();
 	boolean published;
 	private boolean fetched;
 
@@ -92,7 +96,7 @@ class SourceCatalog
 			if(!Host.replace(stage, index))
 				throw new IOException("Cannot update the cached source catalog");
 
-			releases = updated.releases;
+			packages = updated.packages;
 		}
 		finally
 		{
@@ -102,7 +106,6 @@ class SourceCatalog
 
 	private void read() throws IOException
 	{
-		releases = null;
 		byte[] data = new HostIO().readFile(index.getPath());
 		if(data == null)
 			throw new IOException("Cannot read local package.list at " + index.getPath() + ". Set JAXON_REGISTRY to its path.");
@@ -119,12 +122,15 @@ class SourceCatalog
 
 		int start = lines.length() > 0 && lines.charAt(0) == 0xFEFF ? 1 : 0;
 		int number = 1;
+
 		try
 		{
+			Release current = null;
+			Set<String> dependencies = new HashSet<>();
 			for(int i = start; i <= lines.length(); i++)
 				if(i == lines.length() || lines.charAt(i) == '\n' || lines.charAt(i) == '\r')
 				{
-					readLine(trim(lines.substring(start, i)));
+					current = readLine(trim(lines.substring(start, i)), current, dependencies);
 
 					if(i + 1 < lines.length() && lines.charAt(i) == '\r' && lines.charAt(i + 1) == '\n')
 						i++;
@@ -132,13 +138,16 @@ class SourceCatalog
 					start = i + 1;
 					number++;
 				}
+
+			if(current != null)
+				Collections.reverse(current.dependencies);
 		}
 		catch (IOException e)
 		{
 			throw new IOException(index.getPath() + " line " + number + ": " + e.getMessage());
 		}
 
-		if(releases == null)
+		if(packages.isEmpty())
 			throw new IOException("No releases in " + index.getPath());
 	}
 
@@ -259,10 +268,10 @@ class SourceCatalog
 		throw new IOException("Expected major.minor.patch: " + value);
 	}
 
-	private void readLine(String line) throws IOException
+	private Release readLine(String line, Release current, Set<String> dependencies) throws IOException
 	{
 		if(line.length() == 0 || line.startsWith("#"))
-			return;
+			return current;
 
 		int cut = line.indexOf('=');
 		if(cut <= 0)
@@ -276,18 +285,29 @@ class SourceCatalog
 
 		if(cut < 0)
 		{
-			if(releases == null)
+			if(current == null)
 				throw new IOException("Dependency without a release: " + name);
 
-			for(Pin dependency = releases.dependencies; dependency != null; dependency = dependency.next)
-				if(dependency.name.equals(name))
-					throw new IOException("Duplicate dependency: " + name);
+			if(!dependencies.add(name))
+				throw new IOException("Duplicate dependency: " + name);
 
-			releases.dependencies = new Pin(name, version, releases.dependencies);
-			return;
+			current.dependencies.add(new Pin(name, version));
+			return current;
 		}
 
-		if(lookup(name, version) != null)
+		// Preserve the dependency order used by existing receipts and source scans.
+		if(current != null)
+			Collections.reverse(current.dependencies);
+
+		dependencies.clear();
+		Releases releases = packages.get(name);
+
+		if(releases == null)
+		{
+			releases = new Releases();
+			packages.put(name, releases);
+		}
+		else if(releases.versions.containsKey(version))
 			throw new IOException("Duplicate release: " + name + " " + version);
 
 		Release release = new Release();
@@ -297,8 +317,12 @@ class SourceCatalog
 		if(release.source.length() == 0)
 			throw new IOException("Missing source for " + name);
 
-		release.next = releases;
-		releases = release;
+		releases.versions.put(version, release);
+
+		if(releases.latest == null || newer(version, releases.latest.version))
+			releases.latest = release;
+
+		return release;
 	}
 
 	Release find(String name, String version) throws IOException
@@ -323,13 +347,11 @@ class SourceCatalog
 
 	Release lookup(String name, String version)
 	{
-		Release best = null;
-		for(Release release = releases; release != null; release = release.next)
-			if(release.name.equals(name) && (version == null || release.version.equals(version)) &&
-					(best == null || newer(release.version, best.version)))
-				best = release;
+		Releases releases = packages.get(name);
+		if(releases == null)
+			return null;
 
-		return best;
+		return version == null ? releases.latest : releases.versions.get(version);
 	}
 
 	static boolean newer(String a, String b)
@@ -400,10 +422,12 @@ class SourceCatalog
 			return null;
 
 		// A checkout holds one revision of a directory shared by multiple package versions.
-		for (Release other = releases; other != null; other = other.next)
-			if (other.name.equals(release.name) && newer(other.version, release.version) &&
-					!other.source.equals(release.source) && path.equals(checkoutPath(directory, other.source)))
-				return null;
+		Releases releases = packages.get(release.name);
+		if (releases != null)
+			for (Release other : releases.versions.values())
+				if (newer(other.version, release.version) && !other.source.equals(release.source) &&
+						path.equals(checkoutPath(directory, other.source)))
+					return null;
 
 		File local = ProjectBuild.projectPath(directory, path);
 		return local.isDirectory() ? local : null;

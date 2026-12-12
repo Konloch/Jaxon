@@ -99,6 +99,7 @@ public class ExDeRef extends Expr
 	private boolean isSuper, noGenLeftSide, leftStatic;
 	private UnitList runtimeClass; //used for exception-call if not native
 	private Magic magic;
+	private ExRead read;
 	
 	protected ExDeRef(int fid, int il, int ic)
 	{
@@ -261,6 +262,9 @@ public class ExDeRef extends Expr
 				return false;
 			}
 			asCall = (ExCall) ri;
+			asCall.receiver = le;
+			asCall.expectedType = preferredType;
+
 			if (!asCall.mthdResolve(inUnit, inMthd, unitContext, mthdContext, resolveFlags, isSuper, ctx))
 			{
 				ctx.out.print(ERREXT);
@@ -327,8 +331,7 @@ public class ExDeRef extends Expr
 					printPos(ctx, "invalid class for this");
 					return false;
 				}
-				asVar.qid = inUnit.getQIDTo();
-				asVar.baseType = StdTypes.T_QID;
+				asVar.getTypeOf(Generics.self(inUnit, ctx));
 				asVar.isThis = true;
 			}
 			else
@@ -385,9 +388,40 @@ public class ExDeRef extends Expr
 		}
 		if (ctx.runtimeNull && ctx.dynaMem)
 			runtimeClass = unitContext.getRefUnit(ctx.rteDynamicRuntime, true);
-		//result of this deref is type of our right-out-expression
+
 		getTypeOf(ri);
 		effectType = ri.effectType;
+
+		TypeRef storage = null;
+		if (ri instanceof ExCall)
+			storage = ((ExCall) ri).dest.retType;
+		else if (ri instanceof ExVar && !leftStatic && asVar.dest != null && (param != null || args != null))
+		{
+			storage = asVar.dest.type;
+			getTypeOf(Generics.member(le, asVar.dest.owner, storage, ctx));
+
+			if ((resolveFlags & RF_CHECKREAD) == 0 && asVar.dest.owner.typeParams != null && (mthdContext.marker & Marks.K_NUCH) == 0)
+			{
+				TypeRef owner = Generics.view(le, asVar.dest.owner, ctx);
+				if (owner != null && owner.args == null)
+				{
+					asVar.printPos(ctx, "warning: unchecked write to raw ");
+					owner.printType(ctx.out);
+					ctx.out.print('.');
+					ctx.out.print(asVar.id);
+					ctx.out.print(" as ");
+					printType(ctx.out);
+					ctx.out.println();
+				}
+			}
+		}
+
+		if ((resolveFlags & RF_CHECKREAD) != 0 && ExRead.required(storage, this, preferredType, ctx))
+		{
+			read = new ExRead(this, storage);
+			return read.prepare(unitContext, ctx);
+		}
+
 		return true;
 	}
 	
@@ -501,6 +535,15 @@ public class ExDeRef extends Expr
 	
 	public void genOutputVal(int reg, Context ctx)
 	{
+		if (read != null && reg != 0)
+			read.genOutputVal(reg, ctx);
+		else
+			genOutputRaw(reg, ctx);
+	}
+
+	@Override
+	public void genOutputRaw(int reg, Context ctx)
+	{
 		ExCall asCall;
 		ExVar asVar;
 		ExNew asNew;
@@ -536,7 +579,7 @@ public class ExDeRef extends Expr
 					}
 					if (reg != 0)
 					{
-						if ((type = getRegType(ctx)) != 0)
+						if ((type = asCall.dest.retRegType) != 0)
 							ctx.arch.genMoveFromPrimary(reg, type);
 					}
 				}

@@ -98,6 +98,7 @@ public class ExBin extends ExCheckType
 	protected int op, rank;
 	private Expr concat;
 	private ExStrAssign concatAssign;
+	private ExRead assigned;
 	private boolean genAssignCall, genAriCall;
 	private char ariCallOp;
 	
@@ -204,14 +205,33 @@ public class ExBin extends ExCheckType
 								return false;
 							}
 						}
-						if (cmpRes == TypeRef.C_TT && le.isIntfType())
-						{ //insert implicit conversion of object to interface
-							if ((ri = ExEnc.getConvertedResolvedExpr(ri, le, unitContext, ctx)) == null)
-								return false;
-						}
 					}
 				}
+
 				getTypeOf(le); //required for checkAriBasicsAndCall
+
+				if (opType == Ops.S_ASN && concatAssign == null && (isObjType() || isIntfType()))
+				{
+					AccVar field = le.getDestVar();
+					TypeRef storage = field == null ? le : field.type;
+
+					if (storage.param != null && !ri.isNullType() && !Generics.reference(ri, true, ctx))
+						return false;
+
+					if ((mthdContext.marker & Marks.K_NUCH) == 0)
+						SJava.checkUnchecked(le, ri, ctx);
+
+					if ((ri = ExEnc.adapt(ri, storage, unitContext, ctx)) == null)
+						return false;
+
+					if ((storage.isIntfType() || isIntfType()) && ExRead.required(storage, this, null, ctx))
+					{
+						assigned = new ExRead(this, storage);
+						if (!assigned.prepare(unitContext, ctx))
+							return false;
+					}
+				}
+
 				if ((le.isObjType() || le.isIntfType()) && (ctx.assignCall || (ctx.assignHeapCall && !le.isAddrOnStack())))
 				{
 					if (ctx.dynaMem)
@@ -248,6 +268,13 @@ public class ExBin extends ExCheckType
 			case Ops.S_CMP: //if types are equal or convertable, the result is a boolean value
 				if (opPar == Ops.C_INOF)
 				{ //instanceof
+					if (!Generics.reifiable(ri))
+					{
+						ri.printPos(ctx, "instanceof requires a reifiable type, found ");
+						ri.printType(ctx.out);
+						return false;
+					}
+
 					if (le.baseType != T_QID)
 					{
 						printPos(ctx, "only objects can be instanceof a class");
@@ -849,6 +876,15 @@ public class ExBin extends ExCheckType
 	
 	private void noImplicitConvert(Context ctx)
 	{
+		if (op >>> 16 == Ops.S_ASN && (le.baseType == T_QID || le.arrDim > 0))
+		{
+			ri.printPos(ctx, "assignment requires ");
+			le.printType(ctx.out);
+			ctx.out.print(", found ");
+			ri.printType(ctx.out);
+			return;
+		}
+
 		printPos(ctx, "cannot implicitly convert ");
 		le.printType(ctx.out);
 		ctx.out.print("!=");
@@ -856,6 +892,15 @@ public class ExBin extends ExCheckType
 	}
 	
 	public void genOutputVal(int reg, Context ctx)
+	{
+		if (assigned != null && reg != 0)
+			assigned.genOutputVal(reg, ctx);
+		else
+			genOutputRaw(reg, ctx);
+	}
+
+	@Override
+	public void genOutputRaw(int reg, Context ctx)
 	{
 		Instruction trueDest, falseDest, after;
 		int opType = op >>> 16, opPar = op & 0xFFFF, riConstType = 0;
@@ -908,7 +953,7 @@ public class ExBin extends ExCheckType
 				{
 					if (reg == 0)
 					{
-						restoreReg = ctx.arch.prepareFreeReg(0, 0, 0, isIntfType() ? StdTypes.T_DPTR : StdTypes.T_PTR);
+						restoreReg = ctx.arch.prepareFreeReg(0, 0, 0, concatAssign == null ? ri.getRegType(ctx) : StdTypes.T_PTR);
 						reg = ctx.arch.allocReg();
 						deallocReg = true;
 					}
@@ -918,7 +963,7 @@ public class ExBin extends ExCheckType
 					restore2 = ctx.arch.ensureFreeRegs(addr, 0, reg, addr);
 					if (ctx.dynaMem)
 						ctx.arch.genSaveUnitContext();
-					if (isIntfType())
+					if (concatAssign == null && ri.isIntfType() && (assigned != null || target.getAssignType(ctx) == StdTypes.T_DPTR))
 					{
 						ctx.arch.genPushConstVal(1, T_BOOL); //true: interface
 						ctx.arch.genPush(addr, StdTypes.T_PTR);

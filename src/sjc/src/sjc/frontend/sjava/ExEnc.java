@@ -118,17 +118,71 @@ public class ExEnc extends ExCheckType
 		return enc;
 	}
 	
+	// Source compatibility has already been checked. Pass the width of the declaration.
+	static Expr adapt(Expr value, TypeRef physical, Unit unitContext, Context ctx)
+	{
+		if (value.isNullType())
+		{
+			value.baseType = physical.isIntfType() ? T_NDPT : T_NNPT;
+			return value;
+		}
+
+		if (physical.baseType == T_QID && physical.arrDim == 0 && physical.qid.unitDest == ctx.langRoot)
+			value = ExRead.asObject(value, ctx);
+
+		if (value.isIntfType() != physical.isIntfType() ||
+				physical.isIntfType() && value.qid.unitDest != physical.qid.unitDest)
+			return getConvertedResolvedExpr(value, physical, unitContext, ctx);
+
+		return value;
+	}
+
 	public boolean resolve(Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
 	{
-		if (convertTo != null && !convertTo.resolveType(unitContext, ctx))
+		if (convertTo != null && !convertTo.resolveType(unitContext, mthdContext, ctx))
 		{
 			ctx.out.print(" in conversion");
 			return false;
 		}
+
 		if (convertTo != null)
 			resolveFlags |= RF_CHECKREAD;
+
 		if (!ex.resolve(unitContext, mthdContext, resolveFlags, convertTo == null ? preferredType : convertTo, ctx))
 			return false;
+
+		if (convertTo != null && (convertTo.baseType == T_QID || convertTo.arrDim > 0) && ex.isNullType() && !convertTo.isStructType())
+		{
+			ex = adapt(ex, convertTo, unitContext, ctx);
+			getTypeOf(convertTo);
+			convertTo = null;
+			return true;
+		}
+
+		if (convertTo != null && convertTo.baseType == T_QID && convertTo.arrDim == 0 && convertTo.qid.unitDest == ctx.langRoot)
+			ex = ExRead.asObject(ex, ctx);
+
+		if (convertTo != null && !Generics.reifiable(convertTo))
+		{
+			if (ex.args != null && convertTo.args != null && convertTo.qid.unitDest == ex.qid.unitDest &&
+					convertTo.compareType(ex, true, ctx) == C_NP)
+			{
+				printPos(ctx, "incompatible cast from ");
+				ex.printType(ctx.out);
+				ctx.out.print(" to ");
+				convertTo.printType(ctx.out);
+				return false;
+			}
+
+			if ((mthdContext.marker & Marks.K_NUCH) == 0 &&
+					(!Generics.assignable(convertTo, ex, ctx) || ex.args == null && convertTo.args != null))
+			{
+				printPos(ctx, "warning: unchecked cast to ");
+				convertTo.printType(ctx.out);
+				ctx.out.println();
+			}
+		}
+
 		return implConvResolve(unitContext, ctx);
 	}
 	
@@ -325,6 +379,8 @@ public class ExEnc extends ExCheckType
 					ex.genOutputVal(oreg, ctx);
 					if (baseType > 0 && arrDim == 0)
 						ctx.arch.genConvertVal(reg, oreg, baseType, ex.baseType);
+					else if (ex.isIntfType() && baseType == T_QID && arrDim == 0 && qid.unitDest == ctx.langRoot)
+						ctx.arch.genDup(reg, oreg, StdTypes.T_PTR);
 					else
 						genIsType(reg, oreg, true, ctx);
 					ctx.arch.deallocRestoreReg(oreg, reg, restore);

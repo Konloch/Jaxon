@@ -6,6 +6,7 @@ import json.Json;
 import yaml.Yaml;
 
 import java.io.*;
+import java.util.*;
 
 /**
  * @author Konloch
@@ -15,7 +16,8 @@ class Deploy
 {
 	private SourceCatalog catalog, projectCatalog;
 	private final SourceRepository repository;
-	private Release resolved;
+	private final Map<String, Release> resolved = new HashMap<>();
+	private final List<Release> order = new ArrayList<>();
 
 	private Deploy(SourceCatalog catalog) throws IOException
 	{
@@ -254,7 +256,7 @@ class Deploy
 		Yaml deps = project.get("dependencies");
 
 		boolean desktop = false;
-		SourcePaths backends = new SourcePaths();
+		Set<String> backends = new HashSet<>();
 		for(ProjectBuild target : targets)
 		{
 			if(selectedTarget != null && !target.id.equals(selectedTarget))
@@ -280,7 +282,7 @@ class Deploy
 
 				if (backends.add(backend.getPath()))
 				{
-					File root = find(target.id).root;
+					File root = resolved.get(target.id).root;
 					File starter = new File(root, "starter");
 
 					if (starter.isDirectory())
@@ -296,21 +298,22 @@ class Deploy
 		}
 
 		if(deps != null && deps.type() == Yaml.MAPPING)
-			for(int i = 0; i < deps.size(); i++)
+			for(Yaml dependency : deps)
 			{
-				String name = deps.keyAt(i);
+				String name = dependency.key();
 				if(ProjectBuild.targetName(name) != null || name.equals("shared"))
 					throw new IOException("Reserved SDK name in dependencies: " + name);
 
-				resolve(name, deps.get(name).stringValue(), name);
+				resolve(name, dependency.stringValue(), name);
 			}
 
 		if(desktop)
 		{
 			Release shared = null;
-			for (Release release = resolved; release != null; release = release.next)
+			for (Release release : order)
 				if (release.name.equals("shared") && (shared == null || SourceCatalog.newer(release.version, shared.version)))
 					shared = release;
+
 			if(shared == null)
 				throw new IOException("The selected desktop SDK does not declare its shared runtime dependency");
 
@@ -323,11 +326,14 @@ class Deploy
 		files.save(manifest.source);
 
 		if(selections.length > 0)
-			for(Release release = resolved; release != null; release = release.next)
+			for(int i = order.size() - 1; i >= 0; i--)
+			{
+				Release release = order.get(i);
 				System.out.println("  " + (release.name.equals("shared") ? release.name : release.key) + ' ' + release.version);
+			}
 	}
 
-	void addSources(String name, String target, SourcePaths paths, SourcePaths selected, boolean amd64) throws IOException
+	void addSources(String name, String target, SourcePaths paths, Set<String> selected, boolean amd64) throws IOException
 	{
 		String sdk = ProjectBuild.targetName(name);
 		if ((sdk != null && !ProjectBuild.platform(sdk).equals(target)) ||
@@ -340,7 +346,7 @@ class Deploy
 		if (name.startsWith("shared@") && !selected.add("shared"))
 			throw new IOException("Conflicting versions of shared for " + target);
 
-		Release release = find(name);
+		Release release = resolved.get(name);
 		if(release == null)
 			throw new IOException("Unresolved package: " + name);
 
@@ -364,7 +370,7 @@ class Deploy
 		else
 			paths.add(src.isDirectory() ? src.getPath() : release.root.getPath());
 
-		for(Pin dep = release.dependencies; dep != null; dep = dep.next)
+		for(Pin dep : release.dependencies)
 			addSources(dependencyKey(dep), target, paths, selected, false);
 	}
 
@@ -411,7 +417,7 @@ class Deploy
 
 	File root(String key)
 	{
-		return find(key).root;
+		return resolved.get(key).root;
 	}
 
 	static File profilePackage(String name) throws IOException
@@ -435,15 +441,6 @@ class Deploy
 		return dependency.name;
 	}
 
-	private Release find(String key)
-	{
-		for(Release release = resolved; release != null; release = release.next)
-			if (release.key.equals(key))
-				return release;
-
-		return null;
-	}
-
 	private SourceCatalog catalog() throws IOException
 	{
 		if(catalog == null)
@@ -457,7 +454,7 @@ class Deploy
 		SourceCatalog.checkName(name);
 		SourceCatalog.checkVersion(version);
 
-		Release release = find(key);
+		Release release = resolved.get(key);
 		if(release != null)
 		{
 			if(!version.equals(release.version))
@@ -473,8 +470,10 @@ class Deploy
 		release.name = name;
 		release.key = key;
 		release.version = version;
-		release.next = resolved;
-		resolved = release;
+
+		// Register before descending so a dependency can detect a cycle.
+		resolved.put(key, release);
+		order.add(release);
 
 		SourceCatalog origin = projectCatalog == null ? catalog : projectCatalog;
 		Json receipt = repository.receipt(name, version);
@@ -522,15 +521,11 @@ class Deploy
 			release.source = receipt.get("source").stringValue();
 			release.sha256 = receipt.get("sha256").stringValue();
 
-			Json deps = receipt.get("dependencies");
-			for(int i = deps.size() - 1; i >= 0; i--)
-			{
-				String dep = deps.keyAt(i);
-				release.dependencies = new Pin(dep, deps.get(dep).stringValue(), release.dependencies);
-			}
+			for(Json dependency : receipt.get("dependencies"))
+				release.dependencies.add(new Pin(dependency.key(), dependency.stringValue()));
 		}
 
-		for(Pin dependency = release.dependencies; dependency != null; dependency = dependency.next)
+		for(Pin dependency : release.dependencies)
 			resolve(dependency.name, dependency.version, dependencyKey(dependency));
 
 		release.root = snapshot == null ? repository.snapshot(name, version, release.source, release.sha256) : snapshot;
@@ -615,11 +610,10 @@ class Deploy
 			if(deps == null || deps.type() != Json.OBJECT)
 				return false;
 
-			for(int i = 0; i < deps.size(); i++)
+			for(Json dependency : deps)
 			{
-				String dep = deps.keyAt(i);
-				SourceCatalog.checkName(dep);
-				SourceCatalog.checkVersion(text(deps, dep));
+				SourceCatalog.checkName(dependency.key());
+				SourceCatalog.checkVersion(dependency.stringValue());
 			}
 
 			return true;
@@ -634,11 +628,13 @@ class Deploy
 		quoted(out, release.source);
 		out.append(", \"sha256\": \"").append(release.sha256).append("\", \"dependencies\": {");
 
-		for(Pin dep = release.dependencies; dep != null; dep = dep.next)
+		for(int i = 0; i < release.dependencies.size(); i++)
 		{
-			out.append('"').append(dep.name).append("\": \"").append(dep.version).append('"');
-			if(dep.next != null)
+			if(i > 0)
 				out.append(", ");
+
+			Pin dep = release.dependencies.get(i);
+			out.append('"').append(dep.name).append("\": \"").append(dep.version).append('"');
 		}
 
 		return out.append("}}").toString();

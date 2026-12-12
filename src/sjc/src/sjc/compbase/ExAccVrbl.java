@@ -301,7 +301,7 @@ public abstract class ExAccVrbl extends Expr
 				ctx.arch.genLoadVarVal(reg, obj, null, dest.relOff, getRegType(ctx));
 			return;
 		}
-		regType = getRegType(ctx);
+		regType = dest.type.getRegType(ctx);
 		if ((pos = dest.relOff) == AccVar.INV_RELOFF)
 		{
 			dest.compErr(ctx, "variable has invalid offset");
@@ -422,7 +422,7 @@ public abstract class ExAccVrbl extends Expr
 			ctx.out.println();
 			return;
 		}
-		regType = getRegType(ctx);
+		regType = dest.type.getRegType(ctx);
 		switch (dest.location)
 		{
 			case AccVar.L_STRUCT:

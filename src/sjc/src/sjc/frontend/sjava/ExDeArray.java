@@ -98,6 +98,12 @@ public class ExDeArray extends Expr
 		}
 		if (!le.resolve(unitContext, mthdContext, resolveFlags | RF_CHECKREAD, preferredObjType, ctx))
 			return false;
+
+		return resolveElement(unitContext, mthdContext, resolveFlags, preferredElemType, ctx);
+	}
+
+	protected boolean resolveElement(Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredElemType, Context ctx)
+	{
 		if (le.arrDim < 1)
 		{
 			printPos(ctx, "left side is not an array");
@@ -125,13 +131,32 @@ public class ExDeArray extends Expr
 				return false;
 			}
 		}
-		getTypeOf(le); //get a copy, we will modify arrDim
+
+		// A loop can use an array bound, but indexing requires an array type.
+		if (le.param != null && le.arrDim == le.param.bound.arrDim)
+		{
+			if (ind != null)
+			{
+				le.printPos(ctx, "assign the captured value to an array variable before indexing");
+				return false;
+			}
+
+			getTypeOf(le.param.bound);
+		}
+		else
+			getTypeOf(le);
 		arrDim--;
-		if (isIntfType())
+
+		// Enhanced loops load directly into the loop variable, including its interface map.
+		TypeRef resultType = ind == null && preferredElemType != null ? preferredElemType : this;
+
+		if (resultType.isIntfType())
 		{
 			intfConv = new ExCheckType(fileID, line, col);
-			intfConv.prepareObjectConversion(ctx.objectType, this, unitContext, ctx);
+			if (!intfConv.prepareObjectConversion(ctx.objectType, resultType, unitContext, ctx))
+				return false;
 		}
+
 		//import runtimeClass if necessary
 		if (ctx.dynaMem && (ctx.runtimeBound || ctx.runtimeNull || ctx.doArrayStoreCheck) && ind != null)
 			runtimeClass = unitContext.getRefUnit(ctx.rteDynamicRuntime, true);
@@ -384,12 +409,18 @@ public class ExDeArray extends Expr
 			lePtr = ctx.arch.allocReg();
 			genOutputAddr(lePtr, destReg, 0, ctx);
 			newValueEx.genOutputVal(newValueReg, ctx);
+
+			// An interface assignment returns both pointers even though the array stores only the object.
+			int valueType = getRegType(ctx);
 			restore2 = ctx.arch.ensureFreeRegs(lePtr, newValueReg, 0, 0);
-			ctx.arch.genPush(newValueReg, StdTypes.T_PTR);
+			ctx.arch.genPush(newValueReg, valueType);
+
 			if (ctx.dynaMem)
 				ctx.arch.genSaveUnitContext();
+
 			ctx.arch.genPush(lePtr, StdTypes.T_PTR);
 			ctx.arch.genPush(newValueReg, StdTypes.T_PTR);
+
 			if (ctx.dynaMem)
 			{
 				ctx.arch.genLoadUnitContext(ctx.arch.regClss, runtimeClass.relOff);
@@ -398,7 +429,8 @@ public class ExDeArray extends Expr
 			}
 			else
 				ctx.arch.genCallConst(ctx.rteDRCheckArrayStoreMd, ctx.rteDRCheckArrayStoreMd.parSize);
-			ctx.arch.genPop(newValueReg, StdTypes.T_PTR);
+
+			ctx.arch.genPop(newValueReg, valueType);
 			ctx.arch.deallocRestoreReg(0, 0, restore2);
 			ctx.arch.deallocRestoreReg(lePtr, 0, restore1);
 		}
@@ -432,7 +464,8 @@ public class ExDeArray extends Expr
 		{ //normal de-array
 			if (le.typeSpecial == TypeRef.S_FLASHINLARR || le.typeSpecial == TypeRef.S_FLASHREF)
 				ctx.arch.nextValInFlash();
-			ctx.arch.genLoadVarVal(reg, addrReg, null, 0, getRegType(ctx));
+
+			ctx.arch.genLoadVarVal(reg, addrReg, null, 0, getAssignType(ctx));
 		}
 	}
 }

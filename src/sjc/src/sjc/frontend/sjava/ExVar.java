@@ -93,6 +93,7 @@ public class ExVar extends ExAccVrbl
 	private final static String NOTINITIALIZED2 = " may not have been initialized";
 	
 	protected String id;
+	private ExRead read;
 	
 	protected ExVar(String ip, int fid, int il, int ic)
 	{
@@ -128,8 +129,7 @@ public class ExVar extends ExAccVrbl
 			printPos(ctx, "\"this\" can not be used in static methods");
 			return false;
 		}
-		baseType = T_QID;
-		qid = inUnit.getQIDTo();
+		getTypeOf(Generics.self(inUnit, ctx));
 		isThis = true;
 		return true;
 	}
@@ -147,8 +147,8 @@ public class ExVar extends ExAccVrbl
 			printPos(ctx, "\"super\" not allowed in static context");
 		}
 		parent = inUnit.extsID.unitDest;
-		baseType = T_QID;
-		qid = parent.getQIDTo();
+		getTypeOf(Generics.view(Generics.self(inUnit, ctx), parent, ctx));
+
 		if (ctx.dynaMem)
 			importedClass = inUnit.getRefUnit(parent, true);
 		return true;
@@ -302,8 +302,19 @@ public class ExVar extends ExAccVrbl
 							importedClass = unitContext.getRefUnit(dvar.owner, true);
 					}
 				}
-				//everything ok
 				getTypeOf(dvar.type);
+
+				if (!asDeRef && (dvar.modifier & Modifier.M_STAT) == 0 && (param != null || args != null))
+				{
+					getTypeOf(Generics.member(Generics.self(inUnit, ctx), dvar.owner, dvar.type, ctx));
+
+					if ((resolveFlags & RF_CHECKREAD) != 0 && ExRead.required(dvar.type, this, preferredType, ctx))
+					{
+						read = new ExRead(this, dvar.type);
+						if (!read.prepare(unitContext, ctx))
+							return false;
+					}
+				}
 			}
 			if (ctx.relations != null && dest != null)
 				ctx.relations.addRelation(dest.owner, null, dest, unitContext, mthdContext);
@@ -321,6 +332,21 @@ public class ExVar extends ExAccVrbl
 		return true;
 	}
 	
+	@Override
+	public void genOutputVal(int reg, Context ctx)
+	{
+		if (read != null && reg != 0)
+			read.genOutputVal(reg, ctx);
+		else
+			super.genOutputVal(reg, ctx);
+	}
+
+	@Override
+	public void genOutputRaw(int reg, Context ctx)
+	{
+		super.genOutputVal(reg, ctx);
+	}
+
 	public int getConstIntValue(Context ctx)
 	{
 		Expr init;

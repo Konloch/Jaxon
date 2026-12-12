@@ -70,7 +70,6 @@ public class StReturn extends Stmt
 	protected int innerResolve(int flowCode, Unit unitContext, Mthd mthdContext, Context ctx)
 	{
 		int res;
-		ExEnc enc; //enclosure for implicit conversion
 		
 		if (retVal != null)
 		{ //the programmer wants us to return something, check type
@@ -113,18 +112,12 @@ public class StReturn extends Stmt
 					ctx.out.print(")");
 					return FA_ERROR;
 				}
-				if (res == TypeRef.C_OT && mthdContext.retType.isIntfType())
-				{ //insert implicit conversion of object to interface
-					enc = new ExEnc(fileID, line, col);
-					enc.convertTo = mthdContext.retType;
-					enc.ex = retVal;
-					if (!enc.implConvResolve(unitContext, ctx))
-					{
-						ctx.out.print(" in inserted implicit conversion");
-						return FA_ERROR;
-					}
-					retVal = enc;
-				}
+
+				if ((mthdContext.marker & Marks.K_NUCH) == 0)
+					SJava.checkUnchecked(mthdContext.retType, retVal, ctx);
+
+				if (res == TypeRef.C_OT && (retVal = ExEnc.adapt(retVal, mthdContext.retType, unitContext, ctx)) == null)
+					return FA_ERROR;
 			}
 		}
 		else

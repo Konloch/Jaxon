@@ -75,6 +75,7 @@ public class SScanner extends ScannerTokens
 	private SScanSym l2aSym; //look-2-ahead symbol for internal recognition of identifier
 	private final char[] chrBuf;
 	private int bufLen;
+	private int previewTokens;
 	
 	public SScanner()
 	{
@@ -91,6 +92,7 @@ public class SScanner extends ScannerTokens
 		curFID = fid;
 		ctx = ic;
 		v = ctx.out;
+		previewTokens = 0;
 		nxtSym.type = RES;
 		nxtSym.par = RES;
 		lahSym.type = RES;
@@ -101,6 +103,29 @@ public class SScanner extends ScannerTokens
 		next(); //initialize lookahead
 		next(); //initialize next
 	}
+
+	// Speculative parsing uses a separate cursor. The original token stream stays intact.
+	public void preview(SScanner source)
+	{
+		if (r == null)
+			r = new TextReader();
+
+		r.initData(source.r.data);
+		r.nextChar = source.r.nextChar;
+		r.lookAhead = source.r.lookAhead;
+		r.line = source.r.line;
+		r.col = source.r.col;
+		r.pos = source.r.pos;
+
+		nxtSym.copyFrom(source.nxtSym);
+		lahSym.copyFrom(source.lahSym);
+		l2aSym.copyFrom(source.l2aSym);
+		endOfLastSymbol = source.endOfLastSymbol;
+		curFID = source.curFID;
+		ctx = source.ctx;
+		v = null;
+		previewTokens = 4096;
+	}
 	
 	public boolean next()
 	{
@@ -109,6 +134,13 @@ public class SScanner extends ScannerTokens
 		endOfLastSymbol = nxtSym.syposE;
 		if (nxtSym.type == S_ERR || nxtSym.type == S_EOF)
 			return false;
+
+		if (previewTokens > 0 && --previewTokens == 0)
+		{
+			nxtSym.type = S_ERR;
+			return false;
+		}
+
 		if (l2aSym.type == S_EOF)
 		{
 			if (lahSym.type == S_EOF)
@@ -599,10 +631,14 @@ public class SScanner extends ScannerTokens
 	
 	private void scannerError(String msg)
 	{
+		l2aSym.type = S_ERR;
+
+		if (v == null)
+			return;
+
 		ctx.printPos(curFID, nxtSym.syline, nxtSym.sycol);
 		v.print(": scanner-error: ");
 		v.println(msg);
-		l2aSym.type = S_ERR;
 	}
 	
 	/*

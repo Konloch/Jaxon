@@ -96,7 +96,7 @@ public class ZipFile implements Closeable
 		return entries;
 	}
 
-	private static class Cursor implements Enumeration
+	private static class Cursor implements Enumeration<ZipEntry>
 	{
 		ZipEntry[] entries;
 		int index;
@@ -106,7 +106,7 @@ public class ZipFile implements Closeable
 			return index < entries.length;
 		}
 
-		public Object nextElement()
+		public ZipEntry nextElement()
 		{
 			if (!hasMoreElements())
 				throw new NoSuchElementException("End of ZIP directory");
@@ -115,7 +115,7 @@ public class ZipFile implements Closeable
 		}
 	}
 
-	public Enumeration entries()
+	public Enumeration<? extends ZipEntry> entries()
 	{
 		Cursor cursor = new Cursor();
 		cursor.entries = entries;

@@ -45,4 +45,17 @@ public class SScanSym
 		type = SScanner.RES;
 		par = SScanner.RES;
 	}
+
+	void copyFrom(SScanSym sym)
+	{
+		type = sym.type;
+		par = sym.par;
+		syline = sym.syline;
+		sycol = sym.sycol;
+		sypos = sym.sypos;
+		syposE = sym.syposE;
+		intBuf = sym.intBuf;
+		longBuf = sym.longBuf;
+		strBuf = sym.strBuf;
+	}
 }

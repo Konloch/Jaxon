@@ -121,10 +121,12 @@ class PackageDownload
 			throw new IOException("GitHub returned an incomplete package directory");
 
 		Json entries = tree.get("tree");
+		if(entries == null || entries.type() != Json.ARRAY)
+			throw new IOException("Expected a package directory listing");
+
 		int files = 0, remaining = 256 << 20;
-		for(int i = 0; i < entries.size(); i++)
+		for(Json entry : entries)
 		{
-			Json entry = entries.get(i);
 			String type = entry.get("type").stringValue();
 			if(type.equals("tree"))
 				continue;

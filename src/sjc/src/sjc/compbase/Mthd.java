@@ -75,6 +75,7 @@ public abstract class Mthd extends Token
 	
 	public String name;
 	public TypeRef retType;
+	public TypeParameter[] typeParams;
 	public Param param;
 	public Vrbl vars; //changes during resolving, always containing current var-view
 	public VrblList checkInitVars; //usually null, set to unwritten unit vars for constructor
@@ -84,6 +85,8 @@ public abstract class Mthd extends Token
 	public int relOff;
 	public boolean isConstructor; //default: not a constructor
 	public Mthd ovldMthd; //will be null if the method is not overloaded
+	public Mthd declaration; //original declaration of a copied interface method
+	public Mthd bridgeTarget, sourceOverride;
 	public Mthd redirect; //will be null if the method is not redirected
 	public Vrbl nativeAddress; //will be null if method if not native
 	public QualIDList throwsList; //will be null if method does not throw anything
@@ -214,7 +217,7 @@ public abstract class Mthd extends Token
 		cmpPar = cmp.param;
 		while (myPar != null && cmpPar != null)
 		{
-			if (myPar.type.compareType(cmpPar.type, false, ctx) != TypeRef.C_EQ)
+			if (!Generics.erasedSame(myPar.type, cmpPar.type))
 				return false; //other signature
 			myPar = myPar.nextParam;
 			cmpPar = cmpPar.nextParam;
@@ -223,14 +226,20 @@ public abstract class Mthd extends Token
 		//different param-count
 	}
 	
+	public Unit sourceOwner()
+	{
+		return declaration == null ? owner : declaration.owner;
+	}
+
 	public boolean isOverloadedBy(Mthd overloader)
 	{
-		while (overloader.ovldMthd != null)
+		while (overloader != null)
 		{
-			if (overloader.ovldMthd == this)
+			overloader = overloader.sourceOverride == null ? overloader.ovldMthd : overloader.sourceOverride;
+			if (overloader == this)
 				return true;
-			overloader = overloader.ovldMthd;
 		}
+
 		return false;
 	}
 	

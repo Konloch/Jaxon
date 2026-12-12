@@ -61,4 +61,5 @@ public class Marks
 	public final static int K_FCDG = 0x10000; //force code generation
 	public final static int K_ASRT = 0x20000; //enable assert checks
 	public final static int K_NTCB = 0x40000; //native callback, to not clean up in return statement
+	public final static int K_NUCH = 0x80000; //suppress unchecked generic warnings in this method
 }

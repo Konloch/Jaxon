@@ -118,13 +118,23 @@ public class StTryCaFi extends StBlock
 		curCatch = catchBlocks;
 		while (curCatch != null)
 		{
-			if (!(var = curCatch.catchVar).type.resolveType(unitContext, ctx) || !var.checkNameAgainstParam(mthdContext.param, ctx) || !var.checkNameAgainstVrbl(mthdContext.vars, ctx) || !var.enterSize(Vrbl.L_LOCAL, ctx))
+			var = curCatch.catchVar;
+			if (!var.type.resolveType(unitContext, mthdContext, ctx) || !var.checkNameAgainstParam(mthdContext.param, ctx) || !var.checkNameAgainstVrbl(mthdContext.vars, ctx) || !var.enterSize(Vrbl.L_LOCAL, ctx))
 				return FA_ERROR;
+
+			if (var.type.param != null)
+			{
+				var.type.printPos(ctx, "cannot catch type variable ");
+				var.type.printType(ctx.out);
+				return FA_ERROR;
+			}
+
 			if (!var.type.isThrowableType(ctx))
 			{
 				printPos(ctx, "catch needs throwable type");
 				return FA_ERROR;
 			}
+
 			cmpCatch = catchBlocks;
 			while (cmpCatch != curCatch)
 			{

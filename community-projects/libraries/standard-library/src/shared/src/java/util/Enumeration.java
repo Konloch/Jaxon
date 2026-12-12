@@ -4,9 +4,9 @@ package java.util;
  * @author Konloch
  * @since 12/10/2026
  */
-public interface Enumeration
+public interface Enumeration<E>
 {
 	boolean hasMoreElements();
 
-	Object nextElement();
+	E nextElement();
 }

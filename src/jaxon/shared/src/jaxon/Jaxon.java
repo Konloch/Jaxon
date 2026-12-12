@@ -9,7 +9,7 @@ import sjc.compbase.Context;
  */
 public class Jaxon
 {
-	static final String VERSION = "1.1.0";
+	static final String VERSION = "1.1.1";
 	private static final String USAGE = "Run jaxon help for commands and examples.";
 
 	public static void main(String[] args)

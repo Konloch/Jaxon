@@ -96,10 +96,12 @@ public class ExClssMthdName extends Expr
 		
 		if (destType != null)
 		{ //used by JParser
-			if (!destType.resolveType(unitContext, ctx))
+			if (!destType.resolveType(unitContext, mthdContext, ctx))
 				return false;
+
 			if (destType.qid != null)
 				destUnit = destType.qid.unitDest;
+
 			getTypeOf(destType);
 		}
 		else if (unitName != null)

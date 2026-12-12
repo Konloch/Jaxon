@@ -1,5 +1,8 @@
 package json;
 
+import java.util.Iterator;
+import java.util.NoSuchElementException;
+
 /**
  * A parsed JSON value. Object members retain their input order. Duplicate names
  * are rejected, including names that become equal after decoding escapes.
@@ -7,7 +10,7 @@ package json;
  * @author Konloch
  * @since 12/10/2026
  */
-public final class Json
+public final class Json implements Iterable<Json>
 {
 	public static final int OBJECT = 1, ARRAY = 2, STRING = 3, NUMBER = 4, BOOLEAN = 5, NULL = 6;
 
@@ -54,6 +57,53 @@ public final class Json
 			throw new IllegalArgumentException("Expected a JSON object or array");
 
 		return size;
+	}
+
+	/** Returns the object member name, or null for the root or an array element. */
+	public String key()
+	{
+		return key;
+	}
+
+	@Override
+	public Iterator<Json> iterator()
+	{
+		size();
+
+		return new Cursor(first);
+	}
+
+	private static class Cursor implements Iterator<Json>
+	{
+		private Json child;
+
+		private Cursor(Json first)
+		{
+			child = first;
+		}
+
+		@Override
+		public boolean hasNext()
+		{
+			return child != null;
+		}
+
+		@Override
+		public Json next()
+		{
+			if (child == null)
+				throw new NoSuchElementException("End of JSON container");
+
+			Json result = child;
+			child = child.next;
+			return result;
+		}
+
+		@Override
+		public void remove()
+		{
+			throw new UnsupportedOperationException("Cannot remove a JSON value");
+		}
 	}
 
 	/** Returns null for an absent member. A JSON null member returns a value. */

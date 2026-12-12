@@ -88,6 +88,12 @@ public abstract class Expr extends TypeRef
 	public abstract boolean resolve(Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx); //has to set hasEffect
 	
 	public abstract void genOutputVal(int reg, Context ctx);
+
+	// A substituted field or method result can require a checked conversion after loading.
+	public void genOutputRaw(int reg, Context ctx)
+	{
+		genOutputVal(reg, ctx);
+	}
 	
 	//basic implementations to have a default or to report an error if not overwritten
 	public void printExpression(CodePrinter prnt)

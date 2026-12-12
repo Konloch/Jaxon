@@ -1,12 +1,15 @@
 package yaml;
 
+import java.util.Iterator;
+import java.util.NoSuchElementException;
+
 /**
  * A value from the single-line scalars, mappings and sequences used in Jaxon manifests.
  *
  * @author Konloch
  * @since 12/10/2026
  */
-public class Yaml
+public class Yaml implements Iterable<Yaml>
 {
 	public static final int MAPPING = 1;
 	public static final int SEQUENCE = 2;
@@ -67,6 +70,53 @@ public class Yaml
 			throw new IllegalArgumentException("Expected a YAML mapping or sequence");
 
 		return size;
+	}
+
+	/** Returns the mapping key, or null for the root or a sequence element. */
+	public String key()
+	{
+		return key;
+	}
+
+	@Override
+	public Iterator<Yaml> iterator()
+	{
+		size();
+
+		return new Cursor(first);
+	}
+
+	private static class Cursor implements Iterator<Yaml>
+	{
+		private Yaml child;
+
+		private Cursor(Yaml first)
+		{
+			child = first;
+		}
+
+		@Override
+		public boolean hasNext()
+		{
+			return child != null;
+		}
+
+		@Override
+		public Yaml next()
+		{
+			if(child == null)
+				throw new NoSuchElementException("End of YAML container");
+
+			Yaml result = child;
+			child = child.next;
+			return result;
+		}
+
+		@Override
+		public void remove()
+		{
+			throw new UnsupportedOperationException("Cannot remove a YAML value");
+		}
 	}
 
 	public Yaml get(String key)

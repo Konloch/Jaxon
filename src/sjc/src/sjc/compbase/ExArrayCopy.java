@@ -59,10 +59,12 @@ public class ExArrayCopy extends Expr
 		
 		if (forcedType != null)
 		{
-			if (forcedType.qid != null && forcedType.qid.unitDest == null && !forcedType.resolveType(unitContext, ctx))
+			if (forcedType.qid != null && forcedType.qid.unitDest == null && !forcedType.resolveType(unitContext, mthdContext, ctx))
 				return false;
+
 			preferredType = forcedType;
 		}
+
 		if (!array.resolve(unitContext, mthdContext, resolveFlags, preferredType, ctx))
 			return false;
 		getTypeOf(array);

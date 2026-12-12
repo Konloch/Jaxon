@@ -3,6 +3,8 @@ package jaxon;
 import java.nio.charset.StandardCharsets;
 import java.io.*;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * @author Konloch
@@ -14,7 +16,8 @@ class DeployFiles
 	final File root;
 	private final File yaml, stage;
 	final String originalYaml;
-	private final SourcePaths starters = new SourcePaths(), created = new SourcePaths();
+	private final SourcePaths starters = new SourcePaths();
+	private final List<File> created = new ArrayList<>();
 	private boolean keepBackup;
 
 	DeployFiles(File root) throws IOException
@@ -156,7 +159,7 @@ class DeployFiles
 		if(!dir.mkdir())
 			throw new IOException("Cannot create starter directory " + dir.getPath());
 
-		created.append(dir.getPath());
+		created.add(dir);
 	}
 
 	static void write(File file, String value) throws IOException
@@ -199,7 +202,7 @@ class DeployFiles
 				File file = new File(paths[i]);
 				directory(file.getParentFile());
 				publish(new File(stage, starterName(i)), file, false);
-				created.append(paths[i]);
+				created.add(file);
 			}
 
 			if(changeYaml)
@@ -209,9 +212,8 @@ class DeployFiles
 		{
 			boolean restored = true;
 
-			String[] paths = created.array();
-			for(int i = paths.length - 1; i >= 0; i--)
-				if(!new File(paths[i]).delete())
+			for(int i = created.size() - 1; i >= 0; i--)
+				if(!created.get(i).delete())
 					restored = false;
 
 			if(!restored)

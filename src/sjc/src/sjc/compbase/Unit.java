@@ -100,6 +100,7 @@ public abstract class Unit extends Token
 	//required fields for resolving
 	public QualID pack, extsID; //containing package, extended direct unit
 	public QualIDList extsImplIDList; //extended/implemented indirect units
+	public TypeParameter[] typeParams;
 	public String name;
 	public int modifier, marker;
 	public Object outputLocation;
@@ -245,40 +246,46 @@ public abstract class Unit extends Token
 		//check modifier as call is not inside class
 		if (destUnit == null || destUnit.pack == null)
 		{
-			token.printPos(ctx, itemMsg);
-			ctx.out.print(" is invalid");
+			if (token != null)
+			{
+				token.printPos(ctx, itemMsg);
+				ctx.out.print(" is invalid");
+			}
+
 			return Modifier.M_ERROR;
 		}
 		//if it has to be public
 		if (pack.packDest != destUnit.pack.packDest && (!allowExtensionAccess || !destUnit.isParent(this, ctx)))
 		{ //check modifier to be public
 			if ((destLevel & Modifier.M_PUB) == 0)
-			{
-				token.printPos(ctx, itemMsg);
-				ctx.out.print(ERR_NOTVIS);
-				return Modifier.M_ERROR;
-			}
+				return notVisible(token, itemMsg, ctx);
+
 			return Modifier.MA_PUB;
 		}
 		//if it has to be protected
 		if (pack.packDest != destUnit.pack.packDest && destUnit.isParent(this, ctx))
 		{ //check modifier to be protected
 			if ((destLevel & (Modifier.M_PUB | Modifier.M_PROT)) == 0)
-			{ //check modifier to be public or protected
-				token.printPos(ctx, itemMsg);
-				ctx.out.print(ERR_NOTVIS);
-				return Modifier.M_ERROR;
-			}
+				return notVisible(token, itemMsg, ctx);
+
 			return Modifier.MA_PROT;
 		}
 		//as it is not inside a class, lastly check if it has to be package private
 		if ((destLevel & (Modifier.M_PUB | Modifier.M_PROT | Modifier.M_PACP)) == 0)
-		{ //check modifier to be public or protected or package private
+			return notVisible(token, itemMsg, ctx);
+
+		return Modifier.MA_PACP;
+	}
+
+	private int notVisible(Token token, String itemMsg, Context ctx)
+	{
+		if (token != null)
+		{
 			token.printPos(ctx, itemMsg);
 			ctx.out.print(ERR_NOTVIS);
-			return Modifier.M_ERROR;
 		}
-		return Modifier.MA_PACP;
+
+		return Modifier.M_ERROR;
 	}
 	
 	public Vrbl searchVariable(String cmp, Context ctx)
