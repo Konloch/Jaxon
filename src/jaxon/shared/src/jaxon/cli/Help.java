@@ -37,7 +37,7 @@ public class Help
 		System.out.println();
 
 		System.out.println("  upgrade                             Replace the Jaxon executable on PATH with this copy");
-		System.out.println("  version | -version | --version      Print the Jaxon version");
-		System.out.println("  help | --help                       Print this help");
+		System.out.println("  version                             Print the Jaxon version");
+		System.out.println("  help                                Print this help");
 	}
 }
