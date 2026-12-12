@@ -8,35 +8,35 @@ sources:
 
 targets:
   windows-x86:
-    version: 1.1.0
+    version: 1.1.1
     native:
       - winhttp.dll
-    output: build/jaxon-%version%-windows-x86.exe
+    output: build/%version%/jaxon-%version%-windows-x86.exe
   windows-amd64:
-    version: 1.1.0
+    version: 1.1.1
     native:
       - winhttp.dll
-    output: build/jaxon-%version%-windows-amd64.exe
+    output: build/%version%/jaxon-%version%-windows-amd64.exe
   linux-x86:
-    version: 1.1.0
+    version: 1.1.1
     native:
       - libcurl.so.4
-    output: build/jaxon-%version%-linux-x86
+    output: build/%version%/jaxon-%version%-linux-x86
   linux-amd64:
-    version: 1.1.0
+    version: 1.1.1
     native:
       - libcurl.so.4
-    output: build/jaxon-%version%-linux-amd64
+    output: build/%version%/jaxon-%version%-linux-amd64
   macos-amd64:
-    version: 1.1.0
+    version: 1.1.1
     native:
       - /usr/lib/libcurl.4.dylib
-    output: build/jaxon-%version%-macos-amd64
+    output: build/%version%/jaxon-%version%-macos-amd64
   macos-arm64:
-    version: 1.1.0
+    version: 1.1.1
     native:
       - /usr/lib/libcurl.4.dylib
-    output: build/jaxon-%version%-macos-arm64
+    output: build/%version%/jaxon-%version%-macos-arm64
 
 dependencies:
   json: 1.0.0
