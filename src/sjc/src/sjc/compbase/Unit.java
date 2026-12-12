@@ -116,6 +116,7 @@ public abstract class Unit extends Token
 	public int statRelocTableEntries, statScalarTableSize;
 	public int clssRelocTableEntries, clssScalarTableSize;
 	public int instRelocTableEntries, instScalarTableSize, instIndirScalarTableSize;
+	public int genericOffset; //instance type tag offset plus one, zero if absent
 	public int indirMthdTableEntries;
 	public RelationElement myRelations;
 	

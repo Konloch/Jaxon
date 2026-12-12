@@ -909,6 +909,15 @@ public class Clss extends JUnit
 					instScalarTableSize = parent.instScalarTableSize;
 					instRelocTableEntries = parent.instRelocTableEntries;
 					instIndirScalarTableSize = parent.instIndirScalarTableSize;
+					genericOffset = parent.genericOffset;
+
+					if (ctx.reified != null && genericOffset == 0 && Reified.generic(this))
+					{
+						instScalarTableSize = (instScalarTableSize + 3) & ~3;
+						genericOffset = instScalarTableSize + 1;
+						instScalarTableSize += 4;
+						modifier |= Modifier.MA_ACCSSD;
+					}
 				}
 			}
 		}
@@ -1257,6 +1266,13 @@ public class Clss extends JUnit
 			if (ctx.indirScalars)
 				ctx.mem.putInt(outputLocation, ctx.rteSClassInstIndirScalarSize, instIndirScalarTableSize);
 		}
+
+		if (genericOffset != 0)
+		{
+			Vrbl offset = ctx.rteSClassDesc.searchVariable("genericOffset", ctx);
+			ctx.mem.putInt(outputLocation, offset.relOff, genericOffset);
+		}
+
 		//create method-objects
 		mthd = mthds;
 		while (mthd != null)

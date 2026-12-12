@@ -421,6 +421,14 @@ public class FrontAdmin
 				parSize(StdTypes.T_PTR) + parSize(StdTypes.T_PTR) + parSize(StdTypes.T_BOOL))) == null;
 		error |= (ctx.rteDRIsArrayMd = checkMthd(ctx.rteDynamicRuntime, "isArray", //object, basicType, extType, dimension, asCast
 				parSize(StdTypes.T_PTR) + parSize(StdTypes.T_INT) + parSize(StdTypes.T_PTR) + parSize(StdTypes.T_INT) + parSize(StdTypes.T_BOOL))) == null;
+
+		if (ctx.reified != null)
+		{
+			int size = 3 * parSize(StdTypes.T_PTR) + 2 * parSize(StdTypes.T_INT) + parSize(StdTypes.T_BOOL);
+			error |= (ctx.reified.checkMethod = checkMthd(ctx.rteSClassDesc, "genericCheck", size)) == null;
+			error |= (ctx.reified.errorMethod = checkMthd(ctx.rteDynamicRuntime, "rtError", 0)) == null;
+		}
+
 		if (ctx.assignCall || ctx.assignHeapCall)
 			error |= (ctx.rteDRAssignMd = checkMthd(ctx.rteDynamicRuntime, "assign", //asInterface, address, intfMap, object
 					parSize(StdTypes.T_BOOL) + parSize(StdTypes.T_PTR) + parSize(StdTypes.T_PTR) + parSize(StdTypes.T_PTR))) == null;

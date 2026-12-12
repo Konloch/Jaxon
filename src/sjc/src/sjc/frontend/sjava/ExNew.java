@@ -18,6 +18,7 @@
 
 package sjc.frontend.sjava;
 
+import sjc.backend.Instruction;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
 
@@ -87,6 +88,9 @@ public class ExNew extends ExAbsCall
 	private UnitList importedClass, runtimeClass;
 	protected ExConstNew constNew;
 	private boolean callExplicitConstr;
+	private Reified.Site allocation;
+	private int[] arrayTypes;
+	private Creation creation;
 	
 	protected ExNew(int fid, int il, int ic)
 	{
@@ -106,16 +110,21 @@ public class ExNew extends ExAbsCall
 	public boolean resolve(Mthd enclosingMthd, Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
 	{
 		FilledParam pa;
-		int accessLevel;
-		
+
 		//resolve type to instantiate
 		if (!obj.resolveType(unitContext, mthdContext, ctx))
 			return false;
 
-		if (obj.param != null || asArray && !Generics.reifiable(obj))
+		if (obj.param != null ? ctx.reified == null : asArray && !Generics.reifiable(obj))
 		{
 			obj.printPos(ctx, asArray ? "cannot create a generic array of " : "cannot instantiate type variable ");
 			obj.printType(ctx.out);
+			return false;
+		}
+
+		if (obj.param != null && !asArray && par != null)
+		{
+			obj.printPos(ctx, "type variable construction requires a no-argument constructor");
 			return false;
 		}
 
@@ -131,9 +140,7 @@ public class ExNew extends ExAbsCall
 			}
 		}
 
-		//resolve parameter and constructor
-		//initialized: implContextSwitch=false; //always call dynamically
-		//initialized: callExplicitConstr=false; //is set below if explicit constructor used
+		// Resolve sizes once while the local variables are still in scope.
 		if (asArray)
 		{ //create new array
 			canBeDoneAtCompileTime = mthdContext == unitContext.initStat;
@@ -157,6 +164,26 @@ public class ExNew extends ExAbsCall
 				if (pa != null)
 					multArray = true;
 			}
+		}
+
+		if (obj.param != null)
+		{
+			creation = new Creation(this, unitContext, mthdContext, resolveFlags);
+			ctx.reified.add(creation, obj, unitContext);
+			getTypeOf(obj);
+			effectType = EF_NORM;
+			return true;
+		}
+
+		return resolveNew(enclosingMthd, unitContext, mthdContext, resolveFlags, preferredType, ctx);
+	}
+
+	private boolean resolveNew(Mthd enclosingMthd, Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
+	{
+		int accessLevel;
+
+		if (asArray)
+		{
 			//check type of array
 			if (obj.baseType == T_QID)
 			{
@@ -221,6 +248,20 @@ public class ExNew extends ExAbsCall
 			//check if object may be allocated at compile-time
 			if ((canBeDoneAtCompileTime = (mthdContext == unitContext.initStat && !callExplicitConstr)) && constNew == null && !(constNew = new ExConstNew(fileID, line, col)).fillConstNew(unitContext, destTypeUnit, obj, null, resolveFlags, ctx))
 				return false; //create constNew-container
+
+			if (ctx.reified != null)
+			{
+				allocation = ctx.reified.allocate(obj, unitContext);
+
+				if (allocation != null && (destTypeUnit.inlArr != null || callExplicitConstr && (dest.modifier & Modifier.M_EXINIT) != 0))
+				{
+					obj.printPos(ctx, "reified allocation requires an ordinary constructor");
+					return false;
+				}
+
+				if (constNew != null)
+					constNew.allocation = allocation;
+			}
 		}
 		if (destTypeUnit != null)
 		{
@@ -251,6 +292,118 @@ public class ExNew extends ExAbsCall
 		effectType = EF_NORM; //creating a new object always has an effect
 		return true;
 	}
+
+	/**
+	 * @author Konloch
+	 * @since 12/12/2026
+	 */
+	private static class Creation extends Reified.Site
+	{
+		private final ExNew source;
+		private final Unit unitContext;
+		private final Mthd mthdContext;
+		private final int resolveFlags;
+		private TryCaFiContainer tryFrame;
+
+		private Creation(ExNew source, Unit unitContext, Mthd mthdContext, int resolveFlags)
+		{
+			this.source = source;
+			this.unitContext = unitContext;
+			this.mthdContext = mthdContext;
+			this.resolveFlags = resolveFlags;
+
+			if (!source.asArray && mthdContext instanceof JMthd)
+				tryFrame = StTryCaFi.snapshot(((JMthd) mthdContext).curTryFrame);
+		}
+
+		@Override
+		public boolean resolve(Reified.Case item, Context ctx)
+		{
+			TypeRef type = item.type;
+			ExNew value = new ExNew(item.origin.fileID, item.origin.line, item.origin.col);
+			value.obj = source.asArray ? Generics.erase(type) : type.copy();
+
+			if (source.asArray)
+			{
+				value.asArray = true;
+				value.multArray = source.multArray;
+				value.par = source.par;
+
+				if (!value.obj.resolveType(unitContext, mthdContext, ctx) ||
+						!value.resolveNew(mthdContext, unitContext, mthdContext, resolveFlags, null, ctx))
+					return false;
+
+				if (!Generics.reifiable(type))
+					value.arrayTypes = ctx.reified.arrayTypes(item, ctx);
+			}
+			else
+			{
+				if (type.arrDim != 0 || type.baseType != TypeRef.T_QID || type.param != null || type.wildcard != 0 ||
+						(type.qid.unitDest.modifier & (Modifier.M_ABSTR | Modifier.M_INDIR | Modifier.M_STRUCT | Modifier.MM_FLASH)) != 0)
+				{
+					item.origin.printPos(ctx, "new T() requires a concrete class, found ");
+					type.printType(ctx.out);
+					return false;
+				}
+
+				Unit unit = type.qid.unitDest;
+
+				if (unit.explConstr && !unit.explStdConstr)
+				{
+					item.origin.printPos(ctx, "new T() requires a no-argument constructor in ");
+					type.printType(ctx.out);
+					return false;
+				}
+
+				if (unit.outerUnit != null && (unit.modifier & Modifier.M_STAT) == 0 && !unit.outerUnit.isParent(unitContext, ctx))
+				{
+					item.origin.printPos(ctx, "new T() requires an enclosing instance of ");
+					ctx.out.print(unit.outerUnit.name);
+					return false;
+				}
+
+				if (!resolveConstructor(value, ctx))
+					return false;
+
+				if (value.callExplicitConstr && (value.dest.modifier & Modifier.M_EXINIT) != 0)
+				{
+					item.origin.printPos(ctx, "new T() requires an ordinary constructor");
+					return false;
+				}
+			}
+
+			item.expr = ExEnc.adapt(value, source.obj, unitContext, ctx);
+			return item.expr != null;
+		}
+
+		private boolean resolveConstructor(ExNew value, Context ctx)
+		{
+			if (tryFrame == null)
+				return value.resolve(unitContext, mthdContext, resolveFlags, null, ctx);
+
+			JMthd method = (JMthd) mthdContext;
+			TryCaFiContainer previous = method.curTryFrame;
+			method.curTryFrame = tryFrame;
+			boolean resolved = value.resolve(unitContext, mthdContext, resolveFlags, null, ctx);
+			method.curTryFrame = previous;
+			return resolved;
+		}
+
+		private void genOutputVal(int reg, Context ctx)
+		{
+			Instruction end = start(ctx.arch.regInst, reg, 0, ctx);
+			ctx.reified.genError(ctx);
+
+			for (Reified.Case item = cases; item != null; item = item.next)
+			{
+				ctx.arch.appendInstruction(item.label);
+				item.expr.genOutputVal(reg, ctx);
+				ctx.arch.genJmp(end);
+			}
+
+			ctx.arch.appendInstruction(end);
+		}
+	}
 	
 	public boolean isCompInitConstObject(Context ctx)
 	{
@@ -274,14 +427,24 @@ public class ExNew extends ExAbsCall
 		int restore, restore2, restoreCall = 0, level, tmpPtr;
 		Vrbl outer;
 		FilledParam p;
-		
+
+		// The constructor body may have been resolved after this allocation.
+		if (allocation != null && callExplicitConstr && (dest.modifier & Modifier.M_EXINIT) != 0)
+		{
+			obj.compErr(ctx, "reified allocation requires an ordinary constructor");
+			return;
+		}
+
 		if (reg == 0)
 		{ //allocate register if it is not given by outer expression
-			specialRestore = ctx.arch.prepareFreeReg(0, 0, 0, StdTypes.T_PTR);
+			specialRestore = ctx.arch.prepareFreeReg(0, 0, 0, getRegType(ctx));
 			reg = ctx.arch.allocReg();
 			doSpecialRestore = true;
 		}
-		if (asArray)
+
+		if (creation != null)
+			creation.genOutputVal(reg, ctx);
+		else if (asArray)
 		{ //create array
 			if (ctx.dynaMem)
 				ctx.arch.genSaveUnitContext(); //save current class context for call
@@ -297,7 +460,7 @@ public class ExNew extends ExAbsCall
 			else
 			{ //object
 				ctx.arch.genPushConstVal(-1, StdTypes.T_INT); //normal object-reference
-				ctx.arch.genPushConstVal(0, StdTypes.T_INT); //stdType==0
+				ctx.arch.genPushConstVal(arrayTypes == null ? 0 : arrayTypes[0], StdTypes.T_INT);
 				restore2 = ctx.arch.prepareFreeReg(0, 0, reg, StdTypes.T_PTR);
 				tmpPtr = ctx.arch.allocReg();
 				if ((obj.qid.unitDest.modifier & Modifier.M_STRUCT) != 0)
@@ -344,7 +507,7 @@ public class ExNew extends ExAbsCall
 					else
 					{ //object
 						ctx.arch.genPushConstVal(-1, StdTypes.T_INT); //normal object-reference
-						ctx.arch.genPushConstVal(0, StdTypes.T_INT); //stdType==0
+						ctx.arch.genPushConstVal(arrayTypes == null ? 0 : arrayTypes[level - 1], StdTypes.T_INT);
 						restore2 = ctx.arch.prepareFreeReg(0, 0, reg, StdTypes.T_PTR);
 						tmpPtr = ctx.arch.allocReg();
 						if (ctx.dynaMem)
@@ -419,6 +582,10 @@ public class ExNew extends ExAbsCall
 				ctx.arch.genCallConst(ctx.rteDRNewInstMd, ctx.rteDRNewInstMd.parSize); //call runtime system
 			ctx.arch.genMoveFromPrimary(reg, StdTypes.T_PTR); //load result in desired register
 			ctx.arch.deallocRestoreReg(0, reg, restore); //restore saved registers
+
+			if (allocation != null)
+				allocation.genStore(reg, ctx);
+
 			if (destTypeUnit.outerUnit != null && (destTypeUnit.modifier & Modifier.M_STAT) == 0)
 			{ //remember current instance as outer instance
 				if ((outer = destTypeUnit.searchVariable(Unit.OUTERVARNAME, ctx)) == null)

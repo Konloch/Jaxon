@@ -41,6 +41,7 @@ public class ExConstNew extends ExConstInitObj
 {
 	public Unit destTypeUnit;
 	public FilledParam arrSizes;
+	public Reified.Site allocation;
 	
 	public ExConstNew(int fid, int il, int ic)
 	{
@@ -90,6 +91,10 @@ public class ExConstNew extends ExConstInitObj
 				ctx.out.println("error allocating memory while creating pre-allocated object");
 				return false;
 			}
+
+			if (allocation != null)
+				allocation.store(outputLocation, ctx);
+
 			ctx.mem.allocationDebugHint(this);
 		}
 		else

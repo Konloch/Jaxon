@@ -51,6 +51,7 @@ public class ExCheckType extends Expr
 	public final static int C_ISARRAY = 3;
 	
 	protected int checkMode;
+	protected Reified.Check genericCheck;
 	protected UnitList runtimeClass;
 	private UnitList importedClass;
 	private TypeRef dstType;
@@ -100,7 +101,10 @@ public class ExCheckType extends Expr
 			ctx.rteSArray.modifier |= Modifier.MA_ACCSSD;
 			checkMode = C_ISARRAY;
 
-			if (dstUnit != null && (dstUnit.modifier & Modifier.M_INDIR) != 0 && !ctx.genIntfParents)
+			// A substituted T[] has its component descriptor on the array itself.
+			boolean substituted = ctx.reified != null && (srcType.param != null || destType.param != null);
+
+			if (dstUnit != null && (dstUnit.modifier & Modifier.M_INDIR) != 0 && !ctx.genIntfParents && !substituted)
 			{
 				printPos(ctx, "interface array conversion requires interface parents (-j)");
 				return false;
@@ -128,6 +132,18 @@ public class ExCheckType extends Expr
 	
 	public void genIsType(int dst, int src, boolean asCast, Context ctx)
 	{
+		if (genericCheck != null)
+		{
+			if (!asCast)
+			{
+				genericCheck.genCheck(dst, src, ctx.arch.regInst, ctx);
+				return;
+			}
+
+			// A cast to an interface also needs the ordinary interface map.
+			genericCheck.genGuard(src, ctx.arch.regInst, ctx);
+		}
+
 		genIsType(dst, src, asCast, dstType, checkMode, runtimeClass, importedClass, ctx);
 	}
 	

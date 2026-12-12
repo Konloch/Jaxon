@@ -61,6 +61,7 @@ public class StTryCaFi extends StBlock
 	private UnitList runtimeClass;
 	private int excFrameOffset;
 	private boolean cleanupNeeded;
+	private boolean pendingConstructor;
 	
 	//for description of throw frame, see Architecture
 	
@@ -191,8 +192,58 @@ public class StTryCaFi extends StBlock
 		myContainer.nextTryCaFiBlock = mthd.freeTryFrames;
 		mthd.freeTryFrames = myContainer;
 		mthd.curTryFrame = dummyContainer;
-		//check if all catch-blocks are valid
-		curCatch = catchBlocks;
+
+		if (pendingConstructor)
+			ctx.reified.defer(new CatchValidation(catchBlocks));
+		else if (!checkCatches(catchBlocks, ctx))
+			return FA_ERROR;
+
+		//everything ok, check imports
+		if (ctx.dynaMem)
+			runtimeClass = unitContext.getRefUnit(ctx.rteDynamicRuntime, true);
+		//everything done
+		return globalRes;
+	}
+
+	// Try frames are reused before the concrete constructors of new T() are known.
+	static TryCaFiContainer snapshot(TryCaFiContainer frame)
+	{
+		if (frame == null)
+			return null;
+
+		TryCaFiContainer copy = new TryCaFiContainer();
+		copy.stTryCaFi = frame.stTryCaFi;
+		copy.excFrameOffset = frame.excFrameOffset;
+		copy.nextTryCaFiBlock = snapshot(frame.nextTryCaFiBlock);
+
+		if (copy.stTryCaFi.catchBlocks != null)
+			copy.stTryCaFi.pendingConstructor = true;
+
+		return copy;
+	}
+
+	/**
+	 * @author Konloch
+	 * @since 12/12/2026
+	 */
+	private static class CatchValidation extends Reified.Validation
+	{
+		private final CatchBlock catches;
+
+		private CatchValidation(CatchBlock catches)
+		{
+			this.catches = catches;
+		}
+
+		@Override
+		public boolean validate(Context ctx)
+		{
+			return checkCatches(catches, ctx);
+		}
+	}
+
+	private static boolean checkCatches(CatchBlock curCatch, Context ctx)
+	{
 		while (curCatch != null)
 		{
 			if (!curCatch.isValid)
@@ -200,15 +251,13 @@ public class StTryCaFi extends StBlock
 				curCatch.printPos(ctx, UNREACHABLE);
 				ctx.out.print(curCatch.catchVar.type.qid.unitDest.name);
 				ctx.out.print(" (never thrown)");
-				return FA_ERROR;
+				return false;
 			}
+
 			curCatch = curCatch.nextCatchDecl;
 		}
-		//everything ok, check imports
-		if (ctx.dynaMem)
-			runtimeClass = unitContext.getRefUnit(ctx.rteDynamicRuntime, true);
-		//everything done
-		return globalRes;
+
+		return true;
 	}
 	
 	protected boolean handlesThrowable(Unit thrown, Context ctx)

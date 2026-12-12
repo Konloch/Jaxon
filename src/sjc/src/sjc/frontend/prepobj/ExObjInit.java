@@ -38,6 +38,7 @@ public class ExObjInit extends ExConstInitObj
 	public TypeRef type;
 	public ExObjInitField vars;
 	public Unit typeUnit;
+	private Reified.Site allocation;
 	private ExObjInitField inlineArrayDefVar;
 	
 	public ExObjInit(TypeRef requestedType, int fid, int il, int ic)
@@ -57,6 +58,10 @@ public class ExObjInit extends ExConstInitObj
 		if (!type.resolveType(unitContext, ctx))
 			return false;
 		typeUnit = type.qid.unitDest;
+
+		if (ctx.reified != null)
+			allocation = ctx.reified.allocate(type, unitContext);
+
 		if (!ctx.doNotInsertConstantObjectsDuringResolve && (resolveFlags & RF_DEAD_CODE) == 0)
 		{
 			nextConstInit = unitContext.constObjList;
@@ -157,6 +162,10 @@ public class ExObjInit extends ExConstInitObj
 			return false;
 		}
 		ctx.mem.allocationDebugHint(this);
+
+		if (allocation != null)
+			allocation.store(outputLocation, ctx);
+
 		var = vars;
 		while (var != null)
 		{

@@ -89,6 +89,7 @@ public abstract class ExAbsCall extends Expr
 	protected Mthd forwardTarget;
 	protected TypeRef receiver, expectedType, resultType;
 	protected TypeRef[] typeArgs;
+	private Reified.Invocation invocation;
 	protected int outerLevel; //used for access of outer units
 	protected Unit outerAccessStart; //used for access of outer units
 	protected boolean implContextSwitch;
@@ -372,6 +373,9 @@ public abstract class ExAbsCall extends Expr
 
 			resultType = best.result;
 
+			if (ctx.reified != null && best.method.typeParams != null)
+				invocation = ctx.reified.invoke(this, caller, best.method, best.arguments);
+
 			if ((marker & Marks.K_NUCH) == 0)
 				best.warn(this, ctx);
 
@@ -422,6 +426,9 @@ public abstract class ExAbsCall extends Expr
 		FilledParam pa;
 		int off, reg, type;
 		
+		if (invocation != null && dest.typeArgSize != 0)
+			invocation.genArgument(ctx);
+
 		pa = par;
 		if ((dest.modifier & Modifier.M_NAT) != 0)
 		{ //special case: C-style parameter order

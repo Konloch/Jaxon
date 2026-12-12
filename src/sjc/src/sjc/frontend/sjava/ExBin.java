@@ -97,7 +97,7 @@ public class ExBin extends ExCheckType
 	protected Expr le, ri;
 	protected int op, rank;
 	private Expr concat;
-	private ExStrAssign concatAssign;
+	private Expr assignTarget;
 	private ExRead assigned;
 	private boolean genAssignCall, genAriCall;
 	private char ariCallOp;
@@ -143,8 +143,9 @@ public class ExBin extends ExCheckType
 
 				if (opType == Ops.S_ASNARI && opPar == Ops.A_PLUS && (ExStrConcat.isString(le, ctx) || ExStrConcat.isString(ri, ctx)))
 				{
-					concatAssign = new ExStrAssign(le, ri, this, ctx);
-					if (!concatAssign.resolve(unitContext, mthdContext, resolveFlags, null, ctx))
+					assignTarget = new ExStrAssign(le, ri, this, ctx);
+
+					if (!assignTarget.resolve(unitContext, mthdContext, resolveFlags, null, ctx))
 						return false;
 
 					opType = Ops.S_ASN;
@@ -210,7 +211,7 @@ public class ExBin extends ExCheckType
 
 				getTypeOf(le); //required for checkAriBasicsAndCall
 
-				if (opType == Ops.S_ASN && concatAssign == null && (isObjType() || isIntfType()))
+				if (opType == Ops.S_ASN && assignTarget == null && (isObjType() || isIntfType()))
 				{
 					AccVar field = le.getDestVar();
 					TypeRef storage = field == null ? le : field.type;
@@ -231,6 +232,9 @@ public class ExBin extends ExCheckType
 							return false;
 					}
 				}
+
+				if (ctx.reified != null && opType == Ops.S_ASN && (isObjType() || isIntfType()))
+					assignTarget = ExFieldWrite.checked(le, ri, assignTarget, ctx);
 
 				if ((le.isObjType() || le.isIntfType()) && (ctx.assignCall || (ctx.assignHeapCall && !le.isAddrOnStack())))
 				{
@@ -270,9 +274,15 @@ public class ExBin extends ExCheckType
 				{ //instanceof
 					if (!Generics.reifiable(ri))
 					{
-						ri.printPos(ctx, "instanceof requires a reifiable type, found ");
-						ri.printType(ctx.out);
-						return false;
+						if (ctx.reified != null)
+							genericCheck = ctx.reified.check(ri, unitContext);
+
+						if (genericCheck == null)
+						{
+							ri.printPos(ctx, "instanceof requires a reifiable type, found ");
+							ri.printType(ctx.out);
+							return false;
+						}
 					}
 
 					if (le.baseType != T_QID)
@@ -282,6 +292,9 @@ public class ExBin extends ExCheckType
 					}
 					if (!prepareObjectConversion(le, ri, unitContext, ctx))
 						return false;
+
+					if (genericCheck != null)
+						checkMode = C_ISINST;
 				}
 				else
 				{ //all other compares
@@ -913,7 +926,7 @@ public class ExBin extends ExCheckType
 			return;
 		}
 
-		if (concatAssign != null)
+		if (assignTarget != null)
 			opType = Ops.S_ASN;
 
 		//check if expression is constant
@@ -945,25 +958,30 @@ public class ExBin extends ExCheckType
 		switch (opType)
 		{
 			case Ops.S_ASN:
-				Expr target = concatAssign == null ? le : concatAssign;
+				Expr target = assignTarget == null ? le : assignTarget;
 
 				if (!genAssignCall)
 					target.genOutputAssignTo(reg, ri, ctx);
 				else
 				{
+					int valueType = assignTarget == null ? ri.getRegType(ctx) : target.getRegType(ctx);
+
 					if (reg == 0)
 					{
-						restoreReg = ctx.arch.prepareFreeReg(0, 0, 0, concatAssign == null ? ri.getRegType(ctx) : StdTypes.T_PTR);
+						restoreReg = ctx.arch.prepareFreeReg(0, 0, 0, valueType);
 						reg = ctx.arch.allocReg();
 						deallocReg = true;
 					}
+
 					restore1 = ctx.arch.prepareFreeReg(reg, 0, 0, StdTypes.T_PTR);
 					addr = ctx.arch.allocReg();
 					target.genOutputPrepareAssignTo(addr, reg, ri, ctx);
 					restore2 = ctx.arch.ensureFreeRegs(addr, 0, reg, addr);
+
 					if (ctx.dynaMem)
 						ctx.arch.genSaveUnitContext();
-					if (concatAssign == null && ri.isIntfType() && (assigned != null || target.getAssignType(ctx) == StdTypes.T_DPTR))
+
+					if (valueType == StdTypes.T_DPTR && (assigned != null || target.getAssignType(ctx) == StdTypes.T_DPTR))
 					{
 						ctx.arch.genPushConstVal(1, T_BOOL); //true: interface
 						ctx.arch.genPush(addr, StdTypes.T_PTR);

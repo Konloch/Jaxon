@@ -410,6 +410,9 @@ public class ExDeArray extends Expr
 			genOutputAddr(lePtr, destReg, 0, ctx);
 			newValueEx.genOutputVal(newValueReg, ctx);
 
+			if (ctx.reified != null && ctx.reified.arrayStore != null)
+				ctx.reified.arrayStore.genGuard(newValueReg, lePtr, ctx);
+
 			// An interface assignment returns both pointers even though the array stores only the object.
 			int valueType = getRegType(ctx);
 			restore2 = ctx.arch.ensureFreeRegs(lePtr, newValueReg, 0, 0);

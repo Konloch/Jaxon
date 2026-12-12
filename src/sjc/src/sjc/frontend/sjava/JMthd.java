@@ -112,11 +112,19 @@ public class JMthd extends Mthd
 	protected boolean needsConcatSlot;
 	private boolean tryProfiling, tryStackExtreme;
 	private UnitList runtimeClass;
+	private Reified.Check[] parameterChecks;
 	protected FilledAnno anno;
 	
 	protected JMthd(String ii, int im, int fid, int il, int ic)
 	{
 		super(ii, im, fid, il, ic);
+	}
+
+	@Override
+	public void resetResolveState()
+	{
+		super.resetResolveState();
+		parameterChecks = null;
 	}
 	
 	public Mthd copy()
@@ -463,6 +471,9 @@ public class JMthd extends Mthd
 		if (needsConcatSlot || (isConstructor && ((JMthd) owner.initDyna).needsConcatSlot))
 			varSize = (varSize + ctx.arch.relocBytes + ctx.arch.stackClearBits) & ~ctx.arch.stackClearBits;
 
+		if (ctx.reified != null && owner.typeParams != null && block != null && (modifier & (Modifier.M_STAT | Modifier.M_EXINIT)) == 0)
+			resolveParameterChecks(ctx);
+
 		//check for optimizations and combination validity
 		if (isConstructor)
 		{
@@ -491,7 +502,7 @@ public class JMthd extends Mthd
 			}
 			//check if redirection is possible: if block starts with super call, may be reduced only if super has explicit constructor
 			call = (ExCall) ((StExpr) block.stmts).ex;
-			if (call.id.equals(SJava.KEY_SUPER) && owner.instInitVars == null && call.dest != null && call.dest.owner.explConstr)
+			if (parameterChecks == null && call.id.equals(SJava.KEY_SUPER) && owner.instInitVars == null && call.dest != null && call.dest.owner.explConstr)
 			{
 				//first statement is the super call
 				cs = block.stmts.nextStmt;
@@ -584,6 +595,31 @@ public class JMthd extends Mthd
 		if (block != null)
 			block.printToken(prnt);
 	}
+
+	private void resolveParameterChecks(Context ctx)
+	{
+		int index = 0;
+		for (Param par = param; par != null; par = par.nextParam, index++)
+		{
+			TypeParameter variable = Reified.variable(par.type);
+
+			if (variable == null || variable.mthd != null || variable.unit != owner)
+				continue;
+
+			Reified.Check check = ctx.reified.check(par.type, owner);
+
+			if (check == null)
+				continue;
+
+			if (parameterChecks == null)
+				parameterChecks = new Reified.Check[parCnt];
+
+			parameterChecks[index] = check;
+		}
+
+		if (parameterChecks != null)
+			redirect = null;
+	}
 	
 	private void setWriteCheckState(boolean state)
 	{
@@ -640,6 +676,10 @@ public class JMthd extends Mthd
 			if (tryStackExtreme && (marker & (Marks.K_NSPC | Marks.K_INTR)) == 0)
 				genStackExtremeCheck(ctx);
 			ctx.arch.codeProlog();
+
+			if (parameterChecks != null)
+				genParameterChecks(ctx);
+
 			if (tryProfiling && (marker & Marks.K_NPRF) == 0)
 				genProfilingCall(mthdID = ctx.mem.getCurrentAllocAmountHint() + ctx.mem.getBaseAddress() + ctx.rteSMthdBlock.instRelocTableEntries * ctx.arch.relocBytes, 0, ctx); //generate call and remember method ID
 			if (isConstructor)
@@ -704,6 +744,10 @@ public class JMthd extends Mthd
 			inGenOutput = true;
 			outline = ctx.arch.prepareMethodCoding(this);
 			ctx.arch.codeProlog();
+
+			if (parameterChecks != null)
+				genParameterChecks(ctx);
+
 			if (block != null)
 				block.genOutput(ctx);
 			if (ctx.err)
@@ -713,6 +757,25 @@ public class JMthd extends Mthd
 		}
 	}
 	
+	private void genParameterChecks(Context ctx)
+	{
+		int index = 0;
+		for (Param par = param; par != null; par = par.nextParam)
+		{
+			Reified.Check check = parameterChecks[index++];
+
+			if (check == null)
+				continue;
+
+			// An interface parameter stores its object pointer before the interface map.
+			int restore = ctx.arch.prepareFreeReg(0, 0, 0, StdTypes.T_PTR);
+			int value = ctx.arch.allocReg();
+			ctx.arch.genLoadVarVal(value, ctx.arch.regBase, null, par.relOff, StdTypes.T_PTR);
+			check.genGuard(value, ctx.arch.regInst, ctx);
+			ctx.arch.deallocRestoreReg(value, 0, restore);
+		}
+	}
+
 	private void genProfilingCall(int id, int mode, Context ctx)
 	{
 		if (ctx.dynaMem)

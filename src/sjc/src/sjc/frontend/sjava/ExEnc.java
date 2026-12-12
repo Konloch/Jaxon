@@ -174,7 +174,10 @@ public class ExEnc extends ExCheckType
 				return false;
 			}
 
-			if ((mthdContext.marker & Marks.K_NUCH) == 0 &&
+			if (ctx.reified != null && !Generics.same(convertTo, ex))
+				genericCheck = ctx.reified.check(convertTo, unitContext);
+
+			if (genericCheck == null && (mthdContext.marker & Marks.K_NUCH) == 0 &&
 					(!Generics.assignable(convertTo, ex, ctx) || ex.args == null && convertTo.args != null))
 			{
 				printPos(ctx, "warning: unchecked cast to ");
@@ -379,7 +382,7 @@ public class ExEnc extends ExCheckType
 					ex.genOutputVal(oreg, ctx);
 					if (baseType > 0 && arrDim == 0)
 						ctx.arch.genConvertVal(reg, oreg, baseType, ex.baseType);
-					else if (ex.isIntfType() && baseType == T_QID && arrDim == 0 && qid.unitDest == ctx.langRoot)
+					else if (genericCheck == null && ex.isIntfType() && baseType == T_QID && arrDim == 0 && qid.unitDest == ctx.langRoot)
 						ctx.arch.genDup(reg, oreg, StdTypes.T_PTR);
 					else
 						genIsType(reg, oreg, true, ctx);

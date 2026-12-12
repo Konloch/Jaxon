@@ -76,6 +76,7 @@ public abstract class Mthd extends Token
 	public String name;
 	public TypeRef retType;
 	public TypeParameter[] typeParams;
+	public int typeArgSize;
 	public Param param;
 	public Vrbl vars; //changes during resolving, always containing current var-view
 	public VrblList checkInitVars; //usually null, set to unwritten unit vars for constructor

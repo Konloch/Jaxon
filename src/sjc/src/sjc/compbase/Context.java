@@ -96,6 +96,7 @@ public class Context
 	public Unit langString;
 	public Unit rteSArray, rteSClassDesc, rteSIntfDesc, rteSIntfMap, rteSMthdBlock;
 	public Unit rteDynamicRuntime, rteDynamicAri, structClass, flashClass;
+	public Reified reified;
 	public Unit excThrowable, excChecked;
 	Generics.Bounds bounds;
 	public int rteSIMowner, rteSIMnext; //index in rteSIntfMap
@@ -441,12 +442,25 @@ public class Context
 		}
 		if (verbose || timing)
 			out.println("Resolving methods and updating imports...");
+
+		if (!dynaMem && !indirScalars && !embedded && !leanRTE)
+		{
+			Vrbl offset = rteSClassDesc.searchVariable("genericOffset", this);
+
+			if (offset != null && offset.location == Vrbl.L_INSTSCL && offset.type.isIntType())
+				reified = new Reified();
+		}
+
 		ulist = unitList;
 		while (ulist != null)
 		{
 			error |= !ulist.unit.resolveMethodBlocks(this);
 			ulist = ulist.next;
 		}
+
+		if (!error && !err && reified != null)
+			error = !reified.resolve(this);
+
 		if (error || err)
 		{
 			out.println("...resolving method-blocks or updating imports failed");
@@ -532,6 +546,10 @@ public class Context
 			ramOffset = -mem.getAddrAsInt(ramInitLoc, 0) + ramStart;
 		}
 		constMemorySize = -mem.getCurrentAllocAmountHint(); //remember current hint
+
+		if (reified != null && !reified.genConstObj(this))
+			return 7;
+
 		ulist = unitList;
 		while (ulist != null)
 		{

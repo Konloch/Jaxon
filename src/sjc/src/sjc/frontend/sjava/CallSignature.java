@@ -2,14 +2,19 @@ package sjc.frontend.sjava;
 
 import sjc.compbase.*;
 
-// One candidate of a call. The declared method keeps its erased calling convention.
+/**
+ * Keeps inferred arguments with the candidate until overload resolution picks a method.
+ *
+ * @author Konloch
+ * @since 12/11/2026
+ */
 class CallSignature
 {
 	Mthd method;
 	int level;
 	boolean generic;
 	TypeRef result;
-	TypeRef[] diamond;
+	TypeRef[] diamond, arguments;
 	CallSignature next;
 
 	private Unit unit;
@@ -103,6 +108,9 @@ class CallSignature
 			else if (!Generics.checkBounds(method.typeParams, args, instance ? receiver : null, report, ctx))
 				return false;
 		}
+
+		if (!raw)
+			arguments = args;
 
 		if (result != null)
 		{
