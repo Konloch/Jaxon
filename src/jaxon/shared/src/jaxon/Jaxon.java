@@ -56,7 +56,7 @@ public class Jaxon
 			return Build.run(args);
 
 		String command = args[0];
-		boolean version = command.equals("version") || command.equals("-version") || command.equals("--version");
+		boolean version = command.equals("version") || command.equals("-v") || command.equals("-version") || command.equals("--version");
 
 		if(args.length == 1 && version)
 		{
