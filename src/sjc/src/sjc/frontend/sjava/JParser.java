@@ -22,7 +22,7 @@ import sjc.compbase.*;
 import sjc.frontend.ExVal;
 import sjc.frontend.SScanner;
 
-import static sjc.frontend.SScanner.*;
+import sjc.frontend.ScannerTokens;
 
 /**
  * JParser: parser for the SJava-language
@@ -106,7 +106,7 @@ import static sjc.frontend.SScanner.*;
  * version 060607 initial version
  */
 
-public class JParser
+public class JParser extends ScannerTokens
 {
 	private final static String UNREACHABLE_LABEL = "unreachable label";
 	private final static String MISSING_BC_AFTER_ARRAY_INIT = "missing \"}\" after array initialization";
@@ -141,8 +141,8 @@ public class JParser
 	{
 		int mod, mark, syl, syc, syp;
 		Unit c = null;
-		QualID pack;
-		QualIDList impt, lastImpt = null;
+		QualID pack = null;
+		QualIDList impt = null, lastImpt = null;
 		Pack destPack;
 		boolean insertUnit;
 		
@@ -151,10 +151,12 @@ public class JParser
 			syl = s.nxtSym.syline;
 			syc = s.nxtSym.sycol;
 			syp = s.nxtSym.sypos;
-			//package
-			pack = null;
+
+			// Top-level types in the same source share the package and imports.
 			if (accept(S_OKE, O_PACK))
 			{
+				impt = null;
+
 				if ((pack = qualIdent(QualID.Q_PACKAGE)) == null)
 					return false;
 				if (!accept(S_DEL, D_SEM))
@@ -163,7 +165,7 @@ public class JParser
 					return false;
 				}
 			}
-			else
+			else if (pack == null)
 			{
 				pack = new QualID(null, QualID.Q_PACKAGE, curFID, syl, syc); //no explicit package, create dummy-root-package
 				pack.srcStart = syp;
@@ -172,8 +174,7 @@ public class JParser
 				syc = s.nxtSym.sycol;
 				syp = s.nxtSym.sypos;
 			}
-			//import
-			impt = null;
+
 			while (accept(S_OKE, O_IMPT))
 			{
 				if (impt == null)
@@ -208,7 +209,7 @@ public class JParser
 				parserError("invalid SJC-annotation for unit");
 				return false;
 			}
-			//class or interface or annotation
+			//class, enum, interface or annotation
 			if (accept(S_OKE, O_CLSS))
 			{
 				if ((mod & ~(Modifier.M_PUB | Modifier.M_PROT | Modifier.M_ABSTR | Modifier.M_FIN)) != 0)
@@ -220,6 +221,20 @@ public class JParser
 				if ((mod & (Modifier.M_PUB | Modifier.M_PROT)) == 0)
 					mod |= Modifier.M_PACP; //default: package private
 				if ((c = clssDecl(pack, impt, mod, mark, syl, syc)) == null)
+					return false;
+			}
+			else if (accept(S_OKE, O_ENUM))
+			{
+				if ((mod & ~M_PUB) != 0)
+				{
+					parserError("invalid modifier for enum");
+					return false;
+				}
+
+				if ((mod & M_PUB) == 0)
+					mod |= Modifier.M_PACP;
+
+				if ((c = enumDecl(pack, impt, mod, mark, syl, syc)) == null)
 					return false;
 			}
 			else if (accept(S_OKE, O_INTF))
@@ -246,7 +261,7 @@ public class JParser
 			}
 			else
 			{
-				parserError("class or interface or annotation expected");
+				parserError("class, enum, interface or annotation expected");
 				return false;
 			}
 			//remove remaining semicolons
@@ -630,6 +645,94 @@ public class JParser
 		return r;
 	}
 	
+	private EnumClass enumDecl(QualID pack, QualIDList impt, int mod, int mark, int syl, int syc)
+	{
+		if (!has(S_ID))
+		{
+			parserError("missing identifier after enum");
+			return null;
+		}
+
+		Unit base = ctx.defUnits.searchUnit("Enum");
+
+		if (base == null)
+		{
+			base = new EnumClass.Base(ctx);
+
+			if (!ctx.defUnits.addUnit(base))
+			{
+				parserError("name conflict for java.lang.Enum");
+				return null;
+			}
+
+			ctx.addUnit(base);
+		}
+		else if (!(base instanceof EnumClass.Base))
+		{
+			parserError("java.lang.Enum is reserved for enum declarations");
+			return null;
+		}
+
+		EnumClass unit = new EnumClass(pack, impt, mod, mark, curFID, syl, syc);
+		unit.name = s.nxtSym.strBuf;
+		accept();
+
+		if (accept(S_OKE, O_IMPL) && (unit.extsImplIDList = qualIDList()) == null)
+			return null;
+
+		if (!accept(S_ENC, E_BO))
+		{
+			parserError("missing \"{\" after enum identifier");
+			return null;
+		}
+
+		Vrbl first = null, last = null;
+		while (has(S_ID))
+		{
+			Vrbl constant = unit.constant(s.nxtSym.strBuf, s.nxtSym.syline, s.nxtSym.sycol);
+			accept();
+
+			if (accept(S_ENC, E_RO) && !accept(S_ENC, E_RC))
+			{
+				parserError("enum constructor arguments are not supported");
+				return null;
+			}
+
+			if (has(S_ENC, E_BO))
+			{
+				parserError("enum constant bodies are not supported");
+				return null;
+			}
+
+			if (last == null)
+				first = constant;
+			else
+				last.nextVrbl = constant;
+
+			last = constant;
+
+			if (!accept(S_DEL, D_COM))
+				break;
+		}
+
+		if (accept(S_DEL, D_SEM) && !clssFields(unit))
+			return null;
+
+		if (!accept(S_ENC, E_BC))
+		{
+			parserError("expected comma, semicolon or closing brace after enum constant");
+			return null;
+		}
+
+		if (last != null)
+		{
+			last.nextVrbl = unit.vars;
+			unit.vars = first;
+		}
+
+		return unit;
+	}
+
 	private boolean clssFields(Clss c)
 	{
 		int mod, mark, syl, syc, type;
@@ -691,7 +794,7 @@ public class JParser
 			{
 				if ((mod & (M_PUB | M_PROT | M_PRIV)) == 0)
 					mod |= Modifier.M_PACP; //default: package private
-				if (has(S_OKE, O_CLSS) || has(S_OKE, O_INTF) || has(S_OKE, O_ANDC))
+				if (has(S_OKE, O_CLSS) || has(S_OKE, O_ENUM) || has(S_OKE, O_INTF) || has(S_OKE, O_ANDC))
 				{
 					type = s.nxtSym.par;
 					accept();
@@ -700,6 +803,12 @@ public class JParser
 				}
 				else if (lookAhead(S_ENC, E_RO))
 				{ //constructor
+					if (c instanceof EnumClass)
+					{
+						parserError("enum constructors are not supported");
+						return false;
+					}
+
 					if ((mod & (M_PUB | M_PROT | Modifier.M_PACP | M_PRIV)) != mod)
 					{
 						parserError("missing return-type of method or invalid constructor");
@@ -741,6 +850,12 @@ public class JParser
 					}
 					else
 					{ //vardecl
+						if (c instanceof EnumClass && (mod & M_STAT) == 0)
+						{
+							parserError("enum instance fields are not supported");
+							return false;
+						}
+
 						if ((mod & (Modifier.M_PUB | Modifier.M_PROT | Modifier.M_PACP | Modifier.M_PRIV | Modifier.M_FIN | Modifier.M_STAT | Modifier.M_TRANS | Modifier.M_VOLAT | Modifier.MM_FLASH | Modifier.MM_REFTOFLASH)) != mod)
 						{
 							parserError("invalid modifier for variable");
@@ -782,6 +897,16 @@ public class JParser
 					return false;
 				}
 				if ((inner = clssDecl(outer.pack, outer.impt, mod, mark, syl, syc)) == null)
+					return false;
+				break;
+			case O_ENUM:
+				if ((mod & ~(M_PUB | M_PROT | Modifier.M_PACP | M_PRIV | M_STAT)) != 0)
+				{
+					parserError("invalid modifier for inner enum");
+					return false;
+				}
+
+				if ((inner = enumDecl(outer.pack, outer.impt, mod, mark, syl, syc)) == null)
 					return false;
 				break;
 			case O_INTF: //inner interface
@@ -1145,6 +1270,15 @@ public class JParser
 				parserError("invalid modifier for interface field");
 				return false;
 			}
+
+			if (accept(S_OKE, O_ENUM))
+			{
+				if (!innerUnit(c, mod, mark, O_ENUM, syl, syc))
+					return false;
+
+				continue;
+			}
+
 			if (lookAhead(S_ENC, E_RO))
 			{ //constructor, not allowed
 				parserError("missing return-type of method (constructor not not allowed in interface)");
@@ -2173,7 +2307,7 @@ public class JParser
 							tmpUnit = tmpUnit.nextUnit;
 						}
 						anonymousInner.extsID = nob.obj.qid; //depending on type this may be "implements" instead of "extents"
-						nob.obj.qid = new QualID(new StringList(anonymousInner.name = "$anon".concat(intToHex(counter))), QualID.Q_UNIT, curFID, syl, syc);
+						nob.obj.qid = new QualID(new StringList(anonymousInner.name = "$anon" + intToHex(counter)), QualID.Q_UNIT, curFID, syl, syc);
 						insertInnerUnit(curClass, anonymousInner);
 					}
 				}
@@ -2264,7 +2398,7 @@ public class JParser
 		ExVal num;
 		Expr tmpEx;
 		
-		if (has(S_OKE, O_CLSS) || has(S_OKE, O_INTF) || has(S_OKE, O_ANDC))
+		if (has(S_OKE, O_CLSS) || has(S_OKE, O_ENUM) || has(S_OKE, O_INTF) || has(S_OKE, O_ANDC))
 		{
 			parserError("named local units inside methods not supported");
 			return null;

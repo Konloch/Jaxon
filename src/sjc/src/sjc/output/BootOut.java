@@ -18,6 +18,8 @@
 
 package sjc.output;
 
+import sjc.osio.TextBuffer;
+
 import sjc.memory.ImageContainer;
 import sjc.osio.BinWriter;
 import sjc.osio.OsIO;
@@ -825,7 +827,8 @@ public class BootOut extends OutputFormat
 			{
 				bufPos++;
 				if (quote && (bufPos >= bufLen || buffer[bufPos] == ' ' || buffer[bufPos] == '\t'))
-					return new String(buffer, start, bufPos - 1 - start);
+					return TextBuffer.snapshot(buffer, start, bufPos - 1 - start);
+
 				out.println("BootOut: quotes not supported between chars of string");
 				return null;
 			}
@@ -836,7 +839,8 @@ public class BootOut extends OutputFormat
 			out.println("BootOut: string not closed by quote");
 			return null;
 		}
-		return new String(buffer, start, bufPos - start);
+
+		return TextBuffer.snapshot(buffer, start, bufPos - start);
 	}
 	
 	private void removeBlanks()

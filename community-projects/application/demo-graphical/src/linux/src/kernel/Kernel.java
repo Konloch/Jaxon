@@ -1,7 +1,7 @@
 package kernel;
 
+import app.Main;
 import kernel.linux.LinSystem;
-import kernel.linux.Window;
 
 /**
  * @author S. Frenz
@@ -11,6 +11,7 @@ public class Kernel
 	public static void main()
 	{
 		System._system = new LinSystem();
-		Window.run();
+
+		Main.main(new String[0]);
 	}
 }

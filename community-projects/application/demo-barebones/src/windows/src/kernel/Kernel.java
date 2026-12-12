@@ -1,6 +1,6 @@
 package kernel;
 
-import app.AppEntry;
+import app.Main;
 import kernel.windows.WinSystem;
 
 /**
@@ -11,6 +11,7 @@ public class Kernel
 	public static void main()
 	{
 		System._system = new WinSystem();
-		AppEntry.start();
+
+		Main.main(new String[0]);
 	}
 }

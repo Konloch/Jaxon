@@ -1,0 +1,16 @@
+name: Jaxon
+version: 1.1.0
+
+sources:
+  - src/sjc/src
+  - src/jaxon/shared/src
+  - src/jaxon/native/src
+
+targets:
+  windows-x86:
+    version: 1.1.0
+    output: build/windows-x86/jaxon.exe
+
+dependencies:
+  json: 1.0.0
+  yaml: 1.0.0

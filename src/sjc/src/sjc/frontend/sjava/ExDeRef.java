@@ -408,7 +408,7 @@ public class ExDeRef extends Expr
 	
 	public boolean isCompInitConstObject(Context ctx)
 	{
-		return ri.isCompInitConstObject(ctx);
+		return (noGenLeftSide || le.baseType == StdTypes.T_DESC || le.baseType == StdTypes.T_MAGC) && ri.isCompInitConstObject(ctx);
 	}
 	
 	public ExConstInitObj getConstInitObj(Context ctx)

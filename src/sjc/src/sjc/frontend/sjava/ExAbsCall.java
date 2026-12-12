@@ -374,7 +374,9 @@ public abstract class ExAbsCall extends Expr
 		
 		if ((dest.modifier & Modifier.M_NAT) != 0)
 		{ //call native method
-			ctx.arch.genCallNative(!ctx.embedded ? dest.nativeAddress.owner.outputLocation : ctx.ramLoc, dest.nativeAddress.relOff, ctx.dynaMem, dest.parSize, (dest.marker & Marks.K_NWIN) != 0);
+			ctx.arch.genCallNative(!ctx.embedded ? dest.nativeAddress.owner.outputLocation : ctx.ramLoc,
+					dest.nativeAddress.relOff, ctx.dynaMem, dest.parSize, (dest.marker & Marks.K_NWIN) != 0,
+					reg == 0 ? 0 : getRegType(ctx));
 		}
 		else if (!callViaIntf)
 		{ //normal call via object or class

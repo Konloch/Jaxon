@@ -1,0 +1,269 @@
+package jaxon;
+
+import java.io.*;
+import java.nio.file.Files;
+import jaxon.project.BootCD;
+import jaxon.project.NativeMac;
+
+/**
+ * @author Konloch
+ * @since 12/10/2026
+ */
+class Build
+{
+	private static final String[] WIN_EXE = {"-s", "12m", "-a", "4198912", "-o", "pe32", "-O", "console", "-l"};
+	private static final String[] WIN_APP = {"-s", "12m", "-a", "4198912", "-o", "pe32", "-O", "gui", "-l"};
+	private static final String[] WIN_EXE64 = {"-t", "amd64", "-s", "12m", "-a", "4202496", "-o", "pe64", "-O", "console", "-l"};
+	private static final String[] WIN_APP64 = {"-t", "amd64", "-s", "12m", "-a", "4202496", "-o", "pe64", "-O", "gui", "-l"};
+	private static final String[] LINUX = {"-s", "12m", "-a", "1048736", "-o", "boot", "-O", "#lin", "-l"};
+	private static final String[] LINUX64 = {"-t", "amd64", "-s", "12m", "-a", "4202496", "-o", "elf64", "-l"};
+	private static final String[] LINUX_LIB = {"-s", "12m", "-a", "1049008", "-o", "boot", "-O", "#llb", "-l"};
+	private static final String[] LINUX_LIB64 = {"-t", "amd64", "-s", "12m", "-a", "4202496", "-o", "elf64", "-O", "dynamic", "-l"};
+	private static final String[] OS32 = {"-t", "ia32", "-o", "boot", "-O", "#floppy32"};
+	private static final String[] OS64 = {"-t", "amd64", "-o", "boot", "-O", "#floppy64"};
+	private static final String[] OS_ISO = {"-t", "ia32", "-o", "raw", "-O", "BOOT_ISO.IMG", "-s", "32m",
+			"-T", "nsop", "-u", "rte", "-y", "-g", "-G", "-n"};
+	private static final String[] ATMEGA = {"-t", "atmega", "-P", "batmel32.bin", "-e", "0x60", "-o", "boot",
+			"-a", "0", "-y", "-L", "-E", "-B", "-C", "-k"};
+
+	static int run(String[] args)
+	{
+		try
+		{
+			SourcePaths sources = new SourcePaths();
+			for (int i = 2; i < args.length; i++)
+			{
+				File src = new File(args[i]);
+
+				if (linux64(args[1]) && new File(src, "kernel/linux/LinSystem.java").isFile())
+					Deploy.addAMD64Sources(src, "linux", sources);
+				else
+					sources.append(args[i]);
+			}
+
+			java.io.Closeable handle = Host.lockProject();
+			try
+			{
+				return compile(args[1], sources.array(), true, null, new File("build", "build_sym_info.txt"), null, null, new HostIO());
+			}
+			finally
+			{
+				handle.close();
+			}
+		}
+		catch (IOException e)
+		{
+			return Jaxon.error(e.getMessage());
+		}
+	}
+
+	static boolean linux64(String profile)
+	{
+		return profile.equals("lin64") || profile.equals("llb64");
+	}
+
+	static int compile(String profile, String[] sources, boolean writeSymbols, File dest, File info, File sdk, File bootloader, HostIO host)
+	{
+		String[] flags;
+		String group, filename, result;
+		boolean windows64 = profile.equals("win-exe64") || profile.equals("win-app64");
+		boolean windows = windows64 || profile.equals("win-exe") || profile.equals("win-app");
+		boolean linux64 = linux64(profile);
+		boolean linux = linux64 || profile.equals("lin") || profile.equals("llb");
+		boolean os = profile.equals("os-32") || profile.equals("os-64");
+		boolean project = dest != null;
+		boolean mac = project && (profile.equals("mac-amd64") || profile.equals("mac-arm64"));
+		boolean iso = project && profile.equals("os-iso");
+
+		if(mac)
+		{
+			flags = new String[0];
+			group = null;
+			filename = "build";
+			result = "macos/build";
+		}
+		else if(windows)
+		{
+			if(windows64)
+				flags = profile.equals("win-app64") ? WIN_APP64 : WIN_EXE64;
+			else
+				flags = profile.equals("win-app") ? WIN_APP : WIN_EXE;
+
+			group = null;
+			filename = "OUT_WIN.EXE";
+			result = "windows/build.exe";
+		}
+		else if(linux)
+		{
+			if (linux64)
+				flags = profile.equals("llb64") ? LINUX_LIB64 : LINUX64;
+			else
+				flags = profile.equals("llb") ? LINUX_LIB : LINUX;
+
+			group = linux64 ? null : "linux";
+			filename = "OUT_LIN.O";
+			result = "linux/build";
+		}
+		else if (iso)
+		{
+			flags = OS_ISO;
+			group = null;
+			filename = "build.iso";
+			result = "operating-system/build.iso";
+		}
+		else if(os)
+		{
+			boolean amd64 = profile.equals("os-64");
+			flags = amd64 ? OS64 : OS32;
+			group = "baremetal";
+			filename = "BOOT_FLP.IMG";
+			result = "operating-system/build.img";
+		}
+		else if(profile.equals("atmega"))
+		{
+			flags = ATMEGA;
+			group = "atmega";
+			filename = "BOOT_ATM.HEX";
+			result = "atmega/build.hex";
+		}
+		else
+		{
+			System.out.println("Unknown build profile: " + profile);
+			return 1;
+		}
+
+		if(group != null)
+		{
+			try
+			{
+				host.environment = new File(sdk == null ? Deploy.profilePackage(group) : sdk, "boot");
+			}
+			catch (IOException e)
+			{
+				return Jaxon.error(e.getMessage());
+			}
+
+			if(!new File(host.environment, "bootconf.txt").isFile())
+				return Jaxon.error("Missing boot configuration in " + host.environment.getPath());
+		}
+
+		String[] options = new String[flags.length + sources.length];
+		int pos = 0;
+		for(String flag : flags)
+			options[pos++] = flag;
+
+		for(String source : sources)
+			options[pos++] = source;
+
+		if (dest == null)
+			dest = new File("build", result);
+
+		File folder = dest.getParentFile();
+		if (folder == null)
+			folder = new File(".");
+
+		try
+		{
+			if (!project)
+				Host.checkPath(new File("build"));
+			Host.checkPath(folder);
+			Host.checkPath(dest);
+		}
+		catch (IOException e)
+		{
+			System.out.println(e.getMessage());
+			return 1;
+		}
+
+		if(!folder.isDirectory() && !folder.mkdirs() && !folder.isDirectory())
+			return Jaxon.error("Cannot create build output directory " + folder.getPath());
+
+		host.output = new File(folder, ".compile-" + Host.processId());
+		if(!host.output.mkdir())
+		{
+			System.out.println("Cannot create build directory " + host.output.getPath());
+			return 1;
+		}
+
+		File binary = new File(host.output, filename);
+		File kernel = iso ? new File(host.output, "BOOT_ISO.IMG") : null;
+		File symbols = new File(host.output, "syminfo.txt");
+
+		try
+		{
+			int code = mac ? NativeMac.compile(sources, profile.equals("mac-arm64"), host, writeSymbols) :
+					Jaxon.compile(options, host, writeSymbols);
+			if(code != 0)
+			{
+				System.out.println("Compilation failed for " + profile + " with exit " + code);
+				return code;
+			}
+
+			if (iso)
+				BootCD.write(bootloader, kernel, binary);
+
+			if(!binary.isFile() || binary.length() == 0)
+				throw new IOException("Compiler produced no binary at " + binary.getPath());
+			if(writeSymbols && (!symbols.isFile() || symbols.length() == 0))
+				throw new IOException("Compiler produced no symbols at " + symbols.getPath());
+
+			if(linux || mac)
+				Host.makeExecutable(binary);
+
+			Host.checkPath(info);
+			if(info.exists() && !info.isFile())
+				throw new IOException("Cannot replace compiler symbols at " + info.getPath());
+
+			File previous = new File(host.output, "previous-symbols");
+			boolean backup = project && info.isFile();
+
+			if(writeSymbols)
+			{
+				if(backup)
+					Files.copy(info.toPath(), previous.toPath());
+
+				if(!Host.replace(symbols, info))
+				{
+					if(backup)
+						previous.delete();
+
+					throw new IOException("Could not publish compiler symbols");
+				}
+			}
+			else if(backup && !Host.move(info, previous, false))
+				throw new IOException("Could not remove previous symbols at " + info.getPath());
+
+			if(!Host.replace(binary, dest))
+			{
+				if(backup && !Host.replace(previous, info))
+					throw new IOException("Previous symbols saved at " + previous.getPath());
+
+				if(project && writeSymbols && !backup)
+					info.delete();
+
+				throw new IOException("Could not publish compiler output");
+			}
+
+			if(backup)
+				previous.delete();
+
+			return 0;
+		}
+		catch (IOException e)
+		{
+			System.out.println(e.getMessage());
+			return 1;
+		}
+		finally
+		{
+			if (kernel != null && kernel.isFile())
+				kernel.delete();
+			if(binary.isFile())
+				binary.delete();
+			if(symbols.isFile())
+				symbols.delete();
+
+			host.output.delete();
+		}
+	}
+}

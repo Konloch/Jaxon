@@ -1,0 +1,10 @@
+name: self-made-os
+version: 1.0.0
+symbols: true
+
+targets:
+  baremetal-x86:
+    version: 1.1.0
+    backend: src/operating-system/src
+    runtime: src/shared/src
+    output: build/baremetal-x86/build.img

@@ -189,6 +189,14 @@ public class Clss extends JUnit
 			{ //this class extends another class
 				if (!resolveExtsIplsQID(extsID, ctx))
 					return false;
+
+				if (extsID.unitDest instanceof EnumClass.Base && !(this instanceof EnumClass))
+				{
+					printPos(ctx, "only enum declarations can extend java.lang.Enum");
+					ctx.out.println();
+					return false;
+				}
+
 				modifier |= extsID.unitDest.modifier & (Modifier.M_STRUCT | Modifier.MM_FLASH); //copy struct- and flash-flag from parent
 			}
 		}
@@ -1230,7 +1238,8 @@ public class Clss extends JUnit
 			chkIntf = chkIntf.next;
 		}
 		//enter parent pointer
-		if (extsID != null && extsID.unitDest.outputLocation != null)
+		//The lean runtime gives SClassDesc itself no parent slot. Writing it would overwrite the preceding image data.
+		if (extsID != null && extsID.unitDest.outputLocation != null && !(ctx.leanRTE && this == ctx.rteSClassDesc))
 		{
 			ctx.arch.putRef(outputLocation, ctx.rteSClassParent, extsID.unitDest.outputLocation, 0);
 		}

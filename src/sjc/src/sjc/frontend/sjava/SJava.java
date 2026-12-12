@@ -73,13 +73,17 @@ public class SJava extends Language
 		int cmpRes;
 		boolean success = true;
 		
-		if (var.init != null && (cmpRes = var.type.compareType(var.init, true, ctx)) != TypeRef.C_EQ && cmpRes != TypeRef.C_TT)
+		if (var.init != null && (cmpRes = var.type.compareType(var.init, true, ctx)) != TypeRef.C_EQ)
 		{
 			TypeRef destType = null;
-			if (!var.type.isObjType() && !explConv)
-				destType = var.init.getBaseTypeConvertionType(var.type, false);
-			else if (cmpRes != TypeRef.C_NP && var.type.isIntfType())
+			if (cmpRes == TypeRef.C_TT)
+			{
+				if (!var.type.isIntfType())
+					return true;
 				destType = var.type;
+			}
+			else if (!var.type.isObjType() && !explConv)
+				destType = var.init.getBaseTypeConvertionType(var.type, false);
 			if (destType == null || (var.init = ExEnc.getConvertedResolvedExpr(var.init, destType, unitContext, ctx)) == null)
 				success = false;
 		}

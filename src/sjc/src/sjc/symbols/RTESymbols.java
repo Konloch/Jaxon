@@ -214,7 +214,7 @@ public class RTESymbols extends SymbolInformer
 					ctx.arch.putRef(lastMthdObj, mthdNextMthdPos, lastMthdObj = mthd.outputLocation, 0); //all other runs
 				myBuffer.used = 0;
 				mthd.printNamePar(myBuffer);
-				ctx.arch.putRef(mthd.outputLocation, mthdNameParPos, ctx.allocateString(new String(myBuffer.data, 0, myBuffer.used)), 0);
+				ctx.arch.putRef(mthd.outputLocation, mthdNameParPos, ctx.allocateString(TextBuffer.snapshot(myBuffer.data, 0, myBuffer.used)), 0);
 				ctx.arch.putRef(mthd.outputLocation, mthdOwnerPos, mthd.owner.outputLocation, 0);
 				if (mthd.param != null && mthd.param.type.compareType(ctx.stringType, true, ctx) != TypeRef.C_NP && mthd.param.nextParam != null && mthd.param.nextParam.type.isIntType() && mthd.param.nextParam.nextParam == null)
 					command = 0x80000000;

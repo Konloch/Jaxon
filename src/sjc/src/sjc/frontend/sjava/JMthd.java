@@ -109,6 +109,7 @@ public class JMthd extends Mthd
 	//required fields for resolving
 	protected StBlock block;
 	protected TryCaFiContainer curTryFrame, freeTryFrames;
+	protected boolean needsConcatSlot;
 	private boolean tryProfiling, tryStackExtreme;
 	private UnitList runtimeClass;
 	protected FilledAnno anno;
@@ -425,6 +426,10 @@ public class JMthd extends Mthd
 				return false;
 			}
 		}
+
+		if (needsConcatSlot || (isConstructor && ((JMthd) owner.initDyna).needsConcatSlot))
+			varSize = (varSize + ctx.arch.relocBytes + ctx.arch.stackClearBits) & ~ctx.arch.stackClearBits;
+
 		//check for optimizations and combination validity
 		if (isConstructor)
 		{

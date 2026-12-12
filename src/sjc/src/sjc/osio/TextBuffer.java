@@ -61,7 +61,16 @@ public class TextBuffer extends TextPrinter
 	
 	public String toString()
 	{
-		return new String(data, 0, used);
+		return snapshot(data, 0, used);
+	}
+
+	public static String snapshot(char[] buffer, int start, int length)
+	{
+		char[] copy = new char[length];
+		for (int i = 0; i < length; i++)
+			copy[i] = buffer[start + i];
+
+		return new String(copy);
 	}
 	
 	public void close()

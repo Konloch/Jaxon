@@ -2,17 +2,18 @@
 Prints Hello World to the console
 
 # How To Build
-+ You can build from Windows, Linux or Mac. Install [Jaxon](https://konloch.com/Jaxon) to compile.
-+ **To build a Linux binary** run `Build-Linux`
-+ **To build a Windows binary** run `Build-Windows-App` or `Build-Windows-Executable`
-	+ Note: 'app' won't have console output
 
-# How To Setup
-+ Run `jaxon package console` to pull the dependencies and setup the repo
+Run `jaxon build` in this directory to build all three targets.
+
+| Target | Build command | Output |
+| --- | --- | --- |
+| Windows console | `jaxon build windows-x86` | `build/windows/build.exe` |
+| Windows GUI | `jaxon build windows-x86-gui` | `build/windows/app.exe` |
+| Linux | `jaxon build linux-x86` | `build/linux/build` |
 
 # How To Run
-+ Build files will output at `build/windows/build.exe` and `build/linux/build`
-+ Run them like you would a normal program `./build`
+
+Run `.\build\windows\build.exe` on Windows or `./build/linux/build` on Linux to see the console output.
 
 # Notes
 + Originally based off [work by @Stefan Frenz](https://fam-frenz.de/stefan/native.html)

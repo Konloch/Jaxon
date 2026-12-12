@@ -60,6 +60,7 @@ public class StTryCaFi extends StBlock
 	protected CatchBlock catchBlocks;
 	private UnitList runtimeClass;
 	private int excFrameOffset;
+	private boolean cleanupNeeded;
 	
 	//for description of throw frame, see Architecture
 	
@@ -142,12 +143,14 @@ public class StTryCaFi extends StBlock
 			if (ctx.dynaMem)
 				curCatch.importedClass = unitContext.getRefUnit(var.type.qid.unitDest, true);
 			var.relOff = excFrameOffset + ctx.arch.throwFrameExcOff;
+			var.modifier |= Modifier.MF_ISWRITTEN;
 			var.nextVrbl = mthdContext.vars;
 			curCatch = curCatch.nextCatchDecl;
 		}
 		//check blocks
 		preState = ctx.copyVrblListState(mthdContext.vars, mthdContext.checkInitVars);
 		globalRes = (singleRes = tryBlock.resolve(flowCode, unitContext, mthdContext, ctx)) & FA_ERROR;
+		mthd.curTryFrame = myContainer.nextTryCaFiBlock;
 		if ((singleRes & FA_NEXT_IS_UNREACHABLE) != 0)
 			allBlocksHaveNextUnreachable = true;
 		curCatch = catchBlocks;
@@ -209,6 +212,8 @@ public class StTryCaFi extends StBlock
 				curCatch.isValid = true; //mark current catch-block valid
 				return true;
 			}
+			if (thrown.isParent(curCatch.catchVar.type.qid.unitDest, ctx))
+				curCatch.isValid = true;
 			curCatch = curCatch.nextCatchDecl;
 		}
 		return false;
@@ -223,7 +228,9 @@ public class StTryCaFi extends StBlock
 		if (ctx.noThrowFrames)
 		{ //code-optimized skipping of catch-blocks
 			breakDest = ctx.arch.getUnlinkedInstruction();
+			cleanupNeeded = true;
 			tryBlock.genOutput(ctx);
+			cleanupNeeded = false;
 			ctx.arch.appendInstruction(breakDest);
 			if (finallyBlock != null)
 			{
@@ -243,6 +250,7 @@ public class StTryCaFi extends StBlock
 				return;
 			ctx.arch.genThrowFrameBuild(regRes, catchListStart, excFrameOffset);
 			ctx.arch.deallocRestoreReg(regRes, 0, 0);
+			cleanupNeeded = true;
 			tryBlock.genOutput(ctx);
 			if (catchBlocks != null)
 			{
@@ -273,32 +281,18 @@ public class StTryCaFi extends StBlock
 					ctx.arch.genCondJmp(curCatch.stIns, condHnd);
 					curCatch = curCatch.nextCatchDecl;
 				}
-				if (finallyBlock != null)
-					ctx.arch.genJmp(finallyStart);
-				else
-				{
-					if (ctx.arch.prepareFreeReg(0, 0, 0, StdTypes.T_PTR) != 0)
-					{
-						compErr(ctx, REGNOTFREE);
-						return;
-					}
-					regExc = ctx.arch.allocReg();
-					ctx.arch.genLoadVarVal(regExc, ctx.arch.regBase, null, excFrameOffset, StdTypes.T_PTR);
-					StThrow.genThrow(regExc, runtimeClass, ctx);
-					ctx.arch.deallocRestoreReg(regExc, 0, 0);
-				}
+				ctx.arch.genJmp(finallyStart);
 				curCatch = catchBlocks;
 				while (curCatch != null)
 				{
 					ctx.arch.insertFlowHint(Architecture.F_CAFISTART, id);
 					ctx.arch.appendInstruction(curCatch.stIns);
 					curCatch.stIns = null;
+					cleanupNeeded = finallyBlock != null;
 					if (finallyBlock == null)
 					{
-						if ((regRes = buildGlobalAddress(ctx)) == 0)
+						if (!resetFrame(ctx))
 							return;
-						ctx.arch.genThrowFrameReset(regRes, excFrameOffset);
-						ctx.arch.deallocRestoreReg(regRes, 0, 0);
 					}
 					else
 						ctx.arch.genThrowFrameUpdate(catchListStart, finallyStart, excFrameOffset);
@@ -317,27 +311,24 @@ public class StTryCaFi extends StBlock
 				ctx.arch.appendInstruction(catchListStart); //dummy-insert, ease conditions above
 			ctx.arch.appendInstruction(finallyStart);
 			breakDest = afterAll;
+			cleanupNeeded = false;
+			ctx.arch.insertFlowHint(Architecture.F_CAFISTART, id);
+			if (!resetFrame(ctx))
+				return;
 			if (finallyBlock != null)
-			{
-				ctx.arch.insertFlowHint(Architecture.F_CAFISTART, id);
-				if ((regRes = buildGlobalAddress(ctx)) == 0)
-					return;
-				ctx.arch.genThrowFrameReset(regRes, excFrameOffset);
-				ctx.arch.deallocRestoreReg(regRes, 0, 0);
 				finallyBlock.genOutput(ctx);
-				if (ctx.arch.prepareFreeReg(0, 0, 0, StdTypes.T_PTR) != 0)
-				{
-					compErr(ctx, REGNOTFREE);
-					return;
-				}
-				regExc = ctx.arch.allocReg();
-				ctx.arch.genLoadVarVal(regExc, ctx.arch.regBase, null, excFrameOffset + ctx.arch.throwFrameExcOff, StdTypes.T_PTR);
-				condHnd = ctx.arch.genCompPtrToNull(regExc, Ops.C_EQ);
-				ctx.arch.insertKillHint(regExc);
-				ctx.arch.genCondJmp(afterAll, condHnd);
-				StThrow.genThrow(regExc, runtimeClass, ctx);
-				ctx.arch.deallocRestoreReg(regExc, 0, 0);
+			if (ctx.arch.prepareFreeReg(0, 0, 0, StdTypes.T_PTR) != 0)
+			{
+				compErr(ctx, REGNOTFREE);
+				return;
 			}
+			regExc = ctx.arch.allocReg();
+			ctx.arch.genLoadVarVal(regExc, ctx.arch.regBase, null, excFrameOffset + ctx.arch.throwFrameExcOff, StdTypes.T_PTR);
+			condHnd = ctx.arch.genCompPtrToNull(regExc, Ops.C_EQ);
+			ctx.arch.insertKillHint(regExc);
+			ctx.arch.genCondJmp(afterAll, condHnd);
+			StThrow.genThrow(regExc, runtimeClass, ctx);
+			ctx.arch.deallocRestoreReg(regExc, 0, 0);
 			ctx.arch.appendInstruction(afterAll);
 			ctx.arch.insertFlowHint(Architecture.F_BLOCKEND, id);
 		}
@@ -346,13 +337,28 @@ public class StTryCaFi extends StBlock
 	
 	protected void innerGenOutputCleanup(Context ctx)
 	{
-		int restore;
+		if (!cleanupNeeded)
+			return;
+		int restore = ctx.arch.ensureFreeRegs(0, 0, 0, 0);
+		if (!ctx.noThrowFrames && !resetFrame(ctx))
+			return;
 		if (finallyBlock != null)
 		{
-			restore = ctx.arch.ensureFreeRegs(0, 0, 0, 0);
+			cleanupNeeded = false;
 			finallyBlock.genOutput(ctx);
-			ctx.arch.deallocRestoreReg(0, 0, restore);
+			cleanupNeeded = true;
 		}
+		ctx.arch.deallocRestoreReg(0, 0, restore);
+	}
+
+	private boolean resetFrame(Context ctx)
+	{
+		int reg = buildGlobalAddress(ctx);
+		if (reg == 0)
+			return false;
+		ctx.arch.genThrowFrameReset(reg, excFrameOffset);
+		ctx.arch.deallocRestoreReg(reg, 0, 0);
+		return true;
 	}
 	
 	private int buildGlobalAddress(Context ctx)

@@ -971,7 +971,7 @@ public class Dwarf extends DebugWriter
 			file = "[intern]"; //should never happen
 		txtBuf.reset();
 		unit.getQIDTo().printFullQID(txtBuf);
-		info.appendInt(getDbgStringOffset(new String(txtBuf.data, 0, txtBuf.used)));
+		info.appendInt(getDbgStringOffset(TextBuffer.snapshot(txtBuf.data, 0, txtBuf.used)));
 		info.appendInt(getDbgStringOffset(dir));
 		info.appendInt(getDbgStringOffset("SJC"));
 		info.appendByte(DW_LANG_Java);

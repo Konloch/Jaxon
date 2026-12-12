@@ -1,4 +1,7 @@
 /.idea
 /build
-
-*.HEX
+/build.lock
+/.jaxon-deploy-*/
+.jaxon-new-*/
+/testing
+/src/jaxon/native/src/jdk_zip.bib

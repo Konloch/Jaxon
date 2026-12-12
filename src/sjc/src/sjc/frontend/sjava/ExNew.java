@@ -158,6 +158,13 @@ public class ExNew extends ExAbsCall
 				return false;
 			}
 			destTypeUnit = obj.qid.unitDest;
+
+			if (destTypeUnit instanceof EnumClass)
+			{
+				printPos(ctx, "enum types can not be instantiated");
+				return false;
+			}
+
 			if ((destTypeUnit.modifier & Modifier.M_STRUCT) != 0)
 			{
 				printPos(ctx, "can not create new struct");
@@ -330,7 +337,8 @@ public class ExNew extends ExAbsCall
 					}
 					else
 						ctx.arch.genCallConst(ctx.rteDRNewMultArrayMd, ctx.rteDRNewMultArrayMd.parSize); //call runtime system
-					ctx.arch.genMoveFromPrimary(reg, StdTypes.T_PTR); //load result in desired register
+
+					//newMultArray fills the saved root array in place and returns void.
 					ctx.arch.deallocRestoreReg(0, 0, restore); //restore saved registers
 					if (ctx.dynaMem)
 						ctx.arch.genRestUnitContext(); //save current instance context

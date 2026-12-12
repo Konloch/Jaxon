@@ -1,0 +1,768 @@
+package jaxon;
+
+import java.io.*;
+import yaml.Yaml;
+
+/**
+ * @author Konloch
+ * @since 12/10/2026
+ */
+class ProjectBuild
+{
+	static final String DEFAULT_MAIN = "app.Main";
+	private static final String[] PROJECT_FIELDS = {"name", "main", "version", "symbols", "sources", "targets", "dependencies"};
+	private static final String[] TARGET_FIELDS = {"version", "arch", "console", "format", "profile", "backend", "runtime", "bootloader", "output", "native"};
+	String id, name, version;
+	private String profile, qualified, mainClass;
+	private File output, map, bootloader;
+	private NativeDependencies libraries;
+	private boolean symbols;
+	private String[] sourceRoots;
+	String backend;
+	private String runtime;
+	private SourcePaths inputs = new SourcePaths();
+
+	static int run(String selection)
+	{
+		try
+		{
+			if(!new File("jaxon.yaml").isFile())
+				throw new IOException("Missing jaxon.yaml. Build from the project folder, or run jaxon new MyApp windows.");
+
+			java.io.Closeable handle = Host.lockProject();
+			try
+			{
+				return build(selection);
+			}
+			finally
+			{
+				handle.close();
+			}
+		}
+		catch (IOException e)
+		{
+			System.out.println(e.getMessage());
+		}
+		catch (IllegalArgumentException e)
+		{
+			System.out.println(e.getMessage());
+		}
+
+		return 1;
+	}
+
+	private static int build(String selection) throws IOException
+	{
+		String source = read("jaxon.yaml");
+		Yaml manifest = manifest(source);
+		ProjectBuild[] builds = targets(manifest);
+		Yaml deps = manifest.get("dependencies");
+		SourcePaths backends = new SourcePaths();
+		boolean os = false;
+		for (ProjectBuild build : builds)
+		{
+			if (build.backend != null)
+				backends.add(projectPath(build.backend).getPath());
+
+			if (build.runtime != null)
+				backends.add(projectPath(null, build.runtime, "Firmware runtime").getPath());
+
+			if (build.name.equals("baremetal"))
+				os = true;
+		}
+
+		if (!os)
+			backends.add(projectPath("src/operating-system/src").getPath());
+
+		if (selection != null)
+		{
+			String id = targetName(selection);
+			ProjectBuild selected = null;
+			for (ProjectBuild build : builds)
+				if (build.id.equals(id) || build.qualified.equals(id))
+					selected = build;
+
+			if (selected == null)
+				throw new IOException("Target is not configured in jaxon.yaml: " + selection);
+
+			builds = new ProjectBuild[1];
+			builds[0] = selected;
+		}
+
+		for (ProjectBuild build : builds)
+			if (build.libraries != null)
+				build.libraries.checkFiles();
+
+		Deploy packages = Deploy.restore(source, selection == null ? null : builds[0].id);
+		String[] excluded = backends.array();
+		for(ProjectBuild build : builds)
+			build.sources(packages, deps, excluded);
+
+		for(ProjectBuild build : builds)
+		{
+			System.out.println("Building " + build.id);
+
+			File sdk = packages.root(build.id);
+			HostIO host = new HostIO();
+
+			if (build.mainClass != null || (build.backend == null && desktop(build.name)))
+			{
+				File root = build.backend == null ? new File(sdk, "src") : projectPath(build.backend);
+				File kernel = new File(root, "kernel/Kernel.java");
+
+				if (build.amd64Runtime())
+				{
+					File variant = new File(sdk, "arch/amd64/src/kernel/Kernel.java");
+					if (variant.isFile())
+						kernel = variant;
+				}
+
+				if (build.mainClass != null || kernel.isFile())
+					host.entrypoint(kernel, build.mainClass);
+			}
+
+			int code = Build.compile(build.profile, build.inputs.array(), build.symbols, build.output, build.map, sdk, build.bootloader, host);
+			if(code != 0)
+				return code;
+
+			if (build.libraries != null)
+				build.libraries.publish();
+
+			System.out.println("Built " + build.output.getPath());
+		}
+
+		return 0;
+	}
+
+	static Yaml manifest(String source) throws IOException
+	{
+		try
+		{
+			return Yaml.parse(source);
+		}
+		catch (IllegalArgumentException e)
+		{
+			throw new IOException("jaxon.yaml: " + e.getMessage());
+		}
+	}
+
+	static ProjectBuild[] targets(Yaml manifest) throws IOException
+	{
+		fields(manifest, PROJECT_FIELDS);
+
+		String mainClass = mainClass(manifest);
+		String[] roots = sourceRoots(manifest.get("sources"));
+		Yaml symbols = manifest.get("symbols");
+		if(symbols != null && symbols.type() != Yaml.BOOLEAN)
+			throw new IOException("symbols must be true or false in jaxon.yaml");
+
+		String projectName = option(manifest, "name");
+		if(projectName != null && (projectName.equals(".") || projectName.equals("..") || badPathChar(projectName)))
+			throw new IOException("Invalid project name");
+
+		String version = option(manifest, "version");
+		if(version != null)
+			SourceCatalog.checkVersion(version);
+
+		Yaml targets = manifest.get("targets"), deps = manifest.get("dependencies");
+		if(targets == null || (targets.type() != Yaml.MAPPING && targets.type() != Yaml.SEQUENCE) || targets.size() == 0)
+			throw new IOException("Choose at least one target, for example jaxon new MyApp windows json.");
+
+		if(deps != null && deps.type() != Yaml.MAPPING && deps.type() != Yaml.NULL)
+			throw new IOException("Expected a dependency mapping in jaxon.yaml");
+
+		ProjectBuild[] builds = new ProjectBuild[targets.size()];
+		SourcePaths names = new SourcePaths();
+		for(int i = 0; i < builds.length; i++)
+		{
+			ProjectBuild build = new ProjectBuild();
+			build.sourceRoots = roots;
+			build.symbols = symbols != null && symbols.booleanValue();
+
+			if(targets.type() == Yaml.SEQUENCE)
+			{
+				String key = targets.get(i).stringValue();
+				int dash = versionSuffix(key);
+				build.configure(dash < 0 ? key : key.substring(0, dash), null);
+				if(dash >= 0)
+					build.version = key.substring(dash + 1);
+			}
+			else
+			{
+				String key = targets.keyAt(i);
+				build.configure(key, targets.get(key));
+			}
+
+			if (desktop(build.name))
+				build.mainClass = mainClass;
+
+			if (!names.add(build.qualified))
+				throw new IOException("Duplicate target: " + build.qualified);
+
+			for (int j = 0; j < i; j++)
+			{
+				ProjectBuild other = builds[j];
+				if (build.profile.equals(other.profile))
+					throw new IOException("Duplicate target: " + build.qualified);
+
+				if (overlap(build.output, other.output) || overlap(build.map, other.map) ||
+						overlap(build.output, other.map) || overlap(build.map, other.output))
+					throw new IOException("Overlapping target outputs: " + other.id + " and " + build.id);
+			}
+
+			builds[i] = build;
+		}
+
+		for (ProjectBuild image : builds)
+		{
+			if (image.bootloader == null && image.libraries == null)
+				continue;
+
+			for (ProjectBuild build : builds)
+			{
+				if (image.bootloader != null && (overlap(build.output, image.bootloader) || overlap(build.map, image.bootloader)))
+					throw new IOException("Target output would replace bootloader: " + image.bootloader.getPath());
+
+				if (image.libraries != null)
+					image.libraries.checkOutputs(build.output, build.map, build.bootloader, build.libraries);
+			}
+		}
+
+		return builds;
+	}
+
+	static String read(String name) throws IOException
+	{
+		Host.checkPath(new File(name));
+		byte[] data = new HostIO().readFile(name);
+		if(data == null)
+			throw new IOException("Could not read " + name + " in the current project");
+
+		return HostIO.decodeUTF8(data);
+	}
+
+	static String targetName(String key)
+	{
+		String value = Jaxon.lower(key);
+		if (value.equals("windows-x86-gui") || value.equals("windows-amd64-gui"))
+			return value;
+
+		String name = platform(value);
+		int dash = value.indexOf('-');
+		if (dash >= 0)
+		{
+			String arch = architecture(name, value.substring(dash + 1));
+			if (arch == null)
+				return null;
+
+			return name + '-' + arch;
+		}
+
+		return name;
+	}
+
+	static String platform(String key)
+	{
+		int dash = key.indexOf('-');
+		String name = dash < 0 ? key : key.substring(0, dash);
+		if(name.equals("windows") || name.equals("linux") || name.equals("macos") || name.equals("baremetal") || name.equals("atmega"))
+			return name;
+
+		if(name.equals("mac"))
+			return "macos";
+		if(name.equals("barebones"))
+			return "baremetal";
+
+		return null;
+	}
+
+	static boolean desktop(String key)
+	{
+		String id = targetName(key);
+		return id != null && (id.startsWith("windows") || id.startsWith("linux") || id.startsWith("macos"));
+	}
+
+	static int versionSuffix(String key)
+	{
+		int dash = key.lastIndexOf('-');
+		if (dash >= 0 && dash + 1 < key.length() && key.charAt(dash + 1) >= '0' && key.charAt(dash + 1) <= '9')
+			return dash;
+
+		return -1;
+	}
+
+	private static String architecture(String name, String arch)
+	{
+		if (name == null)
+			return null;
+
+		if (name.equals("atmega"))
+			return arch.equals("avr") ? arch : null;
+
+		if (arch.equals("ia32"))
+			arch = "x86";
+		else if (arch.equals("x86_64") || (name.equals("macos") && arch.equals("intel")))
+			arch = "amd64";
+		else if (arch.equals("aarch64"))
+			arch = "arm64";
+
+		if ((arch.equals("x86") && !name.equals("macos")) || arch.equals("amd64") ||
+				(arch.equals("arm64") && name.equals("macos")))
+			return arch;
+
+		return null;
+	}
+
+	private static void fields(Yaml map, String[] allowed) throws IOException
+	{
+		if(map.type() != Yaml.MAPPING)
+			throw new IOException("Expected a mapping in jaxon.yaml");
+
+		for(int i = 0; i < map.size(); i++)
+		{
+			String key = map.keyAt(i);
+			boolean found = false;
+			for(String name : allowed)
+				if(name.equals(key))
+					found = true;
+
+			if(!found)
+				throw new IOException("Unknown field in jaxon.yaml: " + key);
+		}
+	}
+
+	private static String mainClass(Yaml manifest) throws IOException
+	{
+		Yaml field = manifest.get("main");
+		if (field == null)
+			return null;
+
+		if (field.type() != Yaml.STRING)
+			throw new IOException("main must name a class in jaxon.yaml, for example app.Main");
+
+		String value = field.stringValue();
+		int start = 0;
+		for (int i = 0; i < value.length(); i++)
+		{
+			char c = value.charAt(i);
+			if (c == '.' && i > start)
+			{
+				start = i + 1;
+				continue;
+			}
+
+			boolean letter = c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z';
+			boolean digit = i > start && c >= '0' && c <= '9';
+			if (!letter && !digit && c != '_' && c != '$')
+				throw new IOException("Invalid main class in jaxon.yaml: " + value);
+		}
+
+		if (start == value.length())
+			throw new IOException("Invalid main class in jaxon.yaml: " + value);
+
+		return value;
+	}
+
+	private static String option(Yaml map, String key) throws IOException
+	{
+		Yaml field = map == null ? null : map.get(key);
+		if(field == null)
+			return null;
+
+		String value = field.stringValue();
+		boolean blank = true;
+		for(int i = 0; i < value.length(); i++)
+		{
+			char c = value.charAt(i);
+			if(c < 32 || c == 127)
+				throw new IOException("Invalid text in " + key);
+			if(c != ' ')
+				blank = false;
+		}
+
+		if(blank)
+			throw new IOException("Empty value in " + key);
+
+		return value;
+	}
+
+	private void configure(String key, Yaml options) throws IOException
+	{
+		id = targetName(key);
+		if (id == null)
+			throw new IOException("Unknown target: " + key);
+
+		name = platform(id);
+
+		if(options != null && options.type() == Yaml.STRING)
+		{
+			version = options.stringValue();
+			options = null;
+		}
+		if(options != null && options.type() == Yaml.NULL)
+			options = null;
+
+		if(options != null)
+		{
+			fields(options, TARGET_FIELDS);
+			version = option(options, "version");
+		}
+
+		String arch = option(options, "arch"), format = option(options, "format");
+		String selected = option(options, "profile");
+		String loader = option(options, "bootloader");
+		backend = option(options, "backend");
+		runtime = option(options, "runtime");
+		Yaml console = options == null ? null : options.get("console");
+		Yaml libs = options == null ? null : options.get("native");
+
+		if (libs != null && (!desktop(name) || libs.type() != Yaml.SEQUENCE))
+			throw new IOException("native must be a list of libraries for a desktop target");
+
+		if (backend != null && name.equals("macos"))
+			throw new IOException("backend is only supported by windows, linux, atmega and baremetal");
+
+		if (runtime != null && !name.equals("atmega") && !name.equals("baremetal"))
+			throw new IOException("runtime is only supported by atmega and baremetal");
+
+		if(console != null && !name.equals("windows"))
+			throw new IOException("console is only supported by windows");
+
+		if(arch != null)
+		{
+			arch = architecture(name, arch);
+			if (arch == null)
+				throw new IOException("Unsupported architecture for " + name);
+		}
+
+		boolean gui = id.endsWith("-gui");
+		int dash = id.indexOf('-');
+		if (dash >= 0)
+		{
+			String suffix = gui ? id.substring(dash + 1, id.length() - 4) : id.substring(dash + 1);
+			if (arch != null && !arch.equals(suffix))
+				throw new IOException("Conflicting arch for " + id);
+
+			arch = suffix;
+		}
+		else if (arch == null && name.equals("atmega"))
+			arch = "avr";
+		else if (arch == null)
+			arch = name.equals("macos") || name.equals("baremetal") ? "amd64" : "x86";
+
+		qualified = dash >= 0 ? id : name + '-' + arch;
+		String required = "pe";
+
+		if(name.equals("windows"))
+		{
+			boolean executable = console == null ? !gui : console.booleanValue();
+			if (gui && executable)
+				throw new IOException("Conflicting console setting for " + id);
+
+			if (arch.equals("amd64"))
+				profile = executable ? "win-exe64" : "win-app64";
+			else
+				profile = executable ? "win-exe" : "win-app";
+		}
+		else if(name.equals("linux"))
+		{
+			required = "elf";
+
+			boolean amd64 = arch.equals("amd64");
+			String dynamic = amd64 ? "llb64" : "llb";
+
+			if (libs != null && libs.size() > 0 || selected != null && selected.equals(dynamic))
+				profile = dynamic;
+			else
+				profile = amd64 ? "lin64" : "lin";
+		}
+		else if(name.equals("macos"))
+		{
+			required = "macho";
+			if(format != null && format.equals("mach-o"))
+				format = "macho";
+
+			profile = arch.equals("amd64") ? "mac-amd64" : "mac-arm64";
+		}
+		else if(name.equals("atmega"))
+		{
+			required = "hex";
+			profile = "atmega";
+
+			if (backend == null)
+				backend = "src/atmega/src";
+		}
+		else
+		{
+			if (format != null && format.equals("iso"))
+			{
+				if (!arch.equals("x86"))
+					throw new IOException("ISO format requires baremetal-x86");
+
+				if (loader == null)
+					throw new IOException("ISO format requires a bootloader file");
+
+				bootloader = projectPath(null, loader, "Bootloader");
+				required = "iso";
+				profile = "os-iso";
+			}
+			else
+			{
+				required = "img";
+				profile = arch.equals("x86") ? "os-32" : "os-64";
+			}
+
+			if (backend == null)
+				backend = "src/operating-system/src";
+		}
+
+		if (loader != null && bootloader == null)
+			throw new IOException("bootloader is only supported by baremetal-x86 with format iso");
+
+		if (selected != null && !selected.equals(profile))
+			throw new IOException("Unsupported profile for " + id + ": " + selected);
+
+		if(format != null && !format.equals(required))
+			throw new IOException(name + " requires format " + required);
+
+		String standard = bootloader == null ? defaultOutput(id, "build") : "build/" + id + "/build.iso";
+		String path = option(options, "output");
+
+		if (path == null)
+			path = standard;
+
+		path = path.replace('\\', '/');
+		if (path.endsWith("/") || path.endsWith("/."))
+			throw new IOException("Target output must name a file");
+
+		output = projectPath(null, path, "Target output");
+		String relative = Jaxon.lower(output.getPath().replace('\\', '/'));
+		if (metadata(relative))
+			throw new IOException("Target output would replace project metadata");
+
+		if (relative.equals(standard))
+			map = new File(output.getParentFile(), "build_sym_info.txt");
+		else
+			map = new File(output.getPath() + ".sym.txt");
+
+		if (libs != null && libs.size() > 0)
+			libraries = new NativeDependencies(libs, name, output);
+	}
+
+	static boolean metadata(String relative)
+	{
+		int split = relative.indexOf('/');
+		String first = split < 0 ? relative : relative.substring(0, split);
+		return first.equals("jaxon.yaml") || first.equals("build.lock") || first.equals(".gitignore") ||
+				first.equals(".git") || first.equals(".jaxon");
+	}
+
+	static String defaultOutput(String id, String file)
+	{
+		String name = platform(id);
+		String folder = id.equals("baremetal") ? "operating-system" : id;
+
+		if (name.equals("windows"))
+			file += ".exe";
+		else if (name.equals("baremetal"))
+			file += ".img";
+		else if (name.equals("atmega"))
+			file += ".hex";
+
+		return "build/" + folder + '/' + file;
+	}
+
+	static boolean overlap(File first, File second)
+	{
+		String a = Jaxon.lower(first.getPath()), b = Jaxon.lower(second.getPath());
+		return a.equals(b) || a.startsWith(b + Host.separator()) || b.startsWith(a + Host.separator());
+	}
+
+	private boolean amd64Runtime()
+	{
+		return backend == null && (profile.equals("win-exe64") || profile.equals("win-app64") || Build.linux64(profile));
+	}
+
+	private void sources(Deploy packages, Yaml deps, String[] excluded) throws IOException
+	{
+		if (bootloader != null && !bootloader.isFile())
+			throw new IOException("Missing bootloader: " + bootloader.getPath());
+
+		SourcePaths selected = new SourcePaths();
+		boolean atmega = name.equals("atmega");
+		boolean firmware = atmega || name.equals("baremetal");
+		SourcePaths sdk = runtime == null && bootloader == null && (backend == null || firmware) ? inputs : new SourcePaths();
+		packages.addSources(id, name, sdk, selected, amd64Runtime());
+
+		if (runtime != null && !atmega)
+			addSourceDirectory(runtime, "Firmware runtime");
+
+		if (backend != null)
+			addSourceDirectory(backend, "OS backend");
+
+		if (runtime != null && atmega)
+			addSourceDirectory(runtime, "Firmware runtime");
+
+		if (!firmware)
+		{
+			if (sourceRoots == null)
+				projectSources(new File("src"), excluded);
+			else
+				for (String root : sourceRoots)
+				{
+					File dir = new File(root);
+					if (!dir.isDirectory())
+						throw new IOException("Missing source directory: " + root);
+
+					projectSources(dir, excluded);
+				}
+		}
+
+		if(deps != null && deps.type() == Yaml.MAPPING)
+			for(int i = 0; i < deps.size(); i++)
+			{
+				String dep = deps.keyAt(i);
+				if(targetName(dep) != null || dep.equals("shared"))
+					throw new IOException("Reserved SDK dependency: " + dep);
+
+				packages.addSources(dep, name, inputs, selected, false);
+			}
+
+		if(name.equals("macos"))
+		{
+			String arch = profile.equals("mac-arm64") ? "arm64" : "amd64";
+			String[] roots = inputs.array();
+			inputs = new SourcePaths();
+
+			for(String path : roots)
+			{
+				inputs.add(path);
+				File root = new File(path);
+				if(root.getName().equals("src") && root.getParentFile() != null)
+				{
+					File variants = new File(root.getParentFile(), "arch");
+					if(variants.isDirectory())
+					{
+						File variant = new File(new File(variants, arch), "src");
+						if(!variant.isDirectory())
+							throw new IOException("Missing architecture sources: " + variant.getPath());
+
+						inputs.add(variant.getPath());
+					}
+					else if(arch.equals("arm64") && new File(root, "kernel/macos/Darwin.java").isFile())
+						throw new IOException("The pinned macOS SDK has no arm64 runtime");
+				}
+			}
+		}
+	}
+
+	private void addSourceDirectory(String path, String field) throws IOException
+	{
+		File dir = projectPath(null, path, field);
+		if (!dir.isDirectory())
+			throw new IOException("Missing " + field + ": " + dir.getPath());
+
+		inputs.addDirectory(dir.getPath());
+	}
+
+	static boolean badPathChar(String name)
+	{
+		for(int i = 0; i < name.length(); i++)
+			if(name.charAt(i) < 32 || "\\/:*?\"<>|".indexOf(name.charAt(i)) >= 0)
+				return true;
+
+		return false;
+	}
+
+	static File projectPath(String value) throws IOException
+	{
+		return projectPath(null, value);
+	}
+
+	static File projectPath(File root, String value) throws IOException
+	{
+		return projectPath(root, value, "OS backend");
+	}
+
+	static File projectPath(File root, String value, String field) throws IOException
+	{
+		String path = value.replace('\\', '/');
+		if(path.startsWith("/"))
+			throw new IOException(field + " must be inside the project");
+
+		File current = null;
+		int start = 0;
+		for(int i = 0; i <= path.length(); i++)
+			if(i == path.length() || path.charAt(i) == '/')
+			{
+				String part = path.substring(start, i);
+				start = i + 1;
+				if(part.equals(".") || part.length() == 0)
+					continue;
+
+				if(part.equals("..") || part.endsWith(".") || part.endsWith(" ") || badPathChar(part))
+					throw new IOException(field + " must be inside the project");
+
+				current = new File(current == null ? root : current, part);
+				Host.checkPath(current);
+			}
+
+		if(current == null)
+			throw new IOException(field + " must be inside the project");
+
+		return current;
+	}
+
+	private static String[] sourceRoots(Yaml sources) throws IOException
+	{
+		if(sources == null)
+			return null;
+
+		if(sources.type() != Yaml.SEQUENCE)
+			throw new IOException("sources must be a list of project directories in jaxon.yaml");
+
+		SourcePaths roots = new SourcePaths();
+		for(int i = 0; i < sources.size(); i++)
+		{
+			Yaml item = sources.get(i);
+			if(item.type() != Yaml.STRING)
+				throw new IOException("Each sources entry must be a project directory");
+
+			roots.addDirectory(projectPath(null, item.stringValue(), "Source directory").getPath());
+		}
+
+		return roots.array();
+	}
+
+	private void projectSources(File root, String[] excluded) throws IOException
+	{
+		Host.checkPath(root);
+		String path = root.getPath();
+		if (!root.exists())
+			return;
+
+		boolean descend = false;
+		for (String os : excluded)
+		{
+			if (path.equals(os) || path.startsWith(os + Host.separator()))
+				return;
+
+			if (os.startsWith(path + Host.separator()) && new File(os).isDirectory())
+				descend = true;
+		}
+
+		if (descend)
+		{
+			File[] children = root.listFiles();
+			if(children == null)
+				throw new IOException("Could not read project source directory: " + path);
+
+			for(File child : children)
+				if(!child.getName().startsWith("."))
+					projectSources(child, excluded);
+		}
+		else if(root.isDirectory() || path.endsWith(".java") || path.endsWith(".pob") || path.endsWith(".clt") ||
+				path.endsWith(".bib") || path.endsWith(".bim"))
+			inputs.add(path);
+	}
+}

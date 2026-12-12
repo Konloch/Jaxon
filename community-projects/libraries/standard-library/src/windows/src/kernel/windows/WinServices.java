@@ -1,0 +1,236 @@
+package kernel.windows;
+
+import java.io.*;
+import java.platform.*;
+
+/**
+ * @author Konloch
+ * @since 12/10/2026
+ */
+public class WinServices implements ProcessEnvironment, FileOperations, Installation
+{
+	public String platform()
+	{
+		return System._system.platform;
+	}
+
+	public File executable()
+	{
+		char[] buffer = new char[32768];
+		int length = WinBindings.getModuleFileNameW(0, MAGIC.addr(buffer[0]), buffer.length);
+		if(length == 0 || length >= buffer.length)
+			return null;
+
+		return new File(new String(buffer, length));
+	}
+
+	public int processId()
+	{
+		return WinBindings.getCurrentProcessId();
+	}
+
+	public String getenv(String name)
+	{
+		char[] key = wide(name);
+		int capacity = WinBindings.getEnvironmentVariableW(MAGIC.addr(key[0]), 0, 0);
+		if(capacity == 0)
+			return null;
+
+		char[] buffer = new char[capacity];
+		int length = WinBindings.getEnvironmentVariableW(MAGIC.addr(key[0]), MAGIC.addr(buffer[0]), capacity);
+		return length < capacity ? new String(buffer, length) : null;
+	}
+
+	private InputStream input;
+
+	public InputStream standardInput()
+	{
+		if (input == null)
+			input = new StandardInput();
+
+		return input;
+	}
+
+	private static class StandardInput extends InputStream
+	{
+		private final byte[] one = new byte[1];
+		private final int[] count = new int[1];
+
+		public int read() throws IOException
+		{
+			return read(one, 0, 1) < 0 ? -1 : one[0] & 255;
+		}
+
+		public int read(byte[] data, int offset, int length) throws IOException
+		{
+			if (offset < 0 || length < 0 || offset > data.length - length)
+				throw new IndexOutOfBoundsException("Invalid input range");
+
+			if (length == 0)
+				return 0;
+
+			int error = WinBindings.readFile(WinBindings.getStdHandle(-10), MAGIC.addr(data[offset]), length, MAGIC.addr(count[0]), 0);
+			if (error == 109 || error == 38) // ERROR_BROKEN_PIPE or ERROR_HANDLE_EOF
+				return -1;
+
+			if (error != 0)
+				throw new IOException("Could not read standard input, Windows error " + error);
+
+			return count[0] == 0 ? -1 : count[0];
+		}
+	}
+
+	public String realPath(File file) throws IOException
+	{
+		char[] path = wide(file.getPath());
+		long handle = WinBindings.createFileW(MAGIC.addr(path[0]), 0, 7, 0, 3, 0x02000000, 0);
+		if(handle == -1)
+			throw new IOException("Cannot open " + file.getPath());
+
+		try
+		{
+			char[] buffer = new char[32768];
+			int n = WinBindings.getFinalPathNameByHandleW(handle, MAGIC.addr(buffer[0]), buffer.length, 0);
+			if(n == 0 || n >= buffer.length)
+				throw new IOException("Cannot resolve " + file.getPath());
+
+			String result = new String(buffer, n);
+			if(result.startsWith("\\\\?\\UNC\\"))
+				return "\\\\" + result.substring(8);
+
+			return result.startsWith("\\\\?\\") ? result.substring(4) : result;
+		}
+		finally
+		{
+			WinBindings.closeHandle(handle);
+		}
+	}
+
+	public long lock(File file, boolean create) throws IOException
+	{
+		if (isLink(file))
+			throw new IOException("Redirected path: " + file.getPath());
+
+		char[] path = wide(file.getPath());
+		// Exclusive access and FILE_FLAG_DELETE_ON_CLOSE keep the file for the lifetime of this handle.
+		long handle = WinBindings.createFileW(MAGIC.addr(path[0]), 0x40010000, 0, 0, create ? 1 : 3, 0x04200080, 0);
+		if (handle == -1)
+			throw new IOException("Cannot lock " + file.getPath() + ". Check write access and other running processes.");
+
+		return handle;
+	}
+
+	public void unlock(long handle)
+	{
+		WinBindings.closeHandle(handle);
+	}
+
+	public void copy(File source, File dest, boolean replace) throws IOException
+	{
+		char[] from = wide(source.getPath()), to = wide(dest.getPath());
+		if(WinBindings.copyFileW(MAGIC.addr(from[0]), MAGIC.addr(to[0]), replace ? 0 : 1) == 0)
+			throw new IOException("Could not copy " + source.getPath());
+	}
+
+	public boolean isLink(File file) throws IOException
+	{
+		char[] name = wide(file.getPath());
+		int attributes = WinBindings.getFileAttributesW(MAGIC.addr(name[0]));
+		return attributes != -1 && (attributes & 0x400) != 0;
+	}
+
+	public boolean canExecute(File file)
+	{
+		return file.isFile();
+	}
+
+	public boolean move(File source, File destination, boolean replace)
+	{
+		char[] from = wide(source.getPath());
+		char[] to = wide(destination.getPath());
+		return WinBindings.moveFileExW(MAGIC.addr(from[0]), MAGIC.addr(to[0]), replace ? 9 : 8) != 0;
+	}
+
+	static char[] wide(String value)
+	{
+		char[] buf = new char[value.length() + 1];
+		value.getChars(0, value.length(), buf, 0);
+		return buf;
+	}
+
+	public boolean retire(File file)
+	{
+		if(file.delete())
+			return true;
+
+		char[] path = WinServices.wide(file.getPath());
+		long handle = WinBindings.createFileW(MAGIC.addr(path[0]), 0x10000, 7, 0, 3, 0x00200080, 0);
+		if(handle == -1)
+			return false;
+
+		int[] flags = new int[1];
+		flags[0] = 3;
+		int result = WinBindings.setFileInformationByHandle(handle, 21, MAGIC.addr(flags[0]), 4);
+		WinBindings.closeHandle(handle);
+		return result != 0;
+	}
+
+	// Windows can keep an executing image mapped until this process exits.
+	public boolean retireAfterExit(File file)
+	{
+		char[] system = new char[32768];
+		int n = WinBindings.getSystemDirectoryW(MAGIC.addr(system[0]), system.length);
+		if(n == 0 || n >= system.length)
+			return false;
+
+		String directory = new String(system, n);
+		char[] program = WinServices.wide(directory + "\\cmd.exe");
+		char[] command = WinServices.wide("cmd.exe /d /v:off /q /c for /l %i in (1,1,15) do @(del /q \"%SJC_RETIRED_IMAGE%\" 2>nul & if not exist \"%SJC_RETIRED_IMAGE%\" exit /b 0 & \"" + directory + "\\ping.exe\" -n 2 127.0.0.1 >nul)");
+		char[] variable = WinServices.wide("SJC_RETIRED_IMAGE"), image = WinServices.wide(file.getPath());
+		if(WinBindings.setEnvironmentVariableW(MAGIC.addr(variable[0]), MAGIC.addr(image[0])) == 0)
+			return false;
+
+		byte[] startup = new byte[MAGIC.ptrSize == 8 ? 104 : 68];
+		long[] info = new long[3];
+		startup[0] = (byte) startup.length;
+		int started = WinBindings.createProcessW(MAGIC.addr(program[0]), MAGIC.addr(command[0]), 0, 0, 0, 0x08000000, 0, 0, MAGIC.addr(startup[0]), MAGIC.addr(info[0]));
+		WinBindings.setEnvironmentVariableW(MAGIC.addr(variable[0]), 0);
+		if(started == 0)
+			return false;
+
+		WinBindings.closeHandle(MAGIC.ptrSize == 8 ? info[0] : (long) (int) info[0]);
+		WinBindings.closeHandle(MAGIC.ptrSize == 8 ? info[1] : info[0] >>> 32);
+		return true;
+	}
+
+	public long lock(String name, int timeout) throws IOException
+	{
+		if (name == null)
+			throw new NullPointerException("Lock name is null");
+
+		char[] key = wide("Local\\" + name);
+		long mutex = WinBindings.createMutexW(0, 0, MAGIC.addr(key[0]));
+		if (mutex == 0)
+			throw new IOException("Could not create mutex");
+
+		int status = WinBindings.waitForSingleObject(mutex, timeout);
+		if (status != 0 && status != 128)
+		{
+			WinBindings.closeHandle(mutex);
+			throw new IOException("Could not acquire mutex");
+		}
+
+		return mutex;
+	}
+
+	public void releaseMutex(long handle)
+	{
+		WinBindings.releaseMutex(handle);
+		WinBindings.closeHandle(handle);
+	}
+
+	public void updateSearchPath(String directory, boolean install) throws IOException
+	{
+		WinPath.update(directory, install);
+	}
+}

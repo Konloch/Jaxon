@@ -1,6 +1,21 @@
 package os.utils;
 
-import os.screen.Terminal;
+import devices.*;
+import java.lang.*;
+import kernel.*;
+import os.commands.*;
+import os.editor.*;
+import os.filesystem.*;
+import os.interrupt.*;
+import os.keyboard.*;
+import os.keyboard.layout.*;
+import os.pci.*;
+import os.screen.*;
+import os.tasks.*;
+import os.tasks.specificTasks.*;
+import os.utils.stringTemplate.*;
+import os.virtualMemory.*;
+import rte.*;
 
 public class ObjectEntrySizes
 {

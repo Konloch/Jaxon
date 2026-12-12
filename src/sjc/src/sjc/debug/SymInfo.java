@@ -403,16 +403,12 @@ public class SymInfo extends DebugWriter
 					tmpPack = mthd.owner.pack.name;
 					while (tmpPack != null)
 					{
-						filename = filename.concat(tmpPack.str);
-						filename = filename.concat("_");
+						filename += tmpPack.str + "_";
 						tmpPack = tmpPack.next;
 					}
-					filename = filename.concat(mthd.owner.name);
-					filename = filename.concat("_");
-					filename = filename.concat(mthd.name);
-					filename = filename.concat("_");
-					filename = filename.concat(new String(mthdSig));
-					filename = filename.concat(".bin");
+
+					filename += mthd.owner.name + "_" + mthd.name + "_" + new String(mthdSig) + ".bin";
+
 					if (!binOut.open(filename))
 					{
 						ctx.out.print("could not open method-code-file ");

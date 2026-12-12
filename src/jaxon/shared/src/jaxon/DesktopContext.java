@@ -1,0 +1,47 @@
+package jaxon;
+
+import sjc.compbase.*;
+
+/**
+ * @author Konloch
+ * @since 12/11/2026
+ */
+public class DesktopContext extends Context
+{
+	private final String mainClass;
+
+	public DesktopContext(HostIO host)
+	{
+		super(host);
+		mainClass = host.mainClass;
+	}
+
+	@Override
+	protected boolean beforeUnitResolving()
+	{
+		if (mainClass == null)
+			return true;
+
+		StringList name = StringList.buildStringList(mainClass);
+		Unit unit = name == null ? root.searchUnit(mainClass) : root.searchUnit(name);
+		if (unit != null && unit.validateModifier(this))
+		{
+			int required = Modifier.M_PUB | Modifier.M_STAT;
+			for (Mthd method = unit.mthds; method != null; method = method.nextMthd)
+			{
+				if (!method.name.equals("main") || (method.modifier & required) != required ||
+						method.retType == null || method.retType.baseType != TypeRef.T_VOID ||
+						method.param == null || method.param.nextParam != null)
+					continue;
+
+				TypeRef type = method.param.type;
+				if (type.baseType == TypeRef.T_QID && type.arrDim == 1 && type.resolveType(unit, this) && type.qid.unitDest == langString)
+					return true;
+			}
+		}
+
+		out.print(mainClass);
+		out.println(" must declare public static void main(String[] args)");
+		return false;
+	}
+}

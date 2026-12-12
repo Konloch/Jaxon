@@ -18,8 +18,12 @@
 
 package sjc.compbase;
 
+import sjc.osio.TextBuffer;
+
 import sjc.backend.ArchFactory;
 import sjc.backend.Architecture;
+import sjc.backend.x86.AMD64;
+import sjc.backend.x86.IA32;
 import sjc.compression.CompressionFactory;
 import sjc.compression.Compressor;
 import sjc.debug.DebugFactory;
@@ -31,8 +35,11 @@ import sjc.memory.MemoryImage;
 import sjc.osio.OsIO;
 import sjc.osio.TextPrinter;
 import sjc.osio.TextReader;
+import sjc.output.ELF64;
 import sjc.output.OutputFactory;
 import sjc.output.OutputFormat;
+import sjc.output.PE32;
+import sjc.output.Win64;
 import sjc.real.EmulReal;
 import sjc.real.NativeReal;
 import sjc.relations.RelationManager;
@@ -62,6 +69,7 @@ public class Context
 	public Object ramLoc, ramInitLoc; //used only in embedded mode
 	public int ramSize, ramOffset; //used only in embedded mode
 	public int constMemorySize, symGenSize; //valid after genConstObj / generateSymbols
+	public int codeImageOffset; //first byte of the method allocation region
 	public int maxStmtAutoInline;
 	public int alignBlockMask; //initialized to 0
 	public String debugPrefix;
@@ -218,6 +226,30 @@ public class Context
 		{
 			if (imgOut == null)
 				imgOut = OutputFactory.getOutputFormat(null);
+
+			if (imgOut instanceof PE32 && !(arch instanceof IA32))
+			{
+				out.println("pe32 requires the ia32 architecture");
+				return -1;
+			}
+
+			if (imgOut instanceof Win64 && !(arch instanceof AMD64))
+			{
+				out.println("pe64 requires the amd64 architecture");
+				return -1;
+			}
+
+			if (imgOut instanceof ELF64)
+			{
+				if (!(arch instanceof AMD64) || relocateOption != 0)
+				{
+					out.println("elf64 requires the amd64 architecture without relocation");
+					return -1;
+				}
+
+				alignBlockMask |= 4095;
+			}
+
 			if (!imgOut.checkParameter(osio, out))
 				return -1;
 			mem = bootMem = new BootableImage();
@@ -523,6 +555,8 @@ public class Context
 		if (verbose || timing)
 			out.println("Filling descriptors, generating code...");
 		mem.alignBlock(alignBlockMask);
+		codeImageOffset = mem.getCurrentAllocAmountHint();
+
 		ulist = unitList;
 		while (ulist != null)
 		{
@@ -1386,9 +1420,9 @@ public class Context
 				if (bufLen > 0)
 				{ //build remaining string
 					if (tokens == null)
-						lastTok = tokens = new StringList(new String(buffer, 0, bufLen));
+						lastTok = tokens = new StringList(TextBuffer.snapshot(buffer, 0, bufLen));
 					else
-						lastTok = new StringList(lastTok, new String(buffer, 0, bufLen));
+						lastTok = new StringList(lastTok, TextBuffer.snapshot(buffer, 0, bufLen));
 					tokCnt++;
 				}
 				break; //stop loop
@@ -1409,9 +1443,10 @@ public class Context
 			else if (bufLen > 0)
 			{ //option finished, build string
 				if (tokens == null)
-					lastTok = tokens = new StringList(new String(buffer, 0, bufLen));
+					lastTok = tokens = new StringList(TextBuffer.snapshot(buffer, 0, bufLen));
 				else
-					lastTok = new StringList(lastTok, new String(buffer, 0, bufLen));
+					lastTok = new StringList(lastTok, TextBuffer.snapshot(buffer, 0, bufLen));
+
 				bufLen = 0;
 				tokCnt++;
 			}
@@ -1462,7 +1497,7 @@ public class Context
 		if (verbose)
 			out.println("Writing debug info...");
 		if (debugWriter == null && compressedImage == null)
-			debugWriter = DebugFactory.getDebugWriter(null, debugPrefix.concat("syminfo.txt"), this); //get standard debug writer only if there is no compressed image
+			debugWriter = DebugFactory.getDebugWriter(null, debugPrefix + "syminfo.txt", this); //get standard debug writer only if there is no compressed image
 		dbw = debugWriter;
 		while (dbw != null)
 		{

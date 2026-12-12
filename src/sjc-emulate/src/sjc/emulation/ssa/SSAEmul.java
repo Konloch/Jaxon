@@ -81,27 +81,27 @@ public class SSAEmul extends Emulator
 	 */
 	private static String getJump(int cond)
 	{
-		String result = "jump";
 		switch (cond)
 		{
 			case SSADef.CC_AL:
-				return result.concat(" always");
+				return "jump always";
 			case SSADef.CC_EQ:
-				return result.concat(" ifequa");
+				return "jump ifequa";
 			case SSADef.CC_GE:
-				return result.concat(" ifeqgr");
+				return "jump ifeqgr";
 			case SSADef.CC_GT:
-				return result.concat(" ifgrea");
+				return "jump ifgrea";
 			case SSADef.CC_LE:
-				return result.concat(" ifleeq");
+				return "jump ifleeq";
 			case SSADef.CC_LW:
-				return result.concat(" ifless");
+				return "jump ifless";
 			case SSADef.CC_NE:
-				return result.concat(" ifuneq");
+				return "jump ifuneq";
 			case SSADef.CC_BO:
-				return result.concat(" ifbdok");
+				return "jump ifbdok";
 		}
-		return result;
+
+		return "jump";
 	}
 	
 	/**
@@ -2779,7 +2779,7 @@ public class SSAEmul extends Emulator
 				pars = "";
 				while (param-- > 0)
 				{
-					pars = pars.concat(toDecString(readByte() & 0xFF)).concat(" ");
+					pars += (readByte() & 0xFF) + " ";
 				}
 				mn = new Mnemonic(tempIP, "inline ", pars, isJumpDest);
 			}
@@ -2818,11 +2818,11 @@ public class SSAEmul extends Emulator
 							mn = new Mnemonic(tempIP, "marker   ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_ENTER:
-							pars = toDecString(iPar1).concat(" ").concat(toDecString(iPar2));
+							pars = iPar1 + " " + iPar2;
 							mn = new Mnemonic(tempIP, "enter    ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_ENTERINL:
-							pars = toDecString(iPar1).concat(" ").concat(toDecString(iPar2));
+							pars = iPar1 + " " + iPar2;
 							mn = new Mnemonic(tempIP, "enterinl ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_NFREG:
@@ -2830,19 +2830,19 @@ public class SSAEmul extends Emulator
 							mn = new Mnemonic(tempIP, "nfreg    ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_LEAVE:
-							pars = toDecString(iPar1).concat(" ").concat(toDecString(iPar2));
+							pars = iPar1 + " " + iPar2;
 							mn = new Mnemonic(tempIP, "leave    ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_LEAVEINL:
-							pars = toDecString(iPar1).concat(" ").concat(toDecString(iPar2));
+							pars = iPar1 + " " + iPar2;
 							mn = new Mnemonic(tempIP, "leaveinl ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_LOADim_i:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",").concat(toDecString(iPar2));
+							pars = getType(iPar1) + "r" + reg0 + "," + iPar2;
 							mn = new Mnemonic(tempIP, "loadi    ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_LOADim_l:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",").concat(toLongHexString(lPar));
+							pars = getType(iPar1) + "r" + reg0 + "," + toLongHexString(lPar);
 							mn = new Mnemonic(tempIP, "loadl    ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_LOADim_p:
@@ -2850,27 +2850,27 @@ public class SSAEmul extends Emulator
 							mn = new Mnemonic(tempIP, "loadimp  ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_LOADnp:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0));
+							pars = getType(iPar1) + "r" + reg0;
 							mn = new Mnemonic(tempIP, "loadn    ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_LOADaddr:
-							pars = "r".concat(toDecString(reg0)).concat(",[r").concat(toDecString(reg1)).concat("+".concat(toHexString(iPar1)).concat("]"));
+							pars = "r" + reg0 + ",[r" + reg1 + "+" + toHexString(iPar1) + "]";
 							mn = new Mnemonic(tempIP, "loada    ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_LOADval:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",[r").concat(toDecString(reg1)).concat("]");
+							pars = getType(iPar1) + "r" + reg0 + ",[r" + reg1 + "]";
 							mn = new Mnemonic(tempIP, "loadv    ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_CONV:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(" from ").concat(getType(iPar2)).concat("r").concat(toDecString(reg1));
+							pars = getType(iPar1) + "r" + reg0 + " from " + getType(iPar2) + "r" + reg1;
 							mn = new Mnemonic(tempIP, "conv     ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_COPY:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",r").concat(toDecString(reg1));
+							pars = getType(iPar1) + "r" + reg0 + ",r" + reg1;
 							mn = new Mnemonic(tempIP, "copy     ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_PUSHim_i:
-							pars = getType(iPar1).concat(" ").concat(toDecString(iPar2));
+							pars = getType(iPar1) + " " + iPar2;
 							mn = new Mnemonic(tempIP, "pushi    ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_PUSHim_l:
@@ -2881,139 +2881,139 @@ public class SSAEmul extends Emulator
 							mn = new Mnemonic(tempIP, "pushn    ", "", isJumpDest);
 							break;
 						case 0xFF & SSADef.I_PUSH:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0));
+							pars = getType(iPar1) + "r" + reg0;
 							mn = new Mnemonic(tempIP, "push     ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_POP:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0));
+							pars = getType(iPar1) + "r" + reg0;
 							mn = new Mnemonic(tempIP, "pop      ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_SAVE:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",").concat(toDecString(iPar2));
+							pars = getType(iPar1) + "r" + reg0 + "," + iPar2;
 							mn = new Mnemonic(tempIP, "save     ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_REST:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",").concat(toDecString(iPar2));
+							pars = getType(iPar1) + "r" + reg0 + "," + iPar2;
 							mn = new Mnemonic(tempIP, "rest     ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_ASSIGN:
-							pars = getType(iPar1).concat("[r").concat(toDecString(reg0)).concat("],r").concat(toDecString(reg1));
+							pars = getType(iPar1) + "[r" + reg0 + "],r" + reg1;
 							mn = new Mnemonic(tempIP, "assign   ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_AND:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",r").concat(toDecString(reg1)).concat(",r").concat(toDecString(reg2));
+							pars = getType(iPar1) + "r" + reg0 + ",r" + reg1 + ",r" + reg2;
 							mn = new Mnemonic(tempIP, "and      ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_XOR:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",r").concat(toDecString(reg1)).concat(",r").concat(toDecString(reg2));
+							pars = getType(iPar1) + "r" + reg0 + ",r" + reg1 + ",r" + reg2;
 							mn = new Mnemonic(tempIP, "xor      ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_OR:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",r").concat(toDecString(reg1)).concat(",r").concat(toDecString(reg2));
+							pars = getType(iPar1) + "r" + reg0 + ",r" + reg1 + ",r" + reg2;
 							mn = new Mnemonic(tempIP, "or       ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_ADD:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",r").concat(toDecString(reg1)).concat(",r").concat(toDecString(reg2));
+							pars = getType(iPar1) + "r" + reg0 + ",r" + reg1 + ",r" + reg2;
 							mn = new Mnemonic(tempIP, "add      ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_SUB:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",r").concat(toDecString(reg1)).concat(",r").concat(toDecString(reg2));
+							pars = getType(iPar1) + "r" + reg0 + ",r" + reg1 + ",r" + reg2;
 							mn = new Mnemonic(tempIP, "sub      ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_MUL:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",r").concat(toDecString(reg1)).concat(",r").concat(toDecString(reg2));
+							pars = getType(iPar1) + "r" + reg0 + ",r" + reg1 + ",r" + reg2;
 							mn = new Mnemonic(tempIP, "mul      ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_DIV:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",r").concat(toDecString(reg1)).concat(",r").concat(toDecString(reg2));
+							pars = getType(iPar1) + "r" + reg0 + ",r" + reg1 + ",r" + reg2;
 							mn = new Mnemonic(tempIP, "div      ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_MOD:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",r").concat(toDecString(reg1)).concat(",r").concat(toDecString(reg2));
+							pars = getType(iPar1) + "r" + reg0 + ",r" + reg1 + ",r" + reg2;
 							mn = new Mnemonic(tempIP, "mod      ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_SHL:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",r").concat(toDecString(reg1)).concat(",r").concat(toDecString(reg2));
+							pars = getType(iPar1) + "r" + reg0 + ",r" + reg1 + ",r" + reg2;
 							mn = new Mnemonic(tempIP, "shl      ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_SHRL:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",r").concat(toDecString(reg1)).concat(",r").concat(toDecString(reg2));
+							pars = getType(iPar1) + "r" + reg0 + ",r" + reg1 + ",r" + reg2;
 							mn = new Mnemonic(tempIP, "shrl     ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_SHRA:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",r").concat(toDecString(reg1)).concat(",r").concat(toDecString(reg2));
+							pars = getType(iPar1) + "r" + reg0 + ",r" + reg1 + ",r" + reg2;
 							mn = new Mnemonic(tempIP, "shra     ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_NOT:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",r").concat(toDecString(reg1));
+							pars = getType(iPar1) + "r" + reg0 + ",r" + reg1;
 							mn = new Mnemonic(tempIP, "not      ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_NEG:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",r").concat(toDecString(reg1));
+							pars = getType(iPar1) + "r" + reg0 + ",r" + reg1;
 							mn = new Mnemonic(tempIP, "neg      ", null, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_BINV:
-							pars = "r".concat(toDecString(reg0)).concat(",r").concat(toDecString(reg1));
+							pars = "r" + reg0 + ",r" + reg1;
 							mn = new Mnemonic(tempIP, "binv     ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_INCmem:
-							pars = getType(iPar1).concat("[r").concat(toDecString(reg0)).concat("]");
+							pars = getType(iPar1) + "[r" + reg0 + "]";
 							mn = new Mnemonic(tempIP, "incm     ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_DECmem:
-							pars = getType(iPar1).concat("[r").concat(toDecString(reg0)).concat("]");
+							pars = getType(iPar1) + "[r" + reg0 + "]";
 							mn = new Mnemonic(tempIP, "decm     ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_CALL:
-							pars = toHexString(iPar1).concat(",parSize==").concat(toDecString(iPar2));
+							pars = toHexString(iPar1) + ",parSize==" + iPar2;
 							mn = new Mnemonic(tempIP, "calld ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_CALLind:
-							pars = "r".concat(toDecString(reg0)).concat(",").concat(toDecString(iPar1)).concat(",parSize==").concat(toDecString(iPar2));
+							pars = "r" + reg0 + "," + iPar1 + ",parSize==" + iPar2;
 							mn = new Mnemonic(tempIP, "calli ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_CALLim_p:
-							pars = toHexString(iPar1).concat(",parSize==").concat(toDecString(iPar2));
+							pars = toHexString(iPar1) + ",parSize==" + iPar2;
 							mn = new Mnemonic(tempIP, "callc ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_CMP:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",r").concat(toDecString(reg1)).concat(",par==").concat(toDecString(iPar2));
+							pars = getType(iPar1) + "r" + reg0 + ",r" + reg1 + ",par==" + iPar2;
 							mn = new Mnemonic(tempIP, "cmp      ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_OUT:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",r").concat(toDecString(reg1)).concat(",par==").concat(toDecString(iPar2));
+							pars = getType(iPar1) + "r" + reg0 + ",r" + reg1 + ",par==" + iPar2;
 							mn = new Mnemonic(tempIP, "out      ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_IN:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0)).concat(",r").concat(toDecString(reg1)).concat(",par==").concat(toDecString(iPar2));
+							pars = getType(iPar1) + "r" + reg0 + ",r" + reg1 + ",par==" + iPar2;
 							mn = new Mnemonic(tempIP, "in       ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_BOUND:
-							pars = "r".concat(toDecString(reg1)).concat(",[r").concat(toDecString(reg0)).concat("+").concat(toHexString(iPar1)).concat("]");
+							pars = "r" + reg1 + ",[r" + reg0 + "+" + toHexString(iPar1) + "]";
 							mn = new Mnemonic(tempIP, "bound    ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_DEREF:
-							pars = "r".concat(toDecString(reg0)).concat(",[r").concat(toDecString(reg1)).concat("+r").concat(toDecString(reg2)).concat("*(").concat(toDecString(iPar2)).concat(")+").concat(toHexString(iPar1)).concat("]");
+							pars = "r" + reg0 + ",[r" + reg1 + "+r" + reg2 + "*(" + iPar2 + ")+" + toHexString(iPar1) + "]";
 							mn = new Mnemonic(tempIP, "deref    ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_MOVEMAP:
-							pars = "r".concat(toDecString(reg0));
+							pars = "r" + reg0;
 							mn = new Mnemonic(tempIP, "movemap  ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_ALLOCREG:
-							pars = getType(iPar1).concat("r").concat(toDecString(reg0));
+							pars = getType(iPar1) + "r" + reg0;
 							mn = new Mnemonic(tempIP, "alloc    ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_KILLREG:
-							pars = "r".concat(toDecString(reg0));
+							pars = "r" + reg0;
 							mn = new Mnemonic(tempIP, "kill     ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_KILLOJMP:
-							pars = "r".concat(toDecString(reg0));
+							pars = "r" + reg0;
 							mn = new Mnemonic(tempIP, "killojmp ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_REGRANGE:
-							pars = "r".concat(toDecString(reg0)).concat(",r").concat(toDecString(reg1));
+							pars = "r" + reg0 + ",r" + reg1;
 							mn = new Mnemonic(tempIP, "regrange ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_EXCEPT:
@@ -3021,31 +3021,31 @@ public class SSAEmul extends Emulator
 							mn = new Mnemonic(tempIP, "except   ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_IVOF:
-							pars = toDecString((int) lPar).concat(",").concat(toDecString((int) (lPar >>> 32))).concat(",").concat(toDecString(iPar1)).concat(",").concat(toDecString(iPar2));
+							pars = (int) lPar + "," + (int) (lPar >>> 32) + "," + iPar1 + "," + iPar2;
 							mn = new Mnemonic(tempIP, "inlvof   ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_FLOWHINT:
-							pars = toDecString(iPar1).concat(",").concat(toDecString(iPar2));
+							pars = iPar1 + "," + iPar2;
 							mn = new Mnemonic(tempIP, "flowhint ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_TFBUILD:
-							pars = "[r".concat(toDecString(reg0)).concat("],").concat(toDecString(iPar1)).concat(",").concat(toDecString(iPar2));
+							pars = "[r" + reg0 + "]," + iPar1 + "," + iPar2;
 							mn = new Mnemonic(tempIP, "tfbuild  ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_TFUPD1:
-							pars = toDecString(iPar1).concat(",").concat(toDecString(iPar2));
+							pars = iPar1 + "," + iPar2;
 							mn = new Mnemonic(tempIP, "tfupd1   ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_TFUPD2:
-							pars = toDecString(iPar1).concat(",").concat(toDecString(iPar2));
+							pars = iPar1 + "," + iPar2;
 							mn = new Mnemonic(tempIP, "tfupd2   ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_TFRESET:
-							pars = "[r".concat(toDecString(reg0)).concat("],").concat(toDecString(iPar1));
+							pars = "[r" + reg0 + "]," + iPar1;
 							mn = new Mnemonic(tempIP, "tfreset  ", pars, isJumpDest);
 							break;
 						case 0xFF & SSADef.I_STKCHK:
-							pars = "[r".concat(toDecString(reg0)).concat("]");
+							pars = "[r" + reg0 + "]";
 							mn = new Mnemonic(tempIP, "stlchk   ", pars, isJumpDest);
 							break;
 						default:

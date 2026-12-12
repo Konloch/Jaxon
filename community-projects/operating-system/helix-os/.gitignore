@@ -1,7 +1,6 @@
-/.gradle
 /.idea
-/sjc
-/testing
 /build
+/build.lock
+/.jaxon-deploy-*/
 
 *.iml

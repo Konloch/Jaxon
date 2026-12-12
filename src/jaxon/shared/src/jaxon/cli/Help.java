@@ -1,0 +1,43 @@
+package jaxon.cli;
+
+/**
+ * @author Konloch
+ * @since 12/10/2026
+ */
+public class Help
+{
+	public static void print(String version)
+	{
+		System.out.println("Jaxon " + version);
+		System.out.println("Usage: jaxon <command> [arguments]");
+		System.out.println();
+
+		System.out.println("Project Management");
+		System.out.println("  new <name> [targets and libraries]  Create a project from its parent folder");
+		System.out.println("  add <lib>                           Add or refresh a library in jaxon.yaml");
+		System.out.println("  remove <lib>                        Remove a direct dependency from jaxon.yaml");
+		System.out.println("  build [target]                      Build all configured targets or one named target");
+		System.out.println("  build <profile> <sources...>        Build explicit source paths");
+		System.out.println("  sjc <options and sources>           Run the compiler directly");
+		System.out.println("  Targets: windows-x86, windows-amd64, linux-x86, linux-amd64, macos-arm64, macos-amd64, baremetal-x86, baremetal-amd64, atmega");
+		System.out.println("  Example: jaxon new MyApp windows-amd64 mac-arm64 mac-amd64 json");
+		System.out.println();
+
+		System.out.println("Jaxon Management");
+		System.out.println("  install                             Install Jaxon, its PATH entry and IntelliJ SDK");
+		System.out.println("    system-path                       Add Jaxon to PATH");
+		System.out.println("    jdk                               Install the IntelliJ SDK");
+		System.out.println("    api <token>                       Save a GitHub API token");
+		System.out.println();
+
+		System.out.println("  uninstall                           Remove Jaxon, PATH entry, SDK and saved token");
+		System.out.println("    system-path                       Remove Jaxon's PATH entry");
+		System.out.println("    jdk                               Remove the IntelliJ SDK");
+		System.out.println("    api                               Remove the saved token");
+		System.out.println();
+
+		System.out.println("  upgrade                             Replace the Jaxon executable on PATH with this copy");
+		System.out.println("  version | -version | --version      Print the Jaxon version");
+		System.out.println("  help | --help                       Print this help");
+	}
+}

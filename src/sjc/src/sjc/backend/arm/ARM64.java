@@ -1,0 +1,961 @@
+package sjc.backend.arm;
+
+import sjc.backend.ImageReferences;
+import sjc.backend.Instruction;
+import sjc.backend.ssa.SSA;
+import sjc.backend.ssa.SSADef;
+import sjc.compbase.Marks;
+import sjc.compbase.Mthd;
+import sjc.compbase.Ops;
+import sjc.compbase.StdTypes;
+import sjc.osio.TextPrinter;
+
+/**
+ * Native AArch64 lowering for SJC's integer SSA instructions.
+ * x0 carries the Java result, x19 and x20 the class and instance.
+ * The launcher owns x21. Each Java argument occupies a 16-byte stack slot.
+ */
+public class ARM64 extends SSA implements ImageReferences
+{
+	private static final int IMAGE_ADDRESS = -2;
+	private static final int INVERT_FLOAT = 0x100;
+
+	@Override
+	public int comparisonCondition(int type, int condition, boolean jumpOnTrue)
+	{
+		if (type == StdTypes.T_FLT || type == StdTypes.T_DBL)
+			return jumpOnTrue ? condition : condition | INVERT_FLOAT;
+
+		return super.comparisonCondition(type, condition, jumpOnTrue);
+	}
+
+	@Override
+	public int genComp(int left, int right, int type, int condition)
+	{
+		if (type == StdTypes.T_FLT || type == StdTypes.T_DBL)
+		{
+			super.genComp(left, right, type, condition & ~INVERT_FLOAT);
+			return (condition & INVERT_FLOAT) != 0 ? Ops.C_EQ : Ops.C_NE;
+		}
+
+		return super.genComp(left, right, type, condition);
+	}
+
+	private static final int FRAME = 29, STACK = 31, ADDRESS = 14;
+	private static final int LEFT = 9, RIGHT = 10, RESULT = 11;
+	private int[] references = new int[64];
+	private int referenceCount;
+	private int locals, executionBias;
+	private Mthd method;
+
+	@Override
+	public void fatalError(String message)
+	{
+		if (method != null)
+		{
+			if (method.owner.name == null || method.name == null || message == null)
+				throw new NullPointerException("Missing arm64 diagnostic text");
+
+			message = method.owner.name + "." + method.name + ": " + message;
+		}
+
+		super.fatalError(message);
+	}
+
+	private static final int NULL_INTERFACE_ARG = -3;
+
+	public int getMethodExecutionBias()
+	{
+		return executionBias;
+	}
+
+	@Override
+	public boolean setParameter(String option, TextPrinter out)
+	{
+		if (option == null || !option.equals("macho"))
+			return super.setParameter(option, out);
+
+		executionBias = 0x02000000;
+		return true;
+	}
+
+	@Override
+	public void genPushConstVal(int val, int type)
+	{
+		if (type != StdTypes.T_DPTR || val != 0)
+		{
+			super.genPushConstVal(val, type);
+			return;
+		}
+
+		Instruction i = getUnlinkedInstruction();
+		i.type = NULL_INTERFACE_ARG;
+		appendInstruction(i);
+	}
+
+	public ARM64()
+	{
+		super(8);
+
+		needsAlignedVrbls = true;
+		maxInstrCodeSize = 128;
+	}
+
+	@Override
+	public boolean mayInline()
+	{
+		return false;
+	}
+
+	@Override
+	public void putRef(Object loc, int offset, Object ptr, int ptrOff)
+	{
+		mem.putLong(loc, offset, mem.getAddrAsLong(ptr, ptrOff));
+
+		if (loc != null)
+		{
+			int address = mem.getAddrAsInt(loc, offset);
+			int low = 0, high = referenceCount;
+
+			while (low < high)
+			{
+				int mid = (low + high) >>> 1;
+				if (references[mid] < address)
+					low = mid + 1;
+				else
+					high = mid;
+			}
+
+			if (low < referenceCount && references[low] == address)
+			{
+				if (ptr == null)
+				{
+					referenceCount--;
+					for (int i = low; i < referenceCount; i++)
+						references[i] = references[i + 1];
+				}
+			}
+			else if (ptr != null)
+			{
+				if (referenceCount == references.length)
+				{
+					int[] grown = new int[referenceCount * 2];
+					for (int i = 0; i < referenceCount; i++)
+						grown[i] = references[i];
+					references = grown;
+				}
+
+				for (int i = referenceCount; i > low; i--)
+					references[i] = references[i - 1];
+
+				references[low] = address;
+				referenceCount++;
+			}
+		}
+	}
+
+	@Override
+	public int[] getImageReferenceAddresses()
+	{
+		int[] result = new int[referenceCount];
+		for (int i = 0; i < referenceCount; i++)
+			result[i] = references[i];
+
+		return result;
+	}
+
+	@Override
+	public void putCodeRef(Object loc, int offset, Object ptr, int ptrOff)
+	{
+		long distance = mem.getAddrAsLong(ptr, ptrOff) - mem.getAddrAsLong(loc, offset);
+		if (!fitsBranch(distance, 26))
+			fatalError("arm64 direct call exceeds BL range or has an unaligned destination");
+		else
+			mem.putInt(loc, offset, 0x94000000 | ((int) (distance >> 2) & 0x03FFFFFF));
+	}
+
+	@Override
+	public void genLoadVarAddr(int dst, int src, Object loc, int off)
+	{
+		if (src != 0 || loc == null)
+		{
+			super.genLoadVarAddr(dst, src, loc, off);
+			return;
+		}
+
+		imageAddress(dst, loc, off);
+	}
+
+	@Override
+	public void genLoadConstUnitContext(int dst, Object loc)
+	{
+		imageAddress(dst, loc, 0);
+	}
+
+	private void imageAddress(int dst, Object loc, int off)
+	{
+		Instruction i = getUnlinkedInstruction();
+		i.type = IMAGE_ADDRESS;
+		i.reg0 = dst;
+		i.lPar = mem.getAddrAsLong(loc, off);
+		appendInstruction(i);
+	}
+
+	@Override
+	public void finalizeInstructionAddresses(Mthd method, Instruction first, Object loc, int offset)
+	{
+		for (Instruction i = first; i != null; i = i.next)
+		{
+			if (i.type == IMAGE_ADDRESS)
+			{
+				long pc = mem.getAddrAsLong(loc, offset) + executionBias;
+				long pages = (i.lPar >> 12) - (pc >> 12);
+				if (pages < -(1L << 20) || pages >= (1L << 20))
+					fatalError("arm64 image address outside ADRP range");
+
+				i.replaceInt(0, 0x90000000 | ((int) pages & 3) << 29
+						| ((int) (pages >> 2) & 0x7FFFF) << 5 | RESULT);
+				i.replaceInt(4, 0x91000000 | ((int) i.lPar & 4095) << 10 | RESULT << 5 | RESULT);
+			}
+
+			offset += i.size;
+		}
+	}
+
+	@Override
+	public void finalizeInstructions(Instruction first)
+	{
+		int offset = 0;
+		for (Instruction i = first; i != null; i = i.next)
+		{
+			i.iPar3 = offset;
+			lower(i);
+			offset += i.size;
+		}
+
+		for (Instruction i = first; i != null; i = i.next)
+		{
+			if (i.type == SSADef.I_TFBUILD || i.type == SSADef.I_TFUPD2)
+			{
+				int distance = i.jDest.iPar3 - i.iPar3;
+				if (distance < -0x100000 || distance >= 0x100000)
+					fatalError("arm64 catch handler out of ADR range");
+				i.replaceInt(0, 0x10000000 | (distance & 3) << 29 | (distance >> 2 & 0x7FFFF) << 5 | RESULT);
+			}
+
+			if (i.type != SSADef.I_JUMP)
+				continue;
+
+			int distance = i.jDest.iPar3 - i.iPar3;
+
+			if (i.iPar1 == SSADef.CC_AL && fitsBranch(distance, 26))
+				i.replaceInt(0, 0x14000000 | (distance >> 2 & 0x03FFFFFF));
+			else if (i.iPar1 != SSADef.CC_AL && fitsBranch(distance, 19))
+				i.replaceInt(0, 0x54000000 | (distance >> 2 & 0x7FFFF) << 5 | condition(i.iPar1));
+			else
+				fatalError("arm64 branch out of range");
+		}
+	}
+
+	private boolean fitsBranch(long distance, int bits)
+	{
+		long limit = 1L << (bits + 1);
+		return (distance & 3) == 0 && distance >= -limit && distance < limit;
+	}
+
+	private int condition(int condition)
+	{
+		switch (condition)
+		{
+			case SSADef.CC_EQ:
+				return 0;
+			case SSADef.CC_NE:
+				return 1;
+			case SSADef.CC_BO:
+				return 3;
+			case SSADef.CC_GE:
+				return 10;
+			case SSADef.CC_LW:
+				return 11;
+			case SSADef.CC_GT:
+				return 12;
+			case SSADef.CC_LE:
+				return 13;
+		}
+
+		fatalError("arm64 invalid branch condition");
+		return 0;
+	}
+
+	private void immediate(Instruction i, int dst, long value)
+	{
+		i.putInt(0xD2800000 | ((int) value & 65535) << 5 | dst);
+
+		for (int n = 1; n < 4; n++)
+		{
+			int part = (int) (value >>> (n * 16)) & 65535;
+			if (part != 0)
+				i.putInt(0xF2800000 | n << 21 | part << 5 | dst);
+		}
+	}
+
+	private void address(Instruction i, int dst, int base, int off)
+	{
+		int op = off < 0 ? 0xD1000000 : 0x91000000;
+		int value = off < 0 ? -off : off;
+		if (value < 0 || value > 0xFFFFFF)
+		{
+			fatalError("arm64 frame or field displacement too large");
+			return;
+		}
+
+		if (value >= 4096)
+		{
+			i.putInt(op | 1 << 22 | (value >>> 12) << 10 | base << 5 | dst);
+			base = dst;
+		}
+
+		i.putInt(op | (value & 4095) << 10 | base << 5 | dst);
+	}
+
+	private int hardware(int reg)
+	{
+		switch (reg)
+		{
+			case SSADef.R_PRIR:
+				return 0;
+			case SSADef.R_CLSS:
+				return 19;
+			case SSADef.R_INST:
+				return 20;
+			case SSADef.R_BASE:
+				return FRAME;
+			case SSADef.R_STCK:
+				return STACK;
+		}
+
+		fatalError("arm64 invalid special SSA register");
+		return 0;
+	}
+
+	private void load(Instruction i, int dst, int reg)
+	{
+		if (reg < SSADef.R_GPRS)
+			address(i, dst, hardware(reg), 0);
+		else
+		{
+			address(i, ADDRESS, FRAME, -locals - 16 * (reg - SSADef.R_GPRS + 1));
+			i.putInt(0xF9400000 | ADDRESS << 5 | dst);
+		}
+	}
+
+	private void store(Instruction i, int reg, int src)
+	{
+		if (reg < SSADef.R_GPRS)
+			address(i, hardware(reg), src, 0);
+		else
+		{
+			address(i, ADDRESS, FRAME, -locals - 16 * (reg - SSADef.R_GPRS + 1));
+			i.putInt(0xF9000000 | ADDRESS << 5 | src);
+		}
+	}
+
+	private void mapRegister(Instruction i, int reg, int cpu, boolean read)
+	{
+		if (reg == SSADef.R_PRIR)
+		{
+			address(i, read ? cpu : 1, read ? 1 : cpu, 0);
+			return;
+		}
+
+		if (reg < SSADef.R_GPRS)
+		{
+			fatalError("arm64 interface map requires a register pair");
+			return;
+		}
+
+		address(i, ADDRESS, FRAME, -locals - 16 * (reg - SSADef.R_GPRS + 1) + 8);
+		i.putInt((read ? 0xF9400000 : 0xF9000000) | ADDRESS << 5 | cpu);
+	}
+
+	private void lowerInterface(Instruction i)
+	{
+		switch (i.type)
+		{
+			case SSADef.I_ALLOCREG:
+				break;
+
+			case SSADef.I_LOADnp:
+				immediate(i, RESULT, 0);
+				store(i, i.reg0, RESULT);
+				mapRegister(i, i.reg0, RESULT, false);
+				break;
+
+			case SSADef.I_COPY:
+				load(i, LEFT, i.reg1);
+				mapRegister(i, i.reg1, RIGHT, true);
+				store(i, i.reg0, LEFT);
+				mapRegister(i, i.reg0, RIGHT, false);
+				break;
+
+			case SSADef.I_LOADval:
+				load(i, LEFT, i.reg1);
+				i.putInt(0xA9400000 | RIGHT << 10 | LEFT << 5 | RESULT);
+				store(i, i.reg0, RESULT);
+				mapRegister(i, i.reg0, RIGHT, false);
+				break;
+
+			case SSADef.I_ASSIGN:
+				load(i, LEFT, i.reg0);
+				load(i, RIGHT, i.reg1);
+				mapRegister(i, i.reg1, RESULT, true);
+				i.putInt(0xA9000000 | RESULT << 10 | LEFT << 5 | RIGHT);
+				break;
+
+			case SSADef.I_PUSH:
+				load(i, LEFT, i.reg0);
+				mapRegister(i, i.reg0, RIGHT, true);
+				i.putInt(0xA9BE0000 | RIGHT << 10 | STACK << 5 | LEFT);
+				break;
+
+			case SSADef.I_POP:
+				i.putInt(0xA8C20000 | RIGHT << 10 | STACK << 5 | LEFT);
+				store(i, i.reg0, LEFT);
+				mapRegister(i, i.reg0, RIGHT, false);
+				break;
+
+			default:
+				fatalError("arm64 unsupported interface operation " + i.type);
+		}
+	}
+
+	private void enter(Instruction i)
+	{
+		method = i.refMthd;
+		if ((i.refMthd.marker & (Marks.K_INTR | Marks.K_NTCB)) != 0)
+		{
+			fatalError("arm64 interrupt and native callback entry conventions are unsupported");
+			return;
+		}
+
+		locals = i.iPar1;
+		int frame = (locals + (regCnt - SSADef.R_GPRS) * 16 + 15) & ~15;
+
+		i.putInt(0xA9BF7BFD); //stp x29,x30,[sp,#-16]!
+		address(i, FRAME, STACK, 0);
+		if (frame != 0)
+			address(i, STACK, STACK, -frame);
+
+		if (locals != 0)
+		{
+			address(i, LEFT, FRAME, -locals);
+			i.putInt(0xF800841F | LEFT << 5); //str xzr,[x9],#8
+			i.putInt(0xEB00001F | FRAME << 16 | LEFT << 5);
+			i.putInt(0x54FFFFC1); //b.ne -8
+		}
+	}
+
+	private void leave(Instruction i)
+	{
+		address(i, STACK, FRAME, 0);
+		i.putInt(0xA8C17BFD); //ldp x29,x30,[sp],#16
+
+		if (i.iPar2 != 0)
+			address(i, STACK, STACK, i.iPar2 * 2);
+		i.putInt(0xD65F03C0);
+	}
+
+	private boolean scalar(int type)
+	{
+		if (type == 1 || type == 2 || type == 3 || type == 4 || type == 5 || type == 8 || type == 9 || type == -1)
+			return true;
+
+		fatalError("arm64 unsupported SSA scalar type " + type);
+		return false;
+	}
+
+	private void convert(Instruction i, int reg, int type)
+	{
+		switch (type)
+		{
+			case 1:
+				i.putInt(0x93401C00 | reg << 5 | reg);
+				break; //sxtb
+			case 2:
+				i.putInt(0x93403C00 | reg << 5 | reg);
+				break; //sxth
+			case 3:
+				i.putInt(0xD3403C00 | reg << 5 | reg);
+				break; //uxth
+			case 4:
+				i.putInt(0x93407C00 | reg << 5 | reg);
+				break; //sxtw
+		}
+	}
+
+	private int memory(int type, boolean read)
+	{
+		switch (type)
+		{
+			case 1:
+				return read ? 0x39800000 : 0x39000000;
+			case 2:
+				return read ? 0x79800000 : 0x79000000;
+			case 3:
+				return read ? 0x79400000 : 0x79000000;
+			case 4:
+				return read ? 0xB9800000 : 0xB9000000;
+			case 5:
+				return read ? 0xB9400000 : 0xB9000000;
+			case 9:
+			case 8:
+			case -1:
+				return read ? 0xF9400000 : 0xF9000000;
+		}
+
+		fatalError("arm64 unsupported load/store size " + type);
+		return 0;
+	}
+
+	private boolean floating(int type)
+	{
+		return type == 5 || type == 9;
+	}
+
+	private void toFloatReg(Instruction i, int type, int fp, int cpu)
+	{
+		i.putInt((type == 9 ? 0x9E670000 : 0x1E270000) | cpu << 5 | fp);
+	}
+
+	private void fromFloatReg(Instruction i, int type, int cpu, int fp)
+	{
+		i.putInt((type == 9 ? 0x9E660000 : 0x1E260000) | fp << 5 | cpu);
+	}
+
+	private void floatingOp(Instruction i)
+	{
+		int type = i.iPar1, width = type == 9 ? 0x400000 : 0;
+		load(i, LEFT, i.type == SSADef.I_CMP ? i.reg0 : i.reg1);
+		toFloatReg(i, type, 0, LEFT);
+		if (i.type != SSADef.I_NEG)
+		{
+			load(i, RIGHT, i.type == SSADef.I_CMP ? i.reg1 : i.reg2);
+			toFloatReg(i, type, 1, RIGHT);
+		}
+
+		int op;
+		switch (i.type)
+		{
+			case SSADef.I_ADD:
+				op = 0x1E212800;
+				break;
+			case SSADef.I_SUB:
+				op = 0x1E213800;
+				break;
+			case SSADef.I_MUL:
+				op = 0x1E210800;
+				break;
+			case SSADef.I_DIV:
+				op = 0x1E211800;
+				break;
+			case SSADef.I_NEG:
+				op = 0x1E214000;
+				break;
+
+			case SSADef.I_CMP:
+				i.putInt(0x1E212000 | width); //fcmp s0,s1 or d0,d1
+
+				int cond;
+				switch (i.iPar2)
+				{
+					case Ops.C_EQ:
+						cond = 0;
+						break;
+					case Ops.C_NE:
+						cond = 1;
+						break;
+					case Ops.C_LW:
+						cond = 4;
+						break; //MI excludes unordered
+					case Ops.C_LE:
+						cond = 9;
+						break; //LS excludes unordered
+					case Ops.C_GE:
+						cond = 10;
+						break;
+					case Ops.C_GT:
+						cond = 12;
+						break;
+					default:
+						fatalError("arm64 invalid FP comparison");
+						return;
+				}
+
+				i.putInt(0x1A9F07E0 | (cond ^ 1) << 12 | RESULT); //cset w11,cond
+				i.putInt(0x7100001F | RESULT << 5); //cmp w11,#0
+				return;
+
+			default:
+				fatalError("arm64 unsupported FP operation " + i.type);
+				return;
+		}
+
+		i.putInt(op | width);
+		fromFloatReg(i, type, RESULT, 0);
+		store(i, i.reg0, RESULT);
+	}
+
+	private void floatConvert(Instruction i)
+	{
+		int to = i.iPar1, from = i.iPar2;
+		load(i, RESULT, i.reg1);
+
+		if (floating(from))
+		{
+			toFloatReg(i, from, 0, RESULT);
+			if (floating(to))
+			{
+				if (to != from)
+					i.putInt(to == 9 ? 0x1E22C000 : 0x1E624000); //fcvt
+				fromFloatReg(i, to, RESULT, 0);
+			}
+			else
+			{
+				i.putInt(0x1E380000 | (from == 9 ? 0x400000 : 0)
+						| (to == 8 ? 0x80000000 : 0) | RESULT); //fcvtzs
+				convert(i, RESULT, to);
+			}
+		}
+		else
+		{
+			i.putInt(0x1E220000 | (to == 9 ? 0x400000 : 0)
+					| (from == 8 ? 0x80000000 : 0) | RESULT << 5); //scvtf
+			fromFloatReg(i, to, RESULT, 0);
+		}
+
+		store(i, i.reg0, RESULT);
+	}
+
+	private void binary(Instruction i, int op)
+	{
+		if (!scalar(i.iPar1))
+			return;
+
+		load(i, LEFT, i.reg1);
+		load(i, RIGHT, i.reg2);
+
+		if (i.iPar1 == 8 || i.iPar1 == -1)
+			op |= 0x80000000;
+		i.putInt(op | RIGHT << 16 | LEFT << 5 | RESULT);
+		convert(i, RESULT, i.iPar1);
+		store(i, i.reg0, RESULT);
+	}
+
+	private void callMethod(Instruction i)
+	{
+		if (executionBias != 0)
+		{
+			immediate(i, RIGHT, executionBias);
+			i.putInt(0x8B000000 | RIGHT << 16 | LEFT << 5 | LEFT);
+		}
+
+		address(i, LEFT, LEFT, ctx.codeStart);
+		i.putInt(0xD63F0000 | LEFT << 5); //blr x9
+	}
+
+	private void lower(Instruction i)
+	{
+		int type = i.iPar1;
+		if (i.type == SSADef.I_CONV && (floating(type) || floating(i.iPar2)))
+		{
+			floatConvert(i);
+			return;
+		}
+
+		if (floating(type) && (i.type == SSADef.I_ADD || i.type == SSADef.I_SUB || i.type == SSADef.I_MUL
+				|| i.type == SSADef.I_DIV || i.type == SSADef.I_NEG || i.type == SSADef.I_CMP))
+		{
+			floatingOp(i);
+			return;
+		}
+
+		if (type == -2 && (i.type & SSADef.IP_size) != 0
+				&& i.type != SSADef.I_SAVE && i.type != SSADef.I_REST)
+		{
+			lowerInterface(i);
+			return;
+		}
+
+		switch (i.type)
+		{
+			case I_NONE:
+			case SSADef.I_MARKER:
+			case SSADef.I_NFREG:
+			case SSADef.I_REGRANGE:
+			case SSADef.I_KILLREG:
+			case SSADef.I_KILLOJMP:
+			case SSADef.I_FLOWHINT:
+			case SSADef.I_SAVE:
+			case SSADef.I_REST:
+				break;
+
+			case SSADef.I_ALLOCREG:
+				scalar(type);
+				break;
+
+			case I_MAGC:
+				if (i.inlineUnitSize != 4 || (i.size & 3) != 0)
+					fatalError("arm64 native assembly requires MAGIC.inline32 instruction words");
+				break;
+
+			case SSADef.I_ENTER:
+				enter(i);
+				break;
+			case SSADef.I_LEAVE:
+				leave(i);
+				break;
+
+			case IMAGE_ADDRESS:
+				i.putInt(0); //ADRP and ADD patched after placement
+				i.putInt(0);
+				store(i, i.reg0, RESULT);
+				break;
+
+			case SSADef.I_LOADnp:
+			case SSADef.I_LOADim_i:
+			case SSADef.I_LOADim_l:
+			case SSADef.I_LOADim_p:
+				if (i.type != SSADef.I_LOADim_p && !scalar(type))
+					break;
+
+				immediate(i, RESULT, i.type == SSADef.I_LOADnp ? 0L :
+						i.type == SSADef.I_LOADim_l ? i.lPar : (long) i.iPar2);
+				store(i, i.reg0, RESULT);
+				break;
+
+			case SSADef.I_LOADaddr:
+				load(i, LEFT, i.reg1);
+				address(i, RESULT, LEFT, i.reg1 == SSADef.R_BASE && type >= 0 ? 16 + 2 * type : type);
+				store(i, i.reg0, RESULT);
+				break;
+
+			case SSADef.I_LOADval:
+				load(i, LEFT, i.reg1);
+				i.putInt(memory(type, true) | LEFT << 5 | RESULT);
+				store(i, i.reg0, RESULT);
+				break;
+
+			case SSADef.I_ASSIGN:
+				load(i, LEFT, i.reg0);
+				load(i, RIGHT, i.reg1);
+				i.putInt(memory(type, false) | LEFT << 5 | RIGHT);
+				break;
+
+			case SSADef.I_COPY:
+			case SSADef.I_CONV:
+				if (!scalar(type) || (i.type == SSADef.I_CONV && !scalar(i.iPar2)))
+					break;
+
+				load(i, RESULT, i.reg1);
+				if (i.type == SSADef.I_CONV)
+					convert(i, RESULT, type);
+				store(i, i.reg0, RESULT);
+				break;
+
+			case SSADef.I_ADD:
+				binary(i, 0x0B000000);
+				break;
+			case SSADef.I_SUB:
+				binary(i, 0x4B000000);
+				break;
+			case SSADef.I_AND:
+				binary(i, 0x0A000000);
+				break;
+			case SSADef.I_OR:
+				binary(i, 0x2A000000);
+				break;
+			case SSADef.I_XOR:
+				binary(i, 0x4A000000);
+				break;
+			case SSADef.I_MUL:
+				binary(i, 0x1B007C00);
+				break;
+
+			case SSADef.I_DIV:
+			case SSADef.I_MOD:
+				if (!(type == 1 || type == 2 || type == 3 || type == 4 || type == 8))
+				{
+					fatalError("arm64 invalid integral division");
+					break;
+				}
+
+				load(i, LEFT, i.reg1);
+				load(i, RIGHT, i.reg2);
+				int width = type == 8 ? 0x80000000 : 0;
+
+				i.putInt(width | 0x35000040 | RIGHT); //cbnz divisor,+8
+				i.putInt(0xD4200040); //brk #2 for integer division by zero
+
+				i.putInt(width | 0x1AC00C00 | RIGHT << 16 | LEFT << 5 | RESULT); //sdiv
+				if (i.type == SSADef.I_MOD)
+					i.putInt(width | 0x1B008000 | RIGHT << 16 | LEFT << 10 | RESULT << 5 | RESULT); //msub
+
+				convert(i, RESULT, type);
+				store(i, i.reg0, RESULT);
+				break;
+
+			case SSADef.I_SHL:
+				binary(i, 0x1AC02000);
+				break;
+			case SSADef.I_SHRL:
+				binary(i, 0x1AC02400);
+				break;
+			case SSADef.I_SHRA:
+				binary(i, 0x1AC02800);
+				break;
+
+			case SSADef.I_NEG:
+			case SSADef.I_NOT:
+			case SSADef.I_BINV:
+				if (i.type != SSADef.I_BINV && !scalar(type))
+					break;
+
+				load(i, LEFT, i.reg1);
+				if (i.type == SSADef.I_BINV)
+					i.putInt(0x52000000 | LEFT << 5 | RESULT); //eor w11,w9,#1
+				else
+				{
+					i.putInt((i.type == SSADef.I_NEG ? 0xCB0003E0 : 0xAA2003E0) | LEFT << 16 | RESULT);
+					convert(i, RESULT, type);
+				}
+				store(i, i.reg0, RESULT);
+				break;
+
+			case SSADef.I_INCmem:
+			case SSADef.I_DECmem:
+				load(i, LEFT, i.reg0);
+				i.putInt(memory(type, true) | LEFT << 5 | RESULT);
+				address(i, RESULT, RESULT, i.type == SSADef.I_INCmem ? 1 : -1);
+				i.putInt(memory(type, false) | LEFT << 5 | RESULT);
+				break;
+
+			case SSADef.I_CMP:
+				if (!scalar(type))
+					break;
+
+				load(i, LEFT, i.reg0);
+				load(i, RIGHT, i.reg1);
+				i.putInt((type == 8 || type == -1 ? 0xEB00001F : 0x6B00001F) | RIGHT << 16 | LEFT << 5);
+				break;
+
+			case SSADef.I_TFBUILD:
+				i.putInt(0); //ADR x11,handler
+				load(i, LEFT, i.reg0);
+				address(i, RIGHT, FRAME, type);
+
+				i.putInt(0xF940000C | LEFT << 5); //ldr x12,[currentThrowFrame]
+				i.putInt(0xA900000C | RESULT << 10 | RIGHT << 5); //stp previous,handler,[frame]
+				i.putInt(0xA9010000 | 20 << 10 | RIGHT << 5 | 19);
+				address(i, 12, STACK, 0);
+				i.putInt(0xA9020000 | 12 << 10 | RIGHT << 5 | FRAME);
+				i.putInt(0xF900181F | RIGHT << 5);
+
+				i.putInt(0xF9000000 | LEFT << 5 | RIGHT);
+				break;
+
+			case SSADef.I_TFUPD1:
+				break;
+			case SSADef.I_TFUPD2:
+				i.putInt(0); //ADR x11,handler
+				address(i, RIGHT, FRAME, type);
+				i.putInt(0xF9000400 | RIGHT << 5 | RESULT);
+				break;
+
+			case SSADef.I_TFRESET:
+				load(i, LEFT, i.reg0);
+				address(i, RIGHT, FRAME, type);
+				i.putInt(0xF9400000 | RIGHT << 5 | RESULT);
+				i.putInt(0xF9000000 | LEFT << 5 | RESULT);
+				break;
+
+			case SSADef.I_EXCEPT:
+				if (type != SSADef.E_BOUND)
+					fatalError("arm64 unknown native exception");
+
+				i.putInt(0xD4200020); //brk #1 for SJC native bounds exceptions
+				break;
+
+			case SSADef.I_JUMP:
+				i.putInt(0);
+				break;
+
+			case SSADef.I_PUSH:
+			case SSADef.I_PUSHnp:
+			case SSADef.I_PUSHim_i:
+			case SSADef.I_PUSHim_l:
+				if (i.type == SSADef.I_PUSH && scalar(type))
+					load(i, LEFT, i.reg0);
+				else
+					immediate(i, LEFT, i.type == SSADef.I_PUSHnp ? 0L : i.type == SSADef.I_PUSHim_l ? i.lPar : (long) i.iPar2);
+
+				i.putInt(0xF81F0FE0 | LEFT); //str x9,[sp,#-16]!
+				break;
+
+			case SSADef.I_POP:
+				if (!scalar(type))
+					break;
+
+				i.putInt(0xF84107E0 | LEFT); //ldr x9,[sp],#16
+				store(i, i.reg0, LEFT);
+				break;
+
+			case SSADef.I_CALLim_p:
+				i.putInt(0x94000000);
+				addToCodeRefFixupList(i, 0);
+				break;
+
+			case NULL_INTERFACE_ARG:
+				i.putInt(0xA9BE7FFF); //stp xzr,xzr,[sp,#-32]!
+				break;
+
+			case SSADef.I_MOVEMAP:
+				mapRegister(i, i.reg0, 0, false);
+				break;
+
+			case SSADef.I_CALLind:
+				mapRegister(i, i.reg0, LEFT, true);
+				address(i, LEFT, LEFT, type);
+				i.putInt(0xB9800000 | LEFT << 5 | LEFT); //signed vtable displacement
+				i.putInt(0xF8606800 | LEFT << 16 | 19 << 5 | LEFT);
+				callMethod(i);
+				break;
+
+			case SSADef.I_CALL:
+				load(i, LEFT, i.reg0);
+				address(i, LEFT, LEFT, type);
+				i.putInt(0xF9400000 | LEFT << 5 | LEFT);
+				callMethod(i);
+				break;
+
+			case SSADef.I_BOUND:
+				load(i, LEFT, i.reg0);
+				load(i, RIGHT, i.reg1);
+				address(i, LEFT, LEFT, type);
+				i.putInt(0xB9400000 | LEFT << 5 | LEFT);
+				i.putInt(0x6B00001F | LEFT << 16 | RIGHT << 5);
+				break;
+
+			case SSADef.I_DEREF:
+				load(i, LEFT, i.reg1);
+				load(i, RIGHT, i.reg2);
+				immediate(i, RESULT, i.iPar2);
+				i.putInt(0x9B000000 | RESULT << 16 | LEFT << 10 | RIGHT << 5 | RESULT); //madd
+				address(i, RESULT, RESULT, type);
+				store(i, i.reg0, RESULT);
+				break;
+
+			default:
+				fatalError("arm64 unsupported SSA instruction " + (i.type & SSADef.ICODEMASK));
+		}
+	}
+}

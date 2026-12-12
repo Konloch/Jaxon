@@ -91,15 +91,18 @@ public class MemoryBreak extends Condition
 	 */
 	public String toString()
 	{
-		String result = "Address==".concat(Emulator.toHexString(memAddr));
+		String result = "Address==" + Emulator.toHexString(memAddr);
+
 		if (type == AddressRange.RAM)
-			result = result.concat(" RAM ");
+			result += " RAM ";
 		else
-			result = result.concat(" IO  ");
+			result += " IO  ";
+
 		if (read)
-			result = result.concat("for read");
+			result += "for read";
 		else
-			result = result.concat("for write");
+			result += "for write";
+
 		return result;
 	}
 }

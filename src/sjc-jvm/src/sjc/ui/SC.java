@@ -44,11 +44,18 @@ public class SC
 {
 	public static void main(String[] argv)
 	{
-		int res;
+		System.exit(compile(argv, true));
+	}
+
+	public static int compile(String[] argv, boolean symbols)
+	{
 		Context ctx = new Context(new SunOS(System.out));
 		SymbolFactory.preparedReflectionSymbols = new ReflectionSymbols();
-		if ((res = ctx.compile(argv, "vJRE")) == 0)
+
+		int res = ctx.compile(argv, "vJRE");
+		if (res == 0 && symbols)
 			ctx.writeSymInfo();
-		System.exit(res);
+
+		return res;
 	}
 }

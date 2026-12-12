@@ -96,6 +96,8 @@ public class ExBin extends ExCheckType
 	private final static String ARINOTOBJ = "arithmetic operators are not supported for object types";
 	protected Expr le, ri;
 	protected int op, rank;
+	private Expr concat;
+	private ExStrAssign concatAssign;
 	private boolean genAssignCall, genAriCall;
 	private char ariCallOp;
 	
@@ -137,7 +139,16 @@ public class ExBin extends ExCheckType
 					printPos(ctx, "left side not valid as destination");
 					return false;
 				}
-				if (ri.baseType == T_NULL)
+
+				if (opType == Ops.S_ASNARI && opPar == Ops.A_PLUS && (ExStrConcat.isString(le, ctx) || ExStrConcat.isString(ri, ctx)))
+				{
+					concatAssign = new ExStrAssign(le, ri, this, ctx);
+					if (!concatAssign.resolve(unitContext, mthdContext, resolveFlags, null, ctx))
+						return false;
+
+					opType = Ops.S_ASN;
+				}
+				else if (ri.baseType == T_NULL)
 				{ //assign null-type
 					if (!assignNullType(ctx))
 						return false;
@@ -331,6 +342,25 @@ public class ExBin extends ExCheckType
 				baseType = TypeRef.T_BOOL;
 				break;
 			case Ops.S_ARI: //types have to be equal or convertable
+				if (opPar == Ops.A_PLUS && (ExStrConcat.isString(le, ctx) || ExStrConcat.isString(ri, ctx)))
+				{
+					concat = ExStr.concat(le, ri, fileID, line, col, ctx);
+
+					if (concat == null)
+						concat = ExStrConcat.create(le instanceof ExBin ? ((ExBin) le).concat : null, le, ri, this, ctx);
+					else if (!ctx.doNotInsertConstantObjectsDuringResolve && (resolveFlags & RF_DEAD_CODE) == 0)
+					{
+						discardFoldedString(ri, unitContext);
+						discardFoldedString(le, unitContext);
+					}
+
+					if (!concat.resolve(unitContext, mthdContext, resolveFlags, null, ctx))
+						return false;
+
+					getTypeOf(concat);
+					return true;
+				}
+
 				if ((mthdContext.marker & Marks.K_EXPC) == 0 && !checkImplicitIntBaseTypeConversion(unitContext, ctx))
 					return false;
 				switch (le.compareType(ri, true, ctx))
@@ -421,6 +451,18 @@ public class ExBin extends ExCheckType
 		return true;
 	}
 	
+	private static void discardFoldedString(Expr expr, Unit unitContext)
+	{
+		while (expr instanceof ExEnc && ((ExEnc) expr).convertTo == null)
+			expr = ((ExEnc) expr).ex;
+
+		if (expr instanceof ExBin)
+			expr = ((ExBin) expr).concat;
+
+		if (expr instanceof ExStr && expr == unitContext.constObjList)
+			unitContext.constObjList = unitContext.constObjList.nextConstInit;
+	}
+
 	private boolean checkImplicitIntBaseTypeConversion(Unit unitContext, Context ctx)
 	{
 		TypeRef dest = ri.getBaseTypeConvertionType(le.getBaseTypeConvertionType(ctx.intType, true), true);
@@ -512,6 +554,18 @@ public class ExBin extends ExCheckType
 		return false;
 	}
 	
+	@Override
+	public boolean isCompInitConstObject(Context ctx)
+	{
+		return concat instanceof ExStr;
+	}
+
+	@Override
+	public ExConstInitObj getConstInitObj(Context ctx)
+	{
+		return concat instanceof ExStr ? (ExStr) concat : null;
+	}
+
 	public int calcConstantType(Context ctx)
 	{
 		int opType;
@@ -808,6 +862,15 @@ public class ExBin extends ExCheckType
 		int addr, reg1, reg2, restore1, restore2, restore3, restoreReg = 0;
 		boolean deallocReg = false;
 		
+		if (concat != null)
+		{
+			concat.genOutputVal(reg, ctx);
+			return;
+		}
+
+		if (concatAssign != null)
+			opType = Ops.S_ASN;
+
 		//check if expression is constant
 		switch (calcConstantType(ctx))
 		{
@@ -837,8 +900,10 @@ public class ExBin extends ExCheckType
 		switch (opType)
 		{
 			case Ops.S_ASN:
+				Expr target = concatAssign == null ? le : concatAssign;
+
 				if (!genAssignCall)
-					le.genOutputAssignTo(reg, ri, ctx);
+					target.genOutputAssignTo(reg, ri, ctx);
 				else
 				{
 					if (reg == 0)
@@ -849,7 +914,7 @@ public class ExBin extends ExCheckType
 					}
 					restore1 = ctx.arch.prepareFreeReg(reg, 0, 0, StdTypes.T_PTR);
 					addr = ctx.arch.allocReg();
-					le.genOutputPrepareAssignTo(addr, reg, ri, ctx);
+					target.genOutputPrepareAssignTo(addr, reg, ri, ctx);
 					restore2 = ctx.arch.ensureFreeRegs(addr, 0, reg, addr);
 					if (ctx.dynaMem)
 						ctx.arch.genSaveUnitContext();
@@ -1182,6 +1247,8 @@ public class ExBin extends ExCheckType
 				}
 				return;
 			case Ops.S_CMP:
+				int condition = ctx.arch.comparisonCondition(le.baseType, opPar, isTrue);
+
 				restore1 = ctx.arch.prepareFreeReg(0, 0, 0, le.baseType);
 				val1 = ctx.arch.allocReg();
 				le.genOutputVal(val1, ctx);
@@ -1191,14 +1258,15 @@ public class ExBin extends ExCheckType
 						restore2 = ctx.arch.prepareFreeReg(val1, 0, 0, ri.baseType);
 						val2 = ctx.arch.allocReg();
 						ri.genOutputVal(val2, ctx);
-						condHnd = ctx.arch.genComp(val1, val2, le.baseType, isTrue ? opPar : opPar ^ Ops.INVCBIT);
+
+						condHnd = ctx.arch.genComp(val1, val2, le.baseType, condition);
 						ctx.arch.deallocRestoreReg(val2, 0, restore2);
 						break;
 					case T_INT:
-						condHnd = ctx.arch.genCompValToConstVal(val1, ri.getConstIntValue(ctx), le.baseType, isTrue ? opPar : opPar ^ Ops.INVCBIT);
+						condHnd = ctx.arch.genCompValToConstVal(val1, ri.getConstIntValue(ctx), le.baseType, condition);
 						break;
 					case T_LONG:
-						condHnd = ctx.arch.genCompValToConstDoubleOrLongVal(val1, ri.getConstLongValue(ctx), le.baseType == T_DBL, isTrue ? opPar : opPar ^ Ops.INVCBIT);
+						condHnd = ctx.arch.genCompValToConstDoubleOrLongVal(val1, ri.getConstLongValue(ctx), le.baseType == T_DBL, condition);
 						break;
 					default:
 						compErr(ctx, "invalid ExBin-type");

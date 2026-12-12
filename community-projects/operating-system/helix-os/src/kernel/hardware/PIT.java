@@ -19,7 +19,7 @@ public class PIT
 	public static void initialize()
 	{
 		int dscAddr = MAGIC.cast2Ref(MAGIC.clssDesc("PIT"));
-		int handlerOffset = IDT.codeOffset(dscAddr, MAGIC.mthdOff("PIT", "TimerHandler"));
+		int handlerOffset = IDT.codeOffset(dscAddr, MAGIC.mthdOff("PIT", "timerHandler"));
 		IDT.registerIrqHandler(IRQ_PIT, handlerOffset);
 	}
 	

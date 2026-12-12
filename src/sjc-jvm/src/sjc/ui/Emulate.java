@@ -903,14 +903,7 @@ public class Emulate extends JFrame implements ActionListener, MouseListener, Ke
 		 */
 		public void print(char c)
 		{
-			log.append(Character.toString(c));
-			if (newStat)
-			{
-				newStat = false;
-				logLabel.setText(Character.toString(c));
-			}
-			else
-				logLabel.setText(logLabel.getText().concat(Character.toString(c)));
+			print(Character.toString(c));
 		}
 		
 		/**
@@ -918,14 +911,7 @@ public class Emulate extends JFrame implements ActionListener, MouseListener, Ke
 		 */
 		public void print(int i)
 		{
-			log.append(Integer.toString(i));
-			if (newStat)
-			{
-				newStat = false;
-				logLabel.setText(Integer.toString(i));
-			}
-			else
-				logLabel.setText(logLabel.getText().concat(Integer.toString(i)));
+			print(Integer.toString(i));
 		}
 		
 		/**
@@ -933,14 +919,7 @@ public class Emulate extends JFrame implements ActionListener, MouseListener, Ke
 		 */
 		public void print(long l)
 		{
-			log.append(Long.toString(l));
-			if (newStat)
-			{
-				newStat = false;
-				logLabel.setText(Long.toString(l));
-			}
-			else
-				logLabel.setText(logLabel.getText().concat(Long.toString(l)));
+			print(Long.toString(l));
 		}
 		
 		/**
@@ -949,13 +928,20 @@ public class Emulate extends JFrame implements ActionListener, MouseListener, Ke
 		public void print(String s)
 		{
 			log.append(s);
+
 			if (newStat)
 			{
 				newStat = false;
 				logLabel.setText(s);
 			}
 			else
-				logLabel.setText(logLabel.getText().concat(s));
+			{
+				String text = logLabel.getText();
+				if (text == null || s == null)
+					throw new NullPointerException();
+
+				logLabel.setText(text + s);
+			}
 		}
 		
 		/**

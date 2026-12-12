@@ -1875,6 +1875,7 @@ public class Magic extends CtxBasedConfig
 				instr = arch.getUnlinkedInstruction();
 				arch.appendInstruction(instr);
 				instr.type = Architecture.I_MAGC;
+				instr.inlineUnitSize = size;
 				cnt = 0;
 			}
 			value = pa.expr.getConstIntValue(ctx);

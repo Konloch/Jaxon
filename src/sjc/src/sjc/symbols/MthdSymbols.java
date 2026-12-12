@@ -99,7 +99,8 @@ public class MthdSymbols extends SymbolInformer
 					ictx.symGenSize += addedMthdSize;
 					myBuffer.used = unitNameLen; //reset to unit name
 					mthds.printNamePar(myBuffer);
-					ictx.arch.putRef(mthds.outputLocation, mthdNameParPos, ictx.allocateString(new String(myBuffer.data, 0, myBuffer.used)), 0);
+					ictx.arch.putRef(mthds.outputLocation, mthdNameParPos, ictx.allocateString(TextBuffer.snapshot(myBuffer.data, 0, myBuffer.used)), 0);
+
 					if (chainMethodBlocks)
 					{
 						if (lastMthd == null)

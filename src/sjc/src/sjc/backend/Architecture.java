@@ -180,6 +180,11 @@ public abstract class Architecture
 	public abstract void finalizeInstructions(Instruction first);
 	
 	public abstract Mthd prepareMethodCoding(Mthd mthd);
+
+	public int getLocalSize()
+	{
+		return curMthd.varSize;
+	}
 	
 	public abstract void codeProlog();
 	
@@ -250,6 +255,11 @@ public abstract class Architecture
 	public abstract void genCondJmp(Instruction dest, int condHnd);
 	
 	//compares return a condition handle for a following genCondJmp
+	public int comparisonCondition(int type, int condition, boolean jumpOnTrue)
+	{
+		return jumpOnTrue ? condition : condition ^ Ops.INVCBIT;
+	}
+
 	public abstract int genComp(int src1, int src2, int type, int cond);
 	
 	public abstract int genCompValToConstVal(int src, int val, int type, int cond);
@@ -362,6 +372,11 @@ public abstract class Architecture
 	}
 	
 	//special call for native methods (not implemented by all architectures)
+	public void genCallNative(Object loc, int off, boolean relative, int parSize, boolean windows, int resultType)
+	{
+		genCallNative(loc, off, relative, parSize, windows);
+	}
+
 	public void genCallNative(Object loc, int off, boolean relative, int parSize, boolean noCleanUp)
 	{
 		fatalError("genCallNative not supported");

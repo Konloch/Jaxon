@@ -37,16 +37,25 @@ public class OutputFactory
 	{
 		v.println(" raw  - just write the image (default)");
 		RawOut.printValidParameters(v);
+		v.println(" pe32 - Windows IA32 executable (console or gui)");
 		v.println(" boot - write a bootable image, parameters are:");
 		BootOut.printValidParameters(v);
+		v.println(" pe64 - Windows AMD64 executable, subsystem console or gui");
+		v.println(" elf64 - Linux AMD64 executable");
 	}
 	
 	public static OutputFormat getOutputFormat(String name)
 	{
 		if (name == null || name.equals("raw"))
 			return new RawOut();
+		if (name.equals("pe32"))
+			return new PE32();
 		if (name.equals("boot"))
 			return new BootOut();
+		if (name.equals("pe64"))
+			return new Win64();
+		if (name.equals("elf64"))
+			return new ELF64();
 		return null;
 	}
 }

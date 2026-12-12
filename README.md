@@ -1,150 +1,127 @@
-# Jaxon
-Jaxon is a "batteries included" SDK built on top of SJC - a compiler that compiles a tailored subset of Java directly to native code, eliminating the need for bytecode and virtual machines.
-+ [Click here for a quick preview of some example projects](https://github.com/Konloch/Jaxon/tree/master/community-projects)
+# Jaxon - Java Without The JVM
+
+Build native applications & operating systems with Java source code. Browse the [community projects](community-projects/) or jump to the [screenshots](#screenshots).
+
+## Installing / Upgrading Jaxon
+
+Download the latest Jaxon version from [Jaxon releases](https://github.com/Konloch/Jaxon/releases) run `./jaxon install` from the download folder. To update, run `./jaxon upgrade`.
+
+## Create and build a project
+
+`jaxon new` accepts a project name in printable ASCII. It fetches the latest versions of the named SDKs and libraries and pins them in the new project's `jaxon.yaml`.
+
+```sh
+jaxon new New-Project windows-amd64 linux-amd64 mac-amd64 mac-arm64 json
+cd New-Project
+jaxon build
+```
+
+`jaxon new` keeps the project name as typed and uses it in lowercase for each target's `output` filename. The command above produces the following `jaxon.yaml`.
+
+```yaml
+name: New-Project
+main: app.Main
+version: 1.0.0
+symbols: false
+
+sources:
+  - src
+
+targets:
+  windows-amd64:
+    version: 1.1.0
+    output: build/windows-amd64/new-project.exe
+  linux-amd64:
+    version: 1.1.0
+    output: build/linux-amd64/new-project
+  macos-amd64:
+    version: 1.1.0
+    output: build/macos-amd64/new-project
+  macos-arm64:
+    version: 1.1.0
+    output: build/macos-arm64/new-project
+
+dependencies:
+  json: 1.0.0
+```
+
+### Target settings
+
+In classic `<platform>-<architecture>` fashion - each entry pins its own platform SDK version.
+
+`jaxon build` uses the `output` path in each target. If you omit `output`, it uses the default path below.
+
+| Target keys | Format | Default output |
+| --- | --- | --- |
+| `windows-x86`, `windows-amd64`, `windows-x86-gui`, `windows-amd64-gui` | PE | `build/<target>/build.exe` |
+| `linux-x86` | ELF32 | `build/linux-x86/build` |
+| `linux-amd64` | ELF64 | `build/linux-amd64/build` |
+| `macos-amd64`, `macos-arm64` | Mach-O | `build/<target>/build` |
+| `baremetal-x86`, `baremetal-amd64` | Boot image | `build/<target>/build.img` |
+| `baremetal-x86` with `format: iso` | El Torito boot CD | `build/baremetal-x86/build.iso` |
+| `atmega` | Intel HEX | `build/atmega/build.hex` |
+
+For an SJC x86 boot CD, set `format: iso`, point `backend` at the kernel sources, and set `bootloader` to a project-relative 2,048-byte BIOS boot image. Jaxon packages the raw kernel at `/CDBOOT/BOOT_ISO.IMG`, where the HelixOS bootloader reads it. [HelixOS manifest](community-projects/operating-system/helix-os/jaxon.yaml)
+
+### Add a source library
+
+At any point you can easily add new dependencies to your `jaxon.yaml` by simply typing `jaxon add [name]`.
+
+The reverse also works with `jaxon remove [name]`.
 
 ---
 
-## What Does It Do?
-+ Compiles Java 1.6 source to multiple native architectures.
-+ Code templates for [Cross-platform Win32 / X11 Linux Applications](https://github.com/Konloch/Jaxon/tree/master/community-projects/application/demo-graphical), and even multiple [operating system templates](https://github.com/Konloch/Jaxon/tree/master/community-projects/operating-system).
-+ Install to System-Path / Uninstall.
-+ Deploys Intellij compatible JDK to enable JetBrains tooling to work.
+### All Commands
 
----
+```
+Jaxon 1.1.0
+Usage: jaxon <command> [arguments]
 
-## Jaxon Quick Start Guide
-To help get new users started, use the following guide to get yourself setup.
+Project Management
+  new <name> [targets and libraries]  Create a project from its parent folder
+  add <lib>                           Add or refresh a library in jaxon.yaml
+  remove <lib>                        Remove a direct dependency from jaxon.yaml
+  build [target]                      Build all configured targets or one named target
+  build <profile> <sources...>        Build explicit source paths
+  sjc <options and sources>           Run the compiler directly
+  Targets: windows-x86, windows-amd64, linux-x86, linux-amd64, macos-arm64, macos-amd64, baremetal-x86, baremetal-amd64, atmega
+  Example: jaxon new MyApp windows-amd64 mac-arm64 mac-amd64 json
 
-### Jaxon Installation
-[First start by downloading Jaxon for your platform](https://github.com/Konloch/Jaxon/releases/latest)
-+ Run the command `jaxon install`
-  + If you're not on windows you'll have to **add Jaxon to your System-Path manually**
-### Jaxon New Project
-Start an initial blank project based off the console package
-+ Run the command `jaxon init`
-  + If you have a project name in mind, use `jaxon init [project-name]`
-+ This will create a new project, following the on-screen directions open that directory in your Java IDE of choice
-### Jaxon Package Manager
-Community projects are accessible through Jaxon package manager
-+ Run the command `jaxon package [name] [version*] [project-name*]` - * *denotes optional command*
-+ Example Commands:
-  + `jaxon package console`
-  + `jaxon package console 0.1.0`
-  + `jaxon package console 0.1.0 project-name`
-+ For a [full list of packages click here](https://github.com/Konloch/Jaxon/tree/master/community-projects)
-+ Use the build scripts to build binaries
-### Jaxon JetBrains Tooling (Intellij)
-At some point you're going to want to get Intellij working:
-+ If you've already ran `jaxon install`
-  + Your JDK will be in {user}/.jaxon/JDK
-+ If you haven't done that, just run the following command
-  + `jaxon jdk jdk-1.8`
-+ Then set the JDK folder as the SDK in Intellij
-    + F4 for Module Settings
-    + Project > SDK > Edit
-    + Click the Plus > Add JDK...
-    + Paste in the path sent from the Jaxon CLI
+Jaxon Management
+  install                             Install Jaxon, its PATH entry and IntelliJ SDK
+    system-path                       Add Jaxon to PATH
+    jdk                               Install the IntelliJ SDK
+    api <token>                       Save a GitHub API token
 
----
+  uninstall                           Remove Jaxon, PATH entry, SDK and saved token
+    system-path                       Remove Jaxon's PATH entry
+    jdk                               Remove the IntelliJ SDK
+    api                               Remove the saved token
 
-## Jaxon Packages
-+ For a full list of packages, visit the [Community Projects](https://github.com/Konloch/Jaxon/tree/master/community-projects)
-+ The packages contain all the basics to get you running (`Console` shows hello world, `Graphical` shows windowing & image drawing)
-+ Each package can contain a different application starting class
-    + You can find this class by going into Windows/kernel/Kernel.java & Linux/kernel/Kernel.java
-+ The packages contain the entire standard library, edit these as much as you want
-    + One benefit is you are not restricted by the concept of precompiled libraries, you are always provided the source unless you are invoking a DLL
-+ Packages also contain a versioning system, using the [package.list](https://raw.githubusercontent.com/Konloch/Jaxon/master/community-projects/package.list) you can view all the published versions of a template
-  + Using a package with a specific version: `jaxon package console 0.1.0`
-  
----
-
-## Jaxon Command Line
-+ `init` - Create a blank project with the latest runtime
-  + **Optional Commands:** `jaxon init [project-name*]` - * *denotes optional command*
-  + Example Command:
-    + `jaxon init`
-    + `jaxon init project-name`
-+ `package` - Download a Jaxon package source code from the Jaxon Community Project mono repo
-  + **Optional Commands:** `jaxon package [name] [version*] [project-name*]` - * *denotes optional command*
-  + Example Commands:
-    + `jaxon package console`
-    + `jaxon package console 0.1.0`
-    + `jaxon package console 0.1.0 project-name`
-+ `build` - Build using a specific profile
-  + **Available Profiles:** (`win-exe`, `win-app`, `lin`, `atmega`, `os-32`, `os-64`)
-  + Example Command: `jaxon build win-exe src/shared/src src/windows/src`
-+ `install` - Install Jaxon to the computer
-  + Example Command: `jaxon install`
-+ `uninstall` - Uninstall Jaxon from the computer
-  + Example Command: `jaxon uninstall`
-+ `upgrade` - Upgrade the Jaxon installation on the computer
-  + Example Command: `jaxon upgrade`
-+ `jdk` - Create a Jaxon-Blank-SDK that will resolve all issues with Jaxon projects
-  + Example Command: `jaxon jdk jdk-1.8`
-  * **Load the SDK Into Intellij:**
-    + F4 for Module Settings
-    + Project > SDK > Edit
-    + Click the Plus > Add JDK...
-    + Paste in the path sent from the Jaxon CLI
-+ `sjc` - Access underlying SJC command-line
-  + Example Command: `jaxon sjc sc -s 1m -a 4198912 -l -o boot -O #win`
-  + For a [complete list of SJC commands click here](https://www.fam-frenz.de/stefan/man042_0182eng.pdf)
-
----
-
-## Jaxon Upgrade Procedure
-[First start by downloading Jaxon for your platform](https://github.com/Konloch/Jaxon/releases/latest)
-+ Run the command `jaxon upgrade`
-    + If you're not on windows you'll have to **add Jaxon to your System-Path manually**
-
----
-
-## How Does Jaxon Work
-+ In an effort to make SJC easier to learn and write:
-    + Jaxon acts as a wrapper for the compiler.
-    + It also provides templates & packages to aid creating new applications.
-+ Since SJC has no concept of a standard library:
-    + Jaxon is meant to fix that by providing packages that contain a maintained runtime.
-
----
-
-## Jaxon vs SJC Differences
-+ Jaxon is built on top of SJC and requires it to build.
-+ Jaxon acts as a package manager for the community projects repository.
-+ Jaxon provides built-in packages - allowing you to easily start new projects.
-    + `jaxon package console`
-+ Jaxon projects use Maven to separate the modules.
-+ Jaxon provides a tool to create a Jaxon-Blank-SDK to make all Jaxon templates compatible with JetBrains tooling. (Intellij)
-+ Jaxon provides a build wrapper on top of the SJC build system.
-    + `jaxon build win-exe` is the equivalent of `sjc sc -s 1m -a 4198912 -l -o boot -O #win`
-
----
-
-## What Does SJC Do?
-+ SJC compiles a subset of Java 1.6* compliant syntax to:
-    + Native IA32 & x86_64
-        + Executables for Windows & Linux
-            + Win32 console application
-            + Win32 GUI application
-            + Linux 32 bit binary with library support
-        + Bootloader for Custom Operating Systems
-            + Native IA32 image to boot
-            + Native AMD64 image to boot
-    + ARM 7
-        + Atmega Atmel Hexout (Controllers such as LPC2103)
+  upgrade                             Replace the Jaxon executable on PATH with this copy
+  version | -version | --version      Print the Jaxon version
+  help | --help                       Print this help
+```
 
 ---
 
 ## Java Differences
+
++ Generics do not exist
++ Collections, lists & maps do not exist in the standard library
 + Source code only - compiles directly to native instead of bytecode
     + No virtual machines either
-    + Libraries are only in the form of source code (Unless a DLL)
-+ No enums
-+ Generics do not exist
-    + Collections, lists & maps do not exist
-+ Strings cannot be concat'd using the plus operator `+`
-    + **Instead, use StringBuilder**
+    + Use Java source libraries or call [native libraries](docs/native-libraries.md) on desktop targets.
++ SJC compiles a subset of Java:
+    + Executables for Windows, Linux & Mac (Native IA32, x86_64 & ARM64)
+        + Win32 console application
+        + Win32 GUI application
+        + Linux 32 bit and 64 bit binaries
+    + Bootloader for Custom Operating Systems
+        + Native IA32 image to boot
+        + Native AMD64 image to boot
+    + Embedded Systems (ARM 7)
+        + Atmega Atmel Hexout (Controllers such as LPC2103)
 
 ---
 
@@ -164,22 +141,47 @@ At some point you're going to want to get Intellij working:
 
 ---
 
-## Requirements
-+ Jaxon runs out of the box without any requirements.
-  + **Just make sure to install Jaxon via** `jaxon install` and you'll be good to go for full development.
-+ Jaxon runs on **Windows, MacOS, Linux** & has a Java Jar variant if those binaries aren't compatible.
-
----
-
-## Notes
-+ *Note about Java 1.6 - Certain features of 1.4-1.6 are added.
-    + Enhanced for-loops is one example.
-+ **Fully compatible with Intellij**
-
----
-
 ## Links
 + [Jaxon Community Projects](https://github.com/Konloch/Jaxon/tree/master/community-projects)
 + [SJC Home Page](https://www.fam-frenz.de/stefan/compiler.html)
 + [SJC Manual English](https://www.fam-frenz.de/stefan/man042_0182eng.pdf)
 + [SJC Manual German](https://www.fam-frenz.de/stefan/man046_0190.pdf)
+
+---
+
+# Credits
+
++ Originally based on [work](https://fam-frenz.de/stefan/native.html) [by](https://www.fam-frenz.de/stefan/picos.html) [Stefan](https://www.fam-frenz.de/stefan/atproj.html) [Frenz](https://www.fam-frenz.de/stefan/compiler.html).
+
+---
+
+# Screenshots
+These screenshots are not my work, but rather projects made with SJC to highlight what can be made with the compiler.
+
+### HelixOS
+
+[![HelixOS](.github/screenshots/helix-os.png)](https://github.com/Konloch/Jaxon/blob/master/community-projects/operating-system/helix-os/)
+
+### Winux
+
+[![Winux](.github/screenshots/winux.png)](https://github.com/Konloch/Jaxon/blob/master/community-projects/operating-system/winux/)
+
+### PicOS
+
+[![PicOS Ray Tracer](.github/screenshots/picos-raytracer.png)](https://github.com/Konloch/Jaxon/blob/master/community-projects/operating-system/picos/)
+
+[![PicOS Mandelbrot](.github/screenshots/picos-mandelbrot.png)](https://github.com/Konloch/Jaxon/blob/master/community-projects/operating-system/picos/)
+
+### Bearded Robot
+
+[![Bearded Robot](.github/screenshots/bearded-robot.png)](https://github.com/Konloch/Jaxon/blob/master/community-projects/operating-system/bearded-robot/)
+
+### Self-Made-OS
+
+[![Self-Made-OS](.github/screenshots/self-made-os.png)](https://github.com/Konloch/Jaxon/blob/master/community-projects/operating-system/self-made-os/)
+
+[![Self-Made-OS Rogue](.github/screenshots/self-made-os-rogue.png)](https://github.com/Konloch/Jaxon/blob/master/community-projects/operating-system/self-made-os/)
+
+### Hello World
+
+[![Hello World](.github/screenshots/hello-world.png)](https://github.com/Konloch/Jaxon/blob/master/community-projects/operating-system/hello-world/)

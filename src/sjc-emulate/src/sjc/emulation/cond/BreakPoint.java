@@ -76,6 +76,6 @@ public class BreakPoint extends Condition
 	 */
 	public String toString()
 	{
-		return "IP == ".concat(Emulator.toHexString(insPtr));
+		return "IP == " + Emulator.toHexString(insPtr);
 	}
 }

@@ -2,14 +2,18 @@
 This is a slimmed down operating system demo
 
 # How To Build
-+ You can build from Windows, Linux or Mac. Install [Jaxon](https://konloch.com/Jaxon) to compile.
-+ **To build a 32-bit binary** run `Build-32bit`
-+ **To build a 64-bit binary** run `Build-64bit`
+
+Run `jaxon build` - the `baremetal-x86` target builds the 32-bit boot image at `build/baremetal-x86/build.img`. Winux uses 32-bit pointers and interrupt gates.
 
 # How To Run
-+ Build file will output at `build/operating-system/build.img`
-+ Run the binary using QEMU
-	+ An example script has been included in `Run-OS-QEMU`
+
+With QEMU installed, run `.\Run-OS-QEMU.bat` on Windows or `bash Run-OS-QEMU.sh` on Linux or macOS.
 
 # Notes
 + Parent repository [@jassler/Winux](https://github.com/jassler/Winux)
+
+# Screenshots
+
+Run `help` to list commands, then `mem` to see which regions of memory are free or reserved.
+
+![Winux shell showing the help command and physical memory map](../../../.github/screenshots/winux.png)

@@ -18,6 +18,8 @@
 
 package sjc.compbase;
 
+import sjc.osio.TextBuffer;
+
 /**
  * StringPool: pool for strings re-usage, may reduce memory requirements
  *
@@ -47,7 +49,7 @@ public class StringPool
 			
 			if (str == null)
 			{
-				str = new String(buf, 0, len);
+				str = TextBuffer.snapshot(buf, 0, len);
 				return str;
 			}
 			strLen = str.length();

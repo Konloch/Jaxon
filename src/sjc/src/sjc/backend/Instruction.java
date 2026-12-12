@@ -46,6 +46,7 @@ public class Instruction
 	public byte[] code;
 	public boolean isDest; //is this instruction a jump-dest?
 	public int size, instrNr, type;
+	public int inlineUnitSize; //width of an explicitly encoded MAGIC.inline operand
 	public int reg0, reg1, reg2; //three registers
 	public int iPar1, iPar2, iPar3; //three integer-parameters
 	public long lPar; //one long-parameter
@@ -62,7 +63,8 @@ public class Instruction
 	public void cleanup()
 	{
 		type = Architecture.I_NONE;
-		size = instrNr = 0;
+		size = instrNr = inlineUnitSize = 0;
+
 		reg0 = reg1 = reg2 = 0;
 		iPar1 = iPar2 = iPar3 = 0;
 		lPar = 0l;

@@ -70,7 +70,7 @@ public class ImageContainer extends MemoryImage
 	
 	public byte[] memBlock;
 	public int memBlockLen;
-	public int baseAddress, startUnit, startCode;
+	public int baseAddress, startUnit, startCode, codeImageOffset;
 	
 	public void setRelocation(long newRelocation)
 	{

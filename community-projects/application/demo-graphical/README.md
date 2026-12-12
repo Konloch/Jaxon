@@ -2,14 +2,20 @@
 Displays a window on Linux and Windows
 
 # How To Build
-+ You can build from Windows, Linux or Mac. Install [Jaxon](https://konloch.com/Jaxon) to compile.
-+ **To build a Linux binary** run `Build-Linux`
-+ **To build a Windows binary** run `Build-Windows-App` or `Build-Windows-Executable`
-	+ Note: 'app' won't have console output
+
+Run `jaxon build` in this directory to build all three targets.
+
+| Target | Build command | Output |
+| --- | --- | --- |
+| Windows x86 console | `jaxon build windows-x86` | `build/windows/build.exe` |
+| Windows x86 GUI | `jaxon build windows-x86-gui` | `build/windows/app.exe` |
+| Linux x86 | `jaxon build linux-x86` | `build/linux/build` |
 
 # How To Run
-+ Build files will output at `build/windows/build.exe` and `build/linux/build`
-+ Run them like you would a normal program `./build`
+
+On Windows, run `.\build\windows\app.exe` to open the window or `.\build\windows\build.exe` to see console output as well.
+
+On Linux, run `./build/linux/build` from an X11 session with the 32-bit ELF loader, `libdl.so.2` and `libX11.so.6` installed.
 
 # Notes
 + Originally based off [work by @Stefan Frenz](https://fam-frenz.de/stefan/native.html)

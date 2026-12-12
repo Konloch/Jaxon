@@ -1975,8 +1975,19 @@ public class AMD64 extends X86Base
 		ins(I_POPreg, R_EAX);
 	}
 	
-	public void genCallNative(Object loc, int off, boolean relative, int parSize, boolean noCleanUp)
-	{ //valid only for linux 64 bit
+	public void genCallNative(Object loc, int off, boolean relative, int parSize, boolean windows)
+	{
+		genCallNative(loc, off, relative, parSize, windows, 0);
+	}
+
+	public void genCallNative(Object loc, int off, boolean relative, int parSize, boolean windows, int resultType)
+	{
+		if (windows)
+		{
+			genCallWindows(loc, off, relative, parSize, resultType);
+			return;
+		}
+
 		long destAddr;
 		if (relative)
 			ins(I_MOVregmem, REX | R_EBX, REX | R_EDI, off);
@@ -2017,7 +2028,65 @@ public class AMD64 extends X86Base
 				ins(I_CALLreg, REX | R_EBX);
 			}
 		}
-		if (!noCleanUp && parSize > 0)
+		if (parSize > 0)
+			ins(I_ADDregimm, REX | R_ESP, 0, 0, parSize);
+	}
+
+	private static final int[] WINDOWS_PARAMETERS = {R_ECX, R_EDX, R_8D, R_9D};
+
+	private void genCallWindows(Object loc, int off, boolean relative, int parSize, int resultType)
+	{
+		if (relative)
+			ins(I_MOVregmem, REX | R_11D, REX | R_EDI, off);
+		else
+		{
+			ins(I_MOVregimmL, REX | R_11D, 0, 0, 0, mem.getAddrAsLong(loc, off), 0);
+			ins(I_MOVregmem, REX | R_11D, REX | R_11D);
+		}
+
+		//The caller owns the shadow space. RBX is preserved by the Windows ABI.
+		ins(I_MOVregreg, REX | R_EBX, REX | R_ESP);
+		ins(I_ANDregimm, REX | R_ESP, 0, 0, -16);
+		ins(I_SUBregimm, REX | R_ESP, 0, 0, parSize < 32 ? 32 : (parSize + 15) & -16);
+
+		for (int offset = 0; offset < parSize; offset += 8)
+		{
+			if (offset < 32)
+			{
+				ins(I_MOVregmem, REX | WINDOWS_PARAMETERS[offset / 8], REX | R_EBX, offset);
+
+				Instruction i = getUnlinkedInstruction();
+				appendInstruction(i);
+				i.type = I_MAGC;
+				i.putByte(0xF3); //movq xmmN, [rbx + offset]
+				i.putByte(0x0F);
+				i.putByte(0x7E);
+				i.putByte(0x43 | offset);
+				i.putByte(offset);
+			}
+			else
+			{
+				ins(I_MOVregmem, REX | R_EAX, REX | R_EBX, offset);
+				ins(I_MOVmemreg, REX | R_ESP, REX | R_EAX, offset);
+			}
+		}
+
+		ins(I_CALLreg, REX | R_11D);
+		if (resultType == StdTypes.T_FLT || resultType == StdTypes.T_DBL)
+		{
+			Instruction i = getUnlinkedInstruction();
+			appendInstruction(i);
+			i.type = I_MAGC;
+			i.putByte(0x66); //movq [rsp], xmm0
+			i.putByte(0x0F);
+			i.putByte(0xD6);
+			i.putByte(0x04);
+			i.putByte(0x24);
+			ins(I_FLDmem, REX | R_ESP, 0, 0, 0, 0L, resultType == StdTypes.T_DBL ? FPU64 : FPU32);
+		}
+
+		ins(I_MOVregreg, REX | R_ESP, REX | R_EBX);
+		if (parSize > 0)
 			ins(I_ADDregimm, REX | R_ESP, 0, 0, parSize);
 	}
 	
@@ -2039,8 +2108,7 @@ public class AMD64 extends X86Base
 				return;
 			}
 			dupFPUIns = ins(I_FDUP);
-			ins(I_PUSHreg, R_EAX);
-			ins(I_FSTPmem, REX | R_ESP, 0, 0, 0, 0l, type == StdTypes.T_DBL ? FPU64 : FPU32);
+			ins(I_FSTPmem, REX | R_ESP, 0, offset, 0, 0L, type == StdTypes.T_DBL ? FPU64 : FPU32);
 			return;
 		}
 		if ((reg = getReg(1, src, type, false)) == 0)
@@ -2314,7 +2382,7 @@ public class AMD64 extends X86Base
 				i.putByte(0x58 | (reg0 >>> 4));
 				break;
 			case I_CALLreg:
-				putPrefix(i, false, false, nrg0, false);
+				putPrefix(i, false, false, false, nrg0);
 				i.putByte(0xFF);
 				i.putByte(0xD0 | (reg0 >>> 4));
 				break;

@@ -22,6 +22,7 @@ import sjc.backend.Architecture;
 import sjc.backend.Instruction;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
+import sjc.frontend.ExVal;
 
 /**
  * StSwitch: switch-case-statement
@@ -117,11 +118,19 @@ public class StSwitch extends StBreakable
 			ctx.out.print(" in switch-condition");
 			return FA_ERROR;
 		}
+
 		if (cond.arrDim > 0)
 		{
-			printPos(ctx, "switch needs basic type");
+			printPos(ctx, "switch does not accept arrays");
 			return FA_ERROR;
 		}
+
+		if (cond.baseType == StdTypes.T_QID && cond.qid.unitDest instanceof EnumClass)
+		{
+			if (!resolveEnum((EnumClass) cond.qid.unitDest, flowCode, unitContext, mthdContext, ctx))
+				return FA_ERROR;
+		}
+
 		switch (cond.baseType)
 		{
 			case StdTypes.T_BYTE:
@@ -134,9 +143,10 @@ public class StSwitch extends StBreakable
 				constType = StdTypes.T_LONG;
 				break;
 			default:
-				printPos(ctx, "type of condition must be byte, short, char, int or long");
+				printPos(ctx, "type of condition must be byte, short, char, int, long or an enum");
 				return FA_ERROR;
 		}
+
 		//resolve cases and statements
 		stmt = stmts;
 		cases = caseConds;
@@ -232,6 +242,74 @@ public class StSwitch extends StBreakable
 		return flowCode;
 	}
 	
+	private boolean resolveEnum(EnumClass type, int flowCode, Unit unitContext, Mthd mthdContext, Context ctx)
+	{
+		ExCall call = new ExCall(cond.fileID, cond.line, cond.col);
+		call.id = "ordinal";
+
+		ExDeRef ordinal = new ExDeRef(cond.fileID, cond.line, cond.col);
+		ordinal.le = new ResolvedSelector(cond);
+		ordinal.ri = call;
+
+		if (!ordinal.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(flowCode) | Expr.RF_CHECKREAD, null, ctx))
+			return false;
+
+		cond = ordinal;
+
+		for (CondStmt item = caseConds; item != null; item = item.nextCondStmt)
+		{
+			Expr label = item.cond;
+
+			if (!(label instanceof ExVar))
+			{
+				label.printPos(ctx, "case label must be an unqualified enum constant");
+				return false;
+			}
+
+			String name = ((ExVar) label).id;
+			Vrbl constant = type.vars;
+			int index = 0;
+			while (index < type.enumCount && !name.equals(constant.name))
+			{
+				constant = constant.nextVrbl;
+				index++;
+			}
+
+			if (index == type.enumCount)
+			{
+				label.printPos(ctx, "unknown enum constant ");
+				ctx.out.print(type.name);
+				ctx.out.print('.');
+				ctx.out.print(name);
+				return false;
+			}
+
+			ExVal value = new ExVal(label.fileID, label.line, label.col);
+			value.baseType = StdTypes.T_INT;
+			value.intValue = index;
+			item.cond = value;
+		}
+
+		return true;
+	}
+
+	// The switch already resolved the selector before adding the call to ordinal().
+	private static class ResolvedSelector extends ExEnc
+	{
+		private ResolvedSelector(Expr selector)
+		{
+			super(selector.fileID, selector.line, selector.col);
+
+			ex = selector;
+		}
+
+		@Override
+		public boolean resolve(Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
+		{
+			return implConvResolve(unitContext, ctx);
+		}
+	}
+
 	protected boolean isBreakContDest(boolean named, boolean contNotBreak)
 	{
 		return !contNotBreak; //only breakable, named irrelevant

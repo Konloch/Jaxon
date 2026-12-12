@@ -1,0 +1,11 @@
+name: helix-os
+version: 1.0.0
+symbols: true
+
+targets:
+  baremetal-x86:
+    version: 1.1.0
+    format: iso
+    bootloader: bbk_iso.bin
+    backend: src
+    output: build/baremetal-x86/build.iso

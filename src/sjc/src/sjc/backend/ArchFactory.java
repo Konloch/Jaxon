@@ -19,6 +19,7 @@
 package sjc.backend;
 
 import sjc.backend.arm.ARM7;
+import sjc.backend.arm.ARM64;
 import sjc.backend.atmel.ATmega;
 import sjc.backend.atmel.ATmegaOpti;
 import sjc.backend.dennisk.MyCPU;
@@ -78,6 +79,8 @@ public class ArchFactory
 		ATmega.printParameter(v);
 		v.println("  atmegaopt - optimized Atmel ATmega");
 		v.println("  arm7      - ARM7 (experimental)");
+		v.println("  arm64     - AArch64 integer code generation (experimental)");
+
 		v.println("  mycpu     - MyCPU (very exp.)");
 		v.println("  myvcpu2   - MyVCPU2 (alpha)");
 	}
@@ -106,6 +109,9 @@ public class ArchFactory
 			return new ATmega();
 		if (name.equals("atmegaopt"))
 			return new ATmegaOpti();
+
+		if (name.equals("arm64"))
+			return new ARM64();
 		if (name.equals("arm7"))
 			return new ARM7();
 		if (name.equals("mycpu"))

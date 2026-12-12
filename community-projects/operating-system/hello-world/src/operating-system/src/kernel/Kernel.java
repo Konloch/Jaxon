@@ -7,7 +7,8 @@ public class Kernel
 {
 	public static void main()
 	{
-		clear();
+		Backend.setup();
+
 		print("Hello World!!!");
 		while (true)
 		{

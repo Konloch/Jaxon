@@ -60,6 +60,63 @@ public class ExStr extends ExConstInitObj
 		super(fid, il, ic);
 		value = is;
 	}
+
+	public static ExStr concat(Expr le, Expr ri, int fid, int il, int ic, Context ctx)
+	{
+		String left = getConstantString(le, ctx);
+		if (left == null)
+			return null;
+
+		String right = getConstantString(ri, ctx);
+		if (right == null)
+			return null;
+
+		return new ExStr(left + right, fid, il, ic);
+	}
+
+	private static String getConstantString(Expr expr, Context ctx)
+	{
+		if (expr.arrDim != 0)
+			return null;
+
+		if (expr.baseType == T_QID && expr.qid.unitDest == ctx.langString && expr.isCompInitConstObject(ctx))
+		{
+			ExConstInitObj obj = expr.getConstInitObj(ctx);
+			if (obj instanceof ExStr)
+				return ((ExStr) obj).value;
+		}
+
+		int type = expr.calcConstantType(ctx);
+		if (type == T_LONG && expr.baseType == T_LONG)
+			return String.valueOf(expr.getConstLongValue(ctx));
+
+		if (type == T_LONG && expr.baseType == T_DBL)
+			return Double.toString(Double.longBitsToDouble(expr.getConstLongValue(ctx)));
+
+		if (type != T_INT)
+			return null;
+
+		int value = expr.getConstIntValue(ctx);
+		switch (expr.baseType)
+		{
+			case T_BOOL:
+				return value != 0 ? "true" : "false";
+			case T_BYTE:
+				return String.valueOf((byte) value);
+			case T_SHRT:
+				return String.valueOf((short) value);
+			case T_INT:
+				return String.valueOf(value);
+			case T_FLT:
+				return Float.toString(Float.intBitsToFloat(value));
+			case T_CHAR:
+				char[] chars = new char[1];
+				chars[0] = (char) value;
+				return new String(chars);
+		}
+
+		return null;
+	}
 	
 	public void printExpression(CodePrinter prnt)
 	{

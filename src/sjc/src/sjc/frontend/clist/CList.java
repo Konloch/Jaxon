@@ -18,6 +18,8 @@
 
 package sjc.frontend.clist;
 
+import sjc.osio.TextBuffer;
+
 import sjc.compbase.Context;
 import sjc.compbase.StringList;
 import sjc.frontend.Language;
@@ -116,9 +118,11 @@ public class CList extends Language
 				}
 			}
 			if (r.nextChar == '\0')
-				return new String(buffer, 0, bufLen);
+				return TextBuffer.snapshot(buffer, 0, bufLen);
+
 			r.readChar();
 		}
-		return new String(buffer, 0, bufLen);
+
+		return TextBuffer.snapshot(buffer, 0, bufLen);
 	}
 }

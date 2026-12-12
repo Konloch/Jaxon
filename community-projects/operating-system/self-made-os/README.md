@@ -2,14 +2,24 @@
 This is a slimmed down operating system demo
 
 # How To Build
-+ You can build from Windows, Linux or Mac. Install [Jaxon](https://konloch.com/Jaxon) to compile.
-+ **To build a 32-bit binary** run `Build-32bit`
-+ **To build a 64-bit binary** run `Build-64bit`
+
+Run `jaxon build` - the `baremetal-x86` target writes the boot image to `build/baremetal-x86/build.img`.
+
+The allocator and page table code store addresses in 32-bit integers, so this kernel builds for x86 only.
 
 # How To Run
-+ Build file will output at `build/operating-system/build.img`
-+ Run the binary using QEMU
-	+ An example script has been included in `Run-OS-QEMU`
+
+With QEMU installed, run `.\Run-OS-QEMU.bat` on Windows or `bash Run-OS-QEMU.sh` on Linux or macOS to launch the image.
 
 # Notes
 + Parent repository [@niklasstich/selfmade-os](https://github.com/niklasstich/selfmade-os)
+
+# Screenshots
+
+Run `lsexec` to list programs, `memmap` to see the BIOS memory map and `lspci` to list PCI devices.
+
+![Self-Made-OS shell listing commands, the BIOS memory map and PCI devices](../../../.github/screenshots/self-made-os.png)
+
+Run `rogue` to explore the dungeon. The green `@` marks your position.
+
+![The ASCII dungeon in Rogue on Self-Made-OS](../../../.github/screenshots/self-made-os-rogue.png)

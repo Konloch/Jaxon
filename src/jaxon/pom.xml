@@ -5,61 +5,38 @@
 
 	<groupId>com.konloch</groupId>
 	<artifactId>jaxon-core</artifactId>
-	<version>1.0.2</version>
+	<version>1.1.0</version>
+
+	<packaging>pom</packaging>
 
 	<properties>
 		<maven.compiler.source>1.8</maven.compiler.source>
 		<maven.compiler.target>1.8</maven.compiler.target>
+		<jaxon.community>${project.basedir}/../../community-projects</jaxon.community>
 	</properties>
 
-	<dependencies>
-		<dependency>
-			<groupId>com.konloch</groupId>
-			<artifactId>sjc-sjc</artifactId>
-			<version>1.0.0</version>
-		</dependency>
-		<dependency>
-			<groupId>com.konloch</groupId>
-			<artifactId>sjc-jvm</artifactId>
-			<version>1.0.0</version>
-			<scope>compile</scope>
-		</dependency>
-		<dependency>
-			<groupId>com.fasterxml.jackson.core</groupId>
-			<artifactId>jackson-databind</artifactId>
-			<version>2.17.2</version>
-		</dependency>
-	</dependencies>
-
 	<build>
+		<sourceDirectory>shared/src</sourceDirectory>
 		<plugins>
 			<plugin>
-				<groupId>org.apache.maven.plugins</groupId>
-				<artifactId>maven-shade-plugin</artifactId>
-				<version>3.3.0</version>
+				<groupId>org.codehaus.mojo</groupId>
+				<artifactId>build-helper-maven-plugin</artifactId>
+				<version>3.6.1</version>
 				<executions>
 					<execution>
-						<phase>package</phase>
-						<goals>
-							<goal>shade</goal>
-						</goals>
+						<goals><goal>add-source</goal></goals>
+						<configuration>
+							<sources>
+								<source>${project.basedir}/native/src</source>
+								<source>${project.basedir}/../sjc/src</source>
+								<source>${jaxon.community}/libraries/standard-library/src/shared/src</source>
+								<source>${jaxon.community}/libraries/standard-library/src/windows/src</source>
+								<source>${jaxon.community}/libraries/json/src</source>
+								<source>${jaxon.community}/libraries/yaml/src</source>
+							</sources>
+						</configuration>
 					</execution>
 				</executions>
-				<configuration>
-					<transformers>
-						<transformer
-								implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-							<manifestEntries>
-								<Main-Class>jaxon.Jaxon</Main-Class>
-								<Implementation-Version>${project.version}</Implementation-Version>
-								<X-Compile-Source-JDK>${maven.compiler.source}</X-Compile-Source-JDK>
-								<X-Compile-Target-JDK>${maven.compiler.target}</X-Compile-Target-JDK>
-							</manifestEntries>
-						</transformer>
-						<transformer
-								implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
-					</transformers>
-				</configuration>
 			</plugin>
 		</plugins>
 	</build>

@@ -124,6 +124,8 @@ public class BootableImage extends ImageContainer
 	{
 		startUnit = getAddrAsInt(startUnitLoc, 0);
 		startCode = getAddrAsInt(startMthdCodeLoc, 0) + relCodeStart;
+		codeImageOffset = ctx.codeImageOffset;
+
 		if (standardHeader)
 		{
 			putInt(startOfImage, 4, memBlockLen); //enter used size
