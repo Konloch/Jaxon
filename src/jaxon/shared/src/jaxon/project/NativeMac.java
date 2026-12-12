@@ -50,17 +50,10 @@ public class NativeMac extends OutputFormat
 		if (status != 0)
 			return status;
 
-		int[] references = new int[0];
-		int bias = 0;
-		if (arm)
-		{
-			ImageReferences layout = (ImageReferences) compiler.arch;
-			references = layout.getImageReferenceAddresses();
-			bias = layout.getMethodExecutionBias();
-		}
-
-		byte[] image = MacMachO.executable(compiler.bootMem, compiler.codeImageOffset, arm, references, bias);
+		ImageReferences layout = arm ? (ImageReferences) compiler.arch : null;
+		byte[] image = MacMachO.executable(compiler.bootMem, compiler.codeImageOffset, layout);
 		FileOutputStream out = new FileOutputStream(new File(host.output, "build"));
+
 		try
 		{
 			out.write(image, 0, image.length);

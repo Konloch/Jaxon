@@ -1,5 +1,6 @@
 package jaxon.project;
 
+import sjc.backend.ImageReferences;
 import sjc.memory.ImageContainer;
 
 import java.io.ByteArrayOutputStream;
@@ -27,23 +28,21 @@ class MacMachO
 			"_access", "_chmod", "_renamex_np", "_flock", "_usleep", "_dlopen", "_dlsym", "_dlclose"
 	};
 
-	static byte[] executable(ImageContainer image, int codeOffset, boolean arm, int[] references, int executionBias) throws IOException
+	static byte[] executable(ImageContainer image, int codeOffset, ImageReferences layout) throws IOException
 	{
 		int code = IMAGE + codeOffset, end = IMAGE + image.memBlockLen;
 		if (image.baseAddress != IMAGE || codeOffset <= 0 || code >= end || (code % PAGE) != 0
 				|| image.startCode < code || image.startCode >= end || image.startUnit < IMAGE || image.startUnit >= code)
 			throw new IOException("Invalid SJC layout for Mach-O");
 
-		//Each SJC method object has a type pointer just before the instructions. On Apple
-		//Silicon dyld rebases those pointers in writable data, while the CPU executes a
-		//separate read-only copy. The ARM64 macho code generator uses the same bias.
+		//Keep the SDK's method addresses in the zero-filled tail of __DATA.
+		//Only the executable mapping needs the instructions on disk.
+		boolean arm = layout != null;
+		int executionBias = arm ? layout.getMethodExecutionBias() : 0;
 		int dataEnd = arm ? align(end, PAGE) : code;
+
 		if (arm && (executionBias < dataEnd - code || (executionBias % PAGE) != 0))
 			throw new IOException("Invalid ARM64 executable mapping bias " + executionBias);
-
-		int textFile = dataEnd, textAddress = code + executionBias;
-		int textSize = align(end - code, PAGE), link = textFile + textSize;
-		int linkAddress = textAddress + textSize;
 
 		String[] names = IMPORTS;
 		if (arm)
@@ -57,7 +56,14 @@ class MacMachO
 		}
 
 		byte[] bind = bindings(names);
-		byte[] rebase = arm ? rebases(image, end, references) : new byte[0];
+		int[] references = arm ? layout.getImageReferenceAddresses() : new int[0];
+		int[] data = arm ? layout.getMethodDataAddresses() : new int[0];
+		ByteBuffer methods = ByteBuffer.allocate((data.length + 2) * 4).order(ByteOrder.LITTLE_ENDIAN);
+		byte[] rebase = arm ? rebases(image, code, references, data, methods) : new byte[0];
+
+		int textAddress = code + executionBias;
+		int textSize = align(end - code + methods.position(), PAGE), link = code + textSize;
+		int linkAddress = textAddress + textSize;
 		int rebases = link, binds = align(rebases + rebase.length, 8);
 		int syms = align(binds + bind.length, 8), strings = syms + names.length * 16;
 
@@ -78,12 +84,12 @@ class MacMachO
 
 		segment(out, "__PAGEZERO", 0, BASE, 0, 0, 0, 0);
 		segment(out, "__TEXT", BASE, PAGE, 0, PAGE, 5, 1);
-		byte[] entry = entry(arm, image.startUnit, image.startCode + executionBias);
+		byte[] entry = entry(arm, image.startUnit, image.startCode + executionBias, executionBias, end + executionBias);
 		section(out, "__text", "__TEXT", ENTRY, ENTRY, entry.length, 4, 0x80000400);
-		segment(out, "__DATA", BASE + PAGE, dataEnd - PAGE, PAGE, dataEnd - PAGE, 3, 1);
-		section(out, "__data", "__DATA", PAGE, PAGE, dataEnd - PAGE, 3, 0);
-		segment(out, "__TEXT_EXEC", BASE + textAddress, textSize, textFile, textSize, 5, 1);
-		section(out, "__sjc", "__TEXT_EXEC", textAddress, textFile, end - code, 3, 0x400);
+		segment(out, "__DATA", BASE + PAGE, dataEnd - PAGE, PAGE, code - PAGE, 3, 1);
+		section(out, "__data", "__DATA", PAGE, PAGE, code - PAGE, 3, 0);
+		segment(out, "__TEXT_EXEC", BASE + textAddress, textSize, code, textSize, 5, 1);
+		section(out, "__sjc", "__TEXT_EXEC", textAddress, code, end - code, 3, 0x400);
 		segment(out, "__LINKEDIT", BASE + linkAddress, align(total - link, PAGE), link, total - link, 1, 0);
 
 		out.putInt(0x80000022).putInt(48).putInt(rebase.length == 0 ? 0 : rebases).putInt(rebase.length);
@@ -118,11 +124,7 @@ class MacMachO
 
 		out.position(IMAGE);
 		out.put(image.memBlock, 0, image.memBlockLen);
-		if (arm)
-		{
-			out.position(textFile);
-			out.put(image.memBlock, codeOffset, image.memBlockLen - codeOffset);
-		}
+		out.put(methods.array(), 0, methods.position());
 
 		out.position(rebases);
 		out.put(rebase);
@@ -220,41 +222,71 @@ class MacMachO
 		return out.toByteArray();
 	}
 
-	private static byte[] rebases(ImageContainer image, int code, int[] locations) throws IOException
+	private static byte[] rebases(ImageContainer image, int code, int[] locations, int[] words, ByteBuffer methods) throws IOException
 	{
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		ByteBuffer data = ByteBuffer.wrap(image.memBlock).order(ByteOrder.LITTLE_ENDIAN);
 		int[] sorted = Arrays.copyOf(locations, locations.length);
 		Arrays.sort(sorted);
 
-		int previous = -1;
+		int index = 0;
+		for (int where : words)
+		{
+			if ((where & 7) != 0 || where < code || where > IMAGE + image.memBlockLen - 8)
+				throw new IOException("Invalid ARM64 method data at " + where);
+
+			while (index < sorted.length && sorted[index] < where)
+				index++;
+
+			if (index == sorted.length || sorted[index] != where)
+				methods.putInt(where);
+		}
+
+		methods.putInt(0);
+
 		out.write(0x11); //REBASE_TYPE_POINTER
 
+		int previous = -1, word = 0;
 		for (int where : sorted)
 		{
 			if (where == previous)
 				continue;
 
-			if ((where & 7) != 0 || where < IMAGE || where > code - 8)
-				throw new IOException("ARM64 relocation outside writable SJC data at " + where);
+			if ((where & 7) != 0 || where < IMAGE || where > IMAGE + image.memBlockLen - 8)
+				throw new IOException("ARM64 relocation outside SJC image at " + where);
 
 			long ptr = data.getLong(where - IMAGE);
 			if (ptr < BASE + IMAGE || ptr >= BASE + IMAGE + image.memBlockLen)
 				throw new IOException("ARM64 image relocation does not reference the image at " + where);
 
-			out.write(0x20 | DATA_SEGMENT);
-			uleb(out, where - PAGE);
-			out.write(0x51); //REBASE_IMMEDIATE_TIMES, one pointer
+			if (where >= code)
+			{
+				while (word < words.length && words[word] < where)
+					word++;
+
+				if (word == words.length || words[word] != where)
+					throw new IOException("ARM64 relocation inside method instructions at " + where);
+
+				methods.putInt(where);
+			}
+			else
+			{
+				out.write(0x20 | DATA_SEGMENT);
+				uleb(out, where - PAGE);
+				out.write(0x51); //REBASE_IMMEDIATE_TIMES, one pointer
+			}
+
 			previous = where;
 		}
 
+		methods.putInt(0);
 		out.write(0);
 		return out.toByteArray();
 	}
 
-	private static byte[] entry(boolean arm, int unit, int code)
+	private static byte[] entry(boolean arm, int unit, int code, int bias, int methods)
 	{
-		ByteBuffer out = ByteBuffer.allocate(160).order(ByteOrder.LITTLE_ENDIAN);
+		ByteBuffer out = ByteBuffer.allocate(192).order(ByteOrder.LITTLE_ENDIAN);
 
 		if (arm)
 		{
@@ -268,6 +300,25 @@ class MacMachO
 			adrp(out, 21, PAGE);
 			out.putInt(0x2a0003e0); //mov w0,w0 zero extends argc
 			out.putInt(0xa90006a0); //stp x0,x1,[x21]
+
+			//Copy the scalar fields of interface maps into writable memory.
+			adrp(out, 12, 0);
+			adrp(out, 13, bias);
+			adrp(out, 9, methods);
+			out.putInt(0x91000129 | ((methods & 4095) << 10));
+			out.putInt(0xb840452a); //ldr w10,[x9],#4
+			out.putInt(0x3400008a); //cbz w10,+16
+			out.putInt(0xf86a69ab); //ldr x11,[x13,x10]
+			out.putInt(0xf82a698b); //str x11,[x12,x10]
+			out.putInt(0x17fffffc); //b -16
+
+			//The second list identifies pointers. Their low word is the image offset.
+			out.putInt(0xb840452a); //ldr w10,[x9],#4
+			out.putInt(0x340000aa); //cbz w10,+20
+			out.putInt(0xb86a69ab); //ldr w11,[x13,x10]
+			out.putInt(0x8b0b018b); //add x11,x12,x11
+			out.putInt(0xf82a698b); //str x11,[x12,x10]
+			out.putInt(0x17fffffb); //b -20
 
 			adrp(out, 19, unit);
 			out.putInt(0x91000273 | ((unit & 4095) << 10));

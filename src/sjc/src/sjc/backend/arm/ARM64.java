@@ -18,6 +18,8 @@ import sjc.osio.TextPrinter;
 public class ARM64 extends SSA implements ImageReferences
 {
 	private static final int IMAGE_ADDRESS = -2;
+	private static final int NULL_INTERFACE_ARG = -3;
+	private static final int SAVE_CONTEXT = -4, RESTORE_CONTEXT = -5;
 	private static final int INVERT_FLOAT = 0x100;
 
 	@Override
@@ -45,7 +47,10 @@ public class ARM64 extends SSA implements ImageReferences
 	private static final int LEFT = 9, RIGHT = 10, RESULT = 11;
 	private int[] references = new int[64];
 	private int referenceCount;
-	private int locals, executionBias;
+	private int[] methodData = new int[64];
+	private int dataCount, methodEnd;
+	private int[] registers = new int[64];
+	private int locals, spills, executionBias;
 	private Mthd method;
 
 	@Override
@@ -61,8 +66,6 @@ public class ARM64 extends SSA implements ImageReferences
 
 		super.fatalError(message);
 	}
-
-	private static final int NULL_INTERFACE_ARG = -3;
 
 	public int getMethodExecutionBias()
 	{
@@ -88,8 +91,25 @@ public class ARM64 extends SSA implements ImageReferences
 			return;
 		}
 
+		instruction(NULL_INTERFACE_ARG);
+	}
+
+	@Override
+	public void genSaveInstContext()
+	{
+		instruction(SAVE_CONTEXT);
+	}
+
+	@Override
+	public void genRestInstContext()
+	{
+		instruction(RESTORE_CONTEXT);
+	}
+
+	private void instruction(int type)
+	{
 		Instruction i = getUnlinkedInstruction();
-		i.type = NULL_INTERFACE_ARG;
+		i.type = type;
 		appendInstruction(i);
 	}
 
@@ -165,6 +185,39 @@ public class ARM64 extends SSA implements ImageReferences
 	}
 
 	@Override
+	public int[] getMethodDataAddresses()
+	{
+		collectMethodData(mem.getBaseAddress() + mem.getCurrentAllocAmountHint());
+
+		int[] result = new int[dataCount];
+		for (int i = 0; i < dataCount; i++)
+			result[i] = methodData[i];
+
+		return result;
+	}
+
+	private void collectMethodData(int end)
+	{
+		if (methodEnd == 0)
+			methodEnd = mem.getBaseAddress() + ctx.codeImageOffset;
+
+		while (methodEnd < end)
+		{
+			if (dataCount == methodData.length)
+			{
+				int[] grown = new int[dataCount * 2];
+				for (int i = 0; i < dataCount; i++)
+					grown[i] = methodData[i];
+
+				methodData = grown;
+			}
+
+			methodData[dataCount++] = methodEnd;
+			methodEnd += 8;
+		}
+	}
+
+	@Override
 	public void putCodeRef(Object loc, int offset, Object ptr, int ptrOff)
 	{
 		long distance = mem.getAddrAsLong(ptr, ptrOff) - mem.getAddrAsLong(loc, offset);
@@ -204,18 +257,26 @@ public class ARM64 extends SSA implements ImageReferences
 	@Override
 	public void finalizeInstructionAddresses(Mthd method, Instruction first, Object loc, int offset)
 	{
+		if (executionBias != 0)
+		{
+			int start = mem.getAddrAsInt(loc, offset);
+			collectMethodData(start);
+			methodEnd = (start + method.codeSize + 7) & ~7;
+		}
+
 		for (Instruction i = first; i != null; i = i.next)
 		{
 			if (i.type == IMAGE_ADDRESS)
 			{
+				int dst = destination(i.reg0);
 				long pc = mem.getAddrAsLong(loc, offset) + executionBias;
 				long pages = (i.lPar >> 12) - (pc >> 12);
 				if (pages < -(1L << 20) || pages >= (1L << 20))
 					fatalError("arm64 image address outside ADRP range");
 
 				i.replaceInt(0, 0x90000000 | ((int) pages & 3) << 29
-						| ((int) (pages >> 2) & 0x7FFFF) << 5 | RESULT);
-				i.replaceInt(4, 0x91000000 | ((int) i.lPar & 4095) << 10 | RESULT << 5 | RESULT);
+						| ((int) (pages >> 2) & 0x7FFFF) << 5 | dst);
+				i.replaceInt(4, 0x91000000 | ((int) i.lPar & 4095) << 10 | dst << 5 | dst);
 			}
 
 			offset += i.size;
@@ -225,6 +286,8 @@ public class ARM64 extends SSA implements ImageReferences
 	@Override
 	public void finalizeInstructions(Instruction first)
 	{
+		allocateRegisters(first);
+
 		int offset = 0;
 		for (Instruction i = first; i != null; i = i.next)
 		{
@@ -255,6 +318,84 @@ public class ARM64 extends SSA implements ImageReferences
 			else
 				fatalError("arm64 branch out of range");
 		}
+	}
+
+	private void allocateRegisters(Instruction first)
+	{
+		if (regCnt > registers.length)
+			registers = new int[regCnt * 2];
+
+		boolean assembly = false;
+		for (Instruction i = first; i != null; i = i.next)
+		{
+			if (i.type == I_MAGC)
+				assembly = true;
+
+			if (i.jDest != null)
+				i.jDest.isDest = true;
+		}
+
+		//SSA releases registers in reverse allocation order. Reuse x2-x8 by
+		//depth, keeping pairs and values that span a call in the stack frame.
+		spills = 0;
+		int depth = 0, lastCall = 0;
+		for (Instruction i = first; i != null; i = i.next)
+		{
+			if (i.type == SSADef.I_ALLOCREG)
+			{
+				registers[i.reg0] = i.iPar1 == -2 ? 0 : i.instrNr;
+				depth++;
+			}
+			else if (i.type == SSADef.I_KILLREG)
+			{
+				depth--;
+
+				if (!assembly && depth < 7 && registers[i.reg0] > lastCall)
+					registers[i.reg0] = depth + 2;
+				else
+				{
+					int size = 16 * (depth + 1);
+					registers[i.reg0] = -size;
+
+					if (size > spills)
+						spills = size;
+				}
+			}
+			else if (i.type == SSADef.I_CALL || i.type == SSADef.I_CALLind || i.type == SSADef.I_CALLim_p)
+				lastCall = i.instrNr;
+			else if (i.type == SSADef.I_MOVEMAP)
+				registers[i.reg0] = 0;
+			else if (i.type == SSADef.I_LOADaddr)
+				foldAddress(i);
+		}
+
+		if (depth != 0)
+			fatalError("arm64 unbalanced SSA registers");
+	}
+
+	private void foldAddress(Instruction i)
+	{
+		Instruction next = i.next;
+
+		if (next == null || next.isDest || next.iPar1 == -2 || next.next == null ||
+				next.next.type != SSADef.I_KILLREG || next.next.reg0 != i.reg0)
+			return;
+
+		if (next.type == SSADef.I_LOADval && next.reg1 == i.reg0)
+		{
+			next.type = SSADef.I_LOADcmplx;
+			next.reg1 = i.reg1;
+		}
+		else if (next.type == SSADef.I_ASSIGN && next.reg0 == i.reg0 && next.reg1 != i.reg0)
+		{
+			next.type = SSADef.I_ASSIGNcmplx;
+			next.reg0 = i.reg1;
+		}
+		else
+			return;
+
+		next.iPar2 = i.reg1 == SSADef.R_BASE && i.iPar1 >= 0 ? 16 + 2 * i.iPar1 : i.iPar1;
+		i.type = I_NONE;
 	}
 
 	private boolean fitsBranch(long distance, int bits)
@@ -289,18 +430,29 @@ public class ARM64 extends SSA implements ImageReferences
 
 	private void immediate(Instruction i, int dst, long value)
 	{
-		i.putInt(0xD2800000 | ((int) value & 65535) << 5 | dst);
+		if (value < 0 && value >= -65536)
+		{
+			i.putInt(0x92800000 | (~(int) value & 65535) << 5 | dst);
+			return;
+		}
 
-		for (int n = 1; n < 4; n++)
+		int op = 0xD2800000;
+		for (int n = 0; n < 4; n++)
 		{
 			int part = (int) (value >>> (n * 16)) & 65535;
-			if (part != 0)
-				i.putInt(0xF2800000 | n << 21 | part << 5 | dst);
+			if (part == 0 && (value != 0 || n != 0))
+				continue;
+
+			i.putInt(op | n << 21 | part << 5 | dst);
+			op = 0xF2800000;
 		}
 	}
 
 	private void address(Instruction i, int dst, int base, int off)
 	{
+		if (dst == base && off == 0)
+			return;
+
 		int op = off < 0 ? 0xD1000000 : 0x91000000;
 		int value = off < 0 ? -off : off;
 		if (value < 0 || value > 0xFFFFFF)
@@ -320,6 +472,9 @@ public class ARM64 extends SSA implements ImageReferences
 
 	private int hardware(int reg)
 	{
+		if (reg >= SSADef.R_GPRS)
+			return registers[reg];
+
 		switch (reg)
 		{
 			case SSADef.R_PRIR:
@@ -338,26 +493,41 @@ public class ARM64 extends SSA implements ImageReferences
 		return 0;
 	}
 
+	private int source(Instruction i, int reg, int temp)
+	{
+		int cpu = hardware(reg);
+
+		if (cpu >= 0 && cpu != STACK)
+			return cpu;
+
+		load(i, temp, reg);
+		return temp;
+	}
+
+	private int destination(int reg)
+	{
+		int cpu = hardware(reg);
+		return cpu < 0 || cpu == STACK ? RESULT : cpu;
+	}
+
 	private void load(Instruction i, int dst, int reg)
 	{
-		if (reg < SSADef.R_GPRS)
-			address(i, dst, hardware(reg), 0);
+		int cpu = hardware(reg);
+
+		if (cpu < 0)
+			memory(i, 8, true, dst, FRAME, cpu - locals);
 		else
-		{
-			address(i, ADDRESS, FRAME, -locals - 16 * (reg - SSADef.R_GPRS + 1));
-			i.putInt(0xF9400000 | ADDRESS << 5 | dst);
-		}
+			address(i, dst, cpu, 0);
 	}
 
 	private void store(Instruction i, int reg, int src)
 	{
-		if (reg < SSADef.R_GPRS)
-			address(i, hardware(reg), src, 0);
+		int cpu = hardware(reg);
+
+		if (cpu < 0)
+			memory(i, 8, false, src, FRAME, cpu - locals);
 		else
-		{
-			address(i, ADDRESS, FRAME, -locals - 16 * (reg - SSADef.R_GPRS + 1));
-			i.putInt(0xF9000000 | ADDRESS << 5 | src);
-		}
+			address(i, cpu, src, 0);
 	}
 
 	private void mapRegister(Instruction i, int reg, int cpu, boolean read)
@@ -368,14 +538,13 @@ public class ARM64 extends SSA implements ImageReferences
 			return;
 		}
 
-		if (reg < SSADef.R_GPRS)
+		if (reg < SSADef.R_GPRS || registers[reg] >= 0)
 		{
 			fatalError("arm64 interface map requires a register pair");
 			return;
 		}
 
-		address(i, ADDRESS, FRAME, -locals - 16 * (reg - SSADef.R_GPRS + 1) + 8);
-		i.putInt((read ? 0xF9400000 : 0xF9000000) | ADDRESS << 5 | cpu);
+		memory(i, 8, read, cpu, FRAME, registers[reg] - locals + 8);
 	}
 
 	private void lowerInterface(Instruction i)
@@ -439,7 +608,7 @@ public class ARM64 extends SSA implements ImageReferences
 		}
 
 		locals = i.iPar1;
-		int frame = (locals + (regCnt - SSADef.R_GPRS) * 16 + 15) & ~15;
+		int frame = (locals + spills + 15) & ~15;
 
 		i.putInt(0xA9BF7BFD); //stp x29,x30,[sp,#-16]!
 		address(i, FRAME, STACK, 0);
@@ -515,6 +684,22 @@ public class ARM64 extends SSA implements ImageReferences
 
 		fatalError("arm64 unsupported load/store size " + type);
 		return 0;
+	}
+
+	private void memory(Instruction i, int type, boolean read, int reg, int base, int off)
+	{
+		int op = memory(type, read);
+		int shift = op >>> 30;
+
+		if (off >= 0 && (off & ((1 << shift) - 1)) == 0 && (off >> shift) < 4096)
+			i.putInt(op | (off >> shift) << 10 | base << 5 | reg);
+		else if (off >= -256 && off < 256)
+			i.putInt((op & ~0x01000000) | (off & 511) << 12 | base << 5 | reg);
+		else
+		{
+			address(i, ADDRESS, base, off);
+			i.putInt(op | ADDRESS << 5 | reg);
+		}
 	}
 
 	private boolean floating(int type)
@@ -641,14 +826,16 @@ public class ARM64 extends SSA implements ImageReferences
 		if (!scalar(i.iPar1))
 			return;
 
-		load(i, LEFT, i.reg1);
-		load(i, RIGHT, i.reg2);
+		int left = source(i, i.reg1, LEFT);
+		int right = source(i, i.reg2, RIGHT);
+		int dst = destination(i.reg0);
 
 		if (i.iPar1 == 8 || i.iPar1 == -1)
 			op |= 0x80000000;
-		i.putInt(op | RIGHT << 16 | LEFT << 5 | RESULT);
-		convert(i, RESULT, i.iPar1);
-		store(i, i.reg0, RESULT);
+
+		i.putInt(op | right << 16 | left << 5 | dst);
+		convert(i, dst, i.iPar1);
+		store(i, i.reg0, dst);
 	}
 
 	private void callMethod(Instruction i)
@@ -665,7 +852,8 @@ public class ARM64 extends SSA implements ImageReferences
 
 	private void lower(Instruction i)
 	{
-		int type = i.iPar1;
+		int type = i.iPar1, left, right, dst;
+
 		if (i.type == SSADef.I_CONV && (floating(type) || floating(i.iPar2)))
 		{
 			floatConvert(i);
@@ -715,10 +903,17 @@ public class ARM64 extends SSA implements ImageReferences
 				leave(i);
 				break;
 
+			case SAVE_CONTEXT:
+				i.putInt(0xA9BF53F3); //stp x19,x20,[sp,#-16]!
+				break;
+			case RESTORE_CONTEXT:
+				i.putInt(0xA8C153F3); //ldp x19,x20,[sp],#16
+				break;
+
 			case IMAGE_ADDRESS:
 				i.putInt(0); //ADRP and ADD patched after placement
 				i.putInt(0);
-				store(i, i.reg0, RESULT);
+				store(i, i.reg0, destination(i.reg0));
 				break;
 
 			case SSADef.I_LOADnp:
@@ -728,38 +923,50 @@ public class ARM64 extends SSA implements ImageReferences
 				if (i.type != SSADef.I_LOADim_p && !scalar(type))
 					break;
 
-				immediate(i, RESULT, i.type == SSADef.I_LOADnp ? 0L :
+				dst = destination(i.reg0);
+				immediate(i, dst, i.type == SSADef.I_LOADnp ? 0L :
 						i.type == SSADef.I_LOADim_l ? i.lPar : (long) i.iPar2);
-				store(i, i.reg0, RESULT);
+				store(i, i.reg0, dst);
 				break;
 
 			case SSADef.I_LOADaddr:
-				load(i, LEFT, i.reg1);
-				address(i, RESULT, LEFT, i.reg1 == SSADef.R_BASE && type >= 0 ? 16 + 2 * type : type);
-				store(i, i.reg0, RESULT);
+				left = source(i, i.reg1, LEFT);
+				dst = destination(i.reg0);
+				address(i, dst, left, i.reg1 == SSADef.R_BASE && type >= 0 ? 16 + 2 * type : type);
+				store(i, i.reg0, dst);
 				break;
 
 			case SSADef.I_LOADval:
-				load(i, LEFT, i.reg1);
-				i.putInt(memory(type, true) | LEFT << 5 | RESULT);
-				store(i, i.reg0, RESULT);
+			case SSADef.I_LOADcmplx:
+				left = source(i, i.reg1, LEFT);
+				dst = destination(i.reg0);
+				memory(i, type, true, dst, left, i.iPar2);
+				store(i, i.reg0, dst);
 				break;
 
 			case SSADef.I_ASSIGN:
-				load(i, LEFT, i.reg0);
-				load(i, RIGHT, i.reg1);
-				i.putInt(memory(type, false) | LEFT << 5 | RIGHT);
+			case SSADef.I_ASSIGNcmplx:
+				left = source(i, i.reg0, LEFT);
+				right = source(i, i.reg1, RIGHT);
+				memory(i, type, false, right, left, i.iPar2);
 				break;
 
 			case SSADef.I_COPY:
-			case SSADef.I_CONV:
-				if (!scalar(type) || (i.type == SSADef.I_CONV && !scalar(i.iPar2)))
+				if (!scalar(type))
 					break;
 
-				load(i, RESULT, i.reg1);
-				if (i.type == SSADef.I_CONV)
-					convert(i, RESULT, type);
-				store(i, i.reg0, RESULT);
+				left = source(i, i.reg1, LEFT);
+				store(i, i.reg0, left);
+				break;
+
+			case SSADef.I_CONV:
+				if (!scalar(type) || !scalar(i.iPar2))
+					break;
+
+				dst = destination(i.reg0);
+				load(i, dst, i.reg1);
+				convert(i, dst, type);
+				store(i, i.reg0, dst);
 				break;
 
 			case SSADef.I_ADD:
@@ -843,9 +1050,9 @@ public class ARM64 extends SSA implements ImageReferences
 				if (!scalar(type))
 					break;
 
-				load(i, LEFT, i.reg0);
-				load(i, RIGHT, i.reg1);
-				i.putInt((type == 8 || type == -1 ? 0xEB00001F : 0x6B00001F) | RIGHT << 16 | LEFT << 5);
+				left = source(i, i.reg0, LEFT);
+				right = source(i, i.reg1, RIGHT);
+				i.putInt((type == 8 || type == -1 ? 0xEB00001F : 0x6B00001F) | right << 16 | left << 5);
 				break;
 
 			case SSADef.I_TFBUILD:
@@ -894,19 +1101,26 @@ public class ARM64 extends SSA implements ImageReferences
 			case SSADef.I_PUSHim_i:
 			case SSADef.I_PUSHim_l:
 				if (i.type == SSADef.I_PUSH && scalar(type))
-					load(i, LEFT, i.reg0);
+					left = source(i, i.reg0, LEFT);
+				else if (i.type == SSADef.I_PUSHnp || (i.type == SSADef.I_PUSHim_i && i.iPar2 == 0) ||
+						(i.type == SSADef.I_PUSHim_l && i.lPar == 0))
+					left = 31;
 				else
-					immediate(i, LEFT, i.type == SSADef.I_PUSHnp ? 0L : i.type == SSADef.I_PUSHim_l ? i.lPar : (long) i.iPar2);
+				{
+					left = LEFT;
+					immediate(i, left, i.type == SSADef.I_PUSHim_l ? i.lPar : (long) i.iPar2);
+				}
 
-				i.putInt(0xF81F0FE0 | LEFT); //str x9,[sp,#-16]!
+				i.putInt(0xF81F0FE0 | left); //str Xt,[sp,#-16]!
 				break;
 
 			case SSADef.I_POP:
 				if (!scalar(type))
 					break;
 
-				i.putInt(0xF84107E0 | LEFT); //ldr x9,[sp],#16
-				store(i, i.reg0, LEFT);
+				dst = destination(i.reg0);
+				i.putInt(0xF84107E0 | dst); //ldr Xt,[sp],#16
+				store(i, i.reg0, dst);
 				break;
 
 			case SSADef.I_CALLim_p:
@@ -924,25 +1138,22 @@ public class ARM64 extends SSA implements ImageReferences
 
 			case SSADef.I_CALLind:
 				mapRegister(i, i.reg0, LEFT, true);
-				address(i, LEFT, LEFT, type);
-				i.putInt(0xB9800000 | LEFT << 5 | LEFT); //signed vtable displacement
+				memory(i, 4, true, LEFT, LEFT, type);
 				i.putInt(0xF8606800 | LEFT << 16 | 19 << 5 | LEFT);
 				callMethod(i);
 				break;
 
 			case SSADef.I_CALL:
-				load(i, LEFT, i.reg0);
-				address(i, LEFT, LEFT, type);
-				i.putInt(0xF9400000 | LEFT << 5 | LEFT);
+				left = source(i, i.reg0, LEFT);
+				memory(i, 8, true, LEFT, left, type);
 				callMethod(i);
 				break;
 
 			case SSADef.I_BOUND:
-				load(i, LEFT, i.reg0);
-				load(i, RIGHT, i.reg1);
-				address(i, LEFT, LEFT, type);
-				i.putInt(0xB9400000 | LEFT << 5 | LEFT);
-				i.putInt(0x6B00001F | LEFT << 16 | RIGHT << 5);
+				left = source(i, i.reg0, LEFT);
+				right = source(i, i.reg1, RIGHT);
+				memory(i, 4, true, LEFT, left, type);
+				i.putInt(0x6B00001F | LEFT << 16 | right << 5);
 				break;
 
 			case SSADef.I_DEREF:
