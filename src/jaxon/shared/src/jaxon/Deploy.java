@@ -84,20 +84,14 @@ class Deploy
 
 			boolean remove = args[0].equals("remove");
 			String[] selections = selections(args, create ? 2 : 1);
-			SourceCatalog catalog = create && SourceCatalog.local() ? new SourceCatalog() : null;
 
-			//check the selections before creating project files
-			for(String selection : selections)
-			{
-				String target = ProjectBuild.targetName(selection);
-				if(selection.equals("shared"))
+			for (String selection : selections)
+				if (selection.equals("shared"))
 					throw new IOException("The target SDK selects shared. Use jaxon new MyApp windows to select Windows.");
 
-				if(catalog != null)
-					catalog.find(target == null ? selection : ProjectBuild.platform(target), null);
-			}
-
+			SourceCatalog catalog = remove ? null : new SourceCatalog(true);
 			File stage = null;
+
 			if(create)
 			{
 				stage = new File(".jaxon-new-" + Host.processId());
@@ -189,9 +183,10 @@ class Deploy
 
 	private void install(String[] selections, DeployFiles files, String projectName, boolean remove, String selectedTarget) throws IOException
 	{
-		projectCatalog = SourceCatalog.project(files.root);
+		projectCatalog = catalog == null ? SourceCatalog.project(files.root) : catalog;
 
 		String original = files.originalYaml;
+
 		if(original == null)
 		{
 			if(projectName == null)
@@ -219,10 +214,10 @@ class Deploy
 		}
 
 		ManifestPins manifest = new ManifestPins(original, files.originalYaml == null);
-		boolean useCache = selections.length > 0 && projectCatalog == null && !SourceCatalog.local();
-		for(String selection : selections)
+
+		for (String selection : selections)
 		{
-			if(remove)
+			if (remove)
 			{
 				manifest.remove(selection);
 				continue;
@@ -230,23 +225,7 @@ class Deploy
 
 			String target = ProjectBuild.targetName(selection);
 			String packageName = target == null ? selection : ProjectBuild.platform(target);
-			if(useCache)
-			{
-				Yaml deps = ProjectBuild.manifest(original).get("dependencies");
-				if(deps != null && deps.type() == Yaml.MAPPING && deps.get(selection) != null)
-					continue;
-
-				String known = repository.latest(packageName);
-				if(known != null)
-				{
-					manifest.select(target == null ? selection : target, known, target != null);
-					continue;
-				}
-			}
-
-			Release release = projectCatalog == null ? null : projectCatalog.lookup(packageName, null);
-			if(release == null)
-				release = catalog().find(packageName, null);
+			Release release = catalog.find(packageName, null);
 
 			manifest.select(target == null ? release.name : target, release.version, target != null);
 		}
@@ -443,8 +422,8 @@ class Deploy
 
 	private SourceCatalog catalog() throws IOException
 	{
-		if(catalog == null)
-			catalog = new SourceCatalog();
+		if (catalog == null)
+			catalog = new SourceCatalog(false);
 
 		return catalog;
 	}

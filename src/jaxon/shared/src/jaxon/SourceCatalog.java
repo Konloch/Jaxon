@@ -40,17 +40,19 @@ class SourceCatalog
 	boolean published;
 	private boolean fetched;
 
-	SourceCatalog() throws IOException
+	SourceCatalog(boolean latest) throws IOException
 	{
 		File local = locate(null);
-		if(!local.isFile() && Host.environment("JAXON_REGISTRY") == null)
+
+		if (!local.isFile() && Host.environment("JAXON_REGISTRY") == null)
 		{
 			published = true;
 			local = remoteCatalog();
 		}
 
 		index = local;
-		if(published && !index.isFile())
+
+		if (published && (latest || !index.isFile()))
 			refresh();
 		else
 			read();
@@ -164,11 +166,6 @@ class SourceCatalog
 			throw new IOException("Cannot create the source cache");
 
 		return new File(root, "package.list");
-	}
-
-	static boolean local() throws IOException
-	{
-		return Host.environment("JAXON_REGISTRY") != null || locate(null).isFile();
 	}
 
 	static boolean remote(String name, String version, String source)
