@@ -183,14 +183,14 @@ class ProjectBuild
 			{
 				String key = targets.get(i).stringValue();
 				int dash = versionSuffix(key);
-				build.configure(dash < 0 ? key : key.substring(0, dash), null);
+				build.configure(dash < 0 ? key : key.substring(0, dash), null, version);
 				if(dash >= 0)
 					build.version = key.substring(dash + 1);
 			}
 			else
 			{
 				String key = targets.keyAt(i);
-				build.configure(key, targets.get(key));
+				build.configure(key, targets.get(key), version);
 			}
 
 			if (desktop(build.name))
@@ -386,7 +386,7 @@ class ProjectBuild
 		return value;
 	}
 
-	private void configure(String key, Yaml options) throws IOException
+	private void configure(String key, Yaml options, String projectVersion) throws IOException
 	{
 		id = targetName(key);
 		if (id == null)
@@ -530,6 +530,16 @@ class ProjectBuild
 
 		if (path == null)
 			path = standard;
+
+		String token = "%version%";
+		int index;
+		while ((index = path.indexOf(token)) >= 0)
+		{
+			if (projectVersion == null)
+				throw new IOException("Set the project version in jaxon.yaml to use %version% in output");
+
+			path = path.substring(0, index) + projectVersion + path.substring(index + token.length());
+		}
 
 		path = path.replace('\\', '/');
 		if (path.endsWith("/") || path.endsWith("/."))
