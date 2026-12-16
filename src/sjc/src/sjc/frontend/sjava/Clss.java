@@ -157,7 +157,6 @@ public class Clss extends JUnit
 {
 	//required fields for resolving
 	public IndirUnitMapList implemented;
-	public UnitList referenced;
 	boolean anonymous;
 	boolean explicitOuter;
 	VrblStateList captureLocals;
@@ -176,42 +175,8 @@ public class Clss extends JUnit
 		initStat.owner = initDyna.owner = this;
 	}
 	
-	JMthd staticInitializer(Context ctx)
-	{
-		JMthd method = (JMthd) initStat;
-
-		if (method.block == null)
-		{
-			method.name = Unit.STATICMTHDNAME;
-			method.modifier |= Modifier.M_NDCODE;
-			method.nextMthd = ctx.staticInitMthds;
-			ctx.staticInitMthds = method;
-			method.block = new StBlock(null, null, fileID, line, col);
-		}
-
-		return method;
-	}
-
-	void addStaticInitializer(Stmt statement, int count, Context ctx)
-	{
-		JMthd method = staticInitializer(ctx);
-		Stmt last = method.block.stmts;
-
-		if (last == null)
-			method.block.stmts = statement;
-		else
-		{
-			while (last.nextStmt != null)
-				last = last.nextStmt;
-
-			last.nextStmt = statement;
-		}
-
-		method.stmtCnt += count;
-	}
-
 	// Keep runtime initializers in declaration order with static blocks.
-	void initStaticObjects(Vrbl first, Context ctx)
+	static void initStaticObjects(JUnit owner, Vrbl first, Context ctx)
 	{
 		for (Vrbl var = first; var != null; var = var.nextVrbl)
 		{
@@ -232,7 +197,7 @@ public class Clss extends JUnit
 			boolean array = value instanceof ExArrayInit || value instanceof ExArrayValues.Primitive;
 			boolean allocation = value instanceof ExNew && !(value instanceof ExArrayValues);
 
-			if (!scalar && !reference && !array && !(value.getRightMostExpr() instanceof ExNew) && value.baseType <= 0 &&
+			if (!(owner instanceof Intf) && !scalar && !reference && !array && !(value.getRightMostExpr() instanceof ExNew) && value.baseType <= 0 &&
 					!(value instanceof ExUna) && !(value.getRightMostExpr() instanceof ExCall))
 				continue;
 
@@ -242,13 +207,13 @@ public class Clss extends JUnit
 				var.init = null;
 			}
 
-			ExBin assign = new ExBin(Ops.S_ASN << 16, 1, fileID, var.line, var.col);
+			ExBin assign = new ExBin(Ops.S_ASN << 16, 1, var.fileID, var.line, var.col);
 			assign.le = new StaticFieldInit(var);
 			assign.ri = value;
 
-			StExpr statement = deferred || literal || array || allocation ? new StaticInit(var) : new StExpr(fileID, var.line, var.col);
+			StExpr statement = deferred || literal || array || allocation ? new StaticInit(var) : new StExpr(var.fileID, var.line, var.col);
 			statement.ex = assign;
-			addStaticInitializer(statement, 1, ctx);
+			owner.addStaticInitializer(statement, 1, ctx);
 		}
 	}
 
@@ -271,7 +236,7 @@ public class Clss extends JUnit
 	{
 		Unit owner = field.owner;
 
-		if (!(owner instanceof Clss) || field.type.arrDim != 0 || field.init == null || field.init instanceof ExVal)
+		if (!(owner instanceof JUnit) || field.type.arrDim != 0 || field.init == null || field.init instanceof ExVal)
 			return field.resolveConstant(owner, ctx);
 
 		boolean scalar = field.type.baseType > 0;
@@ -338,7 +303,7 @@ public class Clss extends JUnit
 					Vrbl field = ((StaticInit) stmt).field;
 					ExBin assign = (ExBin) ((StaticInit) stmt).ex;
 					Expr value = assign.ri;
-					boolean preload = last == null && !inherited;
+					boolean preload = last == null && !inherited && !(init.owner instanceof Intf);
 
 					if (field.init != null)
 					{
@@ -1107,42 +1072,6 @@ public class Clss extends JUnit
 		return (fulfilled && sigOK);
 	}
 	
-	public UnitList getRefUnit(Unit refUnit, boolean insert)
-	{
-		UnitList check, last;
-		
-		//check if imported by parent
-		if (extsID != null && (check = extsID.unitDest.getRefUnit(refUnit, false)) != null)
-			return check; //found
-		//check if imported by us
-		check = referenced;
-		last = null;
-		//search if already imported
-		while (check != null)
-		{
-			if (check.unit == refUnit)
-				return check;
-			last = check;
-			check = check.next;
-		}
-		//not found
-		if (!insert)
-			return null; //we shall not insert
-		//insert in list and allocate space in relocs
-		refUnit.modifier |= Modifier.MA_ACCSSD;
-		if (last == null)
-		{
-			referenced = new UnitList(refUnit);
-			last = referenced;
-		}
-		else
-		{
-			last.next = new UnitList(refUnit);
-			last = last.next;
-		}
-		return last;
-	}
-	
 	public boolean assignOffsets(boolean doClssOff, Context ctx)
 	{
 		Unit parent = null;
@@ -1302,29 +1231,7 @@ public class Clss extends JUnit
 			{
 				case Vrbl.L_CLSSSCL:
 					if (doClssOff)
-					{
-						modifier |= Modifier.MA_ACCSSD;
-						if (ctx.embedded)
-						{
-							if (ctx.arch.needsAlignedVrbls)
-							{ //align current ramSize to a multiple of the variable size
-								offTmp = checkVrbl.minSize - 1;
-								ctx.ramSize = (ctx.ramSize + offTmp) & ~offTmp;
-							}
-							//get space
-							checkVrbl.relOff = ctx.ramSize;
-							ctx.ramSize += checkVrbl.minSize;
-						}
-						else
-						{
-							//align
-							offTmp = checkVrbl.minSize - 1;
-							statScalarTableSize = (statScalarTableSize + offTmp) & ~offTmp;
-							//get space
-							checkVrbl.relOff = statScalarTableSize;
-							statScalarTableSize += checkVrbl.minSize;
-						}
-					}
+						assignStaticScalar(checkVrbl, ctx);
 					break;
 				case Vrbl.L_CLSSREL:
 					if (doClssOff)

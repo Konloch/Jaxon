@@ -40,13 +40,19 @@ public class TextReader
 	public char nextChar, lookAhead;
 	public int line, col, pos;
 	public byte[] data;
-	public boolean invalidUTF8;
+	public boolean invalidUTF8, invalidEscape, javaSource;
 
 	protected boolean errorOccurred;
 	private int offset, lookAheadPos;
 	private char lowSurrogate;
+	private boolean oddSlashes, escapedSlash;
 
 	public boolean initData(byte[] idata)
+	{
+		return initData(idata, false);
+	}
+
+	public boolean initData(byte[] idata, boolean javaSource)
 	{
 		line = 1;
 		col = 1;
@@ -57,6 +63,10 @@ public class TextReader
 		lookAhead = '\0';
 		lowSurrogate = '\0';
 		invalidUTF8 = false;
+		invalidEscape = false;
+		oddSlashes = false;
+		escapedSlash = false;
+		this.javaSource = javaSource;
 		data = idata;
 		errorOccurred = data == null;
 
@@ -77,10 +87,55 @@ public class TextReader
 		pos = source.pos;
 		data = source.data;
 		invalidUTF8 = source.invalidUTF8;
+		invalidEscape = source.invalidEscape;
+		javaSource = source.javaSource;
+		oddSlashes = source.oddSlashes;
+		escapedSlash = source.escapedSlash;
 		errorOccurred = source.errorOccurred;
 		offset = source.offset;
 		lookAheadPos = source.lookAheadPos;
 		lowSurrogate = source.lowSurrogate;
+	}
+
+	private char backslash()
+	{
+		// A translated backslash permits the next raw backslash to start an escape.
+		boolean eligible = !oddSlashes || escapedSlash;
+		oddSlashes = !oddSlashes;
+		escapedSlash = false;
+
+		if (!eligible || offset >= data.length || data[offset] != 'u')
+			return '\\';
+
+		while (offset < data.length && data[offset] == 'u')
+			offset++;
+
+		int value = 0;
+		for (int i = 0; i < 4; i++)
+		{
+			int digit = offset < data.length ? data[offset++] : -1;
+
+			if (digit >= '0' && digit <= '9')
+				digit -= '0';
+			else if (digit >= 'a' && digit <= 'f')
+				digit -= 'a' - 10;
+			else if (digit >= 'A' && digit <= 'F')
+				digit -= 'A' - 10;
+			else
+			{
+				invalidEscape = true;
+				return (char) 0xFFFD;
+			}
+
+			value = value << 4 | digit;
+		}
+
+		escapedSlash = value == '\\';
+
+		if (!escapedSlash)
+			oddSlashes = false;
+
+		return (char) value;
 	}
 
 	private char decode()
@@ -99,6 +154,12 @@ public class TextReader
 			return '\0';
 
 		int first = data[offset++] & 255;
+
+		if (javaSource && first == '\\')
+			return backslash();
+
+		oddSlashes = false;
+		escapedSlash = false;
 
 		if (first < 128)
 			return (char) first;
@@ -133,6 +194,11 @@ public class TextReader
 		return (char) (0xD800 + (value >> 10));
 	}
 
+	public boolean atEnd()
+	{
+		return pos >= data.length;
+	}
+
 	public void readChar()
 	{
 		if (errorOccurred)
@@ -148,7 +214,11 @@ public class TextReader
 				col = 0;
 				break;
 			case '\0':
-				return;
+				if (atEnd())
+					return;
+
+				col++;
+				break;
 			case '\r':
 				break;
 			default:

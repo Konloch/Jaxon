@@ -219,6 +219,15 @@ public abstract class Architecture
 	public abstract void genPush(int src, int type);
 	
 	public abstract void genPop(int dst, int type);
+
+	// Stack-based floating point backends must keep pending operands safe across calls and exceptions.
+	public void genSaveFloating(int type)
+	{
+	}
+
+	public void genRestFloating(int type, boolean belowResult)
+	{
+	}
 	
 	public abstract void genAssign(int dst, int src, int type);
 	

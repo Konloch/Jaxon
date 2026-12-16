@@ -24,6 +24,7 @@ import sjc.compbase.*;
 import sjc.memory.MemoryImage;
 import sjc.osio.TextBuffer;
 import sjc.osio.TextPrinter;
+import sjc.output.SharedLibrary;
 
 /**
  * X86Base: instructions for x86-architectures
@@ -593,6 +594,14 @@ public abstract class X86Base extends Architecture
 		return 0;
 	}
 	
+	protected int variableAddress(Object loc, int off)
+	{
+		if (loc != null && ctx.imgOut instanceof SharedLibrary)
+			((SharedLibrary) ctx.imgOut).requiresRuntime(mthdContainer);
+
+		return mem.getAddrAsInt(loc, off);
+	}
+
 	public void finalizeInstructions(Instruction first)
 	{
 		Instruction now;
@@ -621,6 +630,22 @@ public abstract class X86Base extends Architecture
 				now = now.next;
 			}
 		} while (redo);
+
+		if (ctx.imgOut instanceof SharedLibrary)
+		{
+			SharedLibrary library = (SharedLibrary) ctx.imgOut;
+			int offset = 0;
+			for (Instruction i = first; i != null; i = i.next)
+			{
+				if (i.type == I_CALLimm && i.refMthd != null)
+					library.call(mthdContainer, i.refMthd, offset + 1);
+				else if (i.type == I_CALLreg || i.type == I_CALLmem || i.type == I_MAGC)
+					library.requiresRuntime(mthdContainer);
+
+				offset += i.size;
+			}
+		}
+
 		//print disassembly if wanted
 		if (ctx.printCode || (mthdContainer.marker & Marks.K_PRCD) != 0)
 			printCode(ctx.out, first, "X86", false);
@@ -767,6 +792,30 @@ public abstract class X86Base extends Architecture
 		insJump(dest, cond);
 	}
 	
+	@Override
+	public void genSaveFloating(int type)
+	{
+		if (type != StdTypes.T_FLT && type != StdTypes.T_DBL)
+			return;
+
+		// The register stays allocated while its value lives on the machine stack.
+		genPush(curFPUReg, type);
+		popFPUDone--;
+	}
+
+	@Override
+	public void genRestFloating(int type, boolean belowResult)
+	{
+		if (type != StdTypes.T_FLT && type != StdTypes.T_DBL)
+			return;
+
+		genPop(curFPUReg, type);
+		dupFPUIns = null;
+
+		if (belowResult)
+			ins(I_FXCH);
+	}
+
 	protected void genFloatingDup(int dstR, int srcR)
 	{
 		if (dstR != curFPUReg || srcR != curFPUReg - FPUREGINC)

@@ -10,6 +10,8 @@ public class Math
 	public final static double PI = 3.141592653589793238;
 	private static final long INFINITY_BITS = 0x7FF0000000000000L;
 	private static final int FLOAT_INFINITY_BITS = 0x7F800000;
+	private static final double LN2 = 0.6931471805599453;
+	private static final double LN2_ERROR = 2.3190468138462996e-17;
 	
 	public static byte min(byte a, byte b)
 	{
@@ -183,7 +185,80 @@ public class Math
 		if (exp == 0.5)
 			return sqrt(nr);
 
-		return exp(exp * ln(nr));
+		return fractionalPower(nr, exp);
+	}
+
+	private static double fractionalPower(double nr, double exponent)
+	{
+		// Normalize to [1/sqrt(2), sqrt(2)] so |(nr - 1) / (nr + 1)| stays below 0.172.
+		long bits = Double.doubleToRawLongBits(nr);
+		int scale = 0;
+
+		if (bits < 0x0010000000000000L)
+		{
+			bits = Double.doubleToRawLongBits(nr * 18014398509481984.0);
+			scale = -54;
+		}
+
+		scale += (int) (bits >>> 52) - 1023;
+		nr = Double.longBitsToDouble((bits & 0xFFFFFFFFFFFFFL) | 0x3FF0000000000000L);
+
+		if (nr > 1.4142135623730951)
+		{
+			nr *= 0.5;
+			scale++;
+		}
+
+		// Keep the low part of log(nr) until after multiplication by the exponent.
+		double numerator = nr - 1.0, denominator = nr + 1.0;
+		double x = numerator / denominator;
+		double product = x * denominator;
+		double xError = (numerator - product - productError(x, denominator, product) - x * (nr - (denominator - 1.0))) / denominator;
+		double square = x * x;
+		double squareError = productError(x, x, square) + 2.0 * x * xError;
+		double log = scale * LN2;
+		double error = productError(scale, LN2, log) + scale * LN2_ERROR;
+
+		// log(nr) = 2 * (x + x^3/3 + x^5/5 + ...).
+		double power = 2.0 * x, powerError = 2.0 * xError;
+		for (int i = 1; i <= 29; i += 2)
+		{
+			double term = power / i;
+			product = term * i;
+			double sum = log + term;
+			error += (log - sum) + term + (power - product - productError(term, i, product) + powerError) / i;
+			log = sum;
+
+			product = power * square;
+			powerError = productError(power, square, product) + power * squareError + powerError * square;
+			power = product;
+		}
+
+		product = exponent * log;
+
+		if (product > 710.0)
+			return Double.longBitsToDouble(INFINITY_BITS);
+
+		if (product < -746.0)
+			return 0.0;
+
+		// Subtract the nearest multiple of log(2) before rounding the argument to exp.
+		error = productError(exponent, log, product) + exponent * error;
+		scale = (int) (product / LN2 + (product < 0.0 ? -0.5 : 0.5));
+		double multiple = scale * LN2;
+		error -= productError(scale, LN2, multiple) + scale * LN2_ERROR;
+		double result = exp((product - multiple) + error);
+
+		if (scale > 1023)
+			return result * 2.0 * Double.longBitsToDouble(0x7FE0000000000000L);
+
+		if (scale < -1022)
+		{
+			result *= Double.longBitsToDouble(0x3C90000000000000L);
+			scale += 54;
+		}
+
+		return result * Double.longBitsToDouble((long) (scale + 1023) << 52);
 	}
 	
 	private static double integerPower(double nr, long power)

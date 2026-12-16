@@ -1329,9 +1329,11 @@ public class ExBin extends ExCheckType
 			return;
 		}
 
+		ctx.arch.genSaveFloating(baseType);
 		int restore = ctx.arch.prepareFreeReg(reg1, reg, 0, baseType);
 		int reg2 = ctx.arch.allocReg();
 		ri.genOutputVal(reg2, ctx);
+		ctx.arch.genRestFloating(baseType, true);
 
 		if (exception != null && baseType != T_FLT && baseType != T_DBL && (opPar == Ops.A_DIV || opPar == Ops.A_MOD))
 		{
@@ -1514,9 +1516,11 @@ public class ExBin extends ExCheckType
 				switch (ri.calcConstantType(ctx))
 				{
 					case 0:
+						ctx.arch.genSaveFloating(le.baseType);
 						restore2 = ctx.arch.prepareFreeReg(val1, 0, 0, ri.baseType);
 						val2 = ctx.arch.allocReg();
 						ri.genOutputVal(val2, ctx);
+						ctx.arch.genRestFloating(le.baseType, true);
 
 						condHnd = ctx.arch.genComp(val1, val2, le.baseType, condition);
 						ctx.arch.deallocRestoreReg(val2, 0, restore2);

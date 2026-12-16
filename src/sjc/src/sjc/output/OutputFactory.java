@@ -50,6 +50,8 @@ public class OutputFactory
 			return new RawOut();
 		if (name.equals("pe32"))
 			return new PE32();
+		if (name.equals("dll"))
+			return new WinDLL();
 		if (name.equals("boot"))
 			return new BootOut();
 		if (name.equals("pe64"))

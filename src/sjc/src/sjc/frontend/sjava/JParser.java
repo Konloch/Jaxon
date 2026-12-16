@@ -21,6 +21,7 @@ package sjc.frontend.sjava;
 import sjc.compbase.*;
 import sjc.frontend.ExVal;
 import sjc.frontend.SScanner;
+import sjc.output.SharedLibrary;
 
 import sjc.frontend.ScannerTokens;
 
@@ -313,8 +314,8 @@ public class JParser extends ScannerTokens
 					ctx.out.print('.');
 			}
 		}
-		//success
-		return true;
+
+		return s.nxtSym.type == S_EOF;
 	}
 	
 	//---###--- eaters ---###---
@@ -335,8 +336,23 @@ public class JParser extends ScannerTokens
 				if (type == null)
 					return false;
 
-				//only handle SJC-annotations
-				if (type.name.str.equals("SJC"))
+				if (type.name.str.equals("Export") && type.name.next == null && ctx.imgOut instanceof SharedLibrary)
+				{
+					if (curClass == null || !allowAllModifiers)
+					{
+						parserError("@Export requires a class method");
+						return false;
+					}
+
+					if ((mod_marker & Marks.K_EXPORT) != 0 || has(S_ENC, E_RO))
+					{
+						parserError("expected a single @Export without arguments");
+						return false;
+					}
+
+					mod_marker |= Marks.K_EXPORT;
+				}
+				else if (type.name.str.equals("SJC"))
 				{ //SJC-annotation
 					String aName;
 
@@ -1079,6 +1095,12 @@ public class JParser extends ScannerTokens
 			mark = mod_marker;
 			anno = mod_anno;
 
+			if ((mark & Marks.K_EXPORT) != 0 && (has(S_ENC, E_BO) || has(S_OKE, O_CLSS) || has(S_OKE, O_ENUM) || has(S_OKE, O_INTF) || has(S_OKE, O_ANDC)))
+			{
+				parserError("@Export requires a method");
+				return false;
+			}
+
 			if ((mod == M_STAT || mod == 0 && mark == 0 && anno == null) && accept(S_ENC, E_BO))
 			{
 				loopLevel = mthdStmtCnt = 0;
@@ -1187,6 +1209,12 @@ public class JParser extends ScannerTokens
 					}
 					else
 					{ //vardecl
+						if ((mark & Marks.K_EXPORT) != 0)
+						{
+							parserError("@Export requires a method");
+							return false;
+						}
+
 						if (params != null)
 						{
 							parserError("fields cannot declare type parameters");
@@ -1203,7 +1231,7 @@ public class JParser extends ScannerTokens
 							return false;
 
 						if ((mod & M_STAT) != 0)
-							c.initStaticObjects(nv, ctx);
+							Clss.initStaticObjects(c, nv, ctx);
 
 						if (!accept(S_DEL, D_SEM))
 						{
@@ -1625,6 +1653,13 @@ public class JParser extends ScannerTokens
 			syc = s.nxtSym.sycol;
 			if (!getModifier(true, true))
 				return false; //modifiers
+
+			if ((mod_marker & Marks.K_EXPORT) != 0)
+			{
+				parserError("@Export requires a class method");
+				return false;
+			}
+
 			mod = mod_modifier | M_PUB; //all fields and methods are public
 			mark = mod_marker;
 			if (mod_anno != null)
@@ -3130,6 +3165,10 @@ public class JParser extends ScannerTokens
 		//unary operator
 		if ((op = getUnaOperator()) != 0)
 		{
+			// The two decimal minimum values already have the signed result in the token.
+			if (op == (S_ARI << 16 | A_MINUS) && has(S_NUM) && s.nxtSym.requiresMinus)
+				return getOperandFragment();
+
 			nun = new ExUna(op, curFID, s.nxtSym.syline, s.nxtSym.sycol);
 			nun.srcStart = s.nxtSym.sypos;
 			if ((nun.ex = getOperand()) == null)
@@ -3137,6 +3176,12 @@ public class JParser extends ScannerTokens
 			nun.srcLength = s.nxtSym.sypos - nun.srcStart;
 			return nun;
 		}
+		if (has(S_NUM) && s.nxtSym.requiresMinus)
+		{
+			parserError("integer literal too large");
+			return null;
+		}
+
 		//get operand
 		op = getPrePstOperator();
 		ret = getOperandFragment();

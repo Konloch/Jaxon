@@ -10,6 +10,7 @@ import sjc.compbase.StringList;
 import sjc.frontend.SScanner;
 import sjc.frontend.SScanSym;
 import sjc.osio.*;
+import sjc.output.SharedLibrary;
 import sjc.real.EmulReal;
 
 /**
@@ -21,9 +22,17 @@ public class HostIO extends OsIO
 	public boolean failed;
 	public File environment;
 	public File output;
-	String mainClass, projectVersion;
+	String mainClass, projectVersion, libraryName;
+	SharedLibrary libraryOutput;
 	private String kernelPath;
 	private byte[] kernelSource;
+
+	void library(File kernel, String name)
+	{
+		libraryName = name;
+		kernelPath = kernel.getPath();
+		kernelSource = "package kernel; public class Kernel { public static void main() { MAGIC.doStaticInit(); } }".getBytes(StandardCharsets.UTF_8);
+	}
 
 	void entrypoint(File kernel, String mainClass) throws IOException
 	{

@@ -241,7 +241,10 @@ public class ExDeArray extends Expr
 
 				// A simple assignment evaluates its value before either array check.
 				if (newValue != null)
+				{
 					newValue.genOutputVal(newValueReg, ctx);
+					ctx.arch.genSaveFloating(newValue.getRegType(ctx));
+				}
 
 				ExDeRef.genNullCheck(obj, runtimeClass, ctx);
 
@@ -276,8 +279,13 @@ public class ExDeArray extends Expr
 						ctx.arch.appendInstruction(excCheckDone);
 					}
 
-					if (newValue != null && ctx.doArrayStoreCheck && (newValue.isObjType() || newValue.isIntfType()))
-						genCheckArrayStore(obj, newValueReg, ctx);
+					if (newValue != null)
+					{
+						ctx.arch.genRestFloating(newValue.getRegType(ctx), false);
+
+						if (ctx.doArrayStoreCheck && (newValue.isObjType() || newValue.isIntfType()))
+							genCheckArrayStore(obj, newValueReg, ctx);
+					}
 				}
 				else
 					ctx.arch.genLoadVarVal(index, obj, null, lenPos, StdTypes.T_INT); //calculate address of stop element

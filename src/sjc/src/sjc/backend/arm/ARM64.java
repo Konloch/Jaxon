@@ -9,6 +9,7 @@ import sjc.compbase.Mthd;
 import sjc.compbase.Ops;
 import sjc.compbase.StdTypes;
 import sjc.osio.TextPrinter;
+import sjc.output.SharedLibrary;
 
 /**
  * Native AArch64 lowering for SJC's integer SSA instructions.
@@ -251,6 +252,20 @@ public class ARM64 extends SSA implements ImageReferences
 	@Override
 	public void finalizeInstructionAddresses(Mthd method, Instruction first, Object loc, int offset)
 	{
+		if (ctx.imgOut instanceof SharedLibrary)
+		{
+			SharedLibrary library = (SharedLibrary) ctx.imgOut;
+
+			for (Instruction i = first; i != null; i = i.next)
+			{
+				if (i.type == SSADef.I_CALLim_p && i.refMthd != null)
+					library.call(method, i.refMthd, i.iPar3);
+				else if (i.type == IMAGE_ADDRESS || i.type == I_MAGC || i.type == SSADef.I_LOADim_p ||
+						i.type == SSADef.I_CALL || i.type == SSADef.I_CALLind || i.type == SSADef.I_TFBUILD)
+					library.requiresRuntime(method);
+			}
+		}
+
 		if (executionBias != 0)
 		{
 			int start = mem.getAddrAsInt(loc, offset);

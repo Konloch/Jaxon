@@ -1,6 +1,7 @@
 package jaxon;
 
 import sjc.compbase.*;
+import sjc.output.SharedLibrary;
 
 /**
  * @author Konloch
@@ -8,13 +9,15 @@ import sjc.compbase.*;
  */
 public class DesktopContext extends Context
 {
-	private final String mainClass, projectVersion;
+	private final String mainClass, projectVersion, libraryName;
 
 	public DesktopContext(HostIO host)
 	{
 		super(host);
 		mainClass = host.mainClass;
 		projectVersion = host.projectVersion;
+		libraryName = host.libraryName;
+		imgOut = host.libraryOutput;
 	}
 
 	@Override
@@ -35,6 +38,9 @@ public class DesktopContext extends Context
 	@Override
 	protected boolean checkEntryPoint()
 	{
+		if (imgOut instanceof SharedLibrary)
+			return ((SharedLibrary) imgOut).exports(this, unitList, libraryName);
+
 		if (mainClass == null)
 			return true;
 

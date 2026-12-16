@@ -18,7 +18,7 @@ class ProjectBuild
 	private String profile, qualified, mainClass, projectVersion;
 	private File output, map, bootloader;
 	private NativeDependencies libraries;
-	private boolean symbols;
+	private boolean symbols, library;
 	private String[] sourceRoots;
 	String backend;
 	private String runtime;
@@ -103,6 +103,9 @@ class ProjectBuild
 
 	private int match(String host)
 	{
+		if (library)
+			return 0;
+
 		boolean gui = qualified.endsWith("-gui");
 		String target = gui ? qualified.substring(0, qualified.length() - 4) : qualified;
 
@@ -170,7 +173,9 @@ class ProjectBuild
 						kernel = variant;
 				}
 
-				if (build.mainClass != null || kernel.isFile())
+				if (build.library)
+					host.library(kernel, build.output.getName());
+				else if (build.mainClass != null || kernel.isFile())
 					host.entrypoint(kernel, build.mainClass);
 			}
 
@@ -504,8 +509,24 @@ class ProjectBuild
 
 		qualified = dash >= 0 ? id : name + '-' + arch;
 		String required = "pe";
+		library = format != null && (name.equals("windows") && format.equals("dll") ||
+				name.equals("linux") && format.equals("so") || name.equals("macos") && format.equals("dylib"));
 
-		if(name.equals("windows"))
+		if (library)
+		{
+			if (gui || console != null || backend != null || libs != null)
+				throw new IOException("Shared library targets do not support gui, console, backend or native");
+
+			required = format;
+
+			if (name.equals("windows"))
+				profile = arch.equals("amd64") ? "win-dll64" : "win-dll";
+			else if (name.equals("linux"))
+				profile = arch.equals("amd64") ? "lin-so64" : "lin-so";
+			else
+				profile = arch.equals("arm64") ? "mac-dylib-arm64" : "mac-dylib-amd64";
+		}
+		else if (name.equals("windows"))
 		{
 			boolean executable = console == null ? !gui : console.booleanValue();
 			if (gui && executable)
@@ -578,6 +599,9 @@ class ProjectBuild
 			throw new IOException(name + " requires format " + required);
 
 		String standard = bootloader == null ? defaultOutput(id, "build") : "build/" + id + "/build.iso";
+		if (library)
+			standard = "build/" + id + "/build." + required;
+
 		String path = option(options, "output");
 
 		if (path == null)
@@ -642,7 +666,8 @@ class ProjectBuild
 
 	private boolean amd64Runtime()
 	{
-		return backend == null && (profile.equals("win-exe64") || profile.equals("win-app64") || Build.linux64(profile));
+		return backend == null && (profile.equals("win-exe64") || profile.equals("win-app64") ||
+				profile.equals("win-dll64") || profile.equals("lin-so64") || Build.linux64(profile));
 	}
 
 	private void sources(Deploy packages, Yaml deps, String[] excluded) throws IOException
@@ -692,7 +717,7 @@ class ProjectBuild
 
 		if(name.equals("macos"))
 		{
-			String arch = profile.equals("mac-arm64") ? "arm64" : "amd64";
+			String arch = profile.equals("mac-arm64") || profile.equals("mac-dylib-arm64") ? "arm64" : "amd64";
 			String[] roots = inputs.array();
 			inputs = new SourcePaths();
 

@@ -3,7 +3,10 @@ package jaxon;
 import java.io.*;
 import java.nio.file.Files;
 import jaxon.project.BootCD;
+import jaxon.project.MacLibrary;
 import jaxon.project.NativeMac;
+import sjc.output.ELFLibrary;
+import sjc.output.WinDLL;
 
 /**
  * @author Konloch
@@ -15,6 +18,9 @@ class Build
 	private static final String[] WIN_APP = {"-s", "12m", "-a", "4198912", "-o", "pe32", "-O", "gui", "-l"};
 	private static final String[] WIN_EXE64 = {"-t", "amd64", "-s", "12m", "-a", "4202496", "-o", "pe64", "-O", "console", "-l"};
 	private static final String[] WIN_APP64 = {"-t", "amd64", "-s", "12m", "-a", "4202496", "-o", "pe64", "-O", "gui", "-l"};
+	private static final String[] LIBRARY = {"-s", "12m", "-a", "4198400", "-l"};
+	private static final String[] LIBRARY64 = {"-t", "amd64", "-s", "12m", "-a", "4198400", "-l"};
+	private static final String[] LIBRARY_ARM64 = {"-t", "arm64", "-s", "12m", "-a", "4198400", "-l"};
 	private static final String[] LINUX = {"-s", "12m", "-a", "1048736", "-o", "boot", "-O", "#lin", "-l"};
 	private static final String[] LINUX64 = {"-t", "amd64", "-s", "12m", "-a", "4202496", "-o", "elf64", "-l"};
 	private static final String[] LINUX_LIB = {"-s", "12m", "-a", "1049008", "-o", "boot", "-O", "#llb", "-l"};
@@ -72,6 +78,7 @@ class Build
 		boolean linux = linux64 || profile.equals("lin") || profile.equals("llb");
 		boolean os = profile.equals("os-32") || profile.equals("os-64");
 		boolean project = dest != null;
+		boolean library = host.libraryName != null;
 		boolean mac = project && (profile.equals("mac-amd64") || profile.equals("mac-arm64"));
 		boolean iso = project && profile.equals("os-iso");
 
@@ -81,6 +88,24 @@ class Build
 			group = null;
 			filename = "build";
 			result = "macos/build";
+		}
+		else if (library)
+		{
+			if (profile.endsWith("arm64"))
+				flags = LIBRARY_ARM64;
+			else
+				flags = profile.endsWith("64") ? LIBRARY64 : LIBRARY;
+
+			if (profile.startsWith("win-"))
+				host.libraryOutput = new WinDLL();
+			else if (profile.startsWith("lin-"))
+				host.libraryOutput = new ELFLibrary();
+			else
+				host.libraryOutput = new MacLibrary();
+
+			group = null;
+			filename = host.libraryOutput.filename();
+			result = null;
 		}
 		else if(windows)
 		{
@@ -214,6 +239,8 @@ class Build
 			if(info.exists() && !info.isFile())
 				throw new IOException("Cannot replace compiler symbols at " + info.getPath());
 
+			// Windows may still have an unchanged DLL mapped in a caller.
+			boolean unchanged = library && dest.isFile() && NativeDependencies.same(binary, dest);
 			File previous = new File(host.output, "previous-symbols");
 			boolean backup = info.isFile();
 
@@ -233,7 +260,7 @@ class Build
 			else if(backup && !Host.move(info, previous, false))
 				throw new IOException("Could not remove previous symbols at " + info.getPath());
 
-			if(!Host.replace(binary, dest))
+			if (!unchanged && !Host.replace(binary, dest))
 			{
 				if(backup && !Host.replace(previous, info))
 					throw new IOException("Previous symbols saved at " + previous.getPath());

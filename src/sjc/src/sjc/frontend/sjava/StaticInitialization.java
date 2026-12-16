@@ -21,10 +21,11 @@ public class StaticInitialization
 
 	private static boolean prepare(Unit owner, Context ctx)
 	{
-		if (!(owner instanceof Clss) || owner.initGuard != null)
+		if (!(owner instanceof Clss || owner instanceof Intf) || owner.initGuard != null)
 			return true;
 
-		Unit parent = owner.extsID == null ? null : owner.extsID.unitDest;
+		// Initializing an interface does not initialize its superinterfaces.
+		Unit parent = owner instanceof Clss && owner.extsID != null ? owner.extsID.unitDest : null;
 
 		if (parent != null && !prepare(parent, ctx))
 			return false;
@@ -64,8 +65,15 @@ public class StaticInitialization
 		if (!guardInitializer(method, guard, parent, ctx))
 			return false;
 
-		method.nextMthd = owner.mthds;
-		owner.mthds = method;
+		// Interface methods have dispatch slots. The initializer is a direct call only.
+		if (owner instanceof Clss)
+		{
+			method.nextMthd = owner.mthds;
+			owner.mthds = method;
+		}
+		else
+			method.nextMthd = null;
+
 		return true;
 	}
 

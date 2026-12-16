@@ -77,6 +77,7 @@ public class Intf extends JUnit
 		initStat = new JMthd(null, Modifier.M_STAT, fid, il, ic);
 		//note: there is no dynamic initialization, but method calls are dynamic (needed for resolve)
 		initDyna = new JMthd(null, 0, fid, il, ic);
+		initStat.owner = initDyna.owner = this;
 	}
 	
 	protected boolean resolveIntfExtsIpls(Context ctx)
@@ -153,6 +154,9 @@ public class Intf extends JUnit
 		{
 			switch (checkVrbl.location)
 			{
+				case Vrbl.L_CLSSSCL:
+					assignStaticScalar(checkVrbl, ctx);
+					break;
 				case Vrbl.L_CLSSREL:
 					modifier |= Modifier.MA_ACCSSD;
 					if (ctx.embedded)
@@ -176,8 +180,18 @@ public class Intf extends JUnit
 		//if there were statics, align class-scalars to stack-alignment
 		if (statScalarTableSize != 0)
 			clssScalarTableSize = (clssScalarTableSize + ctx.arch.stackClearBits) & ~ctx.arch.stackClearBits;
+
 		if (ctx.dynaMem)
+		{
+			if (initGuard != null)
+				initStat.relOff = -(clssRelocTableEntries += 2) * ctx.arch.relocBytes;
+
+			for (UnitList imported = referenced; imported != null; imported = imported.next)
+				imported.relOff = -(++clssRelocTableEntries) * ctx.arch.relocBytes;
+
 			fixDynaAddresses(ctx);
+		}
+
 		//everything done
 		return offsetsAssigned = true;
 	}
@@ -310,7 +324,7 @@ public class Intf extends JUnit
 		meV = vars;
 		while (meV != null)
 		{
-			if ((meV.modifier & (Modifier.M_STAT | Modifier.M_FIN)) != (Modifier.M_STAT | Modifier.M_STAT))
+			if ((meV.modifier & (Modifier.M_STAT | Modifier.M_FIN)) == (Modifier.M_STAT | Modifier.M_FIN))
 			{
 				cmpV = vars;
 				while (cmpV != meV)
@@ -347,13 +361,11 @@ public class Intf extends JUnit
 			}
 			meV = meV.nextVrbl;
 		}
-		//return true if everything was OK
+
+		if (sigOK)
+			Clss.initStaticObjects(this, vars, ctx);
+
 		return sigOK;
-	}
-	
-	public UnitList getRefUnit(Unit refUnit, boolean insert)
-	{
-		return null; //interfaces never import any classes
 	}
 	
 	public IndirUnitMapList enterInheritableReferences(Object objLoc, IndirUnitMapList lastIntf, Context ctx)
@@ -387,15 +399,39 @@ public class Intf extends JUnit
 				parentsList = parentsList.next;
 			}
 		}
+
+		if (initGuard != null)
+		{
+			initStat.genOutput(ctx);
+
+			if (ctx.err)
+			{
+				outputError = true;
+				return false;
+			}
+
+			if (ctx.dynaMem)
+			{
+				ctx.arch.putRef(outputLocation, initStat.relOff, initStat.outputLocation, 0);
+				ctx.arch.putRef(outputLocation, initStat.relOff + ctx.arch.relocBytes, outputLocation, 0);
+			}
+		}
+
 		//initialize object variables
 		if (ctx.dynaMem)
 		{
+			for (UnitList imported = referenced; imported != null; imported = imported.next)
+				ctx.arch.putRef(outputLocation, imported.relOff, imported.unit.outputLocation, 0);
+
 			var = vars;
 			while (var != null)
 			{
 				switch (var.location)
 				{
 					case Vrbl.L_CLSSREL:
+						if (var.init == null || var.init.isNullType())
+							break;
+
 						if (!var.init.isCompInitConstObject(ctx))
 						{
 							var.init.printPos(ctx, "value of static reference variable is not constant");
@@ -421,6 +457,7 @@ public class Intf extends JUnit
 						}
 						ctx.arch.putRef(addr, var.relOff, tmp, tmpOff);
 						break;
+					case Vrbl.L_CLSSSCL:
 					case Vrbl.L_CONST:
 					case Vrbl.L_CONSTDC:
 						//variable is constant (used or only declared), do not assign anything

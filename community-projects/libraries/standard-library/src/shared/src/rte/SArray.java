@@ -9,6 +9,25 @@ public class SArray
 	public int length, _r_dim, _r_stdType;
 	public Object _r_unitType;
 
+	@Override
+	public String toString()
+	{
+		// Primitive array descriptors follow the compiler's StdTypes order.
+		String types = "BSCIJFDZ";
+
+		if (_r_unitType != null || _r_stdType < 1 || _r_stdType > types.length())
+			return super.toString();
+
+		StringBuilder name = new StringBuilder(_r_dim + 10);
+		for (int i = 0; i < _r_dim; i++)
+			name.append('[');
+
+		name.append(types.charAt(_r_stdType - 1));
+		name.append('@');
+		name.append(Integer.toHexString(hashCode()));
+		return name.toString();
+	}
+
 	static boolean check(SArray o, int stdType, Object unitType, int arrDim, boolean asCast)
 	{
 		if (o == null)

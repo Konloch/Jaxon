@@ -490,7 +490,7 @@ public class IA32 extends X86Base
 	
 	public void genLoadVarAddr(int dst, int src, Object loc, int off)
 	{
-		int pos = mem.getAddrAsInt(loc, off);
+		int pos = variableAddress(loc, off);
 		if ((dst = getReg(1, dst, StdTypes.T_PTR, true)) == 0)
 			return;
 		if (src == 0)
@@ -509,7 +509,7 @@ public class IA32 extends X86Base
 	
 	public void genLoadVarVal(int dstR, int src, Object loc, int off, int type)
 	{
-		int dst, dstL, pos = mem.getAddrAsInt(loc, off);
+		int dst, dstL, pos = variableAddress(loc, off);
 		if (src == regBase && pos >= 0)
 			pos += curVarOffParam;
 		if (src != 0 && (src = getReg(1, src, StdTypes.T_PTR, false)) == 0)
@@ -951,7 +951,7 @@ public class IA32 extends X86Base
 			super.genStoreVarVal(objReg, loc, off, src, type);
 			return;
 		}
-		int pos = mem.getAddrAsInt(loc, off);
+		int pos = variableAddress(loc, off);
 		if ((srcR = getReg(1, src, type, false)) == 0)
 			return;
 		if (objReg == regBase && pos >= 0)
@@ -971,7 +971,7 @@ public class IA32 extends X86Base
 	
 	public void genStoreVarConstVal(int objReg, Object loc, int off, int val, int type)
 	{
-		int pos = mem.getAddrAsInt(loc, off);
+		int pos = variableAddress(loc, off);
 		if (objReg == regBase && pos >= 0)
 			pos += curVarOffParam;
 		if (objReg != 0 && (objReg = getReg(1, objReg, StdTypes.T_PTR, false)) == 0)
@@ -1234,8 +1234,8 @@ public class IA32 extends X86Base
 								ins(I_SHLregreg, dst);
 								break; //second regiser is fixed to cl
 							case Ops.B_SHRL:
-								ins(I_SHRregreg, getReg(1, dstR, type, false));
-								break; //second regiser is fixed to cl, get real operand size
+								ins(I_SHRregreg, dst);
+								break;
 							case Ops.B_SHRA:
 								ins(I_SARregreg, dst);
 								break; //second regiser is fixed to cl
@@ -1710,7 +1710,7 @@ public class IA32 extends X86Base
 	{
 		if ((dst = getReg(1, dst, StdTypes.T_PTR, true)) == 0)
 			return;
-		ins(I_MOVregimm, dst, 0, 0, mem.getAddrAsInt(unitLoc, 0));
+		ins(I_MOVregimm, dst, 0, 0, variableAddress(unitLoc, 0));
 	}
 	
 	public void genCall(int off, int clssReg, int parSize)

@@ -22,6 +22,7 @@ import sjc.backend.Instruction;
 import sjc.compbase.*;
 import sjc.memory.MemoryImage;
 import sjc.osio.TextPrinter;
+import sjc.output.SharedLibrary;
 
 /**
  * AMD64: architecture implementation for 64 bit long mode AMD64/EM64T processors
@@ -630,7 +631,7 @@ public class AMD64 extends X86Base
 	
 	public void genLoadVarAddr(int dst, int src, Object loc, int off)
 	{
-		int pos = mem.getAddrAsInt(loc, off);
+		int pos = variableAddress(loc, off);
 		if ((dst = getReg(1, dst, StdTypes.T_PTR, true)) == 0)
 			return;
 		if (src == 0)
@@ -654,7 +655,7 @@ public class AMD64 extends X86Base
 	
 	public void genLoadVarVal(int dstR, int src, Object loc, int off, int type)
 	{
-		int dst, dst2, pos = mem.getAddrAsInt(loc, off);
+		int dst, dst2, pos = variableAddress(loc, off);
 		if (src == regBase && pos >= 0)
 			if (pos >= 0)
 				pos += curVarOffParam;
@@ -1031,7 +1032,7 @@ public class AMD64 extends X86Base
 	
 	public void genStoreVarVal(int objReg, Object loc, int off, int src, int type)
 	{
-		int srcR, pos = mem.getAddrAsInt(loc, off);
+		int srcR, pos = variableAddress(loc, off);
 		if (type == StdTypes.T_FLT || type == StdTypes.T_DBL)
 		{
 			super.genStoreVarVal(objReg, loc, off, src, type);
@@ -1063,7 +1064,7 @@ public class AMD64 extends X86Base
 	
 	public void genStoreVarConstVal(int objReg, Object loc, int off, int val, int type)
 	{
-		int pos = mem.getAddrAsInt(loc, off);
+		int pos = variableAddress(loc, off);
 		if (objReg == regBase && pos >= 0)
 			pos += curVarOffParam;
 		if (objReg == 0)
@@ -1288,7 +1289,7 @@ public class AMD64 extends X86Base
 								ins(I_SHLregreg, dst); //second regiser is fixed to cl
 								break;
 							case Ops.B_SHRL:
-								ins(I_SHRregreg, getReg(1, dstR, type, false)); //second register is fixed to cl, get read operand size
+								ins(I_SHRregreg, dst);
 								break;
 							case Ops.B_SHRA:
 								ins(I_SARregreg, dst); //second register is fixed to cl
@@ -1462,6 +1463,8 @@ public class AMD64 extends X86Base
 						}
 						if (xchg)
 							ins(I_XCHGregreg, dst, src2);
+
+						restoreReg(usedMask);
 						return;
 				}
 				fatalError(ERR_UNSOP_GENBINOP);
@@ -1643,6 +1646,9 @@ public class AMD64 extends X86Base
 	
 	public void genLoadConstUnitContext(int dst, Object unitLoc)
 	{
+		if (ctx.imgOut instanceof SharedLibrary)
+			((SharedLibrary) ctx.imgOut).requiresRuntime(mthdContainer);
+
 		long unitAddr = mem.getAddrAsLong(unitLoc, 0);
 		if ((dst = getReg(1, dst, StdTypes.T_PTR, true)) == 0)
 			return;
@@ -2886,7 +2892,8 @@ public class AMD64 extends X86Base
 	
 	private void codeShiftRegImm(Instruction i, int code, boolean sizeprefix, int wordflag, int reg0, boolean rex0, boolean nrg0, int imm)
 	{
-		putPrefix(i, sizeprefix, rex0, nrg0, false);
+		putPrefix(i, sizeprefix, rex0, false, nrg0);
+
 		if (imm == 1)
 		{
 			i.putByte(0xD0 | wordflag);

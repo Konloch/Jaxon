@@ -38,6 +38,7 @@ public class SScanSym
 	public int sypos, syposE; //position of start/end of symbol
 	public int intBuf; //int-buffer, used for S_NUM / T_BYTE, T_SHORT, T_CHAR, T_INT, T_BOOL, T_FLT
 	public long longBuf; //long-buffer, used for S_NUM / T_LONG, T_DBL
+	public boolean requiresMinus;
 	public String strBuf; //buffer for string-constants
 	
 	protected SScanSym()
@@ -56,6 +57,7 @@ public class SScanSym
 		syposE = sym.syposE;
 		intBuf = sym.intBuf;
 		longBuf = sym.longBuf;
+		requiresMinus = sym.requiresMinus;
 		strBuf = sym.strBuf;
 	}
 }

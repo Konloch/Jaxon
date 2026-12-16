@@ -171,7 +171,7 @@ public class SJava extends Language
 		boolean success = true;
 		
 		//try to parse the file
-		if (!inText.initData(ctx.osio.readFile(fileName.str)))
+		if (!inText.initData(ctx.osio.readFile(fileName.str), true))
 		{
 			ctx.out.print("Error opening input-file: ");
 			ctx.out.println(fileName.str);

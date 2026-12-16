@@ -136,22 +136,26 @@ class NativeDependencies
 		}
 	}
 
-	private static boolean same(File source, File target) throws IOException
+	static boolean same(File source, File target) throws IOException
 	{
 		if (source.length() != target.length())
 			return false;
 
 		InputStream in = new FileInputStream(source);
+
 		try
 		{
 			DataInputStream other = new DataInputStream(new FileInputStream(target));
+
 			try
 			{
 				byte[] a = new byte[8192], b = new byte[8192];
+
 				int n;
 				while ((n = in.read(a)) > 0)
 				{
 					other.readFully(b, 0, n);
+
 					for (int i = 0; i < n; i++)
 						if (a[i] != b[i])
 							return false;

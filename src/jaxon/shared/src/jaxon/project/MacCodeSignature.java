@@ -20,6 +20,11 @@ class MacCodeSignature
 
 	static void sign(byte[] image, int limit, int textSize)
 	{
+		sign(image, limit, textSize, true);
+	}
+
+	static void sign(byte[] image, int limit, int textSize, boolean executable)
+	{
 		int slots = (limit + PAGE - 1) / PAGE;
 		int size = length(limit);
 		ByteBuffer out = ByteBuffer.wrap(image).order(ByteOrder.BIG_ENDIAN);
@@ -30,7 +35,7 @@ class MacCodeSignature
 		out.putInt(HEADER + IDENTIFIER.length).putInt(HEADER).putInt(0).putInt(slots).putInt(limit);
 		out.put((byte) 32).put((byte) 2).put((byte) 0).put((byte) 12);
 		out.putInt(0).putInt(0).putInt(0).putInt(0).putLong(0);
-		out.putLong(0).putLong(textSize).putLong(1).put(IDENTIFIER);
+		out.putLong(0).putLong(textSize).putLong(executable ? 1 : 0).put(IDENTIFIER);
 
 		Sha256 digest = new Sha256();
 		for (int offset = 0; offset < limit; offset += PAGE)

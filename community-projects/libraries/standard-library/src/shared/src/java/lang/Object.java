@@ -10,14 +10,12 @@ public class Object
 {
 	public SClassDesc _r_type; //fixed by compiler: reloc-position 0
 	
-	/**
-	 * This is meant to be left up to the developers to implement for each use-case.
-	 *
-	 * @return The hashcode representation of the object variables values
-	 */
 	public int hashCode()
 	{
-		return 0;
+		// The desktop runtimes keep objects at a fixed address. Mix aligned addresses before bucketing.
+		long address = MAGIC.cast2Ref(this);
+		int hash = (int) (address ^ address >>> 32);
+		return (hash ^ hash >>> 16) * 0x9E3779B9;
 	}
 	
 	/**

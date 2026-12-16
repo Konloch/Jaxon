@@ -85,11 +85,11 @@ class MacMachO
 		segment(out, "__PAGEZERO", 0, BASE, 0, 0, 0, 0);
 		segment(out, "__TEXT", BASE, PAGE, 0, PAGE, 5, 1);
 		byte[] entry = entry(arm, image.startUnit, image.startCode + executionBias, executionBias, end + executionBias);
-		section(out, "__text", "__TEXT", ENTRY, ENTRY, entry.length, 4, 0x80000400);
+		section(out, "__text", "__TEXT", BASE + ENTRY, ENTRY, entry.length, 4, 0x80000400);
 		segment(out, "__DATA", BASE + PAGE, dataEnd - PAGE, PAGE, code - PAGE, 3, 1);
-		section(out, "__data", "__DATA", PAGE, PAGE, code - PAGE, 3, 0);
+		section(out, "__data", "__DATA", BASE + PAGE, PAGE, code - PAGE, 3, 0);
 		segment(out, "__TEXT_EXEC", BASE + textAddress, textSize, code, textSize, 5, 1);
-		section(out, "__sjc", "__TEXT_EXEC", textAddress, code, end - code, 3, 0x400);
+		section(out, "__sjc", "__TEXT_EXEC", BASE + textAddress, code, end - code, 3, 0x400);
 		segment(out, "__LINKEDIT", BASE + linkAddress, align(total - link, PAGE), link, total - link, 1, 0);
 
 		out.putInt(0x80000022).putInt(48).putInt(rebase.length == 0 ? 0 : rebases).putInt(rebase.length);
@@ -142,7 +142,7 @@ class MacMachO
 		return out.array();
 	}
 
-	private static int align(int n, int to)
+	static int align(int n, int to)
 	{
 		return (n + to - 1) & -to;
 	}
@@ -154,7 +154,7 @@ class MacMachO
 		out.position(end);
 	}
 
-	private static void segment(ByteBuffer out, String name, long address, long size,
+	static void segment(ByteBuffer out, String name, long address, long size,
 			int offset, int fileSize, int protection, int sections)
 	{
 		out.putInt(0x19).putInt(72 + sections * 80);
@@ -163,15 +163,15 @@ class MacMachO
 		out.putInt(protection).putInt(protection).putInt(sections).putInt(0);
 	}
 
-	private static void section(ByteBuffer out, String name, String segment, int address, int offset, int size, int align, int flags)
+	static void section(ByteBuffer out, String name, String segment, long address, int offset, int size, int align, int flags)
 	{
 		field(out, name);
 		field(out, segment);
-		out.putLong(BASE + address).putLong(size).putInt(offset).putInt(align).putInt(0).putInt(0);
+		out.putLong(address).putLong(size).putInt(offset).putInt(align).putInt(0).putInt(0);
 		out.putInt(flags).putInt(0).putInt(0).putInt(0);
 	}
 
-	private static void loadPath(ByteBuffer out, int command, String path, boolean library)
+	static void loadPath(ByteBuffer out, int command, String path, boolean library)
 	{
 		int start = out.position(), header = library ? 24 : 12;
 		byte[] bytes = path.getBytes(StandardCharsets.UTF_8);

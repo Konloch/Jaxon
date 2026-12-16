@@ -191,6 +191,12 @@ public class SScanner extends ScannerTokens
 			return false;
 		}
 
+		if (r.invalidEscape)
+		{
+			scannerError("invalid Unicode escape");
+			return false;
+		}
+
 		return scanned;
 	}
 
@@ -198,8 +204,10 @@ public class SScanner extends ScannerTokens
 	{
 		l2aSym.type = RES;
 		l2aSym.strBuf = null;
+		l2aSym.requiresMinus = false;
+
 		//evaluate next symbol
-		while (r.nextChar != '\0')
+		while (!r.atEnd())
 		{
 			l2aSym.syline = r.line;
 			l2aSym.sycol = r.col;
@@ -215,11 +223,10 @@ public class SScanner extends ScannerTokens
 						scannerError("invalid number");
 						return false;
 					}
-					readNumValue(16);
-					return true;
+					return readNumValue(16);
 				}
-				readNumValue(r.nextChar == '0' && isNum(r.lookAhead) ? 8 : 10);
-				return true;
+
+				return readNumValue(r.nextChar == '0' && isNum(r.lookAhead) ? 8 : 10);
 			}
 			switch (getCharCat(r.nextChar))
 			{
@@ -259,7 +266,7 @@ public class SScanner extends ScannerTokens
 						case '"':
 							r.readChar();
 							bufLen = 0;
-							while (r.nextChar != '\0' && r.nextChar != '"')
+							while (!r.atEnd() && r.nextChar != '"')
 							{
 								chrBuf[bufLen] = readChValue();
 								if (l2aSym.type == S_ERR)
@@ -422,7 +429,7 @@ public class SScanner extends ScannerTokens
 							r.readChar();
 							if (r.nextChar == '/')
 							{ // "//": comment rest of line
-								while (r.nextChar != '\0' && r.nextChar != '\r' && r.nextChar != '\n')
+								while (!r.atEnd() && r.nextChar != '\r' && r.nextChar != '\n')
 								{
 									r.readChar();
 								}
@@ -431,7 +438,7 @@ public class SScanner extends ScannerTokens
 							else if (r.nextChar == '*')
 							{ // "/*": start of comment
 								r.readChar();
-								while (r.nextChar != '\0')
+								while (!r.atEnd())
 								{
 									if (r.nextChar == '*' && r.lookAhead == '/')
 										break; //leave while-loop
@@ -646,7 +653,7 @@ public class SScanner extends ScannerTokens
 		if (v == null)
 			return;
 
-		ctx.printPos(curFID, nxtSym.syline, nxtSym.sycol);
+		ctx.printPos(curFID, l2aSym.syline, l2aSym.sycol);
 		v.print(": scanner-error: ");
 		v.println(msg);
 	}
@@ -1078,6 +1085,17 @@ public class SScanner extends ScannerTokens
 			{
 				char next = (char) r.data[end];
 
+				if (next == '\\' && r.javaSource)
+				{
+					TextReader number = new TextReader();
+					number.copyFrom(r);
+
+					while (isNum(number.nextChar))
+						number.readChar();
+
+					next = number.nextChar;
+				}
+
 				if (next == '.' || next == 'e' || next == 'E' || next == 'f' || next == 'F' || next == 'd' || next == 'D')
 					return readFloatingPoint();
 			}
@@ -1085,18 +1103,18 @@ public class SScanner extends ScannerTokens
 
 		boolean didRead = false;
 		int nv;
-		long ov = 0L, buf = 0L, lb = base;
+		long buf = 0L, lb = base;
 		while (r.nextChar != '\0' && (nv = getNumericExt(r.nextChar, base)) >= 0 && nv < base)
 		{
-			buf = buf * lb + (long) nv;
-
-			if ((buf ^ 0x8000000000000000L) < (ov ^ 0x8000000000000000L))
+			// Check before multiplying. An overflowing result can still exceed the previous value.
+			if (base == 10 ? buf < 0 || buf > 1844674407370955161L || buf == 1844674407370955161L && nv > 5 :
+					(buf >>> (base == 16 ? 60 : 61)) != 0)
 			{
 				scannerError("constant value too big for long-buffer");
 				return false;
 			}
 
-			ov = buf;
+			buf = buf * lb + (long) nv;
 			r.readChar();
 			didRead = true;
 		}
@@ -1109,6 +1127,17 @@ public class SScanner extends ScannerTokens
 
 		if (r.nextChar == 'l' || r.nextChar == 'L')
 		{
+			if (r.javaSource && base == 10 && buf < 0)
+			{
+				if (buf != Long.MIN_VALUE)
+				{
+					scannerError("constant too big for long");
+					return false;
+				}
+
+				l2aSym.requiresMinus = true;
+			}
+
 			r.readChar();
 			l2aSym.par = T_LONG;
 			l2aSym.longBuf = buf;
@@ -1129,6 +1158,7 @@ public class SScanner extends ScannerTokens
 
 		l2aSym.par = T_INT;
 		l2aSym.intBuf = (int) buf;
+		l2aSym.requiresMinus = r.javaSource && base == 10 && buf == 0x80000000L;
 		return true;
 	}
 
@@ -1222,7 +1252,7 @@ public class SScanner extends ScannerTokens
 		
 		cv = r.nextChar;
 
-		if (cv < '\u0020')
+		if (r.atEnd() || cv == '\r' || cv == '\n' || !r.javaSource && cv < ' ')
 		{
 			scannerError("control-character inside symbol");
 			return '#';
@@ -1275,6 +1305,9 @@ public class SScanner extends ScannerTokens
 				r.readChar();
 				return '\'';
 			case 'u':
+				if (r.javaSource)
+					break;
+
 				r.readChar();
 				iv = getNumericExt(r.nextChar, 16) << 12;
 				r.readChar();

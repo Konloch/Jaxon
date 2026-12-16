@@ -786,7 +786,11 @@ public class ExDeRef extends Expr
 		// A simple field store evaluates the right side before checking the saved receiver.
 		le.genOutputVal(destReg, ctx);
 		newValue.genOutputVal(newValueReg, ctx);
+
+		int type = newValue.getRegType(ctx);
+		ctx.arch.genSaveFloating(type);
 		genNullCheck(destReg, runtimeClass, ctx);
+		ctx.arch.genRestFloating(type, false);
 
 		ExVar field = (ExVar) ri;
 		field.useResu = true;

@@ -584,7 +584,11 @@ public abstract class ExAccVrbl extends Expr
 			newValue.genOutputVal(newValueReg, ctx);
 
 			if (initOwner != null)
+			{
+				ctx.arch.genSaveFloating(regType);
 				initOwner.genInitCall(0, importedClass, ctx);
+				ctx.arch.genRestFloating(regType, false);
+			}
 
 			ctx.arch.genStoreVarVal(obj, loc, pos, newValueReg, regType); //store the value
 			if (deallocNewValueReg)

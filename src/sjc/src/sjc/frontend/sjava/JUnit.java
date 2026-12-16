@@ -96,6 +96,7 @@ public abstract class JUnit extends Unit
 	
 	//required fields for resolving
 	protected QualIDList impt;
+	public UnitList referenced;
 	private int intfResolveState, mthdResolveState; //...ResolveState==R_NOTSTARTED initialized automatically
 	private InstanceBlock firstBlock, lastBlock;
 	private VrblList lastInit;
@@ -123,6 +124,94 @@ public abstract class JUnit extends Unit
 	protected abstract boolean resolveMthdExtsIpls(Context ctx);
 	
 	protected abstract boolean checkDeclarations(Context ctx);
+
+	JMthd staticInitializer(Context ctx)
+	{
+		JMthd method = (JMthd) initStat;
+
+		if (method.block == null)
+		{
+			method.name = Unit.STATICMTHDNAME;
+			method.modifier |= Modifier.M_NDCODE;
+			method.nextMthd = ctx.staticInitMthds;
+			ctx.staticInitMthds = method;
+			method.block = new StBlock(null, null, fileID, line, col);
+		}
+
+		return method;
+	}
+
+	void addStaticInitializer(Stmt statement, int count, Context ctx)
+	{
+		JMthd method = staticInitializer(ctx);
+		Stmt last = method.block.stmts;
+
+		if (last == null)
+			method.block.stmts = statement;
+		else
+		{
+			while (last.nextStmt != null)
+				last = last.nextStmt;
+
+			last.nextStmt = statement;
+		}
+
+		method.stmtCnt += count;
+	}
+
+	protected void assignStaticScalar(Vrbl var, Context ctx)
+	{
+		modifier |= Modifier.MA_ACCSSD;
+		int mask = var.minSize - 1;
+
+		if (ctx.embedded)
+		{
+			if (ctx.arch.needsAlignedVrbls)
+				ctx.ramSize = (ctx.ramSize + mask) & ~mask;
+
+			var.relOff = ctx.ramSize;
+			ctx.ramSize += var.minSize;
+		}
+		else
+		{
+			statScalarTableSize = (statScalarTableSize + mask) & ~mask;
+			var.relOff = statScalarTableSize;
+			statScalarTableSize += var.minSize;
+		}
+	}
+
+	public UnitList getRefUnit(Unit refUnit, boolean insert)
+	{
+		if (extsID != null)
+		{
+			UnitList inherited = extsID.unitDest.getRefUnit(refUnit, false);
+
+			if (inherited != null)
+				return inherited;
+		}
+
+		UnitList last = null;
+		for (UnitList check = referenced; check != null; check = check.next)
+		{
+			if (check.unit == refUnit)
+				return check;
+
+			last = check;
+		}
+
+		if (!insert)
+			return null;
+
+		refUnit.modifier |= Modifier.MA_ACCSSD;
+		UnitList entry = new UnitList(refUnit);
+
+		if (last == null)
+			referenced = entry;
+		else
+			last.next = entry;
+
+		return entry;
+	}
 
 	static class InstanceBlock extends VrblList
 	{
