@@ -33,9 +33,9 @@ public class DynamicRuntime
 	{
 		int scS, rlE;
 		rte.SArray me;
-		
-		if(length < 0)
-			rtError();
+
+		if (length < 0)
+			throw new NegativeArraySizeException();
 
 		scS = MAGIC.getInstScalarSize("SArray");
 		rlE = MAGIC.getInstRelocEntries("SArray");
@@ -66,7 +66,10 @@ public class DynamicRuntime
 	public static void newMultArray(rte.SArray[] parent, int curLevel, int destLevel, int length, int arrDim, int entrySize, int stdType, Object unitType)
 	{
 		int i;
-		
+
+		if (length < 0)
+			throw new NegativeArraySizeException();
+
 		if (curLevel + 1 < destLevel)
 		{ //step down one level
 			curLevel++;
@@ -87,24 +90,7 @@ public class DynamicRuntime
 	
 	public static boolean isInstance(Object o, rte.SClassDesc dest, boolean asCast)
 	{
-		rte.SClassDesc check;
-		
-		if (o == null)
-		{
-			if (asCast)
-				return true; //null matches all
-			return false; //null is not an instance
-		}
-		check = o._r_type;
-		while (check != null)
-		{
-			if (check == dest)
-				return true;
-			check = check.parent;
-		}
-		if (asCast)
-			rtError();
-		return false;
+		return SClassDesc.check(o, dest, asCast);
 	}
 	
 	public static rte.SIntfMap isImplementation(Object o, rte.SIntfDesc dest, boolean asCast)
@@ -119,22 +105,7 @@ public class DynamicRuntime
 	
 	public static void checkArrayStore(rte.SArray dest, rte.SArray newEntry)
 	{
-		//in fact newEntry is of type "Object", SArray elements are not valid always - but this is faster for _r_dim>1 which needs SArray parm
-		if (dest._r_dim > 1)
-			isArray(newEntry, dest._r_stdType, dest._r_unitType, dest._r_dim - 1, true); //check array
-		else if (dest._r_unitType == null)
-			rtError();
-		else
-		{
-			if (dest._r_unitType._r_type == MAGIC.clssDesc("SClassDesc"))
-			{
-				isInstance(newEntry, (rte.SClassDesc) dest._r_unitType, true); //check instance
-			}
-			else
-			{
-				isImplementation(newEntry, (rte.SIntfDesc) dest._r_unitType, true); //check implementation
-			}
-		}
+		SArray.checkStore(dest, newEntry);
 	}
 	
 	public static void doThrow(Throwable t)

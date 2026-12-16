@@ -84,13 +84,16 @@ public class ExNew extends ExAbsCall
 {
 	protected boolean asArray, multArray, canBeDoneAtCompileTime;
 	protected TypeRef obj;
+	TypeRef qualifiedParent;
 	private Unit destTypeUnit;
 	private UnitList importedClass, runtimeClass;
 	protected ExConstNew constNew;
 	private boolean callExplicitConstr;
 	private Reified.Site allocation;
 	private int[] arrayTypes;
+	private int dimensionOffset;
 	private Creation creation;
+	private ExVar enclosingInstance;
 	
 	protected ExNew(int fid, int il, int ic)
 	{
@@ -104,16 +107,31 @@ public class ExNew extends ExAbsCall
 	
 	public boolean resolve(Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
 	{
-		return resolve(mthdContext, unitContext, mthdContext, resolveFlags, preferredType, ctx);
+		return resolve(null, unitContext, mthdContext, resolveFlags, preferredType, ctx);
 	}
 	
-	public boolean resolve(Mthd enclosingMthd, Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
+	public boolean resolve(TypeRef receiver, Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
 	{
 		FilledParam pa;
 
 		//resolve type to instantiate
-		if (!obj.resolveType(unitContext, mthdContext, ctx))
+		if (!obj.resolveType(unitContext, mthdContext, receiver, ctx))
 			return false;
+
+		if (qualifiedParent != null)
+		{
+			if (receiver == null)
+			{
+				printPos(ctx, "enclosing instance required");
+				return false;
+			}
+
+			if (!qualifiedParent.resolveType(unitContext, mthdContext, receiver, ctx))
+				return false;
+
+			if (!((Clss) obj.qid.unitDest).resolveQualifiedParent(qualifiedParent.qid, ctx))
+				return false;
+		}
 
 		if (obj.param != null ? ctx.reified == null : asArray && !Generics.reifiable(obj))
 		{
@@ -143,26 +161,52 @@ public class ExNew extends ExAbsCall
 		// Resolve sizes once while the local variables are still in scope.
 		if (asArray)
 		{ //create new array
-			canBeDoneAtCompileTime = mthdContext == unitContext.initStat;
+			canBeDoneAtCompileTime = mthdContext == unitContext.initStat && !(this instanceof ExArrayValues);
+
 			//resolve parameter
+			int dimensions = 0;
+			boolean checkSize = false;
 			pa = par;
 			while (pa != null)
 			{
 				if (pa.expr == null)
 					break; //no more parameters, just for type-setting
-				//not empty parameter, resolve it
+
 				if (!pa.expr.resolve(unitContext, mthdContext, resolveFlags | RF_CHECKREAD, ctx.intType, ctx))
 					return false;
+
+				if ((mthdContext.marker & Marks.K_EXPC) == 0)
+				{
+					pa.expr = Boxing.arrayIndex(pa.expr, unitContext, mthdContext, ctx);
+
+					if (pa.expr == null)
+						return false;
+				}
+
 				if (!pa.expr.isIntType())
 				{
 					printPos(ctx, "expression to size an array has to be of type int");
 					return false;
 				}
-				if (pa.expr.calcConstantType(ctx) != StdTypes.T_INT)
-					canBeDoneAtCompileTime = false; //not a constant dimension
+
+				if (pa.expr.calcConstantType(ctx) != StdTypes.T_INT || pa.expr.getConstIntValue(ctx) < 0)
+				{
+					canBeDoneAtCompileTime = false;
+					checkSize = true;
+				}
+
+				dimensions++;
 				pa = pa.nextParam;
+
 				if (pa != null)
 					multArray = true;
+			}
+
+			if (dimensions > 1 && checkSize && ctx.rteNegativeArraySizeMd != null)
+			{
+				JMthd method = (JMthd) mthdContext;
+				dimensionOffset = ctx.arch.relocBytes + method.dimensionSize;
+				method.dimensionSize += dimensions * 4;
 			}
 		}
 
@@ -175,10 +219,10 @@ public class ExNew extends ExAbsCall
 			return true;
 		}
 
-		return resolveNew(enclosingMthd, unitContext, mthdContext, resolveFlags, preferredType, ctx);
+		return resolveNew(receiver, unitContext, mthdContext, resolveFlags, preferredType, ctx);
 	}
 
-	private boolean resolveNew(Mthd enclosingMthd, Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
+	private boolean resolveNew(TypeRef qualifier, Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
 	{
 		int accessLevel;
 
@@ -221,13 +265,56 @@ public class ExNew extends ExAbsCall
 			if ((accessLevel = unitContext.minimumAccessLevel(destTypeUnit, destTypeUnit.name, destTypeUnit, destTypeUnit.modifier, true, ctx)) == Modifier.M_ERROR)
 				return false;
 			destTypeUnit.modifier |= accessLevel;
-			if (destTypeUnit.outerUnit != null && (destTypeUnit.modifier & Modifier.M_STAT) == 0)
+
+			if (qualifier != null)
 			{
-				//enclosing instance needed
-				if ((enclosingMthd.modifier & Modifier.M_STAT) != 0)
+				Unit inner = destTypeUnit;
+
+				if (inner instanceof Clss && ((Clss) inner).explicitOuter)
+					inner = inner.extsID.unitDest;
+
+				if (inner.outerUnit == null || (inner.modifier & Modifier.M_STAT) != 0 || !inner.outerUnit.isParent(qualifier.qid.unitDest, ctx))
+				{
+					printPos(ctx, "qualified new requires a non-static inner class of the receiver");
+					return false;
+				}
+			}
+			else if (destTypeUnit.outerUnit != null && (destTypeUnit.modifier & Modifier.M_STAT) == 0)
+			{
+				Unit owner = destTypeUnit.outerUnit;
+				Unit unit = unitContext;
+				int level = 0;
+				while (unit != null && !owner.isParent(unit, ctx))
+				{
+					if ((unit.modifier & Modifier.M_STAT) != 0)
+					{
+						unit = null;
+						break;
+					}
+
+					unit = unit.outerUnit;
+					level++;
+				}
+
+				if ((mthdContext.modifier & Modifier.M_STAT) != 0 || unit == null ||
+						obj.enclosing != null && !Generics.assignable(obj.enclosing, Generics.self(unit, ctx), ctx))
 				{
 					printPos(ctx, "enclosing instance required");
 					return false;
+				}
+
+				if (level == 0)
+				{
+					if (!JMthd.checkInstance(mthdContext, this, ctx))
+						return false;
+				}
+				else
+				{
+					enclosingInstance = new ExVar(SJava.KEY_THIS, fileID, line, col);
+					enclosingInstance.isThis = true;
+					enclosingInstance.outerAccessStart = unitContext;
+					enclosingInstance.outerLevel = level;
+					enclosingInstance.getTypeOf(Generics.self(unit, ctx));
 				}
 			}
 
@@ -237,16 +324,26 @@ public class ExNew extends ExAbsCall
 			//resolve constructor and possibly existing parameters
 			if (!resolveInMthd(obj.qid.getLastPID(), true, destTypeUnit, destTypeUnit.initDyna, unitContext, mthdContext, resolveFlags, false, ctx))
 				return false;
+
 			if ((destTypeUnit.modifier & Modifier.M_INDIR) != 0)
 			{
 				printPos(ctx, "new array not supported for interfaces");
 				return false;
 			}
+
+			boolean anonymous = destTypeUnit instanceof Clss && ((Clss) destTypeUnit).anonymous;
+
+			if (anonymous)
+				Capture.bind((Clss) destTypeUnit, mthdContext, ctx);
+
 			//call constructor of class only if neccessary
 			if (dest != destTypeUnit.initDyna)
 				callExplicitConstr = true;
-			//check if object may be allocated at compile-time
-			if ((canBeDoneAtCompileTime = (mthdContext == unitContext.initStat && !callExplicitConstr)) && constNew == null && !(constNew = new ExConstNew(fileID, line, col)).fillConstNew(unitContext, destTypeUnit, obj, null, resolveFlags, ctx))
+
+			// The anonymous body may still capture locals from the static initializer.
+			canBeDoneAtCompileTime = qualifier == null && mthdContext == unitContext.initStat && !callExplicitConstr && (!anonymous || mthdContext.vars == null);
+
+			if (canBeDoneAtCompileTime && constNew == null && !(constNew = new ExConstNew(fileID, line, col)).fillConstNew(unitContext, destTypeUnit, obj, null, resolveFlags, ctx))
 				return false; //create constNew-container
 
 			if (ctx.reified != null)
@@ -327,10 +424,11 @@ public class ExNew extends ExAbsCall
 			{
 				value.asArray = true;
 				value.multArray = source.multArray;
+				value.dimensionOffset = source.dimensionOffset;
 				value.par = source.par;
 
 				if (!value.obj.resolveType(unitContext, mthdContext, ctx) ||
-						!value.resolveNew(mthdContext, unitContext, mthdContext, resolveFlags, null, ctx))
+						!value.resolveNew(null, unitContext, mthdContext, resolveFlags, null, ctx))
 					return false;
 
 				if (!Generics.reifiable(type))
@@ -419,7 +517,68 @@ public class ExNew extends ExAbsCall
 	{
 		genOutputVal(reg, ctx.arch.regInst, ctx);
 	}
-	
+
+	private void genDimensions(Context ctx)
+	{
+		int restore = ctx.arch.prepareFreeReg(0, 0, 0, StdTypes.T_INT);
+		int reg = ctx.arch.allocReg();
+
+		//Evaluate every dimension before testing sizes or allocating the outer array.
+		int offset = dimensionOffset - ctx.arch.getLocalSize();
+		for (FilledParam p = par; p != null; p = p.nextParam)
+		{
+			p.expr.genOutputVal(reg, ctx);
+			ctx.arch.genStoreVarVal(ctx.arch.regBase, null, offset, reg, StdTypes.T_INT);
+			offset += 4;
+		}
+
+		offset = dimensionOffset - ctx.arch.getLocalSize();
+		for (FilledParam p = par; p != null; p = p.nextParam)
+		{
+			Instruction done = ctx.arch.getUnlinkedInstruction();
+			ctx.arch.genLoadVarVal(reg, ctx.arch.regBase, null, offset, StdTypes.T_INT);
+			int cond = ctx.arch.genCompValToConstVal(reg, 0, StdTypes.T_INT, Ops.C_GE);
+			ctx.arch.genCondJmp(done, cond);
+			ctx.arch.genCallConst(ctx.rteNegativeArraySizeMd, ctx.rteNegativeArraySizeMd.parSize);
+			ctx.arch.appendInstruction(done);
+			offset += 4;
+		}
+
+		ctx.arch.deallocRestoreReg(reg, 0, restore);
+	}
+
+	private void genDimension(Expr expr, int level, Context ctx)
+	{
+		if (dimensionOffset == 0)
+		{
+			genOutputSinglePar(expr, ctx);
+			return;
+		}
+
+		int restore = ctx.arch.prepareFreeReg(0, 0, 0, StdTypes.T_INT);
+		int reg = ctx.arch.allocReg();
+		int offset = dimensionOffset - ctx.arch.getLocalSize() + (level - 1) * 4;
+		ctx.arch.genLoadVarVal(reg, ctx.arch.regBase, null, offset, StdTypes.T_INT);
+		ctx.arch.genPush(reg, StdTypes.T_INT);
+		ctx.arch.deallocRestoreReg(reg, 0, restore);
+	}
+
+	private void genCaptures(int reg, Clss unit, Context ctx)
+	{
+		for (Capture capture = unit.captures; capture != null; capture = capture.nextCapture)
+		{
+			ExVar source = new ExVar(capture.source.name, fileID, line, col);
+			source.dest = capture.source;
+			source.getTypeOf(capture.source.type);
+
+			ExVar field = new ExVar(capture.name, fileID, line, col);
+			field.dest = capture;
+			field.getTypeOf(capture.type);
+			field.useResu = true;
+			field.genOutputAssignTo(reg, 0, source, ctx);
+		}
+	}
+
 	public void genOutputVal(int reg, int outerClassReg, Context ctx)
 	{
 		int specialRestore = 0;
@@ -435,6 +594,9 @@ public class ExNew extends ExAbsCall
 			return;
 		}
 
+		if (!asArray && destTypeUnit != null)
+			destTypeUnit.genInitCall(reg, importedClass, ctx);
+
 		if (reg == 0)
 		{ //allocate register if it is not given by outer expression
 			specialRestore = ctx.arch.prepareFreeReg(0, 0, 0, getRegType(ctx));
@@ -449,7 +611,11 @@ public class ExNew extends ExAbsCall
 			if (ctx.dynaMem)
 				ctx.arch.genSaveUnitContext(); //save current class context for call
 			restore = ctx.arch.ensureFreeRegs(reg, 0, 0, 0); //save registers
-			genOutputSinglePar(par.expr, ctx); //generate output for the single/first parameter
+
+			if (dimensionOffset != 0)
+				genDimensions(ctx);
+
+			genDimension(par.expr, 1, ctx);
 			ctx.arch.genPushConstVal(obj.arrDim, StdTypes.T_INT); //array-dimension of result
 			if (obj.baseType != TypeRef.T_QID)
 			{ //basic type
@@ -496,7 +662,7 @@ public class ExNew extends ExAbsCall
 					ctx.arch.genPush(reg, StdTypes.T_PTR); //pointer to root of array is in reg
 					ctx.arch.genPushConstVal(1, StdTypes.T_INT); //push level of root
 					ctx.arch.genPushConstVal(level, StdTypes.T_INT); //push current level as destination
-					genOutputSinglePar(p.expr, ctx); //generate output for length of current level
+					genDimension(p.expr, level, ctx);
 					ctx.arch.genPushConstVal(obj.arrDim, StdTypes.T_INT); //array-dimension of result
 					if (obj.baseType != TypeRef.T_QID)
 					{ //basic type
@@ -586,15 +752,41 @@ public class ExNew extends ExAbsCall
 			if (allocation != null)
 				allocation.genStore(reg, ctx);
 
+			if (destTypeUnit instanceof Clss && ((Clss) destTypeUnit).explicitOuter)
+			{
+				if ((outer = destTypeUnit.extsID.unitDest.searchVariable(Unit.OUTERVARNAME, ctx)) == null)
+				{
+					compErr(ctx, "could not find inherited outer variable");
+					return;
+				}
+
+				ctx.arch.genStoreVarVal(reg, null, outer.relOff, outerClassReg, StdTypes.T_PTR);
+				outerClassReg = ctx.arch.regInst;
+			}
+
 			if (destTypeUnit.outerUnit != null && (destTypeUnit.modifier & Modifier.M_STAT) == 0)
-			{ //remember current instance as outer instance
+			{
 				if ((outer = destTypeUnit.searchVariable(Unit.OUTERVARNAME, ctx)) == null)
 				{
 					compErr(ctx, "could not find outer variable");
 					return;
 				}
-				ctx.arch.genStoreVarVal(reg, null, outer.relOff, outerClassReg, StdTypes.T_PTR); //store in outer variable
+
+				if (enclosingInstance == null)
+					ctx.arch.genStoreVarVal(reg, null, outer.relOff, outerClassReg, StdTypes.T_PTR);
+				else
+				{
+					int restoreOuter = ctx.arch.prepareFreeReg(reg, 0, 0, StdTypes.T_PTR);
+					int outerReg = ctx.arch.allocReg();
+					enclosingInstance.genOutputVal(outerReg, ctx);
+					ctx.arch.genStoreVarVal(reg, null, outer.relOff, outerReg, StdTypes.T_PTR);
+					ctx.arch.deallocRestoreReg(outerReg, reg, restoreOuter);
+				}
 			}
+
+			if (destTypeUnit instanceof Clss)
+				genCaptures(reg, (Clss) destTypeUnit, ctx);
+
 			if (callExplicitConstr)
 			{ //generate explicit call, parameters are already on stack
 				ctx.arch.genLoadInstContext(reg); //load instance and context

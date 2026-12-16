@@ -143,7 +143,7 @@ public class CurlHttp implements Http
 				length++;
 
 			if (length > 0)
-				throw new IOException("libcurl: " + new String(error).substring(0, length));
+				throw new IOException("libcurl: " + new String(error, 0, length));
 
 			throw new IOException("libcurl error " + code);
 		}

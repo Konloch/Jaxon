@@ -19,9 +19,30 @@ public class SArray
 			return true;
 
 		if (asCast)
-			DynamicRuntime.rtError();
+			throw new ClassCastException();
 
 		return false;
+	}
+
+	static void checkStore(SArray dest, SArray newEntry)
+	{
+		//The compiler also passes ordinary objects as newEntry.
+		if (newEntry == null)
+			return;
+
+		boolean valid;
+
+		if (dest._r_dim > 1)
+			valid = check(newEntry, dest._r_stdType, dest._r_unitType, dest._r_dim - 1, false);
+		else if (dest._r_unitType == null)
+			valid = false;
+		else if (dest._r_unitType._r_type == MAGIC.clssDesc("SClassDesc"))
+			valid = SClassDesc.check(newEntry, (SClassDesc) dest._r_unitType, false);
+		else
+			valid = SIntfMap.find(newEntry, (SIntfDesc) dest._r_unitType, false) != null;
+
+		if (!valid)
+			throw new ArrayStoreException();
 	}
 
 	private static boolean matches(SArray o, int stdType, Object unitType, int arrDim)
@@ -43,8 +64,19 @@ public class SArray
 		if (o._r_unitType == unitType || unitType == MAGIC.clssDesc("Object"))
 			return true;
 
-		if (o._r_unitType._r_type != MAGIC.clssDesc("SClassDesc"))
+		if (o._r_unitType._r_type == MAGIC.clssDesc("SIntfDesc"))
+		{
+			SIntfDesc[] parents = ((SIntfDesc) o._r_unitType).parents;
+
+			if (parents == null)
+				return false;
+
+			for (int i = 0; i < parents.length; i++)
+				if (parents[i] == unitType)
+					return true;
+
 			return false;
+		}
 
 		SClassDesc clss = (SClassDesc) o._r_unitType;
 		for (SIntfMap map = clss.implementations; map != null; map = map.next)

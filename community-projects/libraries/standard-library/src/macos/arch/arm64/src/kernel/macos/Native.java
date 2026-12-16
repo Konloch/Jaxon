@@ -6,6 +6,8 @@ package kernel.macos;
  */
 class Native
 {
+	static final String ARCH = "arm64";
+
 	static long slot(int index)
 	{
 		long result = 0;

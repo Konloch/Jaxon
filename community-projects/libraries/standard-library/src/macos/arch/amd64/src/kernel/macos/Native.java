@@ -6,6 +6,8 @@ package kernel.macos;
  */
 class Native
 {
+	static final String ARCH = "amd64";
+
 	//Intel Mach-O entry stores argc and argv before the bound libSystem function pointers.
 	static long slot(int index)
 	{

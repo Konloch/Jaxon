@@ -8,12 +8,14 @@ public class Generics
 	static class Bounds
 	{
 		TypeRef type;
+		TypeParameter param;
 		Bounds next;
 
-		void add(TypeRef type)
+		void add(TypeRef type, TypeParameter param)
 		{
 			Bounds entry = new Bounds();
 			entry.type = type;
+			entry.param = param;
 			entry.next = next;
 			next = entry;
 		}
@@ -23,7 +25,10 @@ public class Generics
 			for (Bounds entry = next; entry != null; entry = entry.next)
 			{
 				TypeRef type = entry.type;
-				if (!checkBounds(type.qid.unitDest.typeParams, type.args, null, true, ctx))
+				boolean valid = entry.param != null ? checkIntersection(entry.param, ctx) :
+						checkBounds(type.qid.unitDest.typeParams, type.args, type, true, ctx);
+
+				if (!valid)
 				{
 					ctx.out.println();
 					return false;
@@ -103,12 +108,184 @@ public class Generics
 
 		for (int i = 0; i < params.length; i++)
 		{
-			TypeRef bound = params[i].bound;
+			TypeParameter param = params[i];
+			TypeRef bound = param.bound;
 			if (bound != ctx.objectType && (!bound.resolveType(unit, mthd, ctx) || !reference(bound, true, ctx)))
+				return false;
+
+			if (param.additional == null)
+				continue;
+
+			if (bound.param != null)
+			{
+				bound.printPos(ctx, "a type variable cannot be followed by additional bounds");
+				return false;
+			}
+
+			for (int j = 0; j < param.additional.length; j++)
+			{
+				TypeRef type = param.additional[j];
+				if (!type.resolveType(unit, mthd, ctx) || !reference(type, true, ctx))
+					return false;
+
+				if (type.param != null || type.arrDim != 0 || !type.isIntfType())
+				{
+					type.printPos(ctx, "additional type parameter bound must be an interface");
+					return false;
+				}
+			}
+
+			if (ctx.bounds != null)
+				ctx.bounds.add(null, param);
+			else if (!checkIntersection(param, ctx))
 				return false;
 		}
 
 		return true;
+	}
+
+	private static boolean checkIntersection(TypeParameter param, Context ctx)
+	{
+		for (int i = 1; i < param.boundCount(); i++)
+		{
+			TypeRef type = param.getBound(i);
+			for (int j = 0; j < i; j++)
+			{
+				TypeRef other = param.getBound(j);
+
+				if (type.qid.unitDest == other.qid.unitDest || !compatibleParents(type, other, type.qid.unitDest, ctx))
+				{
+					type.printPos(ctx, "repeated or incompatible type parameter bound ");
+					type.printType(ctx.out);
+					return false;
+				}
+
+				if (!compatibleMethods(param, type, other, ctx))
+					return false;
+			}
+		}
+
+		return true;
+	}
+
+	private static boolean inheritedMethod(Unit unit, Mthd method)
+	{
+		if (method.isConstructor || method.bridgeTarget != null || (method.modifier & (Modifier.M_PRIV | Modifier.M_STAT)) != 0)
+			return false;
+
+		return (method.modifier & Modifier.M_PACP) == 0 || method.owner.pack.packDest == unit.pack.packDest;
+	}
+
+	// Interfaces already include copies of their inherited methods.
+	private static boolean compatibleMethods(TypeParameter param, TypeRef type, TypeRef other, Context ctx)
+	{
+		for (Mthd method = type.qid.unitDest.mthds; method != null; method = method.nextMthd)
+		{
+			if (!inheritedMethod(param.unit, method))
+				continue;
+
+			for (Unit owner = other.qid.unitDest; owner != null; owner = owner.extsID == null ? null : owner.extsID.unitDest)
+			{
+				for (Mthd candidate = owner.mthds; candidate != null; candidate = candidate.nextMthd)
+				{
+					if (candidate.parCnt != method.parCnt || !candidate.name.equals(method.name) || !inheritedMethod(param.unit, candidate))
+						continue;
+
+					if (overridden(other.qid.unitDest, owner, candidate) || compatibleMethod(param, type, method, other, candidate, ctx))
+						continue;
+
+					type.printPos(ctx, "incompatible inherited methods ");
+					method.printNamePar(ctx.out);
+					ctx.out.print(" and ");
+					candidate.printNamePar(ctx.out);
+					return false;
+				}
+			}
+		}
+
+		return true;
+	}
+
+	private static boolean overridden(Unit unit, Unit owner, Mthd candidate)
+	{
+		for (; unit != owner; unit = unit.extsID.unitDest)
+		{
+			for (Mthd method = unit.mthds; method != null; method = method.nextMthd)
+			{
+				if (method.bridgeTarget == null && candidate.isOverloadedBy(method))
+					return true;
+			}
+		}
+
+		return false;
+	}
+
+	private static boolean compatibleMethod(TypeParameter parameter, TypeRef type, Mthd method, TypeRef other, Mthd candidate, Context ctx)
+	{
+		if (!other.isIntfType() && (candidate.modifier & Modifier.M_ABSTR) == 0 && subsignature(other, candidate, type, method, ctx))
+		{
+			TypeRef actual = member(other, candidate.sourceOwner(), candidate.retType, ctx);
+			TypeRef expected = inherited(type, candidate, method, method.retType, ctx);
+			return (candidate.modifier & Modifier.M_PUB) != 0 && assignable(expected, actual, ctx);
+		}
+
+		if (subsignature(type, method, other, candidate, ctx))
+			return compatibleReturns(parameter, type, method, other, candidate, ctx);
+
+		if (subsignature(other, candidate, type, method, ctx))
+			return compatibleReturns(parameter, other, candidate, type, method, ctx);
+
+		if (method.matches(candidate, ctx))
+			return false;
+
+		Param required = candidate.param;
+		for (Param param = method.param; param != null; param = param.nextParam)
+		{
+			TypeRef first = member(type, method.sourceOwner(), param.type, ctx);
+			TypeRef second = member(other, candidate.sourceOwner(), required.type, ctx);
+
+			if (!erasedSame(first, second))
+				return true;
+
+			required = required.nextParam;
+		}
+
+		return false;
+	}
+
+	private static boolean compatibleReturns(TypeParameter param, TypeRef type, Mthd method, TypeRef other, Mthd candidate, Context ctx)
+	{
+		TypeRef first = member(type, method.sourceOwner(), method.retType, ctx);
+		TypeRef second = inherited(other, method, candidate, candidate.retType, ctx);
+
+		if (assignable(first, second, ctx) || assignable(second, first, ctx))
+			return true;
+
+		// A third bound can supply a return type that satisfies both declarations.
+		for (int i = 0; i < param.boundCount(); i++)
+		{
+			TypeRef bound = param.getBound(i);
+
+			if (bound == type || bound == other)
+				continue;
+
+			for (Mthd match = bound.qid.unitDest.mthds; match != null; match = match.nextMthd)
+			{
+				if (!match.name.equals(method.name) || !inheritedMethod(param.unit, match))
+					continue;
+
+				if (!subsignature(bound, match, type, method, ctx) || !subsignature(bound, match, other, candidate, ctx))
+					continue;
+
+				TypeRef result = member(bound, match.sourceOwner(), match.retType, ctx);
+
+				if (assignable(inherited(type, match, method, method.retType, ctx), result, ctx) &&
+						assignable(inherited(other, match, candidate, candidate.retType, ctx), result, ctx))
+					return true;
+			}
+		}
+
+		return false;
 	}
 
 	private static boolean resolveBound(TypeParameter param, Context ctx)
@@ -183,6 +360,83 @@ public class Generics
 		return true;
 	}
 
+	static TypeRef qualifier(QualID id, Unit unit, Context ctx)
+	{
+		if (id.name == null || id.name.next == null)
+			return null;
+
+		StringList prefix = null, last = null;
+		for (StringList name = id.name; name.next != null; name = name.next)
+		{
+			last = new StringList(last, name.str);
+			if (prefix == null)
+				prefix = last;
+		}
+
+		Unit dest = unit.searchUnitInView(prefix, false);
+		if (dest == null)
+			dest = ctx.defUnits.searchUnit(prefix);
+		if (dest == null)
+			dest = ctx.root.searchUnit(prefix);
+
+		if (dest == null)
+			return null;
+
+		TypeRef type = new TypeRef(id.fileID, id.line, id.col);
+		type.baseType = TypeRef.T_QID;
+		type.qid = new QualID(prefix, QualID.Q_UNIT, id.fileID, id.line, id.col);
+		type.qid.unitDest = dest;
+		return type;
+	}
+
+	static Unit memberUnit(Unit unit, String name)
+	{
+		for (; unit != null; unit = unit.extsID == null ? null : unit.extsID.unitDest)
+		{
+			for (Unit member = unit.innerUnits; member != null; member = member.nextUnit)
+			{
+				if (member.name.equals(name))
+					return member;
+			}
+		}
+
+		return null;
+	}
+
+	public static boolean genericOwner(Unit member)
+	{
+		Unit owner = member.outerUnit;
+		return owner != null && (member.modifier & Modifier.M_STAT) == 0 && (owner.typeParams != null || genericOwner(owner));
+	}
+
+	static TypeRef ownerType(Unit owner, TypeRef receiver, Unit unit, Mthd mthd, Context ctx)
+	{
+		if (receiver == null)
+		{
+			boolean stat = mthd != null && (mthd.modifier & Modifier.M_STAT) != 0;
+			for (; unit != null; unit = unit.outerUnit)
+			{
+				if (owner.isParent(unit, ctx))
+				{
+					if (stat && owner == unit)
+						return null;
+
+					receiver = self(unit, ctx);
+					break;
+				}
+
+				stat |= (unit.modifier & (Modifier.M_STAT | Modifier.M_INDIR)) != 0;
+			}
+		}
+
+		TypeRef projected = view(receiver, owner, ctx);
+
+		if (projected == null || projected.args == null && projected.enclosing == null)
+			return null;
+
+		return projected.copy();
+	}
+
 	static boolean resolveArguments(TypeRef type, Unit unit, Mthd mthd, Context ctx)
 	{
 		Unit dest = type.qid.unitDest;
@@ -198,6 +452,12 @@ public class Generics
 			return false;
 		}
 
+		if (type.enclosing == null && genericOwner(dest))
+		{
+			type.printPos(ctx, "cannot supply type arguments to a member of a raw type");
+			return false;
+		}
+
 		if (type.args.length == 0)
 			return true;
 
@@ -209,9 +469,9 @@ public class Generics
 		}
 
 		if (ctx.bounds == null)
-			return checkBounds(dest.typeParams, type.args, null, true, ctx);
+			return checkBounds(dest.typeParams, type.args, type, true, ctx);
 
-		ctx.bounds.add(type);
+		ctx.bounds.add(type, null);
 		return true;
 	}
 
@@ -243,19 +503,24 @@ public class Generics
 				return false;
 
 			TypeParameter param = params[i];
-			if (param.bound == ctx.objectType || arg.wildcard == TypeRef.WILDCARD)
+			if (arg.wildcard == TypeRef.WILDCARD)
 				continue;
 
-			TypeRef bound = param.bound;
-
-			if (receiver != null && param.unit.typeParams != null)
-				bound = member(receiver, param.unit, bound, ctx);
-
-			bound = substitute(bound, params, args, ctx);
 			TypeRef actual = plain(arg);
-
-			if (!assignable(bound, actual, ctx) && (arg.wildcard != TypeRef.EXTENDS || !assignable(actual, bound, ctx)))
+			for (int j = 0; j < param.boundCount(); j++)
 			{
+				TypeRef bound = param.getBound(j);
+				if (bound == ctx.objectType)
+					continue;
+
+				if (receiver != null)
+					bound = param.mthd == null ? substituteOwner(bound, receiver.enclosing, ctx) : member(receiver, param.unit, bound, ctx);
+
+				bound = substitute(bound, params, args, ctx);
+
+				if (assignable(bound, actual, ctx) || arg.wildcard == TypeRef.EXTENDS && intersects(bound, actual, ctx))
+					continue;
+
 				if (report)
 				{
 					arg.printPos(ctx, "type argument ");
@@ -273,14 +538,234 @@ public class Generics
 		return true;
 	}
 
+	private static boolean intersects(TypeRef bound, TypeRef actual, Context ctx)
+	{
+		if (assignable(actual, bound, ctx))
+			return true;
+
+		if (bound.arrDim != 0 || actual.arrDim != 0 || !bound.isIntfType() && !actual.isIntfType())
+			return false;
+
+		if ((bound.qid.unitDest.modifier & Modifier.M_FIN) != 0 || (actual.qid.unitDest.modifier & Modifier.M_FIN) != 0)
+			return false;
+
+		return compatibleParents(bound, actual, bound.qid.unitDest, ctx);
+	}
+
+	// Equality also permits references that can denote a common subtype.
+	public static boolean comparable(TypeRef a, TypeRef b, Context ctx)
+	{
+		if (a.baseType != TypeRef.T_QID || b.baseType != TypeRef.T_QID || a.arrDim != b.arrDim)
+			return false;
+
+		if (a.arrDim != 0)
+		{
+			a = a.copy();
+			b = b.copy();
+			a.arrDim = b.arrDim = 0;
+		}
+
+		Unit left = a.qid.unitDest, right = b.qid.unitDest;
+
+		if (!left.isParent(right, ctx) && !right.isParent(left, ctx))
+		{
+			if (!a.isIntfType() && !b.isIntfType())
+				return false;
+
+			if ((left.modifier & Modifier.M_FIN) != 0 || (right.modifier & Modifier.M_FIN) != 0)
+				return false;
+		}
+
+		return compatibleParents(a, b, left, ctx);
+	}
+
+	private static TypeRef comparisonBound(TypeRef type, TypeRef limit)
+	{
+		TypeRef result = bound(type, limit);
+		while (result.param != null)
+			result = bound(result, result.param.bound);
+
+		if (result.args == null)
+			return result;
+
+		// Keep concrete arguments and stop at the erasure of nested variables for T extends Ordered<T>.
+		TypeRef original = result;
+		for (int i = 0; i < original.args.length; i++)
+		{
+			TypeRef arg = original.args[i];
+			if (arg.param == null)
+				continue;
+
+			if (result == original)
+			{
+				result = original.copy();
+				result.args = new TypeRef[original.args.length];
+				for (int j = 0; j < original.args.length; j++)
+					result.args[j] = original.args[j];
+			}
+
+			result.args[i] = erase(arg);
+			result.args[i].wildcard = arg.wildcard == TypeRef.SUPER ? TypeRef.WILDCARD : TypeRef.EXTENDS;
+		}
+
+		return result;
+	}
+
+	private static boolean matchesBound(TypeRef type, TypeRef actual, Context ctx)
+	{
+		for (int i = 0; i < type.param.boundCount(); i++)
+		{
+			if (!assignable(comparisonBound(type, type.param.getBound(i)), actual, ctx))
+				return false;
+		}
+
+		return true;
+	}
+
+	private static boolean overlappingArguments(TypeRef a, TypeRef b, Context ctx)
+	{
+		if (a.param != null && a.wildcard == 0 && a.param.lower == null && b.param == null && b.wildcard == 0)
+			return matchesBound(a, b, ctx);
+
+		if (b.param != null && b.wildcard == 0 && b.param.lower == null && a.param == null && a.wildcard == 0)
+			return matchesBound(b, a, ctx);
+
+		if (a.param != null && a.param.source != null)
+			a = a.param.source;
+
+		if (b.param != null && b.param.source != null)
+			b = b.param.source;
+
+		if (contains(a, b, ctx) || contains(b, a, ctx))
+			return true;
+
+		if (a.wildcard == 0 && b.wildcard == 0 && a.param == null && b.param == null)
+			return false;
+
+		TypeRef first = a.param == null ? upper(a, ctx) : erase(a);
+		TypeRef second = b.param == null ? upper(b, ctx) : erase(b);
+
+		if (a.wildcard == TypeRef.SUPER || b.wildcard == TypeRef.SUPER)
+		{
+			if (a.wildcard == TypeRef.SUPER && b.wildcard == TypeRef.SUPER)
+				return true;
+
+			return a.wildcard == TypeRef.SUPER ? assignable(second, plain(a), ctx) : assignable(first, plain(b), ctx);
+		}
+
+		if (a.wildcard == 0 && a.param == null)
+			return assignable(second, a, ctx);
+
+		if (b.wildcard == 0 && b.param == null)
+			return assignable(first, b, ctx);
+
+		return assignable(first, second, ctx) || intersects(first, second, ctx);
+	}
+
+	private static boolean compatibleParents(TypeRef bound, TypeRef actual, Unit unit, Context ctx)
+	{
+		if (unit.typeParams != null || genericOwner(unit))
+		{
+			TypeRef first = view(bound, unit, ctx), second = view(actual, unit, ctx);
+
+			while (first != null && second != null)
+			{
+				if (first.args != null && second.args != null)
+				{
+					for (int i = 0; i < first.args.length; i++)
+					{
+						if (!overlappingArguments(first.args[i], second.args[i], ctx))
+							return false;
+					}
+				}
+
+				first = first.enclosing;
+				second = second.enclosing;
+			}
+		}
+
+		if (unit.extsID != null && !compatibleParents(bound, actual, unit.extsID.unitDest, ctx))
+			return false;
+
+		for (QualIDList list = unit.extsImplIDList; list != null; list = list.nextQualID)
+		{
+			if (!compatibleParents(bound, actual, list.qid.unitDest, ctx))
+				return false;
+		}
+
+		return true;
+	}
+
+	public static TypeRef inherited(TypeRef self, Mthd method, Mthd parent, TypeRef type, Context ctx)
+	{
+		type = member(self, parent.sourceOwner(), type, ctx);
+
+		if (parent.typeParams == null)
+			return type;
+
+		if (method.typeParams == null)
+			return erase(type);
+
+		return substitute(type, parent.typeParams, variables(method.typeParams), ctx);
+	}
+
+	public static boolean subsignature(TypeRef self, Mthd method, TypeRef receiver, Mthd parent, Context ctx)
+	{
+		if (method.parCnt != parent.parCnt)
+			return false;
+
+		if (method.typeParams != null)
+		{
+			if (parent.typeParams == null || method.typeParams.length != parent.typeParams.length)
+				return false;
+
+			for (int i = 0; i < method.typeParams.length; i++)
+			{
+				TypeParameter param = method.typeParams[i], required = parent.typeParams[i];
+
+				if (param.boundCount() != required.boundCount())
+					return false;
+
+				for (int j = 0; j < param.boundCount(); j++)
+				{
+					TypeRef actual = member(self, method.sourceOwner(), param.getBound(j), ctx);
+					TypeRef expected = inherited(receiver, method, parent, required.getBound(j), ctx);
+
+					if (!same(actual, expected))
+						return false;
+				}
+			}
+		}
+
+		boolean exact = method.typeParams != null || parent.typeParams == null;
+		boolean erased = method.typeParams == null;
+
+		Param required = parent.param;
+		for (Param param = method.param; param != null; param = param.nextParam)
+		{
+			TypeRef actual = member(self, method.sourceOwner(), param.type, ctx);
+			TypeRef expected = inherited(receiver, method, parent, required.type, ctx);
+
+			exact = exact && same(actual, expected);
+			erased = erased && same(actual, erase(expected));
+
+			if (!exact && !erased)
+				return false;
+
+			required = required.nextParam;
+		}
+
+		return true;
+	}
+
 	public static boolean genericSignature(Mthd mthd)
 	{
-		if (mthd.typeParams != null || mthd.retType != null && (mthd.retType.param != null || mthd.retType.args != null))
+		if (mthd.typeParams != null || mthd.retType != null && (mthd.retType.param != null || mthd.retType.args != null || mthd.retType.enclosing != null))
 			return true;
 
 		for (Param par = mthd.param; par != null; par = par.nextParam)
 		{
-			if (par.type.param != null || par.type.args != null)
+			if (par.type.param != null || par.type.args != null || par.type.enclosing != null)
 				return true;
 		}
 
@@ -303,7 +788,7 @@ public class Generics
 
 	public static boolean reifiable(TypeRef type)
 	{
-		if (type.param != null)
+		if (type.param != null || type.enclosing != null && !reifiable(type.enclosing))
 			return false;
 
 		if (type.args == null)
@@ -337,6 +822,9 @@ public class Generics
 		if (!erasedSame(a, b) || a.param != b.param || a.wildcard != b.wildcard || a.typeSpecial != b.typeSpecial)
 			return false;
 
+		if (!same(a.enclosing, b.enclosing))
+			return false;
+
 		if (a.args == b.args)
 			return true;
 
@@ -355,11 +843,12 @@ public class Generics
 	// Resolution already placed the erased class in qid. Never strip a shared type in place.
 	public static TypeRef erase(TypeRef type)
 	{
-		if (type == null || type.args == null && type.param == null && type.wildcard == 0)
+		if (type == null || type.args == null && type.param == null && type.wildcard == 0 && type.enclosing == null)
 			return type;
 
 		TypeRef erased = type.copy();
 		erased.args = null;
+		erased.enclosing = null;
 		erased.param = null;
 		erased.wildcard = 0;
 		return erased;
@@ -393,6 +882,10 @@ public class Generics
 		type.baseType = TypeRef.T_QID;
 		type.qid = unit.getQIDTo();
 		type.args = variables(unit.typeParams);
+
+		if (genericOwner(unit))
+			type.enclosing = self(unit.outerUnit, ctx);
+
 		return type;
 	}
 
@@ -421,19 +914,29 @@ public class Generics
 			return result;
 		}
 
-		if (type.args == null)
-			return type;
-
 		TypeRef result = type;
+		TypeRef enclosing = substitute(type.enclosing, params, args, ctx);
+
+		if (enclosing != type.enclosing)
+		{
+			result = type.copy();
+			result.enclosing = enclosing;
+		}
+
+		if (type.args == null)
+			return result;
+
 		for (int i = 0; i < type.args.length; i++)
 		{
 			TypeRef actual = substitute(type.args[i], params, args, ctx);
 			if (actual == type.args[i])
 				continue;
 
-			if (result == type)
+			if (result.args == type.args)
 			{
-				result = type.copy();
+				if (result == type)
+					result = type.copy();
+
 				result.args = new TypeRef[type.args.length];
 				for (int j = 0; j < type.args.length; j++)
 					result.args[j] = type.args[j];
@@ -443,6 +946,14 @@ public class Generics
 		}
 
 		return result;
+	}
+
+	private static TypeRef substituteOwner(TypeRef type, TypeRef receiver, Context ctx)
+	{
+		for (; receiver != null; receiver = receiver.enclosing)
+			type = substitute(type, receiver.qid.unitDest.typeParams, receiver.args, ctx);
+
+		return type;
 	}
 
 	private static TypeRef parent(TypeRef receiver, QualID edge, Unit owner, Context ctx)
@@ -459,10 +970,10 @@ public class Generics
 			type.baseType = TypeRef.T_QID;
 			type.qid = edge;
 		}
-		else if (unit.typeParams != null && receiver.args == null)
+		else if (unit.typeParams != null && receiver.args == null || genericOwner(unit) && receiver.enclosing == null)
 			type = erase(type);
 		else
-			type = substitute(type, unit.typeParams, receiver.args, ctx);
+			type = substituteOwner(type, receiver, ctx);
 
 		return view(type, owner, ctx);
 	}
@@ -473,7 +984,16 @@ public class Generics
 			return null;
 
 		while (receiver.param != null)
+		{
+			for (int i = 1; i < receiver.param.boundCount(); i++)
+			{
+				TypeRef type = receiver.param.getBound(i);
+				if (owner.isParent(type.qid.unitDest, ctx))
+					return view(type, owner, ctx);
+			}
+
 			receiver = receiver.param.bound;
+		}
 
 		Unit unit = receiver.qid.unitDest;
 		if (unit == owner)
@@ -500,17 +1020,17 @@ public class Generics
 
 	public static TypeRef member(TypeRef receiver, Unit owner, TypeRef type, Context ctx)
 	{
-		if (type == null || owner.typeParams == null || type.param == null && type.args == null)
+		if (type == null || owner.typeParams == null && !genericOwner(owner) || type.param == null && type.args == null && type.enclosing == null)
 			return type;
 
 		TypeRef projected = view(receiver, owner, ctx);
 		if (projected == null)
 			return type;
 
-		if (projected.args == null)
+		if (projected.args == null && projected.enclosing == null)
 			return erase(type);
 
-		return substitute(type, owner.typeParams, capture(projected, ctx).args, ctx);
+		return substituteOwner(type, capture(projected, ctx), ctx);
 	}
 
 	private static TypeRef plain(TypeRef type)
@@ -539,7 +1059,7 @@ public class Generics
 		if (type.wildcard == TypeRef.WILDCARD || type.wildcard == TypeRef.SUPER)
 			return ctx.objectType;
 
-		if (type.param != null && type.param.wildcard != 0)
+		if (type.param != null && type.param.wildcard != 0 && type.param.additional == null)
 			return bound(type, type.param.bound);
 
 		return plain(type);
@@ -559,7 +1079,18 @@ public class Generics
 	// Capture only the arguments of this receiver. Each use gets distinct variables.
 	public static TypeRef capture(TypeRef type, Context ctx)
 	{
-		if (type == null || type.args == null)
+		if (type == null)
+			return null;
+
+		TypeRef enclosing = capture(type.enclosing, ctx);
+
+		if (enclosing != type.enclosing)
+		{
+			type = type.copy();
+			type.enclosing = enclosing;
+		}
+
+		if (type.args == null)
 			return type;
 
 		TypeRef result = type;
@@ -595,10 +1126,51 @@ public class Generics
 				continue;
 
 			TypeRef captured = result.args[i];
-			TypeRef limit = substitute(params[i].bound, params, result.args, ctx);
+			TypeRef limit = substituteOwner(params[i].bound, result, ctx);
+			TypeRef extra = null;
 
-			if (arg.wildcard == TypeRef.EXTENDS && assignable(limit, plain(arg), ctx))
-				limit = plain(arg);
+			if (arg.wildcard == TypeRef.EXTENDS)
+			{
+				TypeRef upper = plain(arg);
+
+				if (assignable(limit, upper, ctx))
+					limit = upper;
+				else if (!assignable(upper, limit, ctx))
+				{
+					// Keep the class first so field lookup and the native receiver use its layout.
+					if (upper.isIntfType())
+						extra = upper;
+					else
+					{
+						extra = limit;
+						limit = upper;
+					}
+				}
+			}
+
+			if (extra != null || params[i].additional != null)
+			{
+				int count = params[i].boundCount() - 1;
+
+				if (extra != null)
+				{
+					for (int j = 0; j < count; j++)
+					{
+						if (params[i].additional[j].qid.unitDest == extra.qid.unitDest)
+						{
+							extra = null;
+							break;
+						}
+					}
+				}
+
+				captured.param.additional = new TypeRef[extra == null ? count : count + 1];
+				for (int j = 0; j < count; j++)
+					captured.param.additional[j] = substituteOwner(params[i].additional[j], result, ctx);
+
+				if (extra != null)
+					captured.param.additional[count] = extra;
+			}
 
 			captured.param.bound = limit;
 			captured.baseType = limit.baseType;
@@ -644,8 +1216,14 @@ public class Generics
 		if (expected.wildcard != 0)
 			return contains(expected, actual, ctx);
 
-		if (actual.param != null && assignable(expected, bound(actual, actual.param.bound), ctx))
-			return true;
+		if (actual.param != null)
+		{
+			for (int i = 0; i < actual.param.boundCount(); i++)
+			{
+				if (assignable(expected, bound(actual, actual.param.getBound(i)), ctx))
+					return true;
+			}
+		}
 
 		if (expected.param != null)
 			return expected.param.lower != null && assignable(bound(expected, expected.param.lower), actual, ctx);
@@ -661,7 +1239,7 @@ public class Generics
 		if (owner == ctx.langRoot)
 			return true;
 
-		if (expected.args == null)
+		if (expected.args == null && expected.enclosing == null)
 			return owner.isParent(actual.qid.unitDest, ctx);
 
 		if (actual.arrDim != 0)
@@ -674,7 +1252,10 @@ public class Generics
 		if (projected == null)
 			return false;
 
-		if (projected.args == null)
+		if (expected.enclosing != null && projected.enclosing != null && !assignable(expected.enclosing, projected.enclosing, ctx))
+			return false;
+
+		if (projected.args == null || expected.args == null)
 			return true;
 
 		if (expected.args.length != projected.args.length)

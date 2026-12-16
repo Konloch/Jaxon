@@ -30,6 +30,8 @@ import sjc.debug.DebugFactory;
 import sjc.debug.DebugLister;
 import sjc.debug.DebugWriter;
 import sjc.frontend.FrontAdmin;
+import sjc.frontend.sjava.Clss;
+import sjc.frontend.sjava.StaticInitialization;
 import sjc.memory.BootableImage;
 import sjc.memory.MemoryImage;
 import sjc.osio.OsIO;
@@ -47,6 +49,7 @@ import sjc.symbols.SymbolFactory;
 import sjc.symbols.SymbolInformer;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 
 /**
@@ -97,12 +100,13 @@ public class Context
 	public Unit rteSArray, rteSClassDesc, rteSIntfDesc, rteSIntfMap, rteSMthdBlock;
 	public Unit rteDynamicRuntime, rteDynamicAri, structClass, flashClass;
 	public Reified reified;
-	public Unit excThrowable, excChecked;
+	public Unit excThrowable, excChecked, excRuntime, excError;
 	Generics.Bounds bounds;
 	public int rteSIMowner, rteSIMnext; //index in rteSIntfMap
 	public Mthd rteDRNewInstMd, rteDRNewArrayMd, rteDRNewMultArrayMd;
 	public Mthd rteDRIsInstMd, rteDRIsImplMd, rteDRIsArrayMd, rteDRCheckArrayStoreMd;
 	public Mthd rteDRAssignMd, rteDRBoundExcMd, rteDRNullExcMd;
+	public Mthd rteArithmeticExceptionMd, rteNegativeArraySizeMd;
 	public Mthd[] rteDABinAriCallMds = new Mthd[StdTypes.MAXBASETYPE];
 	public Mthd[] rteDAUnaAriCallMds = new Mthd[StdTypes.MAXBASETYPE];
 	public Mthd rteDRProfilerMd, rteDRStackExtremeErrMd; //rte-methods for profiler and stack extreme check
@@ -138,6 +142,7 @@ public class Context
 	private int compressedImageOrigLen;
 	private byte[] compressedImageInfo;
 	private final List<String> fileList = new ArrayList<>();
+	final HashMap<String, Object> stringLiterals = new HashMap<>();
 	private Context decompressor;
 	
 	public int ramStart, relocateOption, codeStart;
@@ -434,6 +439,12 @@ public class Context
 			return 3;
 		}
 		
+		if (!checkEntryPoint())
+		{
+			out.println("There were errors");
+			return 101;
+		}
+
 		//resolve method-blocks and update imports
 		if (timing)
 		{
@@ -451,6 +462,9 @@ public class Context
 				reified = new Reified();
 		}
 
+		if (!Clss.prepareStaticInitializers(this))
+			return 4;
+
 		ulist = unitList;
 		while (ulist != null)
 		{
@@ -467,6 +481,9 @@ public class Context
 			return 4;
 		}
 		
+		if (staticInitDone && !StaticInitialization.prepare(this, unitList))
+			return 4;
+
 		//re-check all the offset, assign unassigned ones and updatge references
 		if (timing)
 		{
@@ -802,12 +819,23 @@ public class Context
 	{
 		return memSize;
 	}
-	
+
+	public boolean isCheckedException(Unit type)
+	{
+		return excThrowable != null && excThrowable.isParent(type, this) &&
+				(excRuntime == null || !excRuntime.isParent(type, this)) && (excError == null || !excError.isParent(type, this));
+	}
+
 	protected boolean beforeUnitResolving()
 	{
 		return true;
 	} //will be overwritten by in-system-compilation Context
 	
+	protected boolean checkEntryPoint()
+	{
+		return true;
+	}
+
 	protected boolean afterUnitBeforeMethodResolving()
 	{
 		return true;
@@ -1973,6 +2001,7 @@ public class Context
 		}
 		ret.vrbl = singleVrbl;
 		ret.modCopy = singleVrbl.modifier;
+		ret.finalWrites = singleVrbl.finalWrites;
 		return ret;
 	}
 	
@@ -2031,46 +2060,20 @@ public class Context
 				test = vars2.vrbl;
 				vars2 = vars2.next;
 			}
-			test.modifier &= ~(Modifier.MF_ISWRITTEN | Modifier.MF_MAYBEWRITTEN);
+
+			test.modifier &= ~Modifier.MF_WRITE;
+
 			if (destState != null && test == destState.vrbl)
 			{
-				test.modifier |= destState.modCopy & (Modifier.MF_ISWRITTEN | Modifier.MF_MAYBEWRITTEN);
+				test.modifier |= destState.modCopy & Modifier.MF_WRITE;
 				destState = destState.next;
 			}
 		}
 	}
 	
-	private void setMayBeWrittenIfIsWrittenAndClearIsWritten(Vrbl var)
-	{
-		if ((var.modifier & Modifier.MF_ISWRITTEN) != 0)
-			var.modifier |= Modifier.MF_MAYBEWRITTEN;
-		var.modifier &= ~Modifier.MF_ISWRITTEN;
-	}
-	
 	public void setVrblStatePotential(Vrbl vars1, VrblList vars2, VrblStateList preState)
 	{
-		Vrbl test;
-		while (vars1 != null || vars2 != null)
-		{
-			if (vars1 != null)
-			{
-				test = vars1;
-				vars1 = vars1.nextVrbl;
-			}
-			else
-			{
-				test = vars2.vrbl;
-				vars2 = vars2.next;
-			}
-			if (preState != null && test == preState.vrbl)
-			{
-				if ((preState.modCopy & Modifier.MF_ISWRITTEN) == 0)
-					setMayBeWrittenIfIsWrittenAndClearIsWritten(test);
-				preState = preState.next;
-			}
-			else
-				setMayBeWrittenIfIsWrittenAndClearIsWritten(test);
-		}
+		setVrblStateCombined(vars1, vars2, preState);
 	}
 	
 	public void setVrblStateSure(Vrbl vars1, VrblList vars2, VrblStateList sureState)
@@ -2088,10 +2091,10 @@ public class Context
 				test = vars2.vrbl;
 				vars2 = vars2.next;
 			}
+
 			if (sureState != null && test == sureState.vrbl)
 			{
-				if ((sureState.modCopy & Modifier.MF_ISWRITTEN) != 0)
-					test.modifier |= Modifier.MF_ISWRITTEN;
+				test.modifier = VrblStateList.append(test.modifier, sureState.modCopy);
 				sureState = sureState.next;
 			}
 		}
@@ -2112,21 +2115,16 @@ public class Context
 				test = vars2.vrbl;
 				vars2 = vars2.next;
 			}
+
+			int flags = 0;
+
 			if (otherState != null && test == otherState.vrbl)
 			{
-				if (((test.modifier & Modifier.MF_ISWRITTEN) == 0) || ((otherState.modCopy & Modifier.MF_ISWRITTEN) == 0))
-				{
-					//not both have "iswritten" set
-					if (((test.modifier | otherState.modCopy) & (Modifier.MF_ISWRITTEN | Modifier.MF_MAYBEWRITTEN)) != 0)
-					{
-						//at least one has at least "maybe" set
-						test.modifier = (test.modifier & ~Modifier.MF_ISWRITTEN) | Modifier.MF_MAYBEWRITTEN;
-					}
-				}
+				flags = otherState.modCopy;
 				otherState = otherState.next;
 			}
-			else
-				setMayBeWrittenIfIsWrittenAndClearIsWritten(test);
+
+			test.modifier = (test.modifier & ~Modifier.MF_WRITE) | VrblStateList.combine(test.modifier, flags);
 		}
 	}
 	

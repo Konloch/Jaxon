@@ -92,6 +92,17 @@ public class ArrayList<E> extends AbstractCollection<E> implements List<E>
 		return previous;
 	}
 
+	void sortValues(Comparator<?> comparator)
+	{
+		int expected = changes;
+		Arrays.sortValues(elements, 0, size, comparator);
+
+		if (changes != expected)
+			throw new ConcurrentModificationException("List changed during sort");
+
+		changes++;
+	}
+
 	private void insert(int index, int count)
 	{
 		int length = size + count;

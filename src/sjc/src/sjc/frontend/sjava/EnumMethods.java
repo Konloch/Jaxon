@@ -9,12 +9,19 @@ class EnumMethods
 	{
 		values(unit);
 
-		if (ctx.excThrowable != null && ctx.defUnits.searchUnit("NullPointerException") != null &&
-				ctx.defUnits.searchUnit("IllegalArgumentException") != null)
+		if (ctx.defUnits.searchUnit("Comparable") != null)
+			compareTo(unit, ctx);
+
+		if (canCheckNull(ctx) && ctx.defUnits.searchUnit("IllegalArgumentException") != null)
 			valueOf(unit);
 	}
 
-	private static JMthd method(EnumClass unit, String name)
+	static boolean canCheckNull(Context ctx)
+	{
+		return ctx.excThrowable != null && ctx.defUnits.searchUnit("NullPointerException") != null;
+	}
+
+	private static JMthd method(Unit unit, String name)
 	{
 		JMthd method = new JMthd(name, Modifier.M_PUB | Modifier.M_STAT, unit.fileID, unit.line, unit.col);
 		method.retType = new TypeRef(unit.fileID, unit.line, unit.col);
@@ -64,6 +71,115 @@ class EnumMethods
 		last.nextStmt = ret;
 	}
 
+	// Check the argument before loading its instance context for ordinal().
+	static void checkedOrdinal(Unit unit, Context ctx)
+	{
+		JMthd method = method(unit, "<checkedOrdinal>");
+		method.retType = ctx.intType.copy();
+		method.stmtCnt = 3;
+		method.param = new Param(unit.fileID, unit.line, unit.col);
+		method.param.name = "<value>";
+		method.param.type = Generics.self(unit, ctx);
+		method.param.modifier = Modifier.MF_ISWRITTEN;
+
+		StReturn ret = new StReturn(method.block, unit.fileID, unit.line, unit.col);
+		ret.retVal = ordinal(new ExVar(method.param.name, unit.fileID, unit.line, unit.col), null);
+		method.block.stmts = nullCheck(unit, method.param.name, "Enum value is null");
+		method.block.stmts.nextStmt = ret;
+	}
+
+	static ExDeRef ordinal(Expr value, Unit helper)
+	{
+		ExCall call = new ExCall(value.fileID, value.line, value.col);
+		ExDeRef ordinal = new ExDeRef(value.fileID, value.line, value.col);
+		ordinal.ri = call;
+
+		if (helper == null)
+		{
+			call.id = "ordinal";
+			ordinal.le = value;
+		}
+		else
+		{
+			ExVar owner = new ExVar(helper.name, value.fileID, value.line, value.col);
+			owner.baseType = StdTypes.T_DESC;
+			owner.qid = helper.getQIDTo();
+			ordinal.le = new Resolved(owner);
+			call.id = "<checkedOrdinal>";
+			call.par = new FilledParam(value, value.fileID, value.line, value.col);
+		}
+
+		return ordinal;
+	}
+
+	static class Resolved extends ExEnc
+	{
+		Resolved(Expr value)
+		{
+			super(value.fileID, value.line, value.col);
+
+			ex = value;
+		}
+
+		@Override
+		public boolean resolve(Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
+		{
+			return implConvResolve(unitContext, ctx);
+		}
+	}
+
+	private static void compareTo(EnumClass unit, Context ctx)
+	{
+		TypeRef self = Generics.self(unit, ctx);
+		TypeRef parent = type(unit, "java.lang.Comparable");
+		parent.args = new TypeRef[1];
+		parent.args[0] = self;
+		parent.qid.parentType = parent;
+
+		QualIDList list = new QualIDList();
+		list.qid = parent.qid;
+		list.nextQualID = unit.extsImplIDList;
+		unit.extsImplIDList = list;
+
+		JMthd method = new JMthd("compareTo", Modifier.M_PUB | Modifier.M_FIN, unit.fileID, unit.line, unit.col);
+		method.retType = ctx.intType.copy();
+		method.param = new Param(unit.fileID, unit.line, unit.col);
+		method.param.name = "<other>";
+		method.param.type = self;
+		method.param.modifier = Modifier.MF_ISWRITTEN;
+		method.block = new StBlock(null, null, unit.fileID, unit.line, unit.col);
+		method.stmtCnt = 1;
+
+		ExCall ordinal = new ExCall(unit.fileID, unit.line, unit.col);
+		ordinal.id = "ordinal";
+		ExVar other = new ExVar(method.param.name, unit.fileID, unit.line, unit.col);
+
+		ExBin difference = new ExBin(Ops.S_ARI << 16 | Ops.A_MINUS, 11, unit.fileID, unit.line, unit.col);
+		difference.le = ordinal;
+		difference.ri = ordinal(other, canCheckNull(ctx) ? ctx.defUnits.searchUnit("Enum") : null);
+
+		StReturn ret = new StReturn(method.block, unit.fileID, unit.line, unit.col);
+		ret.retVal = difference;
+		method.block.stmts = ret;
+		method.nextMthd = unit.mthds;
+		unit.mthds = method;
+	}
+
+	static StIf nullCheck(Token pos, String name, String message)
+	{
+		ExVal nil = new ExVal(pos.fileID, pos.line, pos.col);
+		nil.baseType = StdTypes.T_NULL;
+
+		ExBin compare = new ExBin(Ops.S_CMP << 16 | Ops.C_EQ, 8, pos.fileID, pos.line, pos.col);
+		compare.le = new ExVar(name, pos.fileID, pos.line, pos.col);
+		compare.ri = nil;
+
+		StIf check = new StIf(pos.fileID, pos.line, pos.col);
+		check.cond = compare;
+		check.trStmt = exception(pos, "java.lang.NullPointerException", new ExStr(message, pos.fileID, pos.line, pos.col));
+		return check;
+	}
+
 	private static void valueOf(EnumClass unit)
 	{
 		JMthd method = method(unit, "valueOf");
@@ -73,16 +189,7 @@ class EnumMethods
 		method.param.type = type(unit, "java.lang.String");
 		method.param.modifier = Modifier.MF_ISWRITTEN;
 
-		ExVal nil = new ExVal(unit.fileID, unit.line, unit.col);
-		nil.baseType = StdTypes.T_NULL;
-		ExBin compare = new ExBin(Ops.S_CMP << 16 | Ops.C_EQ, 8, unit.fileID, unit.line, unit.col);
-		compare.le = new ExVar(method.param.name, unit.fileID, unit.line, unit.col);
-		compare.ri = nil;
-
-		StIf check = new StIf(unit.fileID, unit.line, unit.col);
-		check.cond = compare;
-		check.trStmt = exception(unit, "java.lang.NullPointerException", new ExStr("Name is null", unit.fileID, unit.line, unit.col));
-		Stmt last = method.block.stmts = check;
+		Stmt last = method.block.stmts = nullCheck(unit, method.param.name, "Name is null");
 
 		Vrbl constant = unit.vars;
 		for (int i = 0; i < unit.enumCount; i++)

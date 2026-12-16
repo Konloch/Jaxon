@@ -12,6 +12,7 @@ class LinNative
 	static final int ACCESS = 21, GETPID = 39, FLOCK = 73, RENAME = 82, MKDIR = 83, RMDIR = 84;
 	static final int UNLINK = 87, READLINK = 89, CHMOD = 90, GETDENTS64 = 217, RENAMEAT2 = 316;
 	static final int O_LARGEFILE = 0;
+	static final int WAIT4 = 61;
 	private static final int LSEEK = 8;
 
 	static final int STAT_BYTES = 144, ST_INO = 8, ST_MODE = 24, ST_SIZE = 48;
@@ -19,6 +20,11 @@ class LinNative
 	static long stack(int index)
 	{
 		return MAGIC.rMem64(Linux.stack() + index * 8L);
+	}
+
+	static long environment()
+	{
+		return Linux.stack() + (stack(0) + 2) * 8;
 	}
 
 	static byte readByte(long address)

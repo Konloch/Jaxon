@@ -75,7 +75,6 @@ public abstract class Expr extends TypeRef
 	//resolve type flags (RF_*)
 	public final static int RF_NONE = 0x0; //default: no special
 	public final static int RF_CHECKREAD = 0x1; //expression has to be readable
-	public final static int RF_INSIDE_LOOP = 0x2; //expression is inside a loop
 	public final static int RF_DEAD_CODE = 0x4; //expression is in a constantly dead code block
 	
 	public int effectType; //exSubResolve will change this if it has any effect
@@ -205,20 +204,28 @@ public abstract class Expr extends TypeRef
 	
 	public void genOutputAssignTo(int newValueReg, Expr newValue, Context ctx)
 	{
+		genOutputAssignTo(newValueReg, newValue, getRegType(ctx), getAssignType(ctx), ctx);
+	}
+
+	protected void genOutputAssignTo(int newValueReg, Expr newValue, int valueType, int storeType, Context ctx)
+	{
 		int addr, restore;
 		int regRestore = 0;
 		boolean deallocReg = false;
+
 		if (newValueReg == 0)
 		{
-			regRestore = ctx.arch.prepareFreeReg(0, 0, 0, getRegType(ctx));
+			regRestore = ctx.arch.prepareFreeReg(0, 0, 0, valueType);
 			newValueReg = ctx.arch.allocReg();
 			deallocReg = true;
 		}
+
 		restore = ctx.arch.prepareFreeReg(newValueReg, 0, 0, StdTypes.T_PTR);
 		addr = ctx.arch.allocReg();
 		genOutputPrepareAssignTo(addr, newValueReg, newValue, ctx);
-		ctx.arch.genAssign(addr, newValueReg, getAssignType(ctx));
+		ctx.arch.genAssign(addr, newValueReg, storeType);
 		ctx.arch.deallocRestoreReg(addr, 0, restore);
+
 		if (deallocReg)
 			ctx.arch.deallocRestoreReg(newValueReg, 0, regRestore);
 	}

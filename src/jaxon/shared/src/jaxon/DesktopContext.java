@@ -29,12 +29,19 @@ public class DesktopContext extends Context
 				((ExStr) version.init).value = projectVersion;
 		}
 
+		return true;
+	}
+
+	@Override
+	protected boolean checkEntryPoint()
+	{
 		if (mainClass == null)
 			return true;
 
 		StringList name = StringList.buildStringList(mainClass);
 		Unit unit = name == null ? root.searchUnit(mainClass) : root.searchUnit(name);
-		if (unit != null && unit.validateModifier(this))
+
+		if (unit != null)
 		{
 			int required = Modifier.M_PUB | Modifier.M_STAT;
 			for (Mthd method = unit.mthds; method != null; method = method.nextMthd)
@@ -45,7 +52,8 @@ public class DesktopContext extends Context
 					continue;
 
 				TypeRef type = method.param.type;
-				if (type.baseType == TypeRef.T_QID && type.arrDim == 1 && type.resolveType(unit, this) && type.qid.unitDest == langString)
+
+				if (type.baseType == TypeRef.T_QID && type.arrDim == 1 && type.qid.unitDest == langString)
 					return true;
 			}
 		}

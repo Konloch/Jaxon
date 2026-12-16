@@ -1,5 +1,6 @@
 package java.io;
 
+import java.platform.FileSystem;
 import java.platform.Platform;
 
 /**
@@ -9,6 +10,7 @@ import java.platform.Platform;
 public class File
 {
 	private String path;
+	private String key;
 	
 	public File(String path)
 	{
@@ -77,7 +79,12 @@ public class File
 	{
 		if (path == null)
 			throw new NullPointerException("Path is null");
+
 		char separator = separator();
+
+		if (separator == '\\' && path.startsWith("\\\\?\\"))
+			path = path.startsWith("\\\\?\\UNC\\") ? "\\\\" + path.substring(8) : path.substring(4);
+
 		char[] value = new char[path.length()];
 		int count = 0, start = 0;
 		if (separator == '\\')
@@ -137,6 +144,35 @@ public class File
 	public String getPath()
 	{
 		return path;
+	}
+
+	private String pathKey()
+	{
+		if (key == null)
+		{
+			FileSystem system = Platform.fileSystem();
+			key = system instanceof FileSystem.PathKeys ? ((FileSystem.PathKeys) system).pathKey(path) : path;
+		}
+
+		return key;
+	}
+
+	@Override
+	public boolean equals(Object other)
+	{
+		return other instanceof File && pathKey().equals(((File) other).pathKey());
+	}
+
+	@Override
+	public int hashCode()
+	{
+		return pathKey().hashCode() ^ 1234321;
+	}
+
+	@Override
+	public String toString()
+	{
+		return getPath();
 	}
 
 	public String getName()
@@ -227,8 +263,11 @@ public class File
 		newPath = normalize(newPath);
 		boolean success = Platform.fileSystem().rename(path, newPath);
 		
-		if(success)
+		if (success)
+		{
 			path = newPath;
+			key = null;
+		}
 		
 		return success;
 	}

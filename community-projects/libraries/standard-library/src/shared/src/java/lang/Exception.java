@@ -6,6 +6,11 @@ package java.lang;
  */
 public class Exception extends Throwable
 {
+	public Exception()
+	{
+		this((String) null);
+	}
+
 	public Exception(String detailMessage)
 	{
 		super(detailMessage);

@@ -97,6 +97,9 @@ public abstract class JUnit extends Unit
 	//required fields for resolving
 	protected QualIDList impt;
 	private int intfResolveState, mthdResolveState; //...ResolveState==R_NOTSTARTED initialized automatically
+	private InstanceBlock firstBlock, lastBlock;
+	private VrblList lastInit;
+	VrblStateList initializerState;
 	
 	protected JUnit(int fid, int il, int ic)
 	{
@@ -120,7 +123,55 @@ public abstract class JUnit extends Unit
 	protected abstract boolean resolveMthdExtsIpls(Context ctx);
 	
 	protected abstract boolean checkDeclarations(Context ctx);
-	
+
+	static class InstanceBlock extends VrblList
+	{
+		final Vrbl after;
+		final StBlock block;
+		InstanceBlock nextBlock;
+
+		InstanceBlock(Vrbl after, StBlock block)
+		{
+			super(null);
+
+			this.after = after;
+			this.block = block;
+		}
+	}
+
+	void addInstanceInitializer(Vrbl after, StBlock block)
+	{
+		InstanceBlock init = new InstanceBlock(after, block);
+
+		if (lastBlock == null)
+			firstBlock = init;
+		else
+			lastBlock.nextBlock = init;
+
+		lastBlock = init;
+	}
+
+	protected void appendInitializer(VrblList init)
+	{
+		if (lastInit == null)
+			instInitVars = init;
+		else
+			lastInit.next = init;
+
+		lastInit = init;
+	}
+
+	private InstanceBlock appendBlocks(InstanceBlock init, Vrbl after)
+	{
+		while (init != null && init.after == after)
+		{
+			appendInitializer(init);
+			init = init.nextBlock;
+		}
+
+		return init;
+	}
+
 	protected boolean checkAnnotations(Vrbl v, FilledAnno a, Context ctx)
 	{
 		a.printPos(ctx, "annotation not supported here");
@@ -181,6 +232,9 @@ public abstract class JUnit extends Unit
 	public void resetResolveState(boolean newOutput, Context ctx)
 	{
 		MethodBridge.reset(this);
+
+		if (this instanceof Clss && ((Clss) this).anonymous)
+			Capture.reset((Clss) this, ctx);
 
 		if (newOutput)
 		{
@@ -358,7 +412,8 @@ public abstract class JUnit extends Unit
 			return false;
 		}
 
-		if (!Generics.resolveDeclaration(this, ctx))
+		// A qualified anonymous class already checked its parent arguments against the receiver.
+		if (!(this instanceof Clss && ((Clss) this).explicitOuter) && !Generics.resolveDeclaration(this, ctx))
 		{
 			ctx.out.println();
 			intfResolveState = R_ERROR;
@@ -378,7 +433,9 @@ public abstract class JUnit extends Unit
 			}
 			mthd = mthd.nextMthd;
 		}
-		//check vars
+
+		// Interleave blocks with the field initializers in declaration order.
+		InstanceBlock pending = appendBlocks(firstBlock, null);
 		var = vars;
 		while (var != null)
 		{
@@ -394,7 +451,7 @@ public abstract class JUnit extends Unit
 			//check basics, enter size
 			mthd = (var.modifier & Modifier.M_STAT) != 0 ? initStat : initDyna;
 
-			if (!var.type.resolveType(this, mthd, ctx) || !var.checkNameAgainstVrbl(vars, ctx) || !var.checkNameAgainstUnits(innerUnits, ctx) || !var.enterSize(var.location == Vrbl.L_NOTRDY ? Vrbl.L_UNIT : var.location, ctx) || ((var.modifier & Modifier.M_STAT) == 0 && var.init != null && !var.init.isConstZero() && !checkInstVarInit(var, ctx)))
+			if (!var.type.resolveType(this, mthd, ctx) || !var.checkNameAgainstVrbl(vars, ctx) || !var.checkNameAgainstUnits(innerUnits, ctx) || !var.enterSize(var.location == Vrbl.L_NOTRDY ? Vrbl.L_UNIT : var.location, ctx) || ((var.modifier & Modifier.M_STAT) == 0 && var.init != null && !checkInstVarInit(var, ctx)))
 			{
 				ctx.out.print(" in unit ");
 				ctx.out.println(name);
@@ -408,7 +465,8 @@ public abstract class JUnit extends Unit
 				vrblList.next = writeCheckFinalVars;
 				writeCheckFinalVars = vrblList;
 			}
-			//ok, get next variable
+
+			pending = appendBlocks(pending, var);
 			var = var.nextVrbl;
 		}
 		//check MethodTable and check implementation of interfaces
@@ -448,16 +506,56 @@ public abstract class JUnit extends Unit
 				mthdResolveState = R_ERROR;
 				return false;
 		}
+
+		// Anonymous units can precede the method that binds their enclosing locals.
+		if (this instanceof Clss && ((Clss) this).anonymous && outerUnit instanceof JUnit &&
+				((JUnit) outerUnit).mthdResolveState == R_NOTSTARTED && !outerUnit.resolveMethodBlocks(ctx))
+			return false;
+
+		if (this instanceof Clss && ((Clss) this).explicitOuter && !hasValidInterface())
+			return false;
+
 		mthdResolveState = R_STARTED;
 		if (!resolveMthdExtsIpls(ctx))
 		{
 			mthdResolveState = R_ERROR;
 			return false;
 		}
-		//initialization of variables belongs to code
-		var = vars;
-		while (var != null)
+
+		VrblStateList previous = null;
+
+		if (firstBlock != null)
 		{
+			initDyna.checkInitVars = writeCheckFinalVars;
+			previous = ctx.copyVrblListState(null, writeCheckFinalVars);
+			ctx.setVrblListState(null, writeCheckFinalVars, null);
+		}
+
+		VrblList init = instInitVars;
+		var = vars;
+		while (var != null || init instanceof InstanceBlock)
+		{
+			if (init instanceof InstanceBlock)
+			{
+				StBlock block = ((InstanceBlock) init).block;
+				int flow = block.resolve(0, this, initDyna, ctx);
+
+				if ((flow & Stmt.FA_ERROR) != 0)
+					success = false;
+				else if ((flow & Stmt.FA_NEXT_IS_UNREACHABLE) != 0)
+				{
+					block.printPos(ctx, "initializer block must be able to complete normally");
+					ctx.out.println();
+					success = false;
+				}
+
+				init = init.next;
+				continue;
+			}
+
+			if (init != null && init.vrbl == var)
+				init = init.next;
+
 			if ((var.modifier & (Modifier.M_FIN | Modifier.M_STAT)) != (Modifier.M_FIN | Modifier.M_STAT))
 			{ //this is a not constant variable (constants resolved seperately)
 				if (var.init != null)
@@ -469,7 +567,7 @@ public abstract class JUnit extends Unit
 						ctx.out.println(name);
 						success = false;
 					}
-					else if (!SJava.checkVarInitType(var, marker & Marks.K_EXPC, this, ctx))
+					else if (!SJava.checkVarInitType(var, marker & Marks.K_EXPC, this, mthd, ctx))
 					{
 						ctx.out.println(" in initialization of unit-variable");
 						success = false;
@@ -478,6 +576,15 @@ public abstract class JUnit extends Unit
 			}
 			var = var.nextVrbl;
 		}
+
+		if (firstBlock != null)
+		{
+			initializerState = ctx.copyVrblListState(null, writeCheckFinalVars);
+			ctx.setVrblListState(null, writeCheckFinalVars, previous);
+			ctx.recycleVrblStatelist(previous);
+			initDyna.checkInitVars = null;
+		}
+
 		//resolve method-blocks
 		mthd = mthds;
 		while (mthd != null)

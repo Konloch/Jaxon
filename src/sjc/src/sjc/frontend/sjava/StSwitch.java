@@ -69,6 +69,9 @@ public class StSwitch extends StBreakable
 	protected Stmt stmts, def;
 	protected CondStmt caseConds;
 	private int constType;
+	private StVrbl selector;
+	private StIf nullCheck;
+	private ExVar receiver;
 	
 	protected StSwitch(StBreakable io, StringList ila, int fid, int il, int ic)
 	{
@@ -106,12 +109,12 @@ public class StSwitch extends StBreakable
 	{
 		Stmt stmt;
 		CondStmt cases, cmp;
-		Vrbl oldVarState;
-		int singleRes = FA_NO_FLOWCHANGE, complRes = FA_NO_FLOWCHANGE;
-		VrblStateList preState, sure = null;
+		int singleRes = flowCode;
+		VrblStateList preState;
 		
 		//remember variable state
-		oldVarState = mthdContext.vars;
+		breakVars = mthdContext.vars;
+
 		//resolve condition
 		if (!cond.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(flowCode) | Expr.RF_CHECKREAD, null, ctx))
 		{
@@ -125,9 +128,18 @@ public class StSwitch extends StBreakable
 			return FA_ERROR;
 		}
 
+		boolean boxed = Boxing.compatible(cond, ctx.intType, ctx);
+
 		if (cond.baseType == StdTypes.T_QID && cond.qid.unitDest instanceof EnumClass)
 		{
 			if (!resolveEnum((EnumClass) cond.qid.unitDest, flowCode, unitContext, mthdContext, ctx))
+				return FA_ERROR;
+		}
+		else if (boxed)
+		{
+			cond = Boxing.unbox(cond, unitContext, mthdContext, ctx);
+
+			if (cond == null)
 				return FA_ERROR;
 		}
 
@@ -143,42 +155,68 @@ public class StSwitch extends StBreakable
 				constType = StdTypes.T_LONG;
 				break;
 			default:
-				printPos(ctx, "type of condition must be byte, short, char, int, long or an enum");
-				return FA_ERROR;
+				if (!ExStrConcat.isString(cond, ctx))
+				{
+					printPos(ctx, "type of condition must be byte, short, char, int, long, String or an enum");
+					return FA_ERROR;
+				}
+
+				if (!resolveString(flowCode, unitContext, mthdContext, ctx))
+					return FA_ERROR;
+
+				constType = StdTypes.T_QID;
+				break;
 		}
+
+		// Check the complete constant before narrowing it. Long switches keep their 64-bit literals.
+		TypeRef preferred = constType == StdTypes.T_LONG ? cond : null;
+
+		preState = ctx.copyVrblListState(mthdContext.vars, mthdContext.checkInitVars);
 
 		//resolve cases and statements
 		stmt = stmts;
 		cases = caseConds;
-		preState = ctx.copyVrblListState(mthdContext.vars, mthdContext.checkInitVars);
 		while (stmt != null)
 		{
 			//handle case conditions if this is their place
 			if (def == stmt || (cases != null && cases.stmt == stmt))
 			{ //only one of def==stmt and cases.stmt==stmt may be true
-				//merge current state into complRes, reset buffer and singleRes as a new case-block starts
-				complRes |= flowAnalysisBuffer & FA_HAS_ENDBLOCK;
-				singleRes = flowAnalysisBuffer = flowCode;
-				//mark variables as potentially written
-				ctx.setVrblStatePotential(mthdContext.vars, mthdContext.checkInitVars, preState);
+				if ((singleRes & FA_NEXT_IS_UNREACHABLE) != 0)
+					ctx.setVrblListState(mthdContext.vars, mthdContext.checkInitVars, preState);
+				else
+					ctx.setVrblStateCombined(mthdContext.vars, mthdContext.checkInitVars, preState);
+
+				singleRes = flowCode;
+
 				//resolve condition if case-statement
 				if (def != stmt)
 				{ //if def!=stmt, then cases!=null && cases.stmt==stmt
 					//resolve expression
-					if (!cases.cond.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(flowCode) | Expr.RF_CHECKREAD, cond, ctx))
+					if (!cases.cond.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(flowCode) | Expr.RF_CHECKREAD, preferred, ctx))
 					{
 						ctx.out.print(" in case-condition");
 						ctx.recycleVrblStatelist(preState);
-						ctx.recycleVrblStatelist(sure);
+						ctx.recycleVrblStatelist(breakState);
 						return FA_ERROR;
 					}
-					if (cases.cond.calcConstantType(ctx) != constType || cases.cond.baseType != cond.baseType)
+
+					if (constType == StdTypes.T_QID)
+					{
+						if (!resolveStringLabel(cases, flowCode, unitContext, mthdContext, ctx))
+						{
+							ctx.recycleVrblStatelist(preState);
+							ctx.recycleVrblStatelist(breakState);
+							return FA_ERROR;
+						}
+					}
+					else if (!validLabel(cases.cond, boxed, ctx))
 					{
 						printPos(ctx, "condition is not constant or has wrong type (must match switch expression)");
 						ctx.recycleVrblStatelist(preState);
-						ctx.recycleVrblStatelist(sure);
+						ctx.recycleVrblStatelist(breakState);
 						return FA_ERROR;
 					}
+
 					//set case-check to next case
 					cases = cases.nextCondStmt;
 				}
@@ -188,39 +226,28 @@ public class StSwitch extends StBreakable
 			{
 				ctx.out.print(" in switch-statement");
 				ctx.recycleVrblStatelist(preState);
-				ctx.recycleVrblStatelist(sure);
+				ctx.recycleVrblStatelist(breakState);
 				return FA_ERROR;
 			}
-			if ((flowAnalysisBuffer & FA_HAS_SHORTCUT) != 0 || ((singleRes & FA_NEXT_IS_UNREACHABLE) == 0 && stmt.nextStmt == null))
-			{
-				flowAnalysisBuffer &= ~FA_HAS_SHORTCUT;
-				if (def != null)
-				{
-					if (sure == null)
-						sure = ctx.copyVrblListState(mthdContext.vars, mthdContext.checkInitVars);
-					else
-						ctx.mergeVrblListState(sure, mthdContext.vars, mthdContext.checkInitVars);
-				}
-			}
-			if ((singleRes & FA_NEXT_IS_UNREACHABLE) != 0)
-			{
-				ctx.setVrblListState(mthdContext.vars, mthdContext.checkInitVars, preState);
-			}
-			//next statement
+
 			stmt = stmt.nextStmt;
 		}
-		//last block was potentially not merged into complRes
-		complRes |= flowAnalysisBuffer & FA_HAS_ENDBLOCK;
-		if ((complRes & FA_HAS_ENDBLOCK) == 0 && (singleRes & FA_NEXT_IS_UNREACHABLE) != 0 && def != null)
-			flowCode |= FA_NEXT_IS_UNREACHABLE;
-		if ((complRes & FA_ERROR) != 0)
-			flowCode |= FA_ERROR;
-		//handle variable writing
-		ctx.setVrblListState(mthdContext.vars, mthdContext.checkInitVars, preState);
-		if (sure != null)
-			ctx.setVrblStateSure(mthdContext.vars, mthdContext.checkInitVars, sure);
-		ctx.recycleVrblStatelist(preState);
-		ctx.recycleVrblStatelist(sure);
+
+		mthdContext.vars = breakVars;
+
+		// Without a default, an unmatched selector reaches the end with the entry state.
+		if (def == null)
+			singleRes = mergeExitState(singleRes, preState, mthdContext, ctx);
+		else
+		{
+			if ((singleRes & FA_NEXT_IS_UNREACHABLE) != 0)
+				ctx.setVrblListState(breakVars, mthdContext.checkInitVars, preState);
+
+			ctx.recycleVrblStatelist(preState);
+		}
+
+		singleRes = mergeBreaks(singleRes, mthdContext, ctx);
+
 		//check if case constants are unique
 		cases = caseConds;
 		while (cases != null)
@@ -228,7 +255,7 @@ public class StSwitch extends StBreakable
 			cmp = cases.nextCondStmt;
 			while (cmp != null)
 			{
-				if (constType == StdTypes.T_INT ? cases.cond.getConstIntValue(ctx) == cmp.cond.getConstIntValue(ctx) : cases.cond.getConstLongValue(ctx) == cmp.cond.getConstLongValue(ctx))
+				if (sameLabel(cases.cond, cmp.cond, ctx))
 				{
 					printPos(ctx, "case constant already used");
 					return FA_ERROR;
@@ -237,19 +264,88 @@ public class StSwitch extends StBreakable
 			}
 			cases = cases.nextCondStmt;
 		}
-		//restore variable state
-		mthdContext.vars = oldVarState;
-		return flowCode;
+
+		return flowCode | (singleRes & FA_NEXT_IS_UNREACHABLE);
 	}
-	
+
+	private boolean resolveString(int flowCode, Unit unitContext, Mthd mthdContext, Context ctx)
+	{
+		if (!EnumMethods.canCheckNull(ctx))
+		{
+			printPos(ctx, "String switch requires NullPointerException support");
+			return false;
+		}
+
+		Vrbl value = new Vrbl("<switch>", 0, fileID, line, col);
+		value.type = ctx.stringType.copy();
+		value.init = new EnumMethods.Resolved(cond);
+		selector = new StVrbl(value, false);
+		nullCheck = EnumMethods.nullCheck(cond, value.name, "String switch value is null");
+		receiver = new ExVar(value.name, fileID, line, col);
+
+		// Only the null check and the receiver need the temporary in scope.
+		boolean resolved = (selector.resolve(flowCode, unitContext, mthdContext, ctx) & FA_ERROR) == 0 &&
+				(nullCheck.resolve(flowCode, unitContext, mthdContext, ctx) & FA_ERROR) == 0 &&
+				receiver.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(flowCode) | Expr.RF_CHECKREAD, null, ctx);
+		mthdContext.vars = breakVars;
+		return resolved;
+	}
+
+	private boolean resolveStringLabel(CondStmt item, int flowCode, Unit unitContext, Mthd mthdContext, Context ctx)
+	{
+		Expr label = item.cond;
+
+		if (ExStr.getConstant(label, ctx) == null)
+		{
+			label.printPos(ctx, "case label must be a constant String");
+			return false;
+		}
+
+		ExCall equals = new ExCall(label.fileID, label.line, label.col);
+		equals.id = "equals";
+		equals.par = new FilledParam(new EnumMethods.Resolved(label), label.fileID, label.line, label.col);
+
+		ExDeRef call = new ExDeRef(label.fileID, label.line, label.col);
+		call.le = new EnumMethods.Resolved(receiver);
+		call.ri = equals;
+		item.stringMatch = call;
+		return call.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(flowCode) | Expr.RF_CHECKREAD, null, ctx);
+	}
+
+	private boolean sameLabel(Expr first, Expr second, Context ctx)
+	{
+		if (constType == StdTypes.T_QID)
+			return ExStr.getConstant(first, ctx).value.equals(ExStr.getConstant(second, ctx).value);
+
+		if (constType == StdTypes.T_INT)
+			return first.getConstIntValue(ctx) == second.getConstIntValue(ctx);
+
+		return first.getConstLongValue(ctx) == second.getConstLongValue(ctx);
+	}
+
+	private boolean validLabel(Expr label, boolean boxed, Context ctx)
+	{
+		if (label.arrDim != 0 || label.calcConstantType(ctx) != constType)
+			return false;
+
+		if (boxed && cond.baseType == StdTypes.T_INT || constType == StdTypes.T_LONG)
+			return label.baseType == cond.baseType;
+
+		if (label.baseType < StdTypes.T_BYTE || label.baseType > StdTypes.T_INT)
+			return false;
+
+		if (cond.baseType == StdTypes.T_INT)
+			return true;
+
+		int value = label.getConstIntValue(ctx);
+		return cond.baseType == StdTypes.T_BYTE && value == (byte) value || cond.baseType == StdTypes.T_SHRT && value == (short) value ||
+				cond.baseType == StdTypes.T_CHAR && value == (char) value;
+	}
+
 	private boolean resolveEnum(EnumClass type, int flowCode, Unit unitContext, Mthd mthdContext, Context ctx)
 	{
-		ExCall call = new ExCall(cond.fileID, cond.line, cond.col);
-		call.id = "ordinal";
-
-		ExDeRef ordinal = new ExDeRef(cond.fileID, cond.line, cond.col);
-		ordinal.le = new ResolvedSelector(cond);
-		ordinal.ri = call;
+		Unit helper = EnumMethods.canCheckNull(ctx) ? type.extsID.unitDest : null;
+		ExDeRef ordinal = EnumMethods.ordinal(new EnumMethods.Resolved(cond), helper);
 
 		if (!ordinal.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(flowCode) | Expr.RF_CHECKREAD, null, ctx))
 			return false;
@@ -293,57 +389,69 @@ public class StSwitch extends StBreakable
 		return true;
 	}
 
-	// The switch already resolved the selector before adding the call to ordinal().
-	private static class ResolvedSelector extends ExEnc
-	{
-		private ResolvedSelector(Expr selector)
-		{
-			super(selector.fileID, selector.line, selector.col);
-
-			ex = selector;
-		}
-
-		@Override
-		public boolean resolve(Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
-		{
-			return implConvResolve(unitContext, ctx);
-		}
-	}
-
 	protected boolean isBreakContDest(boolean named, boolean contNotBreak)
 	{
 		return !contNotBreak; //only breakable, named irrelevant
 	}
 	
-	protected void innerGenOutput(Context ctx)
+	private boolean genComparisons(Context ctx)
 	{
-		Stmt stmt;
-		CondStmt condstmt;
-		int reg, id, condHnd;
-		Instruction defIns = null;
-		
-		breakDest = ctx.arch.getUnlinkedInstruction();
-		id = ctx.arch.insertFlowHint(Architecture.F_BLOCKSTART, 0);
-		ctx.arch.insertFlowHint(Architecture.F_CONDSTART, id);
+		if (constType == StdTypes.T_QID)
+		{
+			selector.genOutput(ctx);
+			nullCheck.genOutput(ctx);
+
+			for (CondStmt item = caseConds; item != null; item = item.nextCondStmt)
+			{
+				item.stIns = ctx.arch.getUnlinkedInstruction();
+				item.stringMatch.genOutputCondJmp(item.stIns, true, null, ctx);
+			}
+
+			return true;
+		}
+
 		if (ctx.arch.prepareFreeReg(0, 0, 0, cond.baseType) != 0)
 		{ //should be 0 always
 			compErr(ctx, "no free reg at beginning of switch");
-			return;
+			return false;
 		}
-		reg = ctx.arch.allocReg();
+
+		int reg = ctx.arch.allocReg();
 		cond.genOutputVal(reg, ctx);
 		ctx.arch.insertKillHint(reg);
-		condstmt = caseConds;
+
+		CondStmt condstmt = caseConds;
 		while (condstmt != null)
 		{
+			int condHnd;
+
 			if (constType == StdTypes.T_INT)
 				condHnd = ctx.arch.genCompValToConstVal(reg, condstmt.cond.getConstIntValue(ctx), cond.baseType, Ops.C_EQ);
 			else
 				condHnd = ctx.arch.genCompValToConstDoubleOrLongVal(reg, condstmt.cond.getConstLongValue(ctx), false, Ops.C_EQ);
+
 			ctx.arch.genCondJmp(condstmt.stIns = ctx.arch.getUnlinkedInstruction(), condHnd);
 			condstmt = condstmt.nextCondStmt;
 		}
+
 		ctx.arch.deallocRestoreReg(reg, 0, 0);
+		return true;
+	}
+
+	protected void innerGenOutput(Context ctx)
+	{
+		Stmt stmt;
+		CondStmt condstmt;
+		int id;
+		Instruction defIns = null;
+
+		breakDest = ctx.arch.getUnlinkedInstruction();
+		id = ctx.arch.insertFlowHint(Architecture.F_BLOCKSTART, 0);
+		ctx.arch.insertFlowHint(Architecture.F_CONDSTART, id);
+
+		if (!genComparisons(ctx))
+			return;
+
 		if (def != null)
 		{
 			defIns = ctx.arch.getUnlinkedInstruction();
@@ -351,6 +459,7 @@ public class StSwitch extends StBreakable
 		}
 		else
 			ctx.arch.genJmp(breakDest);
+
 		stmt = stmts;
 		condstmt = caseConds;
 		ctx.arch.insertFlowHint(Architecture.F_SWSBSTART, id);

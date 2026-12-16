@@ -110,6 +110,9 @@ public class JMthd extends Mthd
 	protected StBlock block;
 	protected TryCaFiContainer curTryFrame, freeTryFrames;
 	protected boolean needsConcatSlot;
+	protected int dimensionSize;
+	private JMthd delegatedConstructor;
+	boolean resolvingConstructorCall;
 	private boolean tryProfiling, tryStackExtreme;
 	private UnitList runtimeClass;
 	private Reified.Check[] parameterChecks;
@@ -125,6 +128,7 @@ public class JMthd extends Mthd
 	{
 		super.resetResolveState();
 		parameterChecks = null;
+		delegatedConstructor = null;
 	}
 	
 	public Mthd copy()
@@ -468,8 +472,11 @@ public class JMthd extends Mthd
 			}
 		}
 
-		if (needsConcatSlot || (isConstructor && ((JMthd) owner.initDyna).needsConcatSlot))
-			varSize = (varSize + ctx.arch.relocBytes + ctx.arch.stackClearBits) & ~ctx.arch.stackClearBits;
+		if (isConstructor && dimensionSize < ((JMthd) owner.initDyna).dimensionSize)
+			dimensionSize = ((JMthd) owner.initDyna).dimensionSize;
+
+		if (dimensionSize != 0 || needsConcatSlot || (isConstructor && ((JMthd) owner.initDyna).needsConcatSlot))
+			varSize = (varSize + dimensionSize + ctx.arch.relocBytes + ctx.arch.stackClearBits) & ~ctx.arch.stackClearBits;
 
 		if (ctx.reified != null && owner.typeParams != null && block != null && (modifier & (Modifier.M_STAT | Modifier.M_EXINIT)) == 0)
 			resolveParameterChecks(ctx);
@@ -621,37 +628,91 @@ public class JMthd extends Mthd
 			redirect = null;
 	}
 	
+	static boolean checkInstance(Mthd method, Token token, Context ctx)
+	{
+		if (method instanceof JMthd && ((JMthd) method).resolvingConstructorCall)
+		{
+			token.printPos(ctx, "can not access current instance before constructor call");
+			return false;
+		}
+
+		return true;
+	}
+
+	boolean delegateConstructor(JMthd target, ExCall call, Context ctx)
+	{
+		for (JMthd method = target; method != null; method = method.delegatedConstructor)
+		{
+			if (method == this)
+			{
+				call.printPos(ctx, "recursive constructor call");
+				return false;
+			}
+		}
+
+		delegatedConstructor = target;
+		setWriteCheckState(true);
+		return true;
+	}
+
 	private void setWriteCheckState(boolean state)
 	{
 		VrblList vrblList = owner.writeCheckFinalVars;
 		checkInitVars = state ? null : owner.writeCheckFinalVars;
 		while (vrblList != null)
 		{
+			vrblList.vrbl.modifier &= ~Modifier.MF_WRITE;
+
 			if (state)
 				vrblList.vrbl.modifier |= Modifier.MF_ISWRITTEN;
-			else
-				vrblList.vrbl.modifier &= ~(Modifier.MF_ISWRITTEN | Modifier.MF_MAYBEWRITTEN);
+
 			vrblList = vrblList.next;
 		}
 	}
 	
 	public boolean handlesThrowable(Token whom, Unit thrown, Context ctx)
 	{
-		TryCaFiContainer trb = curTryFrame;
-		
-		while (trb != null)
+		if (curTryFrame != null && thrown != null && ctx.isCheckedException(thrown))
 		{
-			if (trb.stTryCaFi.handlesThrowable(thrown, ctx))
-				return true;
-			trb = trb.nextTryCaFiBlock;
+			curTryFrame.stTryCaFi.recordThrow(whom, thrown, curTryFrame.inCatch);
+			return true;
 		}
+
+		if (owner instanceof Clss && this == owner.initDyna)
+			return ((Clss) owner).handlesInitializerException(whom, thrown, ctx);
+
 		return super.handlesThrowable(whom, thrown, ctx);
 	}
 	
+	private void genInitialization(Context ctx)
+	{
+		if (this != owner.initStat && (modifier & Modifier.M_STAT) != 0)
+			owner.genInitCall(0, null, ctx);
+	}
+
+	private void genBody(Context ctx)
+	{
+		if (block == null)
+			return;
+
+		boolean saveInstContext = isConstructor && (modifier & Modifier.M_EXINIT) != 0;
+		VrblList inits = isConstructor && delegatedConstructor == null ? owner.instInitVars : null;
+
+		if (saveInstContext)
+			ctx.arch.genSaveInstContext();
+
+		block.genOutput(ctx, inits);
+
+		if (saveInstContext && !ctx.err)
+		{
+			ctx.arch.genMoveToPrimary(ctx.arch.regInst, StdTypes.T_PTR);
+			ctx.arch.genRestInstContext();
+		}
+	}
+
 	public void genOutput(Context ctx)
 	{
 		int mthdID = 0;
-		VrblList inits;
 		Object obj;
 		
 		if (redirect != null)
@@ -677,29 +738,19 @@ public class JMthd extends Mthd
 				genStackExtremeCheck(ctx);
 			ctx.arch.codeProlog();
 
+			genInitialization(ctx);
+
 			if (parameterChecks != null)
 				genParameterChecks(ctx);
 
 			if (tryProfiling && (marker & Marks.K_NPRF) == 0)
 				genProfilingCall(mthdID = ctx.mem.getCurrentAllocAmountHint() + ctx.mem.getBaseAddress() + ctx.rteSMthdBlock.instRelocTableEntries * ctx.arch.relocBytes, 0, ctx); //generate call and remember method ID
-			if (isConstructor)
-			{ //to be initialized instance variables
-				inits = owner.instInitVars;
-				while (inits != null)
-				{
-					inits.vrbl.genInitCode(false, ctx); //zero variables already initialized by runtime environment
-					inits = inits.next;
-				}
-			}
-			if (block != null)
-				block.genOutput(ctx, isConstructor && (modifier & Modifier.M_EXINIT) != 0);
+
+			genBody(ctx);
+
 			if (ctx.err)
 				return;
-			if (isConstructor && (modifier & Modifier.M_EXINIT) != 0)
-			{
-				ctx.arch.genMoveToPrimary(ctx.arch.regInst, StdTypes.T_PTR);
-				ctx.arch.genRestInstContext(); //restore saved instance context (done in block.genOutput)
-			}
+
 			if (tryProfiling && (marker & Marks.K_NPRF) == 0)
 			{
 				if (retRegType != 0)
@@ -745,13 +796,16 @@ public class JMthd extends Mthd
 			outline = ctx.arch.prepareMethodCoding(this);
 			ctx.arch.codeProlog();
 
+			genInitialization(ctx);
+
 			if (parameterChecks != null)
 				genParameterChecks(ctx);
 
-			if (block != null)
-				block.genOutput(ctx);
+			genBody(ctx);
+
 			if (ctx.err)
 				return;
+
 			ctx.arch.codeEpilog(outline);
 			inGenOutput = false;
 		}

@@ -29,7 +29,7 @@ package sjc.real;
  * version 070808 initial version
  */
 
-public class NativeReal extends Real
+public class NativeReal extends EmulReal
 {
 	public int buildFloat(long mant, int exp)
 	{
@@ -58,6 +58,8 @@ public class NativeReal extends Real
 			case A_DIV:
 				res = o1 / o2;
 				break;
+			case A_MOD:
+				return modFloat(op1, op2);
 		}
 		return Float.floatToRawIntBits(res);
 	}
@@ -133,6 +135,8 @@ public class NativeReal extends Real
 			case A_DIV:
 				res = o1 / o2;
 				break;
+			case A_MOD:
+				return modDouble(op1, op2);
 		}
 		return Double.doubleToRawLongBits(res);
 	}

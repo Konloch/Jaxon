@@ -8,6 +8,8 @@ package java.lang;
 public class Math
 {
 	public final static double PI = 3.141592653589793238;
+	private static final long INFINITY_BITS = 0x7FF0000000000000L;
+	private static final int FLOAT_INFINITY_BITS = 0x7F800000;
 	
 	public static byte min(byte a, byte b)
 	{
@@ -15,11 +17,6 @@ public class Math
 	}
 	
 	public static short min(short a, short b)
-	{
-		return (a <= b) ? a : b;
-	}
-	
-	public static char min(char a, char b)
 	{
 		return (a <= b) ? a : b;
 	}
@@ -36,11 +33,29 @@ public class Math
 	
 	public static double min(double a, double b)
 	{
+		long first = Double.doubleToRawLongBits(a);
+		long second = Double.doubleToRawLongBits(b);
+
+		if ((first & Long.MAX_VALUE) > INFINITY_BITS || (second & Long.MAX_VALUE) > INFINITY_BITS)
+			return a + b;
+
+		if (first == 0 && second == Long.MIN_VALUE)
+			return b;
+
 		return (a <= b) ? a : b;
 	}
 	
 	public static float min(float a, float b)
 	{
+		int first = Float.floatToRawIntBits(a);
+		int second = Float.floatToRawIntBits(b);
+
+		if ((first & Integer.MAX_VALUE) > FLOAT_INFINITY_BITS || (second & Integer.MAX_VALUE) > FLOAT_INFINITY_BITS)
+			return a + b;
+
+		if (first == 0 && second == Integer.MIN_VALUE)
+			return b;
+
 		return (a <= b) ? a : b;
 	}
 	
@@ -50,11 +65,6 @@ public class Math
 	}
 	
 	public static short max(short a, short b)
-	{
-		return (a >= b) ? a : b;
-	}
-	
-	public static char max(char a, char b)
 	{
 		return (a >= b) ? a : b;
 	}
@@ -71,11 +81,29 @@ public class Math
 	
 	public static double max(double a, double b)
 	{
+		long first = Double.doubleToRawLongBits(a);
+		long second = Double.doubleToRawLongBits(b);
+
+		if ((first & Long.MAX_VALUE) > INFINITY_BITS || (second & Long.MAX_VALUE) > INFINITY_BITS)
+			return a + b;
+
+		if (first == Long.MIN_VALUE && second == 0)
+			return b;
+
 		return (a >= b) ? a : b;
 	}
 	
 	public static float max(float a, float b)
 	{
+		int first = Float.floatToRawIntBits(a);
+		int second = Float.floatToRawIntBits(b);
+
+		if ((first & Integer.MAX_VALUE) > FLOAT_INFINITY_BITS || (second & Integer.MAX_VALUE) > FLOAT_INFINITY_BITS)
+			return a + b;
+
+		if (first == Integer.MIN_VALUE && second == 0)
+			return b;
+
 		return (a >= b) ? a : b;
 	}
 	
@@ -91,6 +119,11 @@ public class Math
 	
 	public static double exp(double nr)
 	{
+		long bits = Double.doubleToRawLongBits(nr);
+
+		if ((bits & Long.MAX_VALUE) >= INFINITY_BITS)
+			return bits == 0xFFF0000000000000L ? 0.0 : nr;
+
 		return NativeMath.exp(nr);
 	}
 	
@@ -101,9 +134,142 @@ public class Math
 	
 	public static double pow(double nr, double exp)
 	{
+		long exponent = Double.doubleToRawLongBits(exp) & Long.MAX_VALUE;
+
+		if (exponent == 0)
+			return 1.0;
+
+		long magnitude = Double.doubleToRawLongBits(nr) & Long.MAX_VALUE;
+
+		if (magnitude > INFINITY_BITS || exponent > INFINITY_BITS)
+			return nr + exp;
+
+		// At 2^63 and above every finite exponent is even and every magnitude
+		// other than one overflows or underflows.
+		if (exponent >= 0x43E0000000000000L)
+		{
+			nr = abs(nr);
+
+			if (nr == 1.0)
+				return exponent == INFINITY_BITS ? Double.longBitsToDouble(0x7FF8000000000000L) : 1.0;
+
+			return (nr > 1.0) == (exp > 0.0) ? Double.longBitsToDouble(INFINITY_BITS) : 0.0;
+		}
+
+		long power = (long) exp;
+
+		if (exp == (double) power)
+		{
+			if (magnitude == 0 || magnitude == INFINITY_BITS)
+			{
+				if ((power & 1) == 0)
+					nr = abs(nr);
+
+				return power < 0 ? 1.0 / nr : nr;
+			}
+
+			return integerPower(nr, power);
+		}
+
+		if (magnitude == 0 || magnitude == INFINITY_BITS)
+		{
+			nr = abs(nr);
+			return exp < 0.0 ? 1.0 / nr : nr;
+		}
+
+		if (nr < 0.0)
+			return Double.longBitsToDouble(0x7FF8000000000000L);
+
+		if (exp == 0.5)
+			return sqrt(nr);
+
 		return exp(exp * ln(nr));
 	}
 	
+	private static double integerPower(double nr, long power)
+	{
+		if (power == 1)
+			return nr;
+
+		double error = 0.0;
+
+		if (power < 0)
+		{
+			double inverse = 1.0 / nr;
+
+			if (power == -1)
+				return inverse;
+
+			if ((Double.doubleToRawLongBits(inverse) & Long.MAX_VALUE) == INFINITY_BITS)
+				return (power & 1) == 0 ? abs(inverse) : inverse;
+
+			// Carry the rounding error in the reciprocal through the squarings.
+			double product = nr * inverse;
+			error = (1.0 - product - productError(nr, inverse, product)) / nr;
+			nr = inverse;
+			power = -power;
+		}
+
+		double result = 1.0, resultError = 0.0;
+		while (power != 0)
+		{
+			if ((power & 1) != 0)
+			{
+				double product = result * nr;
+				long bits = Double.doubleToRawLongBits(product) & Long.MAX_VALUE;
+
+				if (bits == 0 || bits == INFINITY_BITS)
+					return product;
+
+				double correction = productError(result, nr, product) + result * error + nr * resultError;
+				result = product + correction;
+				resultError = (product - result) + correction;
+			}
+
+			power >>= 1;
+
+			if (power == 0)
+				break;
+
+			double square = nr * nr;
+			long bits = Double.doubleToRawLongBits(square);
+
+			if (bits == 0 || bits == INFINITY_BITS)
+				return result * square;
+
+			double correction = productError(nr, nr, square) + 2.0 * nr * error;
+			nr = square + correction;
+			error = (square - nr) + correction;
+		}
+
+		return result;
+	}
+
+	private static double productError(double a, double b, double product)
+	{
+		// The high parts have 26 significant bits each, so their product is exact.
+		double highA = Double.longBitsToDouble(Double.doubleToRawLongBits(a) & ~0x7FFFFFFL);
+		double highB = Double.longBitsToDouble(Double.doubleToRawLongBits(b) & ~0x7FFFFFFL);
+		double lowA = a - highA, lowB = b - highB;
+
+		return (highA * highB - product) + highA * lowB + lowA * highB + lowA * lowB;
+	}
+
+	public static int abs(int nr)
+	{
+		return nr < 0 ? -nr : nr;
+	}
+
+	public static long abs(long nr)
+	{
+		return nr < 0 ? -nr : nr;
+	}
+
+	public static float abs(float nr)
+	{
+		return Float.intBitsToFloat(Float.floatToRawIntBits(nr) & Integer.MAX_VALUE);
+	}
+
 	public static double abs(double nr)
 	{
 		return NativeMath.abs(nr);

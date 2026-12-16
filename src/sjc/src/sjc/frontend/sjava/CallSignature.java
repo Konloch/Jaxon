@@ -20,7 +20,7 @@ class CallSignature
 	private Unit unit;
 	private TypeRef receiver, unchecked;
 	private TypeRef[] params;
-	private int conversions;
+	private boolean boxing;
 
 	CallSignature(Mthd method, Unit unit, int level)
 	{
@@ -32,26 +32,28 @@ class CallSignature
 	boolean check(ExAbsCall call, boolean allowBaseTypeConv, boolean report, Context ctx)
 	{
 		Unit owner = method.sourceOwner();
-		boolean instance = owner.typeParams != null && (method.modifier & Modifier.M_STAT) == 0;
+		boolean instance = (owner.typeParams != null || Generics.genericOwner(owner)) && (method.modifier & Modifier.M_STAT) == 0;
 		boolean baseConv = allowBaseTypeConv && (method.marker & Marks.K_EXPC) == 0;
-		TypeRef[] args = call.typeArgs;
+		TypeRef[] args = method.typeParams == null ? null : call.typeArgs;
 		result = method.retType;
 		generic = instance || args != null || Generics.genericSignature(method) || method.isConstructor && call.receiver != null &&
 				call.receiver.args != null && call.receiver.args.length == 0;
 
 		if (!generic)
 		{
-			conversions = method.checkParamConversions(call.par, baseConv, ctx);
-			return conversions >= 0;
+			int conversions = method.checkParamConversions(call.par, baseConv, ctx);
+
+			if (conversions >= 0 || !baseConv)
+				return conversions >= 0;
 		}
 
-		if (args != null && (method.typeParams == null || args.length != method.typeParams.length))
+		if (args != null && args.length != method.typeParams.length)
 		{
 			if (report)
 			{
 				call.printPos(ctx, method.name);
 				ctx.out.print(" requires ");
-				ctx.out.print(method.typeParams == null ? 0 : method.typeParams.length);
+				ctx.out.print(method.typeParams.length);
 				ctx.out.print(" type arguments, found ");
 				ctx.out.print(args.length);
 			}
@@ -93,7 +95,7 @@ class CallSignature
 			}
 		}
 
-		boolean raw = instance && receiver.args == null;
+		boolean raw = instance && receiver.args == null && receiver.enclosing == null;
 
 		if (method.typeParams != null && !raw)
 		{
@@ -147,6 +149,12 @@ class CallSignature
 			else
 				compatible = comparison == TypeRef.C_EQ || comparison == TypeRef.C_OT || baseConv && actual.getBaseTypeConvertionType(type, false) != null;
 
+			if (!compatible && baseConv && Boxing.compatible(actual, type, ctx))
+			{
+				boxing = true;
+				compatible = true;
+			}
+
 			if (!compatible)
 			{
 				if (report)
@@ -171,9 +179,6 @@ class CallSignature
 
 				return false;
 			}
-
-			if (comparison != TypeRef.C_EQ)
-				conversions++;
 
 			filled = filled.nextParam;
 			param = param.nextParam;
@@ -211,11 +216,12 @@ class CallSignature
 	// Keep unrelated candidates until a more specific method supersedes them.
 	CallSignature select(CallSignature best, Context ctx)
 	{
-		if (best == null || conversions < best.conversions)
+		if (best == null)
 			return this;
 
-		if (conversions > best.conversions)
-			return best;
+		// Widening precedes boxing. Within a phase compare the complete signatures.
+		if (boxing != best.boxing)
+			return boxing ? best : this;
 
 		for (CallSignature other = best; other != null; other = other.next)
 		{
@@ -239,12 +245,16 @@ class CallSignature
 		if (other.method.isOverloadedBy(method))
 			return true;
 
+		if ((method.modifier & Modifier.M_STAT) != 0 && (other.method.modifier & Modifier.M_STAT) != 0 &&
+				method.owner != other.method.owner && other.method.owner.isParent(method.owner, ctx) && method.matches(other.method, ctx))
+			return true;
+
 		boolean narrower = false;
 		Param left = method.param, right = other.method.param;
 		for (int i = 0; i < method.parCnt; i++)
 		{
-			TypeRef a = params == null ? left.type : params[i];
-			TypeRef b = other.params == null ? right.type : other.params[i];
+			TypeRef a = specificityType(left.type, i);
+			TypeRef b = other.specificityType(right.type, i);
 			int comparison = a.compareType(b, true, ctx);
 
 			if (comparison != TypeRef.C_EQ)
@@ -259,6 +269,21 @@ class CallSignature
 			right = right.nextParam;
 		}
 
+		// Two bounds may declare the same method with covariant returns.
+		if (!narrower && ((other.method.owner.modifier & Modifier.M_INDIR) != 0 ||
+				(method.owner.modifier & Modifier.M_INDIR) != 0 && (other.method.modifier & Modifier.M_ABSTR) != 0 && !method.isOverloadedBy(other.method)) &&
+				method.matches(other.method, ctx) && Generics.assignable(other.result, result, ctx))
+			return true;
+
 		return narrower || method.typeParams == null && other.method.typeParams != null;
+	}
+
+	private TypeRef specificityType(TypeRef type, int index)
+	{
+		// A plain method bound determines specificity even when the call supplies a narrower argument.
+		if (type.param != null && type.param.mthd == method && type.param.bound.param == null && type.param.bound.args == null && type.param.additional == null)
+			return Generics.erase(type);
+
+		return params == null ? type : params[index];
 	}
 }

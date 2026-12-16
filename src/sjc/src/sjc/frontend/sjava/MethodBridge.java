@@ -19,6 +19,7 @@ class MethodBridge extends JMthd
 			else
 			{
 				method.sourceOverride = method.ovldMthd = null;
+				method.extraOverrides = method.extraSlots = null;
 				last = method;
 			}
 		}
@@ -88,6 +89,11 @@ class MethodBridge extends JMthd
 		return (method.modifier & Modifier.M_PACP) == 0 || method.owner.pack.packDest == unit.pack.packDest;
 	}
 
+	private static boolean isCandidate(Unit unit, Mthd method, Mthd parent)
+	{
+		return !parent.isConstructor && parent.parCnt == method.parCnt && parent.name.equals(method.name) && visible(unit, parent);
+	}
+
 	// Search by the signature seen in this unit. Keep erased clashes for diagnostics.
 	static Mthd find(TypeRef self, Unit start, Mthd method, boolean parent, Context ctx)
 	{
@@ -96,13 +102,10 @@ class MethodBridge extends JMthd
 		{
 			for (Mthd candidate = unit.mthds; candidate != null; candidate = candidate.nextMthd)
 			{
-				if (candidate.isConstructor || candidate.parCnt != method.parCnt || !candidate.name.equals(method.name))
+				if (!isCandidate(self.qid.unitDest, method, candidate))
 					continue;
 
-				if (!visible(self.qid.unitDest, candidate))
-					continue;
-
-				if (candidate.bridgeTarget == null && (parent ? matches(self, method, candidate, ctx) : matches(self, candidate, method, ctx)))
+				if (candidate.bridgeTarget == null && (parent ? Generics.subsignature(self, method, self, candidate, ctx) : Generics.subsignature(self, candidate, self, method, ctx)))
 					return candidate;
 
 				if (conflict == null && candidate.matches(method, ctx))
@@ -113,46 +116,105 @@ class MethodBridge extends JMthd
 		return conflict;
 	}
 
-	private static TypeRef inherited(TypeRef self, Mthd method, Mthd parent, TypeRef type, Context ctx)
+	// A method can also override a package method that the nearest parent could not see.
+	static boolean checkOverrides(TypeRef self, Mthd method, Mthd parent, Context ctx)
 	{
-		type = Generics.member(self, parent.sourceOwner(), type, ctx);
+		if (!compatible(self, method, parent, ctx) || !checkVisibility(method, parent, ctx))
+			return false;
 
-		if (parent.typeParams == null)
-			return type;
-
-		if (method.typeParams == null)
-			return Generics.erase(type);
-
-		return Generics.substitute(type, parent.typeParams, Generics.variables(method.typeParams), ctx);
-	}
-
-	private static boolean matches(TypeRef self, Mthd method, Mthd parent, Context ctx)
-	{
-		if (method.typeParams != null)
+		for (Unit unit = parent.owner; unit != null; unit = unit.extsID == null ? null : unit.extsID.unitDest)
 		{
-			if (parent.typeParams == null || method.typeParams.length != parent.typeParams.length)
-				return false;
-
-			for (int i = 0; i < method.typeParams.length; i++)
+			for (Mthd ancestor = unit.mthds; ancestor != null; ancestor = ancestor.nextMthd)
 			{
-				TypeRef actual = Generics.member(self, method.sourceOwner(), method.typeParams[i].bound, ctx);
-				TypeRef expected = inherited(self, method, parent, parent.typeParams[i].bound, ctx);
+				if (ancestor == parent || ancestor.bridgeTarget != null || !isCandidate(self.qid.unitDest, method, ancestor))
+					continue;
 
-				if (!Generics.same(actual, expected))
+				if (!Generics.subsignature(self, method, self, ancestor, ctx))
+					continue;
+
+				if (!checkSignature(self, method, ancestor, ctx) || !checkVisibility(method, ancestor, ctx))
 					return false;
+
+				if ((method.modifier & Modifier.M_STAT) == 0 && !ancestor.isOverloadedBy(parent) && !ancestor.isOverloadedBy(method))
+					method.extraOverrides = new Mthd.Overload(ancestor, method.extraOverrides);
 			}
 		}
 
-		Param required = parent.param;
-		for (Param param = method.param; param != null; param = param.nextParam)
-		{
-			TypeRef actual = Generics.member(self, method.sourceOwner(), param.type, ctx);
-			TypeRef expected = inherited(self, method, parent, required.type, ctx);
+		return true;
+	}
 
-			if (!Generics.same(actual, expected) && (actual.args != null || actual.param != null || expected.args == null || !Generics.erasedSame(actual, expected)))
+	private static boolean isInherited(Unit unit, Mthd parent)
+	{
+		if ((parent.modifier & Modifier.M_PACP) == 0)
+			return true;
+
+		for (Unit owner = unit; owner != parent.owner; owner = owner.extsID.unitDest)
+			if (owner.pack.packDest != parent.owner.pack.packDest)
 				return false;
 
-			required = required.nextParam;
+		return true;
+	}
+
+	private static boolean sameDescriptor(Mthd method, Mthd parent, Context ctx)
+	{
+		return method.matches(parent, ctx) && Generics.erasedSame(method.retType, parent.retType);
+	}
+
+	static boolean bindOverrides(Clss unit, Mthd method, Mthd parent, Context ctx)
+	{
+		// Returning to the original package restores visibility without generating a bridge.
+		boolean inherited = isInherited(unit, parent);
+
+		if (!inherited && !sameDescriptor(method, parent, ctx))
+			method.sourceOverride = parent;
+		else if (!bind(unit, method, parent, ctx))
+			return false;
+
+		for (Mthd.Overload item = method.extraOverrides; item != null; item = item.next)
+		{
+			if (!sameDescriptor(method, item.method, ctx) && !(inherited && sameDescriptor(parent, item.method, ctx)))
+				continue;
+
+			if (!bind(unit, method, item.method, ctx))
+				return false;
+		}
+
+		return true;
+	}
+
+	private static boolean bind(Clss unit, Mthd method, Mthd parent, Context ctx)
+	{
+		Mthd entry = entry(unit, method, parent, ctx);
+
+		if (entry == null)
+			return false;
+
+		if (entry != method && method.sourceOverride == null && method.ovldMthd == null)
+			method.sourceOverride = parent;
+
+		if (entry.ovldMthd == null)
+		{
+			entry.ovldMthd = parent;
+			entry.extraSlots = parent.extraSlots;
+		}
+		else
+			entry.extraSlots = new Mthd.Overload(parent, entry.extraSlots);
+
+		parent.modifier |= Modifier.M_OVERLD | Modifier.M_NDDESC;
+		return true;
+	}
+
+	private static boolean checkVisibility(Mthd method, Mthd parent, Context ctx)
+	{
+		int mask = Modifier.M_PUB | Modifier.M_PROT | Modifier.M_PACP | Modifier.M_PRIV;
+
+		if ((method.modifier & mask) > (parent.modifier & mask))
+		{
+			method.printPos(ctx, "method ");
+			ctx.out.print(method.name);
+			ctx.out.print(" may not reduce visibility level in class ");
+			ctx.out.println(method.owner.name);
+			return false;
 		}
 
 		return true;
@@ -160,7 +222,7 @@ class MethodBridge extends JMthd
 
 	static boolean compatible(TypeRef self, Mthd method, Mthd parent, Context ctx)
 	{
-		if (method.bridgeTarget != null || parent.bridgeTarget != null || !matches(self, method, parent, ctx))
+		if (method.bridgeTarget != null || parent.bridgeTarget != null || !Generics.subsignature(self, method, self, parent, ctx))
 		{
 			method.printPos(ctx, "erased method clash between ");
 			method.printNamePar(ctx.out);
@@ -170,6 +232,11 @@ class MethodBridge extends JMthd
 			return false;
 		}
 
+		return checkSignature(self, method, parent, ctx);
+	}
+
+	private static boolean checkSignature(TypeRef self, Mthd method, Mthd parent, Context ctx)
+	{
 		if ((parent.modifier & Modifier.M_FIN) != 0 || ((method.modifier ^ parent.modifier) & Modifier.M_STAT) != 0)
 		{
 			method.printPos(ctx, "invalid override of final or static method ");
@@ -179,7 +246,7 @@ class MethodBridge extends JMthd
 		}
 
 		TypeRef actual = Generics.member(self, method.sourceOwner(), method.retType, ctx);
-		TypeRef expected = inherited(self, method, parent, parent.retType, ctx);
+		TypeRef expected = Generics.inherited(self, method, parent, parent.retType, ctx);
 
 		if (!Generics.same(actual, expected) && !Generics.assignable(expected, actual, ctx))
 		{
@@ -194,12 +261,8 @@ class MethodBridge extends JMthd
 		}
 
 		for (QualIDList list = method.throwsList; list != null; list = list.nextQualID)
-		{
-			Unit thrown = list.qid.unitDest;
-
-			if (ctx.excChecked.isParent(thrown, ctx) && !parent.handlesThrowable(method, thrown, ctx))
+			if (!parent.handlesThrowable(method, list.qid.unitDest, ctx))
 				return false;
-		}
 
 		return true;
 	}

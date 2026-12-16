@@ -12,8 +12,7 @@ public class StringBuilder
 	//constructor initializes with a default capacity
 	public StringBuilder()
 	{
-		value = new char[16]; // Initial capacity
-		count = 0;
+		this(16);
 	}
 	
 	public StringBuilder(Object a)
@@ -22,10 +21,13 @@ public class StringBuilder
 		append(a.toString());
 	}
 	
-	public StringBuilder(int a)
+	public StringBuilder(int capacity)
 	{
-		this();
-		append(a);
+		if (capacity < 0)
+			throw new NegativeArraySizeException(String.valueOf(capacity));
+
+		value = new char[capacity];
+		count = 0;
 	}
 	
 	public StringBuilder append(boolean b)
@@ -91,6 +93,19 @@ public class StringBuilder
 		return this;
 	}
 	
+	//append a character array to the end of the builder
+	public StringBuilder append(char[] str)
+	{
+		if (str == null)
+			throw new NullPointerException("Source array is null");
+
+		int len = str.length;
+		ensureCapacity(count + len);
+		Arrays.copy(str, 0, value, count, len);
+		count += len;
+		return this;
+	}
+
 	//append a single character to the end of the builder
 	public StringBuilder append(char c)
 	{

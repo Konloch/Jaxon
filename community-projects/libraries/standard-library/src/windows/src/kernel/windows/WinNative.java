@@ -113,6 +113,10 @@ class WinNative
 	@SJC.WinDLL
 	static native int WaitForSingleObject(int handle, int timeout);
 
+	static int GetExitCodeProcess;
+	@SJC.WinDLL
+	static native int GetExitCodeProcess(int process, int code);
+
 	static int ReleaseMutex;
 	@SJC.WinDLL
 	static native int ReleaseMutex(int handle);
@@ -136,6 +140,10 @@ class WinNative
 	static int ExpandEnvironmentStringsW;
 	@SJC.WinDLL
 	static native int ExpandEnvironmentStringsW(int text, int buffer, int length);
+
+	static int LCMapStringW;
+	@SJC.WinDLL
+	static native int LCMapStringW(int locale, int flags, int text, int length, int buffer, int size);
 
 	static int CompareStringOrdinal;
 	@SJC.WinDLL

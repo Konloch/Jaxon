@@ -109,6 +109,7 @@ public abstract class Unit extends Token
 	public VrblList instInitVars; //declared and initialized vars that have to coded in constructor
 	public VrblList writeCheckFinalVars; //declared final vars that have to be written in constructor
 	public Mthd initStat, initDyna, mthds;
+	public Vrbl initGuard;
 	public Unit nextUnit, outerUnit, innerUnits;
 	public boolean offsetsAssigned, offsetError, outputGenerated, outputError;
 	public ExConstInitObj constObjList;
@@ -125,6 +126,32 @@ public abstract class Unit extends Token
 	public Unit(int fid, int il, int ic)
 	{
 		super(fid, il, ic);
+	}
+
+	public void genInitCall(int reg, UnitList imported, Context ctx)
+	{
+		if (initGuard == null)
+			return;
+
+		int restore = ctx.arch.ensureFreeRegs(reg, 0, 0, 0);
+
+		if (ctx.dynaMem)
+		{
+			if (imported != null)
+			{
+				ctx.arch.genSaveUnitContext();
+				ctx.arch.genLoadUnitContext(ctx.arch.regClss, imported.relOff);
+			}
+
+			ctx.arch.genCall(initStat.relOff, ctx.arch.regClss, 0);
+
+			if (imported != null)
+				ctx.arch.genRestUnitContext();
+		}
+		else
+			ctx.arch.genCallConst(initStat, 0);
+
+		ctx.arch.deallocRestoreReg(0, reg, restore);
 	}
 	
 	//this is what different languages have to implement differently

@@ -8,9 +8,10 @@ import app.Main;
  */
 public class Kernel
 {
-	public static void main()
+	public static void main() throws Throwable
 	{
 		Backend.setup();
+		MAGIC.doStaticInit();
 
 		Main.main(System._system.getCommandLineArgs());
 		System.exit(0);

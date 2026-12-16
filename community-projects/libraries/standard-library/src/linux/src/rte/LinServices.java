@@ -17,6 +17,36 @@ public class LinServices extends UnixServices
 		return System._system.platform;
 	}
 
+	public String architecture()
+	{
+		return MAGIC.ptrSize == 8 ? "amd64" : "x86";
+	}
+
+	public int run(File executable, String[] arguments) throws IOException
+	{
+		NativeLibrary library = NativeLibrary.load("libc.so.6");
+
+		try
+		{
+			int pid = spawn(library, executable, arguments, LinNative.environment());
+
+			int status = 0, result;
+			do
+			{
+				result = LinNative.syscall(LinNative.WAIT4, pid, MAGIC.addr(status), 0, 0, 0);
+			} while (result == -4);
+
+			if (result != pid)
+				throw new IOException("Could not wait for " + executable.getPath());
+
+			return exitCode(status);
+		}
+		finally
+		{
+			library.close();
+		}
+	}
+
 	public String getenv(String name)
 	{
 		byte[] key = LinuxPath.bytes(name);

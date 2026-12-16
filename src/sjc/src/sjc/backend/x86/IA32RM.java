@@ -841,8 +841,9 @@ public class IA32RM extends X86Base
 								}
 								else
 									usedMask = storeReg(RegD); //dstsrc1==R_EAX && src2!=R_EDX, save to be destroyed R_EDX
-								ins(I_CWDE);
-								ins(I_IDIVreg, src2);
+
+								genSignedDivision(R_EAX, src2, I_CWDE);
+
 								if (opPar == Ops.A_DIV)
 								{
 									if (dst != R_EAX)

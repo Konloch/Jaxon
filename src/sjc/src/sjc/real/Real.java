@@ -37,6 +37,7 @@ public abstract class Real
 	public final static int A_MINUS = Ops.A_MINUS;
 	public final static int A_MUL = Ops.A_MUL;
 	public final static int A_DIV = Ops.A_DIV;
+	public final static int A_MOD = Ops.A_MOD;
 	public final static int C_LW = Ops.C_LW;
 	public final static int C_LE = Ops.C_LE;
 	public final static int C_EQ = Ops.C_EQ;

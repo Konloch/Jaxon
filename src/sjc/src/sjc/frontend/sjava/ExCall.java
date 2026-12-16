@@ -80,6 +80,9 @@ public class ExCall extends ExAbsCall
 		if (!mthdResolve(unitContext, mthdContext, unitContext, mthdContext, resolveFlags, false, ctx))
 			return false;
 
+		if (outerLevel == 0 && (dest.modifier & Modifier.M_STAT) == 0 && !JMthd.checkInstance(mthdContext, this, ctx))
+			return false;
+
 		if (ExRead.required(dest.retType, this, preferredType, ctx))
 		{
 			read = new ExRead(this, dest.retType);
@@ -139,24 +142,25 @@ public class ExCall extends ExAbsCall
 
 		receiver = Generics.self(inUnit, ctx);
 
-		//resolve call
-		if (!resolveInMthd(calledConstrUnit.name, true, calledConstrUnit, calledConstrUnit.initDyna, inUnit, inMthd, RF_NONE, true, ctx))
+		JMthd method = (JMthd) inMthd;
+		boolean previous = method.resolvingConstructorCall;
+		method.resolvingConstructorCall = true;
+		boolean resolved = resolveInMthd(calledConstrUnit.name, true, calledConstrUnit, calledConstrUnit.initDyna, inUnit, inMthd, RF_NONE, true, ctx);
+		method.resolvingConstructorCall = previous;
+
+		if (!resolved)
 			return false;
+
 		if (dest == calledConstrUnit.initDyna)
 			noCall = true; //implicit constructor, no effect
 		else
 		{
 			if (callSuper)
 				implContextSwitch = true; //always switch to class of parent if call to super
-			else if (dest == inMthd)
-			{ //check recursion
-				printPos(ctx, "recursive constructor call");
+			else if (!method.delegateConstructor((JMthd) dest, this, ctx))
 				return false;
-			}
 		}
-		//check if "this" is used as parameter which is not valid
-		//TODO
-		//everything done
+
 		effectType = EF_NORM;
 		return true;
 	}

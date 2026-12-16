@@ -72,6 +72,7 @@ package sjc.compbase;
 public abstract class ExAccVrbl extends Expr
 {
 	public AccVar dest;
+	protected Unit initOwner;
 	public boolean isThis, useResu; //isThis=useResu==false initialized
 	public boolean constObject; //constType==false initialized
 	public boolean ensureClassContext; //ensure correct class context for static variables
@@ -111,9 +112,20 @@ public abstract class ExAccVrbl extends Expr
 	
 	public boolean canGenAddr(Unit unitContext, boolean allowSpecialWriteAccess, int resolveFlags, Context ctx)
 	{
-		if (isThis || constType > 0 || constObject || dest == null || (dest.location == AccVar.L_STRUCT && dest.type.typeSpecial != TypeRef.S_NOSPECIAL) || (!allowSpecialWriteAccess && (dest.modifier & Modifier.M_FIN) != 0 && ((resolveFlags & RF_INSIDE_LOOP) != 0 || (dest.modifier & (Modifier.MF_ISWRITTEN | Modifier.MF_MAYBEWRITTEN)) != 0)))
+		if (isThis || constType > 0 || constObject || dest == null || (dest.location == AccVar.L_STRUCT && dest.type.typeSpecial != TypeRef.S_NOSPECIAL))
 			return false;
-		dest.modifier |= Modifier.MF_ISWRITTEN;
+
+		boolean isFinal = (dest.modifier & Modifier.M_FIN) != 0;
+
+		if (!allowSpecialWriteAccess && (isFinal || isAddrOnStack()))
+		{
+			if (VrblStateList.written(dest.modifier) && (isFinal || !dest.invalidateCapture(this, ctx)))
+				return false;
+
+			dest.finalWrites++;
+		}
+
+		dest.modifier = (dest.modifier & ~Modifier.MF_UNWRITTEN) | Modifier.MF_ISWRITTEN;
 		return true;
 	}
 	
@@ -134,6 +146,10 @@ public abstract class ExAccVrbl extends Expr
 			ctx.out.println();
 			return;
 		}
+
+		if (initOwner != null)
+			initOwner.genInitCall(reg, importedClass, ctx);
+
 		switch (dest.location)
 		{
 			case AccVar.L_STRUCT:
@@ -275,6 +291,10 @@ public abstract class ExAccVrbl extends Expr
 					return;
 			}
 		}
+
+		if (initOwner != null)
+			initOwner.genInitCall(reg, importedClass, ctx);
+
 		if (constObject && (!ctx.dynaMem || isStructType()))
 		{ //in dynaMem-mode outputLocation may only be used for constant structs
 			coi = dest.getConstInitObj(ctx);
@@ -301,6 +321,7 @@ public abstract class ExAccVrbl extends Expr
 				ctx.arch.genLoadVarVal(reg, obj, null, dest.relOff, getRegType(ctx));
 			return;
 		}
+
 		regType = dest.type.getRegType(ctx);
 		if ((pos = dest.relOff) == AccVar.INV_RELOFF)
 		{
@@ -537,6 +558,9 @@ public abstract class ExAccVrbl extends Expr
 		}
 		if (newValueReg == 0 && (newValueCalcConstType = newValue.calcConstantType(ctx)) != 0)
 		{ //result is never read and constant, so assign directly
+			if (initOwner != null)
+				initOwner.genInitCall(0, importedClass, ctx);
+
 			switch (newValueCalcConstType)
 			{
 				case StdTypes.T_INT:
@@ -558,6 +582,10 @@ public abstract class ExAccVrbl extends Expr
 				deallocNewValueReg = true;
 			}
 			newValue.genOutputVal(newValueReg, ctx);
+
+			if (initOwner != null)
+				initOwner.genInitCall(0, importedClass, ctx);
+
 			ctx.arch.genStoreVarVal(obj, loc, pos, newValueReg, regType); //store the value
 			if (deallocNewValueReg)
 				ctx.arch.deallocRestoreReg(newValueReg, 0, newValueRestore);

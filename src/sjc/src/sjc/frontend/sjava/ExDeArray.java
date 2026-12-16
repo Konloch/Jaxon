@@ -109,6 +109,7 @@ public class ExDeArray extends Expr
 			printPos(ctx, "left side is not an array");
 			return false;
 		}
+
 		if (ind != null)
 		{ //ind==null only for internally inserted ExDeArrays
 			if (!ind.resolve(unitContext, mthdContext, resolveFlags | RF_CHECKREAD, ctx.intType, ctx))
@@ -116,15 +117,15 @@ public class ExDeArray extends Expr
 				ctx.out.print(" in array-deref");
 				return false;
 			}
+
 			if ((mthdContext.marker & Marks.K_EXPC) == 0)
-				switch (ind.getBaseTypeConvertible())
-				{
-					case StdTypes.T_BYTE:
-					case StdTypes.T_SHRT:
-					case StdTypes.T_CHAR:
-						if ((ind = ExEnc.getConvertedResolvedExpr(ind, ctx.intType, unitContext, ctx)) == null)
-							return false;
-				}
+			{
+				ind = Boxing.arrayIndex(ind, unitContext, mthdContext, ctx);
+
+				if (ind == null)
+					return false;
+			}
+
 			if (!ind.isIntType())
 			{
 				printPos(ctx, "need int-type in array-deref");
@@ -157,10 +158,9 @@ public class ExDeArray extends Expr
 				return false;
 		}
 
-		//import runtimeClass if necessary
-		if (ctx.dynaMem && (ctx.runtimeBound || ctx.runtimeNull || ctx.doArrayStoreCheck) && ind != null)
+		if (ctx.dynaMem && (ctx.runtimeNull || ind != null && (ctx.runtimeBound || ctx.doArrayStoreCheck)))
 			runtimeClass = unitContext.getRefUnit(ctx.rteDynamicRuntime, true);
-		//everything ok
+
 		return true;
 	}
 	
@@ -173,12 +173,12 @@ public class ExDeArray extends Expr
 	
 	public void genOutputAddr(int reg, Context ctx)
 	{
-		genOutputAddr(0, reg, 0, ctx);
+		genOutputAddr(0, reg, 0, 0, null, ctx);
 	}
 	
 	protected void genOutputAddrFirstStopElem(int firstAddrReg, int stopAddrReg, Context ctx)
 	{
-		genOutputAddr(0, stopAddrReg, firstAddrReg, ctx);
+		genOutputAddr(0, stopAddrReg, firstAddrReg, 0, null, ctx);
 	}
 	
 	protected int getElemSize(Context ctx)
@@ -200,7 +200,7 @@ public class ExDeArray extends Expr
 		return (baseType < 0 || arrDim > 0) ? StdTypes.T_PTR : baseType;
 	}
 	
-	private void genOutputAddr(int lePtr, int addrReg, int elem0Reg, Context ctx)
+	private void genOutputAddr(int lePtr, int addrReg, int elem0Reg, int newValueReg, Expr newValue, Context ctx)
 	{ //if elem0Reg!=0, put addr stop-element in addrReg and addr of first element in elem0Reg
 		int obj, objRestore = 0, pos, restore, index, size, lenPos = ctx.rteSArrayLength, condHnd;
 		int indirBaseObj = 0, indirRestore = 0;
@@ -210,12 +210,14 @@ public class ExDeArray extends Expr
 		
 		if (lePtr == 0)
 		{ //left side is not needed after outputAddr
-			objRestore = ctx.arch.prepareFreeReg(0, 0, elem0Reg == 0 ? addrReg : 0, StdTypes.T_PTR);
+			objRestore = ctx.arch.prepareFreeReg(newValueReg, 0, elem0Reg == 0 ? addrReg : 0, StdTypes.T_PTR);
 			obj = ctx.arch.allocReg();
 		}
 		else
 			obj = lePtr; //remember pointer to array for caller
+
 		le.genOutputVal(obj, ctx);
+
 		switch (le.typeSpecial)
 		{
 			case TypeRef.S_FLASHINLARR: //flash instance inline array
@@ -230,28 +232,21 @@ public class ExDeArray extends Expr
 				//no break
 			case TypeRef.S_FLASHREF: //flash instance array (both normal and inline)
 			case TypeRef.S_NOSPECIAL: //instance array (both normal and inline)
-				if (ctx.runtimeNull)
-				{
-					excCheckDone = ctx.arch.getUnlinkedInstruction();
-					condHnd = ctx.arch.genCompPtrToNull(obj, Ops.C_NE);
-					ctx.arch.genCondJmp(excCheckDone, condHnd);
-					if (ctx.dynaMem)
-					{
-						ctx.arch.genSaveUnitContext();
-						ctx.arch.genLoadUnitContext(ctx.arch.regClss, runtimeClass.relOff);
-						ctx.arch.genCall(ctx.rteDRNullExcMd.relOff, ctx.arch.regClss, ctx.rteDRNullExcMd.parSize);
-						ctx.arch.genRestUnitContext();
-					}
-					else
-						ctx.arch.genCallConst(ctx.rteDRNullExcMd, ctx.rteDRNullExcMd.parSize);
-					ctx.arch.appendInstruction(excCheckDone);
-				}
 				size = getElemSize(ctx);
-				restore = ctx.arch.prepareFreeReg(obj, addrReg, 0, StdTypes.T_INT);
+				restore = ctx.arch.prepareFreeReg(obj, newValue == null ? addrReg : newValueReg, 0, StdTypes.T_INT);
 				index = ctx.arch.allocReg();
+
+				if (elem0Reg == 0)
+					ind.genOutputVal(index, ctx);
+
+				// A simple assignment evaluates its value before either array check.
+				if (newValue != null)
+					newValue.genOutputVal(newValueReg, ctx);
+
+				ExDeRef.genNullCheck(obj, runtimeClass, ctx);
+
 				if (elem0Reg == 0)
 				{ //normal de-array
-					ind.genOutputVal(index, ctx);
 					if (ctx.doBoundCheck)
 					{
 						excCheckDone = ctx.arch.getUnlinkedInstruction();
@@ -280,9 +275,13 @@ public class ExDeArray extends Expr
 							ctx.arch.genNativeBoundException();
 						ctx.arch.appendInstruction(excCheckDone);
 					}
+
+					if (newValue != null && ctx.doArrayStoreCheck && (newValue.isObjType() || newValue.isIntfType()))
+						genCheckArrayStore(obj, newValueReg, ctx);
 				}
 				else
 					ctx.arch.genLoadVarVal(index, obj, null, lenPos, StdTypes.T_INT); //calculate address of stop element
+
 				if (size > 0)
 				{ //scalars
 					if (ctx.indirScalars)
@@ -401,44 +400,51 @@ public class ExDeArray extends Expr
 	
 	public void genOutputPrepareAssignTo(int destReg, int newValueReg, Expr newValueEx, Context ctx)
 	{
-		int lePtr, restore1, restore2;
-		
-		if (ctx.doArrayStoreCheck && (newValueEx.isObjType() || newValueEx.isIntfType()))
+		// Compound assignments need the checked element address to read the old value.
+		if (le.typeSpecial == TypeRef.S_NOSPECIAL && !(newValueEx instanceof ExBoxAssign) && !(newValueEx instanceof ExStrAssign))
 		{
-			restore1 = ctx.arch.prepareFreeReg(destReg, newValueReg, 0, StdTypes.T_PTR);
-			lePtr = ctx.arch.allocReg();
-			genOutputAddr(lePtr, destReg, 0, ctx);
-			newValueEx.genOutputVal(newValueReg, ctx);
+			genOutputAddr(0, destReg, 0, newValueReg, newValueEx, ctx);
+			return;
+		}
 
-			if (ctx.reified != null && ctx.reified.arrayStore != null)
-				ctx.reified.arrayStore.genGuard(newValueReg, lePtr, ctx);
+		if (!ctx.doArrayStoreCheck || !newValueEx.isObjType() && !newValueEx.isIntfType())
+		{
+			super.genOutputPrepareAssignTo(destReg, newValueReg, newValueEx, ctx);
+			return;
+		}
 
-			// An interface assignment returns both pointers even though the array stores only the object.
-			int valueType = getRegType(ctx);
-			restore2 = ctx.arch.ensureFreeRegs(lePtr, newValueReg, 0, 0);
-			ctx.arch.genPush(newValueReg, valueType);
+		int restore = ctx.arch.prepareFreeReg(destReg, newValueReg, 0, StdTypes.T_PTR);
+		int lePtr = ctx.arch.allocReg();
+		genOutputAddr(lePtr, destReg, 0, 0, null, ctx);
+		newValueEx.genOutputVal(newValueReg, ctx);
+		genCheckArrayStore(lePtr, newValueReg, ctx);
+		ctx.arch.deallocRestoreReg(lePtr, 0, restore);
+	}
 
-			if (ctx.dynaMem)
-				ctx.arch.genSaveUnitContext();
+	private void genCheckArrayStore(int lePtr, int newValueReg, Context ctx)
+	{
+		if (ctx.reified != null && ctx.reified.arrayStore != null)
+			ctx.reified.arrayStore.genGuard(newValueReg, lePtr, ctx);
 
-			ctx.arch.genPush(lePtr, StdTypes.T_PTR);
-			ctx.arch.genPush(newValueReg, StdTypes.T_PTR);
+		// Preserve the array, index and full assignment value, including any interface map.
+		int restore = ctx.arch.ensureFreeRegs(0, 0, lePtr, newValueReg);
 
-			if (ctx.dynaMem)
-			{
-				ctx.arch.genLoadUnitContext(ctx.arch.regClss, runtimeClass.relOff);
-				ctx.arch.genCall(ctx.rteDRCheckArrayStoreMd.relOff, ctx.arch.regClss, ctx.rteDRCheckArrayStoreMd.parSize);
-				ctx.arch.genRestUnitContext();
-			}
-			else
-				ctx.arch.genCallConst(ctx.rteDRCheckArrayStoreMd, ctx.rteDRCheckArrayStoreMd.parSize);
+		if (ctx.dynaMem)
+			ctx.arch.genSaveUnitContext();
 
-			ctx.arch.genPop(newValueReg, valueType);
-			ctx.arch.deallocRestoreReg(0, 0, restore2);
-			ctx.arch.deallocRestoreReg(lePtr, 0, restore1);
+		ctx.arch.genPush(lePtr, StdTypes.T_PTR);
+		ctx.arch.genPush(newValueReg, StdTypes.T_PTR);
+
+		if (ctx.dynaMem)
+		{
+			ctx.arch.genLoadUnitContext(ctx.arch.regClss, runtimeClass.relOff);
+			ctx.arch.genCall(ctx.rteDRCheckArrayStoreMd.relOff, ctx.arch.regClss, ctx.rteDRCheckArrayStoreMd.parSize);
+			ctx.arch.genRestUnitContext();
 		}
 		else
-			super.genOutputPrepareAssignTo(destReg, newValueReg, newValueEx, ctx);
+			ctx.arch.genCallConst(ctx.rteDRCheckArrayStoreMd, ctx.rteDRCheckArrayStoreMd.parSize);
+
+		ctx.arch.deallocRestoreReg(0, 0, restore);
 	}
 	
 	public void genOutputVal(int reg, Context ctx)
@@ -447,7 +453,7 @@ public class ExDeArray extends Expr
 		
 		restore = ctx.arch.prepareFreeReg(0, 0, reg, StdTypes.T_PTR);
 		addr = ctx.arch.allocReg();
-		genOutputAddr(0, addr, 0, ctx);
+		genOutputAddr(addr, ctx);
 		genOutputValOfElemAddr(reg, addr, ctx);
 		ctx.arch.deallocRestoreReg(addr, reg, restore);
 	}

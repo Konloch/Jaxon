@@ -19,8 +19,7 @@
 package sjc.frontend.sjava;
 
 import sjc.backend.Instruction;
-import sjc.compbase.Context;
-import sjc.compbase.StringList;
+import sjc.compbase.*;
 import sjc.debug.CodePrinter;
 
 /**
@@ -42,6 +41,8 @@ public abstract class StBreakable extends Stmt
 	protected StBreakable outer;
 	protected StringList labels;
 	protected int flowAnalysisBuffer;
+	protected Vrbl breakVars;
+	protected VrblStateList breakState;
 	
 	protected StBreakable(StBreakable io, StringList ila, int fid, int il, int ic)
 	{
@@ -64,7 +65,40 @@ public abstract class StBreakable extends Stmt
 	}
 	
 	protected abstract boolean isBreakContDest(boolean named, boolean contNotBreak);
-	
+
+	// Save only variables in scope at the target, before an enclosing if discards the path.
+	protected VrblStateList saveExitState(VrblStateList exitState, Mthd mthdContext, Context ctx)
+	{
+		if (exitState == null)
+			return ctx.copyVrblListState(breakVars, mthdContext.checkInitVars);
+
+		for (VrblStateList state = exitState; state != null; state = state.next)
+			state.modCopy = VrblStateList.combine(state.modCopy, state.vrbl.modifier);
+
+		return exitState;
+	}
+
+	protected int mergeExitState(int flowCode, VrblStateList exitState, Mthd mthdContext, Context ctx)
+	{
+		if ((flowCode & FA_NEXT_IS_UNREACHABLE) != 0)
+			ctx.setVrblListState(breakVars, mthdContext.checkInitVars, exitState);
+		else
+			ctx.setVrblStateCombined(breakVars, mthdContext.checkInitVars, exitState);
+
+		ctx.recycleVrblStatelist(exitState);
+		return flowCode & ~FA_NEXT_IS_UNREACHABLE;
+	}
+
+	protected int mergeBreaks(int flowCode, Mthd mthdContext, Context ctx)
+	{
+		if ((flowAnalysisBuffer & FA_HAS_ENDBLOCK) != 0)
+			flowCode = mergeExitState(flowCode, breakState, mthdContext, ctx);
+
+		breakState = null;
+		breakVars = null;
+		return flowCode;
+	}
+
 	protected void innerGenOutputCleanup(Context ctx)
 	{
 		//default: nothing to clean up

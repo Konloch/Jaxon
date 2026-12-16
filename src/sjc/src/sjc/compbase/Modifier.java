@@ -84,6 +84,8 @@ public class Modifier
 	//following: flow analysis
 	public final static int MF_ISWRITTEN = 0x20000000; //variable is written
 	public final static int MF_MAYBEWRITTEN = 0x40000000; //variable may be written
+	public final static int MF_UNWRITTEN = 0x80000000; //both assigned and unassigned on an impossible outcome
+	public final static int MF_WRITE = MF_ISWRITTEN | MF_MAYBEWRITTEN | MF_UNWRITTEN;
 	//error flag
 	public final static int M_ERROR = 0xFFFFFFFF; //modifier is invalid
 }

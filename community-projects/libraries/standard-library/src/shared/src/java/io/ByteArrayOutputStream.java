@@ -74,6 +74,12 @@ public class ByteArrayOutputStream extends OutputStream
 		return position;
 	}
 
+	@Override
+	public String toString()
+	{
+		return new String(buffer, 0, position);
+	}
+
 	public void reset()
 	{
 		position = 0;

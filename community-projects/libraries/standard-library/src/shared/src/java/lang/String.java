@@ -2,29 +2,42 @@ package java.lang;
 
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import rte.UTF8;
 
 /**
  * @author Konloch
  * @since 7/17/2024
  */
-public class String
+public class String implements Comparable<String>
 {
 	public char[] value;
 	public int count;
 	
 	public String()
 	{
-	
+		this.value = "".value;
 	}
 	
+	public String(String src)
+	{
+		this(src.value, 0, src.count);
+	}
+
 	public String(byte[] src)
 	{
-		this.count = src.length;
-		this.value = new char[count];
-		
-		//convert byte to char assuming ASCII
-		for (int i = 0; i < count; i++)
-			this.value[i] = (char) (src[i] & 0xFF);
+		this(src, 0, src == null ? 0 : src.length);
+	}
+
+	public String(byte[] src, int srcPos, int length)
+	{
+		if(src == null)
+			throw new NullPointerException("Source array is null");
+
+		if(srcPos < 0 || length < 0 || srcPos > src.length - length)
+			throw new IndexOutOfBoundsException("Invalid string range");
+
+		this.value = new char[length];
+		this.count = UTF8.decode(src, srcPos, srcPos + length, value, true);
 	}
 	
 	public String(char[] src)
@@ -80,12 +93,15 @@ public class String
 	
 	public String concat(String str)
 	{
+		if (str == null)
+			throw new NullPointerException();
+
+		if (str.count == 0)
+			return this;
+
 		char[] newValue = new char[this.count + str.count];
-		if (this.count >= 0)
-			Arrays.copy(this.value, 0, newValue, 0, this.count);
-		
-		if (str.count >= 0)
-			Arrays.copy(str.value, 0, newValue, this.count, str.count);
+		Arrays.copy(this.value, 0, newValue, 0, this.count);
+		Arrays.copy(str.value, 0, newValue, this.count, str.count);
 		
 		return new String(newValue);
 	}
@@ -184,7 +200,13 @@ public class String
 	{
 		if (srcBegin < 0 || srcEnd > count || srcBegin > srcEnd)
 			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcBegin + ", end=" + srcEnd);
-		
+
+		if (dst == null)
+			throw new NullPointerException();
+
+		if (dstBegin < 0 || dstBegin > dst.length - (srcEnd - srcBegin))
+			throw new IndexOutOfBoundsException("Invalid destination range");
+
 		int dstIndex = dstBegin;
 		for (int i = srcBegin; i < srcEnd; i++)
 			dst[dstIndex++] = value[i];
@@ -203,6 +225,16 @@ public class String
 	public static String valueOf(short value)
 	{
 		return valueOf((long) value);
+	}
+
+	public static String valueOf(char value)
+	{
+		String result = new String();
+		result.value = new char[1];
+		result.value[0] = value;
+		result.count = 1;
+
+		return result;
 	}
 	
 	public static String valueOf(int value)
@@ -239,11 +271,30 @@ public class String
 		return Double.toString(value);
 	}
 
+	public static String valueOf(char[] value)
+	{
+		return new String(value);
+	}
+
 	public static String valueOf(Object value)
 	{
-		return value.toString();
+		return value == null ? "null" : value.toString();
 	}
 	
+	@Override
+	public int compareTo(String other)
+	{
+		if (other == null)
+			throw new NullPointerException("Missing string");
+
+		int length = Math.min(count, other.count);
+		for (int i = 0; i < length; i++)
+			if (value[i] != other.value[i])
+				return value[i] - other.value[i];
+
+		return count - other.count;
+	}
+
 	public boolean equals(Object o)
 	{
 		if (this == o)
@@ -265,10 +316,10 @@ public class String
 	
 	public int hashCode()
 	{
-		int result = 17;
-		result = 31 * result + count;
+		int result = 0;
 		for (int i = 0; i < count; i++)
 			result = 31 * result + value[i];
+
 		return result;
 	}
 	

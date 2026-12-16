@@ -10,6 +10,21 @@ public class SClassDesc
 	public SIntfMap implementations;
 	public int genericOffset;
 
+	static boolean check(Object o, SClassDesc dest, boolean asCast)
+	{
+		if (o == null)
+			return asCast;
+
+		for (SClassDesc check = o._r_type; check != null; check = check.parent)
+			if (check == dest)
+				return true;
+
+		if (asCast)
+			throw new ClassCastException();
+
+		return false;
+	}
+
 	public static int genericType(Object value)
 	{
 		if (value == null)
@@ -53,7 +68,7 @@ public class SClassDesc
 			return DynamicRuntime.isImplementation(value, (SIntfDesc) unit, asCast) != null;
 
 		if (asCast)
-			DynamicRuntime.rtError();
+			throw new ClassCastException();
 
 		return false;
 	}

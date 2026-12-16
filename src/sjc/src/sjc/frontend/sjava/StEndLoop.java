@@ -109,26 +109,33 @@ public class StEndLoop extends Stmt
 				return FA_ERROR;
 			}
 		}
-		if (toEnd.isBreakContDest(true, contNotBreak))
-		{ //check target context
-			toEnd.flowAnalysisBuffer |= contNotBreak ? FA_HAS_CONTINUE : FA_HAS_ENDBLOCK;
-			//search for block to be abbreviated
-			if (toEnd instanceof StBlock || toEnd instanceof StSwitch)
-				toEnd.flowAnalysisBuffer |= FA_HAS_SHORTCUT;
-			else
-			{ //toEnd is a loop, search next inner block to mark as abbreviated
-				o = outer;
-				while (o != null && o.outer != toEnd)
-					o = o.outer;
-				if (o instanceof StBlock)
-					o.flowAnalysisBuffer |= FA_HAS_SHORTCUT;
-			}
-			//everything ok
-			return flowCode | FA_NEXT_IS_UNREACHABLE;
+
+		if (!toEnd.isBreakContDest(true, contNotBreak))
+		{
+			printPos(ctx, "statement invalid in this context");
+			return FA_ERROR;
 		}
-		//no valid outer block found
-		printPos(ctx, "statement invalid in this context");
-		return FA_ERROR;
+
+		saveExit(outer, mthdContext, ctx);
+		return flowCode | FA_NEXT_IS_UNREACHABLE;
+	}
+
+	void saveExit(StBreakable start, Mthd mthdContext, Context ctx)
+	{
+		// A labelled break targeting a try also passes through its finally.
+		for (StBreakable o = start; o != toEnd.outer; o = o.outer)
+			if (o instanceof StTryCaFi && ((StTryCaFi) o).deferExit(this, mthdContext, ctx))
+				return;
+
+		toEnd.flowAnalysisBuffer |= contNotBreak ? FA_HAS_CONTINUE : FA_HAS_ENDBLOCK;
+
+		if (contNotBreak)
+		{
+			StLoop loop = (StLoop) toEnd;
+			loop.continueState = loop.saveExitState(loop.continueState, mthdContext, ctx);
+		}
+		else
+			toEnd.breakState = toEnd.saveExitState(toEnd.breakState, mthdContext, ctx);
 	}
 	
 	protected void innerGenOutput(Context ctx)

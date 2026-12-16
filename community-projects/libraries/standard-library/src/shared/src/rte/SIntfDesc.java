@@ -6,5 +6,5 @@ package rte;
  */
 public class SIntfDesc
 {
-
+	public SIntfDesc[] parents;
 }

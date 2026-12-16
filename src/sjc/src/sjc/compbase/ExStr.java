@@ -74,16 +74,24 @@ public class ExStr extends ExConstInitObj
 		return new ExStr(left + right, fid, il, ic);
 	}
 
+	public static ExStr getConstant(Expr expr, Context ctx)
+	{
+		if (expr.arrDim != 0 || expr.baseType != T_QID || expr.qid.unitDest != ctx.langString || !expr.isCompInitConstObject(ctx))
+			return null;
+
+		ExConstInitObj obj = expr.getConstInitObj(ctx);
+		return obj instanceof ExStr ? (ExStr) obj : null;
+	}
+
 	private static String getConstantString(Expr expr, Context ctx)
 	{
 		if (expr.arrDim != 0)
 			return null;
 
-		if (expr.baseType == T_QID && expr.qid.unitDest == ctx.langString && expr.isCompInitConstObject(ctx))
+		if (expr.baseType == T_QID)
 		{
-			ExConstInitObj obj = expr.getConstInitObj(ctx);
-			if (obj instanceof ExStr)
-				return ((ExStr) obj).value;
+			ExStr str = getConstant(expr, ctx);
+			return str == null ? null : str.value;
 		}
 
 		int type = expr.calcConstantType(ctx);
@@ -155,15 +163,22 @@ public class ExStr extends ExConstInitObj
 	
 	public boolean generateObject(Context ctx, boolean doFlash)
 	{
-		int memoryHint;
-		
 		if (inFlash != doFlash)
 			return true;
-		memoryHint = ctx.mem.getCurrentAllocAmountHint();
-		ctx.stringCount++;
-		ctx.stringChars += value.length();
+
+		outputLocation = ctx.stringLiterals.get(value);
+
+		if (outputLocation != null)
+			return true;
+
+		int memoryHint = ctx.mem.getCurrentAllocAmountHint();
+
 		if ((outputLocation = ctx.allocateString(value)) == null)
 			return false;
+
+		ctx.stringLiterals.put(value, outputLocation);
+		ctx.stringCount++;
+		ctx.stringChars += value.length();
 		ctx.stringMemBytes += ctx.mem.getCurrentAllocAmountHint() - memoryHint;
 		return true;
 	}

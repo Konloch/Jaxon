@@ -29,5 +29,36 @@ public class VrblStateList
 {
 	public Vrbl vrbl;
 	public int modCopy;
+	public int finalWrites;
 	public VrblStateList next;
+
+	public static boolean written(int flags)
+	{
+		return (flags & Modifier.MF_UNWRITTEN) == 0 && (flags & Modifier.MF_WRITE) != 0;
+	}
+
+	// A finally block and the path entering it both contribute their assignments.
+	public static int append(int flags, int state)
+	{
+		int result = flags | (state & Modifier.MF_WRITE);
+
+		if (written(flags) || written(state))
+			result &= ~Modifier.MF_UNWRITTEN;
+
+		return result;
+	}
+
+	public static int combine(int first, int second)
+	{
+		if ((first & Modifier.MF_UNWRITTEN) != 0)
+			return second & Modifier.MF_WRITE;
+
+		if ((second & Modifier.MF_UNWRITTEN) != 0)
+			return first & Modifier.MF_WRITE;
+
+		if ((first & second & Modifier.MF_ISWRITTEN) != 0)
+			return Modifier.MF_ISWRITTEN;
+
+		return ((first | second) & Modifier.MF_WRITE) == 0 ? 0 : Modifier.MF_MAYBEWRITTEN;
+	}
 }

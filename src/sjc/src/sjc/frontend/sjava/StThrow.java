@@ -60,7 +60,10 @@ public class StThrow extends Stmt
 	{
 		if (!throwVal.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(flowCode) | Expr.RF_CHECKREAD, null, ctx))
 			return FA_ERROR;
-		if (throwVal.isCheckedExceptionType(ctx))
+
+		if (throwVal.isNullType() && ctx.runtimeNull)
+			throwVal.baseType = StdTypes.T_NNPT;
+		else if (throwVal.isCheckedExceptionType(ctx))
 		{
 			if (!mthdContext.handlesThrowable(this, throwVal.qid.unitDest, ctx))
 				return FA_ERROR;
@@ -70,21 +73,26 @@ public class StThrow extends Stmt
 			printPos(ctx, "thrown expression has to be of type Throwable");
 			return FA_ERROR;
 		}
+
 		if (ctx.dynaMem)
 			runtimeClass = unitContext.getRefUnit(ctx.rteDynamicRuntime, true);
+
 		return flowCode | FA_NEXT_IS_UNREACHABLE;
 	}
 	
 	protected void innerGenOutput(Context ctx)
 	{
 		int regExc;
+
 		if (ctx.arch.prepareFreeReg(0, 0, 0, StdTypes.T_PTR) != 0)
 		{ //should be 0 always
 			compErr(ctx, "no free reg at beginning of throw");
 			return;
 		}
+
 		regExc = ctx.arch.allocReg();
 		throwVal.genOutputVal(regExc, ctx);
+		ExDeRef.genNullCheck(regExc, runtimeClass, ctx);
 		genThrow(regExc, runtimeClass, ctx);
 		ctx.arch.deallocRestoreReg(regExc, 0, 0);
 	}

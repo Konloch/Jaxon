@@ -122,12 +122,6 @@ public class ARM64 extends SSA implements ImageReferences
 	}
 
 	@Override
-	public boolean mayInline()
-	{
-		return false;
-	}
-
-	@Override
 	public void putRef(Object loc, int offset, Object ptr, int ptrOff)
 	{
 		mem.putLong(loc, offset, mem.getAddrAsLong(ptr, ptrOff));
@@ -631,7 +625,14 @@ public class ARM64 extends SSA implements ImageReferences
 
 		if (i.iPar2 != 0)
 			address(i, STACK, STACK, i.iPar2 * 2);
-		i.putInt(0xD65F03C0);
+
+		if (i.type == SSADef.I_LEAVEINL)
+		{
+			method = i.refMthd;
+			locals = method.varSize;
+		}
+		else
+			i.putInt(0xD65F03C0);
 	}
 
 	private boolean scalar(int type)
@@ -897,9 +898,11 @@ public class ARM64 extends SSA implements ImageReferences
 				break;
 
 			case SSADef.I_ENTER:
+			case SSADef.I_ENTERINL:
 				enter(i);
 				break;
 			case SSADef.I_LEAVE:
+			case SSADef.I_LEAVEINL:
 				leave(i);
 				break;
 

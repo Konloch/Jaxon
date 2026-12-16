@@ -11,6 +11,12 @@ public class Double
 		return FloatingDecimal.toString(value);
 	}
 
+	public static long doubleToLongBits(double value)
+	{
+		long bits = doubleToRawLongBits(value);
+		return (bits & Long.MAX_VALUE) > 0x7FF0000000000000L ? 0x7FF8000000000000L : bits;
+	}
+
 	public static long doubleToRawLongBits(double value)
 	{
 		return MAGIC.rMem64(MAGIC.addr(value));

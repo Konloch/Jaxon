@@ -56,6 +56,16 @@ class Host
 		return Platform.process().processId();
 	}
 
+	static String target()
+	{
+		return Jaxon.lower(Platform.process().platform()) + "-" + Platform.process().architecture();
+	}
+
+	static int run(File executable, String[] arguments) throws IOException
+	{
+		return Platform.process().run(executable, arguments);
+	}
+
 	static void printChar(char c)
 	{
 		System.out.printChar(c);

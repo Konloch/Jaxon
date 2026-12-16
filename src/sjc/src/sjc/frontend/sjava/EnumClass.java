@@ -9,6 +9,7 @@ class EnumClass extends Clss
 {
 	int enumCount;
 	private boolean methodsAdded;
+	private boolean constructorsAdded;
 
 	EnumClass(QualID pack, QualIDList impt, int mod, int mark, int fid, int il, int ic)
 	{
@@ -16,10 +17,19 @@ class EnumClass extends Clss
 		extsID = new QualID(StringList.buildStringList("java.lang.Enum"), QualID.Q_UNIT, fid, il, ic);
 	}
 
-	Vrbl constant(String id, int il, int ic)
+	static class Constant extends Vrbl
 	{
-		int mod = Modifier.M_PUB | Modifier.M_STAT | Modifier.M_FIN | Modifier.MF_ISWRITTEN;
-		Vrbl constant = new Vrbl(id, mod, fileID, il, ic);
+		FilledParam args;
+
+		Constant(String id, int fid, int il, int ic)
+		{
+			super(id, Modifier.M_PUB | Modifier.M_STAT | Modifier.M_FIN | Modifier.MF_ISWRITTEN, fid, il, ic);
+		}
+	}
+
+	Constant constant(String id, int il, int ic)
+	{
+		Constant constant = new Constant(id, fileID, il, ic);
 		constant.owner = this;
 		constant.type = new TypeRef(fileID, il, ic);
 		constant.type.baseType = StdTypes.T_QID;
@@ -70,12 +80,123 @@ class EnumClass extends Clss
 			}
 		}
 
-		return super.checkDeclarations(ctx);
+		if (!super.checkDeclarations(ctx))
+			return false;
+
+		if (!constructorsAdded)
+		{
+			if (!initConstants(ctx))
+				return false;
+
+			constructorsAdded = true;
+		}
+
+		return true;
+	}
+
+	// The image already contains each constant with its name and ordinal.
+	// Publish each field only after its constructor returns.
+	private boolean initConstants(Context ctx)
+	{
+		Stmt first = null, last = null;
+		for (Vrbl var = vars; var instanceof Constant; var = var.nextVrbl)
+		{
+			Constant constant = (Constant) var;
+
+			if (!explConstr)
+			{
+				if (constant.args != null)
+				{
+					constant.printPos(ctx, "implicit enum constructor must not have parameters");
+					ctx.out.println();
+					return false;
+				}
+
+				continue;
+			}
+
+			ExBin assign = new ExBin(Ops.S_ASN << 16, 1, fileID, constant.line, constant.col);
+			assign.le = new StaticFieldInit(constant);
+			assign.ri = new ConstantInit(constant);
+			constant.location = Vrbl.L_CLSSREL;
+			constant.init = null;
+
+			StExpr statement = new StExpr(fileID, constant.line, constant.col);
+			statement.ex = assign;
+
+			if (last == null)
+				first = statement;
+			else
+				last.nextStmt = statement;
+
+			last = statement;
+		}
+
+		if (last != null)
+		{
+			JMthd method = staticInitializer(ctx);
+			last.nextStmt = method.block.stmts;
+			method.block.stmts = first;
+			method.stmtCnt += enumCount;
+		}
+
+		return true;
+	}
+
+	private static class ConstantInit extends ExDeRef
+	{
+		ConstantInit(Constant constant)
+		{
+			super(constant.fileID, constant.line, constant.col);
+			le = constant.init;
+			ri = new ConstructorCall(constant);
+		}
+
+		@Override
+		public boolean resolve(Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
+		{
+			if (!super.resolve(unitContext, mthdContext, resolveFlags, preferredType, ctx))
+				return false;
+
+			getTypeOf(le);
+			return true;
+		}
+
+		@Override
+		public void genOutputVal(int reg, Context ctx)
+		{
+			super.genOutputVal(0, ctx);
+			le.genOutputVal(reg, ctx);
+		}
+	}
+
+	private static class ConstructorCall extends ExCall
+	{
+		ConstructorCall(Constant constant)
+		{
+			super(constant.fileID, constant.line, constant.col);
+			id = constant.owner.name;
+			par = constant.args;
+		}
+
+		@Override
+		public boolean mthdResolve(Unit inUnit, Mthd inMthd, Unit unitContext, Mthd mthdContext, int resolveFlags, boolean partOfSuper, Context ctx)
+		{
+			if (!resolveInMthd(id, true, inUnit, inMthd, unitContext, mthdContext, resolveFlags, false, ctx))
+				return false;
+
+			baseType = StdTypes.T_VOID;
+			effectType = EF_NORM;
+			mthdContext.modifier |= Modifier.M_HSCALL;
+			return true;
+		}
 	}
 
 	// Supply the same base class to desktop and standalone runtimes.
 	static class Base extends Clss
 	{
+		private boolean ordinalAdded;
+
 		Base(Context ctx)
 		{
 			super(ctx.defUnits.getQIDTo(), null, Modifier.M_PUB | Modifier.M_ABSTR | Modifier.M_STAT, 0, -1, 0, 0);
@@ -88,6 +209,18 @@ class EnumClass extends Clss
 			accessor("name", vars, Modifier.M_FIN);
 			accessor("ordinal", vars.nextVrbl, Modifier.M_FIN);
 			accessor("toString", vars, 0);
+		}
+
+		@Override
+		public boolean validateModifierAfterImportResolve(Context ctx)
+		{
+			if (!ordinalAdded && EnumMethods.canCheckNull(ctx))
+			{
+				EnumMethods.checkedOrdinal(this, ctx);
+				ordinalAdded = true;
+			}
+
+			return super.validateModifierAfterImportResolve(ctx);
 		}
 
 		private Vrbl field(String id, int type)

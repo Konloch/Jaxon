@@ -24,6 +24,41 @@ abstract class UnixServices implements ProcessEnvironment, FileOperations, FileP
 	abstract long lockDirectory(File directory, int timeout) throws IOException;
 	abstract void closeLock(long handle);
 
+	static int spawn(NativeLibrary library, File executable, String[] arguments, long environment) throws IOException
+	{
+		byte[][] strings = new byte[arguments.length + 1][];
+		byte[] argv = new byte[(strings.length + 1) * MAGIC.ptrSize];
+
+		for (int i = 0; i < strings.length; i++)
+		{
+			String value = i == 0 ? executable.getPath() : arguments[i - 1];
+			if (value.indexOf((char) 0) >= 0)
+				throw new IOException("Invalid character in command line");
+
+			byte[] text = (value + (char) 0).toByteArray();
+			strings[i] = text;
+
+			if (MAGIC.ptrSize == 8)
+				MAGIC.wMem64(MAGIC.addr(argv[i * 8]), (long) MAGIC.addr(text[0]));
+			else
+				MAGIC.wMem32(MAGIC.addr(argv[i * 4]), (int) MAGIC.addr(text[0]));
+		}
+
+		int pid = 0;
+		byte[] path = strings[0];
+		int error = (int) library.function("posix_spawn").call(MAGIC.addr(pid), MAGIC.addr(path[0]), 0, 0, MAGIC.addr(argv[0]), environment);
+		if (error != 0)
+			throw new IOException("Could not start " + executable.getPath() + ", error " + error);
+
+		return pid;
+	}
+
+	static int exitCode(int status)
+	{
+		int signal = status & 127;
+		return signal == 0 ? status >> 8 & 255 : 128 + signal;
+	}
+
 	public void copy(File source, File destination, boolean replace) throws IOException
 	{
 		File stage = new File(destination.getParentFile(), ".copy-" + processId() + '-' + serial++);

@@ -13,11 +13,14 @@ public class SIntfMap
 	{
 		if (o == null)
 			return null;
+
 		for (SIntfMap map = o._r_type.implementations; map != null; map = map.next)
 			if (map.owner == dest)
 				return map;
+
 		if (asCast)
-			DynamicRuntime.rtError();
+			throw new ClassCastException();
+
 		return null;
 	}
 }

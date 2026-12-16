@@ -104,7 +104,6 @@ public abstract class ExAbsCall extends Expr
 	{
 		FilledParam pa;
 		Mthd omthd;
-		QualIDList curThrows;
 		int accessLevel;
 		
 		//test for specials
@@ -120,12 +119,27 @@ public abstract class ExAbsCall extends Expr
 		{
 			for (int i = 0; i < typeArgs.length; i++)
 			{
-				if (!typeArgs[i].resolveType(unitContext, mthdContext, ctx))
+				if (!typeArgs[i].resolveType(unitContext, mthdContext, ctx) || !Generics.reference(typeArgs[i], true, ctx))
 					return false;
 			}
 		}
 
 		boolean allowExtension = inUnit == unitContext || partOfSuper;
+
+		if (asConstr && inUnit.explConstr && inUnit instanceof Clss && ((Clss) inUnit).anonymous && name.equals(inUnit.name))
+		{
+			if (inUnit.extsID == null || inUnit.extsID.unitDest == null)
+			{
+				printPos(ctx, "invalid constructor call inside anonymous class");
+				return false;
+			}
+
+			if (inUnit.extsID.unitDest.explConstr)
+			{
+				inUnit = inUnit.extsID.unitDest;
+				name = inUnit.name;
+			}
+		}
 
 		int count = 0;
 		for (pa = par; pa != null; pa = pa.nextParam)
@@ -173,16 +187,6 @@ public abstract class ExAbsCall extends Expr
 		//search matching method/constructor
 		else
 		{
-			if (inUnit.name.charAt(0) == '$' && name.equals(inUnit.name))
-			{ //check if constructor for anonymous class
-				if (inUnit.extsID.unitDest == null)
-				{
-					printPos(ctx, "invalid constructor call inside anonymous class");
-					return false;
-				}
-				name = inUnit.extsID.unitDest.name; //get name of parent
-			}
-
 			if (forwardTarget != null)
 			{
 				dest = forwardTarget;
@@ -198,7 +202,7 @@ public abstract class ExAbsCall extends Expr
 
 			callViaIntf = (dest.owner.modifier & Modifier.M_INDIR) != 0;
 
-			if (!checkImplicitConverts(unitContext, ctx))
+			if (!checkImplicitConverts(unitContext, mthdContext, ctx))
 				return false;
 		}
 		//check modifiers
@@ -215,30 +219,38 @@ public abstract class ExAbsCall extends Expr
 			return false;
 		}
 
-		if ((accessLevel = unitContext.minimumAccessLevel(dest, dest.name, dest.owner, dest.modifier, allowExtension, ctx)) == Modifier.M_ERROR)
+		if ((accessLevel = methodAccess(unitContext, dest, dest, allowExtension, ctx)) == Modifier.M_ERROR)
 			return false;
 
 		dest.modifier |= accessLevel | Modifier.MA_ACCSSD;
+
 		omthd = dest.ovldMthd;
 		while (omthd != null)
 		{
 			omthd.modifier |= Modifier.M_NDDESC;
 			omthd = omthd.ovldMthd;
 		}
-		//check throwables
-		if ((curThrows = dest.throwsList) != null)
-			while (curThrows != null)
-			{
-				if (ctx.excChecked.isParent(curThrows.qid.unitDest, ctx) && !mthdContext.handlesThrowable(this, curThrows.qid.unitDest, ctx))
-					return false;
-				curThrows = curThrows.nextQualID;
-			}
-		//everything OK
+
+		for (QualIDList curThrows = dest.throwsList; curThrows != null; curThrows = curThrows.nextQualID)
+			if (!mthdContext.handlesThrowable(this, curThrows.qid.unitDest, ctx))
+				return false;
+
 		return true;
 	}
-	
+
 	private Unit methodParent(Unit unit, Context ctx)
 	{
+		if (receiver != null && receiver.param != null && (unit != ctx.langRoot || receiver.qid.unitDest == ctx.langRoot) &&
+				(unit.extsID == null || unit.extsID.unitDest == ctx.langRoot))
+		{
+			Unit next = receiver.param.nextInterface(unit);
+			if (next != null)
+				return next;
+
+			if (receiver.qid.unitDest == ctx.langRoot)
+				return null;
+		}
+
 		if (unit.extsID != null)
 			return unit.extsID.unitDest;
 
@@ -248,16 +260,33 @@ public abstract class ExAbsCall extends Expr
 		return null;
 	}
 
-	private boolean candidate(Unit unit, Mthd method, boolean asConstr, String name, int count, Context ctx)
+	private boolean candidate(Unit unit, Mthd method, boolean asConstr, String name, Context ctx)
 	{
-		if (method.bridgeTarget != null || method.isConstructor != asConstr || method.parCnt != count || !name.equals(method.name))
+		if (method.bridgeTarget != null || method.isConstructor != asConstr || !name.equals(method.name))
 			return false;
+
+		if (method.owner != unit && (method.modifier & Modifier.M_PRIV) != 0)
+			return false;
+
+		if ((method.modifier & Modifier.M_PACP) != 0)
+		{
+			for (Unit current = unit; current != method.owner; current = methodParent(current, ctx))
+			{
+				if (current == null || current.pack.packDest != method.owner.pack.packDest)
+					return false;
+			}
+		}
 
 		// An interface can redeclare an Object method or overload it with a different signature.
 		if (method.owner == ctx.langRoot && (unit.modifier & Modifier.M_INDIR) != 0)
 			return (method.modifier & (Modifier.M_PUB | Modifier.M_STAT)) == Modifier.M_PUB && unit.searchMethod(method, ctx) == null;
 
 		return true;
+	}
+
+	private int methodAccess(Unit caller, Token token, Mthd method, boolean allowExtension, Context ctx)
+	{
+		return caller.minimumAccessLevel(token, method.name, method.owner, method.modifier, allowExtension || (method.modifier & Modifier.M_STAT) != 0, ctx);
 	}
 
 	private TypeRef argumentType(Unit inUnit, boolean asConstr, String name, int count, int index, Unit caller, boolean allowExtension, Context ctx)
@@ -268,8 +297,8 @@ public abstract class ExAbsCall extends Expr
 		{
 			for (Mthd method = unit.mthds; method != null; method = method.nextMthd)
 			{
-				if (!candidate(inUnit, method, asConstr, name, count, ctx) ||
-						caller.minimumAccessLevel(null, method.name, method.owner, method.modifier, allowExtension, ctx) == Modifier.M_ERROR)
+				if (method.parCnt != count || !candidate(inUnit, method, asConstr, name, ctx) ||
+						methodAccess(caller, null, method, allowExtension, ctx) == Modifier.M_ERROR)
 					continue;
 
 				if (match != null && !method.isOverloadedBy(match))
@@ -293,7 +322,7 @@ public abstract class ExAbsCall extends Expr
 		TypeRef type = param.type;
 		Unit owner = match.sourceOwner();
 
-		if (owner.typeParams != null && (match.modifier & Modifier.M_STAT) == 0)
+		if ((owner.typeParams != null || Generics.genericOwner(owner)) && (match.modifier & Modifier.M_STAT) == 0)
 		{
 			if (receiver != null && receiver.args != null && receiver.args.length == 0)
 				return null;
@@ -310,6 +339,8 @@ public abstract class ExAbsCall extends Expr
 	private Mthd searchCalledMethod(Unit inUnit, boolean asConstr, int marker, String mthdName, int count, Unit caller, boolean allowExtension, Context ctx)
 	{
 		boolean allowBaseTypeConv = (marker & Marks.K_EXPC) == 0;
+		boolean foundName = false;
+		boolean staticContext = false;
 		CallSignature best = null, rejected = null;
 		Mthd hidden = null;
 		Unit curClass = inUnit, lastInner = inUnit;
@@ -325,10 +356,15 @@ public abstract class ExAbsCall extends Expr
 		{
 			for (Mthd method = curClass.mthds; method != null; method = method.nextMthd)
 			{
-				if (!candidate(lastInner, method, asConstr, mthdName, count, ctx))
+				if (!candidate(lastInner, method, asConstr, mthdName, ctx))
 					continue;
 
-				if (caller.minimumAccessLevel(null, method.name, method.owner, method.modifier, allowExtension, ctx) == Modifier.M_ERROR)
+				foundName = true;
+
+				if (method.parCnt != count)
+					continue;
+
+				if (methodAccess(caller, null, method, allowExtension, ctx) == Modifier.M_ERROR)
 				{
 					hidden = method;
 					continue;
@@ -347,15 +383,18 @@ public abstract class ExAbsCall extends Expr
 				best = candidate.select(best, ctx);
 			}
 
-			if (best != null && (best.method.modifier & Modifier.M_STAT) != 0)
-				break; //terminate search: found static destination
+			if (asConstr)
+				break;
 
 			Unit parent = methodParent(curClass, ctx);
 
 			if (parent != null)
 				curClass = parent;
-			else if (lastInner.outerUnit != null && best == null && receiver == null && !asConstr)
+			else if (lastInner.outerUnit != null && !foundName && receiver == null)
 			{
+				if ((lastInner.modifier & Modifier.M_STAT) != 0)
+					staticContext = true;
+
 				lastInner = curClass = lastInner.outerUnit;
 				curLevel++;
 			}
@@ -365,6 +404,12 @@ public abstract class ExAbsCall extends Expr
 
 		if (best != null && best.next == null)
 		{
+			if (staticContext && (best.method.modifier & Modifier.M_STAT) == 0)
+			{
+				printPos(ctx, "can not call dynamic method in static context");
+				return null;
+			}
+
 			if ((outerLevel = best.level) > 0)
 				outerAccessStart = inUnit;
 
@@ -390,7 +435,7 @@ public abstract class ExAbsCall extends Expr
 
 		if (best == null && rejected == null && hidden != null)
 		{
-			caller.minimumAccessLevel(this, hidden.name, hidden.owner, hidden.modifier, allowExtension, ctx);
+			methodAccess(caller, this, hidden, allowExtension, ctx);
 			return null;
 		}
 
@@ -597,7 +642,7 @@ public abstract class ExAbsCall extends Expr
 		} while (++level < outerLevel);
 	}
 	
-	private boolean checkImplicitConverts(Unit unitContext, Context ctx)
+	private boolean checkImplicitConverts(Unit unitContext, Mthd mthdContext, Context ctx)
 	{ //dest and par are valid at this time
 		FilledParam fp = par;
 		Param dp = dest.param;
@@ -609,6 +654,13 @@ public abstract class ExAbsCall extends Expr
 				compErr(ctx, "number of filledParam > number of declaredParam");
 				return false;
 			}
+
+			TypeRef type = Generics.erase(dp.type);
+			fp.expr = Boxing.convert(fp.expr, type, unitContext, mthdContext, ctx);
+
+			if (fp.expr == null)
+				return false;
+
 			if (dp.type.baseType != TypeRef.T_QID && dp.type.arrDim == 0)
 			{ //this is the case which we dont support
 				if (dp.type.baseType != fp.expr.baseType)
@@ -619,7 +671,7 @@ public abstract class ExAbsCall extends Expr
 			}
 			else
 			{
-				fp.expr = ExEnc.adapt(fp.expr, Generics.erase(dp.type), unitContext, ctx);
+				fp.expr = ExEnc.adapt(fp.expr, type, unitContext, ctx);
 
 				if (fp.expr == null)
 					return false;

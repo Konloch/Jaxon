@@ -20,6 +20,7 @@ package sjc.frontend.sjava;
 
 import sjc.backend.Instruction;
 import sjc.compbase.Token;
+import sjc.compbase.Unit;
 import sjc.compbase.UnitList;
 import sjc.compbase.Vrbl;
 
@@ -44,5 +45,27 @@ public class CatchBlock extends Token
 	protected CatchBlock(int fid, int il, int ic)
 	{
 		super(fid, il, ic);
+	}
+
+	static class Parameter extends Vrbl
+	{
+		UnitList caught;
+		boolean assigned;
+
+		Parameter(String name, int modifier, int fid, int il, int ic)
+		{
+			super(name, modifier, fid, il, ic);
+		}
+
+		void add(Unit type)
+		{
+			for (UnitList entry = caught; entry != null; entry = entry.next)
+				if (entry.unit == type)
+					return;
+
+			UnitList entry = new UnitList(type);
+			entry.next = caught;
+			caught = entry;
+		}
 	}
 }

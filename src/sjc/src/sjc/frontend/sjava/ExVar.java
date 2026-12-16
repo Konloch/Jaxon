@@ -110,8 +110,10 @@ public class ExVar extends ExAccVrbl
 	{
 		if (id.equals("this"))
 			return varResolveThis(unitContext, mthdContext, ctx);
-		if (!varResolve(null, unitContext, mthdContext, unitContext, mthdContext, resolveFlags, false, preferredType, ctx))
+
+		if (!varResolve(null, unitContext, mthdContext, unitContext, mthdContext, resolveFlags, false, false, preferredType, ctx))
 			return false;
+
 		if (dest == null)
 		{ //destination is class or package
 			printPos(ctx, "var ");
@@ -119,9 +121,22 @@ public class ExVar extends ExAccVrbl
 			ctx.out.print(" not found");
 			return false;
 		}
+
 		return true;
 	}
 	
+	@Override
+	public boolean canGenAddr(Unit unitContext, boolean allowSpecialWriteAccess, int resolveFlags, Context ctx)
+	{
+		if (!super.canGenAddr(unitContext, allowSpecialWriteAccess, resolveFlags, ctx))
+			return false;
+
+		if (dest instanceof CatchBlock.Parameter)
+			((CatchBlock.Parameter) dest).assigned = true;
+
+		return true;
+	}
+
 	protected boolean varResolveThis(Unit inUnit, Mthd inMthd, Context ctx)
 	{
 		if ((inMthd.modifier & Modifier.M_STAT) != 0)
@@ -129,6 +144,10 @@ public class ExVar extends ExAccVrbl
 			printPos(ctx, "\"this\" can not be used in static methods");
 			return false;
 		}
+
+		if (!JMthd.checkInstance(inMthd, this, ctx))
+			return false;
+
 		getTypeOf(Generics.self(inUnit, ctx));
 		isThis = true;
 		return true;
@@ -136,26 +155,32 @@ public class ExVar extends ExAccVrbl
 	
 	protected boolean varResolveSuper(Unit inUnit, Mthd inMthd, Context ctx)
 	{
-		Unit parent;
 		if (inUnit == ctx.langRoot || inUnit.extsID == null)
 		{
 			printPos(ctx, "\"super\" is not possible in lang-root");
 			return false;
 		}
+
 		if ((inMthd.modifier & Modifier.M_STAT) != 0)
 		{
 			printPos(ctx, "\"super\" not allowed in static context");
+			return false;
 		}
-		parent = inUnit.extsID.unitDest;
+
+		if (!JMthd.checkInstance(inMthd, this, ctx))
+			return false;
+
+		Unit parent = inUnit.extsID.unitDest;
 		getTypeOf(Generics.view(Generics.self(inUnit, ctx), parent, ctx));
 
 		if (ctx.dynaMem)
 			importedClass = inUnit.getRefUnit(parent, true);
+
 		return true;
 	}
 	
 	//has also to resolve units and packets for ExDeRef
-	protected boolean varResolve(Pack inPack, Unit inUnit, Mthd inMthd, Unit unitContext, Mthd mthdContext, int resolveFlags, boolean asDeRef, TypeRef preferredType, Context ctx)
+	protected boolean varResolve(Pack inPack, Unit inUnit, Mthd inMthd, Unit unitContext, Mthd mthdContext, int resolveFlags, boolean asDeRef, boolean isSuper, TypeRef preferredType, Context ctx)
 	{
 		Param vParam = null;
 		Vrbl vLocal = null, dvar;
@@ -179,19 +204,19 @@ public class ExVar extends ExAccVrbl
 			impt = inUnit.getImportList();
 		if (asDeRef || (!resolveInVar(vLocal, ctx) && !resolveInParam(vParam, ctx)))
 		{
-			if (inUnit != null && inUnit.innerUnits != null && resolveInInner(inUnit.innerUnits, ctx))
+			if (!isSuper && inUnit != null && inUnit.innerUnits != null && resolveInInner(inUnit.innerUnits, ctx))
 			{ //check inner units
 				//TODO: is this affected by checkRead?
 				return unitContext.minimumAccessLevel(this, id, qid.unitDest, qid.unitDest.modifier, inUnit == unitContext, ctx) != Modifier.M_ERROR;
 			}
 			//access not through inner class
-			if (inUnit == null || !resolveInUnit(inUnit, ctx))
+			if (inUnit == null || !resolveInUnit(inUnit, asDeRef, ctx))
 			{
 				if (!resolveInPackage(inPack, true) && (asDeRef || (inUnit == null || (!resolveInImptList(impt, false) && !resolveInPackage(inUnit.pack.packDest, asDeRef) && !resolveInImptList(impt, true) && !resolveInPackage(ctx.root, true) && !resolveInPackage(ctx.defUnits, false) && !resolveInPackage(ctx.rte, false)))))
 				{
-					if (inUnit != null && inUnit.outerUnit != null)
+					if (!asDeRef && inUnit != null && inUnit.outerUnit != null)
 					{ //try to resolve in outer unit
-						if (varResolve(inPack, inUnit.outerUnit, inMthd, unitContext, mthdContext, resolveFlags, asDeRef, preferredType, ctx))
+						if (varResolve(inPack, inUnit.outerUnit, inMthd, unitContext, mthdContext, resolveFlags, asDeRef, false, preferredType, ctx))
 						{
 							if (dest == null)
 							{ //found "variable" which is class name of inner class of shared outer class
@@ -249,6 +274,10 @@ public class ExVar extends ExAccVrbl
 			else
 			{ //check unit-variable
 				dvar = (Vrbl) dest;
+
+				if (dvar instanceof Capture && !((Capture) dvar).resolve(this, ctx))
+					return false;
+
 				if (inMthd == null || dvar == null)
 				{
 					compErr(ctx, "inMthd/dvar==null");
@@ -258,14 +287,41 @@ public class ExVar extends ExAccVrbl
 				if (dvar.location == AccVar.L_NOTRDY && !dvar.owner.resolveInterface(ctx))
 					return false; //output already done
 				//check access level
-				if ((accessLevel = unitContext.minimumAccessLevel(this, dvar.name, dvar.owner, dvar.modifier, inUnit == unitContext, ctx)) == Modifier.M_ERROR)
+				boolean allowExtension = isSuper || inUnit == unitContext || (dvar.modifier & Modifier.M_STAT) != 0;
+
+				if ((accessLevel = unitContext.minimumAccessLevel(this, dvar.name, dvar.owner, dvar.modifier, allowExtension, ctx)) == Modifier.M_ERROR)
 					return false;
+
 				dvar.modifier |= accessLevel | Modifier.MA_ACCSSD;
+
+				boolean enumField = unitContext instanceof EnumClass && dvar.owner == unitContext && (dvar.modifier & Modifier.M_STAT) != 0;
+				boolean forward = (resolveFlags & RF_CHECKREAD) != 0 && dvar.owner == unitContext &&
+						mthdContext == ((dvar.modifier & Modifier.M_STAT) != 0 ? unitContext.initStat : unitContext.initDyna) &&
+						srcStart > 0 && dvar.srcLength > 0 && srcStart < dvar.srcStart + dvar.srcLength;
+
+				if (forward && !asDeRef)
+					return forwardReference(dvar, ctx);
+
 				//check if constant
-				if (dvar.location == AccVar.L_CONSTDC || dvar.location == AccVar.L_CONSTTR || dvar.location == AccVar.L_CONST)
+				if (dvar.location == AccVar.L_CONSTDC && !Clss.resolveConstant(dvar, ctx))
+					return false;
+
+				if (enumField && (dvar.location != AccVar.L_CONST || dvar.init == null || dvar.type.arrDim != 0 ||
+						dvar.type.baseType == StdTypes.T_QID && (dvar.type.qid.unitDest != ctx.langString || ExStr.getConstant(dvar.init, ctx) == null)))
 				{
-					if (dvar.location == AccVar.L_CONSTDC && !dvar.resolveConstant(dvar.owner, ctx))
-						return false; //output already done
+					if (forward)
+						return forwardReference(dvar, ctx);
+
+					if (mthdContext == unitContext.initDyna || mthdContext.isConstructor)
+					{
+						printPos(ctx, "illegal reference to static enum field ");
+						ctx.out.print(dvar.name);
+						return false;
+					}
+				}
+
+				if (dvar.location == AccVar.L_CONSTTR || dvar.location == AccVar.L_CONST)
+				{
 					if (dvar.location != AccVar.L_CONST)
 					{
 						printPos(ctx, "unresolvable or cyclic initialization of variable");
@@ -291,20 +347,34 @@ public class ExVar extends ExAccVrbl
 						printPos(ctx, "can not access dynamic variable in static context");
 						return false;
 					}
+
+					if (!asDeRef && inUnit == unitContext && !JMthd.checkInstance(mthdContext, this, ctx))
+						return false;
 				}
 				else
 				{
-					if ((inUnit != dvar.owner || (inMthd.modifier & Modifier.M_STAT) == 0) && (constObject || (dvar.modifier & Modifier.M_FIN) == 0))
+					if (dvar.owner != unitContext && (dvar.location != AccVar.L_CONST ||
+							constObject && (dvar.type.arrDim != 0 || dvar.type.qid.unitDest != ctx.langString)))
+					{
+						initOwner = dvar.owner;
+
+						if (ctx.dynaMem)
+							importedClass = unitContext.getRefUnit(initOwner, true);
+					}
+
+					Unit owner = ctx.dynaMem && dvar instanceof Capture && constObject ? dest.owner : dvar.owner;
+
+					if ((inUnit != owner || (inMthd.modifier & Modifier.M_STAT) == 0) && (constObject || dvar.location != AccVar.L_CONST))
 					{
 						ensureClassContext = true;
-						qid = dvar.owner.getQIDTo();
+						qid = owner.getQIDTo();
 						if (ctx.dynaMem)
-							importedClass = unitContext.getRefUnit(dvar.owner, true);
+							importedClass = unitContext.getRefUnit(owner, true);
 					}
 				}
 				getTypeOf(dvar.type);
 
-				if (!asDeRef && (dvar.modifier & Modifier.M_STAT) == 0 && (param != null || args != null))
+				if (!asDeRef && (dvar.modifier & Modifier.M_STAT) == 0 && (param != null || args != null || enclosing != null))
 				{
 					getTypeOf(Generics.member(Generics.self(inUnit, ctx), dvar.owner, dvar.type, ctx));
 
@@ -319,8 +389,19 @@ public class ExVar extends ExAccVrbl
 			if (ctx.relations != null && dest != null)
 				ctx.relations.addRelation(dest.owner, null, dest, unitContext, mthdContext);
 		}
-		//else: local and parameter variable need not to be checked for access level
-		//check initialization
+
+		return asDeRef || checkRead(resolveFlags, ctx);
+	}
+
+	private boolean forwardReference(Vrbl field, Context ctx)
+	{
+		printPos(ctx, srcStart < field.srcStart ? "illegal forward reference to " : "self-reference in initializer of ");
+		ctx.out.print(field.name);
+		return false;
+	}
+
+	boolean checkRead(int resolveFlags, Context ctx)
+	{
 		if (dest != null && (resolveFlags & RF_CHECKREAD) != 0 && (dest.modifier & Modifier.MF_ISWRITTEN) == 0)
 		{
 			printPos(ctx, NOTINITIALIZED1);
@@ -328,7 +409,7 @@ public class ExVar extends ExAccVrbl
 			ctx.out.print(NOTINITIALIZED2);
 			return false;
 		}
-		//everything OK
+
 		return true;
 	}
 	
@@ -382,6 +463,15 @@ public class ExVar extends ExAccVrbl
 			{
 				dest = vars;
 				getTypeOf(dest.type);
+
+				if ((vars.modifier & Modifier.M_FIN) != 0 && vars.init != null && arrDim == 0)
+				{
+					if (baseType > 0)
+						constType = vars.init.calcConstantType(ctx);
+					else if (baseType == T_QID && qid.unitDest == ctx.langString)
+						constObject = ExStr.getConstant(vars.init, ctx) != null;
+				}
+
 				return true;
 			}
 			vars = vars.nextVrbl;
@@ -421,10 +511,16 @@ public class ExVar extends ExAccVrbl
 		return false;
 	}
 	
-	private boolean resolveInUnit(Unit unit, Context ctx)
+	private boolean resolveInUnit(Unit unit, boolean asDeRef, Context ctx)
 	{
-		if ((dest = unit.searchVariable(id, ctx)) == null)
+		dest = unit.searchVariable(id, ctx);
+
+		if (dest == null && !asDeRef && unit instanceof Clss && ((Clss) unit).anonymous)
+			dest = Capture.find((Clss) unit, id, ctx);
+
+		if (dest == null)
 			return false;
+
 		qid = unit.getQIDTo();
 		getTypeOf(dest.type);
 		return true;

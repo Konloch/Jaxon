@@ -107,14 +107,14 @@ public class ExArrayInit extends ExConstInitObj
 			nextConstInit = unitContext.constObjList;
 			unitContext.constObjList = this;
 		}
-		//check parameter and enter type
-		if (preferredType != null)
+
+		// Use the declared component type even when every element has a narrower type.
+		if (preferredType != null && preferredType.arrDim > 0)
 		{
-			preferredElemType = new TypeRef(fileID, line, col);
-			preferredElemType.getTypeOf(preferredType);
-			if (--preferredElemType.arrDim < 0)
-				preferredElemType = null;
+			preferredElemType = preferredType.copy();
+			preferredElemType.arrDim--;
 		}
+
 		pa = par;
 		len = 0;
 		while (pa != null)
@@ -122,8 +122,21 @@ public class ExArrayInit extends ExConstInitObj
 			len++;
 			ex = pa.expr; //get expression
 			pa = pa.nextParam; //switch to next expression to enable "continue" below
+
 			if (!ex.resolve(unitContext, mthdContext, resolveFlags | RF_CHECKREAD, preferredElemType, ctx))
 				return false;
+
+			if (preferredElemType != null)
+			{
+				cmpRes = preferredElemType.compareType(ex, true, ctx);
+
+				if (cmpRes != TypeRef.C_EQ && cmpRes != TypeRef.C_TT)
+				{
+					ex.printPos(ctx, "incompatible array element");
+					return false;
+				}
+			}
+
 			if (!ex.isCompInitConstObject(ctx))
 			{
 				switch (ex.calcConstantType(ctx))
@@ -141,6 +154,10 @@ public class ExArrayInit extends ExConstInitObj
 						return false;
 				}
 			}
+
+			if (preferredElemType != null)
+				continue;
+
 			if (element == null)
 				element = ex;
 			else if ((cmpRes = element.compareType(ex, true, ctx)) != TypeRef.C_EQ && cmpRes != TypeRef.C_TT)
@@ -154,27 +171,20 @@ public class ExArrayInit extends ExConstInitObj
 				}
 			}
 		}
-		if (len == 0 || element == null)
-		{
-			if (preferredType == null)
-			{
-				printPos(ctx, "unknown type of empty-/null-initialization of array");
-				return false;
-			}
+
+		if (preferredElemType != null)
 			getTypeOf(preferredType);
-		}
-		else
+		else if (element != null)
 		{
 			getTypeOf(element);
 			arrDim++;
 		}
-		if (preferredType != null && (preferredType.typeSpecial & TypeRef.S_FLASHREF) != 0)
-			typeSpecial = TypeRef.S_FLASHREF;
-		if (forcedType != null && (cmpRes = forcedType.compareType(this, true, ctx)) != TypeRef.C_EQ && cmpRes != TypeRef.C_TT)
+		else
 		{
-			printPos(ctx, "elements do not match required type");
+			printPos(ctx, "unknown type of empty-/null-initialization of array");
 			return false;
 		}
+
 		dest.type = this;
 		constObject = true;
 		if ((dest.type.typeSpecial & Modifier.MM_FLASH) != 0)

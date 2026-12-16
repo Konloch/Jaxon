@@ -20,6 +20,7 @@ package sjc.frontend.sjava;
 
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
+import sjc.frontend.ExVal;
 
 /**
  * StVrbl: statement containing variable declaration
@@ -61,6 +62,25 @@ public class StVrbl extends Stmt
 		forceInit = ifi;
 	}
 	
+	// Later constants can refer to this local more than once. Evaluate its initializer only once.
+	private Expr foldConstant(Expr value, Context ctx)
+	{
+		int type = value.calcConstantType(ctx);
+
+		if (type == 0)
+			return value;
+
+		ExVal literal = new ExVal(value.fileID, value.line, value.col);
+		literal.baseType = value.baseType;
+
+		if (type == StdTypes.T_INT)
+			literal.intValue = value.getConstIntValue(ctx);
+		else
+			literal.longValue = value.getConstLongValue(ctx);
+
+		return literal;
+	}
+
 	public void printToken(CodePrinter prnt)
 	{
 		prnt.stmtVrbl(varList, varCount);
@@ -68,7 +88,7 @@ public class StVrbl extends Stmt
 	
 	protected int innerResolve(int flowCode, Unit unitContext, Mthd mthdContext, Context ctx)
 	{
-		Vrbl var = varList, origMthdVrbl, last = null, origLastNextVrbl = null;
+		Vrbl var = varList, origMthdVrbl, last = null;
 		int offset;
 		
 		if (varCount > 0)
@@ -84,42 +104,67 @@ public class StVrbl extends Stmt
 		offset = -mthdContext.varSize;
 		while (var != null)
 		{
-			if (last != null)
-			{ //already resolved a variable
-				origLastNextVrbl = last.nextVrbl; //remember original nextVrbl of last resolved variable
-				last.nextVrbl = origMthdVrbl; //enter method vars in list of last resolved variable
-				mthdContext.vars = last; //set up method vars
-			}
 			if (!var.type.resolveType(unitContext, mthdContext, ctx) || !var.checkNameAgainstVrbl(mthdContext.vars, ctx) || !var.checkNameAgainstParam(mthdContext.param, ctx) || !var.enterSize(Vrbl.L_LOCAL, ctx))
 				return FA_ERROR;
+
 			if (var.minSize < 0)
 				offset += var.minSize * ctx.arch.relocBytes; //this is a reloc, use size given in ctx
 			else
 				offset -= var.minSize; //scalar, take minimum size
+
 			offset &= ~ctx.arch.stackClearBits; //align inside stack
 			var.relOff = offset;
+
+			// Each initializer sees its own variable and all earlier declarators.
+			Vrbl next = var.nextVrbl;
+			var.nextVrbl = origMthdVrbl;
+
+			if (last != null)
+				last.nextVrbl = var;
+			else
+				mthdContext.vars = varList;
+
+			var.modifier &= ~Modifier.MF_WRITE;
+
 			if (var.init != null)
 			{
-				if (!var.init.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(flowCode) | Expr.RF_CHECKREAD, var.type, ctx))
+				// Keep the initializer out of constant lookup until it has been resolved.
+				Expr init = var.init;
+				var.init = null;
+				boolean resolved = init.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(flowCode) | Expr.RF_CHECKREAD, var.type, ctx);
+				var.init = init;
+
+				if (!resolved)
 				{
 					ctx.out.print(" in var-init");
 					return FA_ERROR;
 				}
 
-				if (!SJava.checkVarInitType(var, mthdContext.marker, unitContext, ctx))
+				// Even an impossible branch cannot assign a final local with an initializer.
+				if (var.finalWrites != 0 && (var.modifier & Modifier.M_FIN) != 0)
+				{
+					var.printPos(ctx, "cannot assign a value to final variable ");
+					ctx.out.print(var.name);
+					return FA_ERROR;
+				}
+
+				if (var.finalWrites != 0 && !var.invalidateCapture(this, ctx))
 					return FA_ERROR;
 
-				var.modifier |= Modifier.MF_ISWRITTEN; //initialized variables are written
+				if (!SJava.checkVarInitType(var, mthdContext.marker, unitContext, mthdContext, ctx))
+					return FA_ERROR;
+
+				if ((var.modifier & Modifier.M_FIN) != 0 && var.type.arrDim == 0 && var.type.baseType > 0 && !(var.init instanceof ExVal))
+					var.init = foldConstant(var.init, ctx);
+
+				var.modifier = (var.modifier & ~Modifier.MF_WRITE) | Modifier.MF_ISWRITTEN;
 			}
-			if (origLastNextVrbl != null)
-				last.nextVrbl = origLastNextVrbl; //restore previously changed nextVrbl
-			last = var; //remember current variable for next loop
-			var = var.nextVrbl;
+
+			last = var;
+			var = next;
 			varCount++;
 		}
-		//enter all variables and fix varSize
-		last.nextVrbl = origMthdVrbl;
-		mthdContext.vars = varList;
+
 		mthdContext.varSize = -offset;
 		return flowCode;
 	}

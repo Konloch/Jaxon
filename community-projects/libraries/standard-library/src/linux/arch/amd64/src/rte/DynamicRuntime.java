@@ -60,7 +60,7 @@ public class DynamicRuntime
 	public static SArray newArray(int length, int arrDim, int entrySize, int stdType, Object unitType)
 	{
 		if (length < 0)
-			rtError();
+			throw new NegativeArraySizeException();
 
 		int scS = MAGIC.getInstScalarSize("SArray");
 		int rlE = MAGIC.getInstRelocEntries("SArray");
@@ -91,6 +91,9 @@ public class DynamicRuntime
 
 	public static void newMultArray(SArray[] parent, int curLevel, int destLevel, int length, int arrDim, int entrySize, int stdType, Object unitType)
 	{
+		if (length < 0)
+			throw new NegativeArraySizeException();
+
 		if (curLevel + 1 < destLevel)
 		{
 			curLevel++;
@@ -107,17 +110,7 @@ public class DynamicRuntime
 
 	public static boolean isInstance(Object o, SClassDesc dest, boolean asCast)
 	{
-		if (o == null)
-			return asCast;
-
-		for (SClassDesc check = o._r_type; check != null; check = check.parent)
-			if (check == dest)
-				return true;
-
-		if (asCast)
-			rtError();
-
-		return false;
+		return SClassDesc.check(o, dest, asCast);
 	}
 
 	public static SIntfMap isImplementation(Object o, SIntfDesc dest, boolean asCast)
@@ -132,14 +125,7 @@ public class DynamicRuntime
 
 	public static void checkArrayStore(SArray dest, SArray newEntry)
 	{
-		if (dest._r_dim > 1)
-			isArray(newEntry, dest._r_stdType, dest._r_unitType, dest._r_dim - 1, true);
-		else if (dest._r_unitType == null)
-			rtError();
-		else if (dest._r_unitType._r_type == MAGIC.clssDesc("SClassDesc"))
-			isInstance(newEntry, (SClassDesc) dest._r_unitType, true);
-		else
-			isImplementation(newEntry, (SIntfDesc) dest._r_unitType, true);
+		SArray.checkStore(dest, newEntry);
 	}
 
 	public static void doThrow(Throwable t)

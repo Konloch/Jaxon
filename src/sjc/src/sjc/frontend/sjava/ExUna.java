@@ -68,13 +68,37 @@ public class ExUna extends Expr
 	
 	public boolean resolve(Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
 	{
-		int opType, opPar;
-		
-		//check normal expressions
 		if (!ex.resolve(unitContext, mthdContext, resolveFlags | RF_CHECKREAD, preferredType, ctx))
 			return false;
-		//get resulting type
+
+		return resolveOperand(unitContext, mthdContext, ctx);
+	}
+
+	boolean isNot()
+	{
+		return op == (Ops.S_LOG << 16 | Ops.L_NOT);
+	}
+
+	boolean resolveOperand(Unit unitContext, Mthd mthdContext, Context ctx)
+	{
+		int opType, opPar;
+
+		ex = Boxing.unbox(ex, unitContext, mthdContext, ctx);
+
+		if (ex == null)
+			return false;
+
+		if ((op >>> 16) == Ops.S_ARI && (mthdContext.marker & Marks.K_EXPC) == 0 && ex.arrDim == 0 &&
+				(ex.baseType == T_BYTE || ex.baseType == T_SHRT || ex.baseType == T_CHAR))
+		{
+			ex = ExEnc.getConvertedResolvedExpr(ex, ctx.intType, unitContext, ctx);
+
+			if (ex == null)
+				return false;
+		}
+
 		getTypeOf(ex);
+
 		if (arrDim > 0)
 		{
 			printPos(ctx, "unary operation not allowed for arrays");

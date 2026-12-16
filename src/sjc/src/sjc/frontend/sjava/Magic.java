@@ -253,15 +253,11 @@ public class Magic extends CtxBasedConfig
 		assignHeapVrbl.location = AccVar.L_CONST;
 		//create dummy entry for runtimeBoundException
 		rtBoundExcVal = new ExVal(-1, -1, -1);
-		if (ctx.runtimeBound)
-			rtBoundExcVal.intValue = 1; //else: already initialized to 0
 		rtBoundExcVrbl = new Vrbl(ID_RUNTIMEBOUNDEXCEPTION, Modifier.M_PUB | Modifier.M_FIN | Modifier.M_STAT, -1, -1, -1);
 		rtBoundExcVrbl.init = rtBoundExcVal;
 		rtBoundExcVrbl.location = AccVar.L_CONST;
 		//create dummy entry for runtimeNullException
 		rtNullExcVal = new ExVal(-1, -1, -1);
-		if (ctx.runtimeNull)
-			rtNullExcVal.intValue = 1; //else: already initialized to 0
 		rtNullExcVrbl = new Vrbl(ID_RUNTIMENULLEXCEPTION, Modifier.M_PUB | Modifier.M_FIN | Modifier.M_STAT, -1, -1, -1);
 		rtNullExcVrbl.init = rtNullExcVal;
 		rtNullExcVrbl.location = AccVar.L_CONST;
@@ -368,11 +364,13 @@ public class Magic extends CtxBasedConfig
 			}
 			else if (name.equals(ID_RUNTIMEBOUNDEXCEPTION))
 			{
+				rtBoundExcVal.intValue = ctx.runtimeBound ? 1 : 0;
 				var.baseType = StdTypes.T_BOOL;
 				var.dest = rtBoundExcVrbl;
 			}
 			else if (name.equals(ID_RUNTIMENULLEXCEPTION))
 			{
+				rtNullExcVal.intValue = ctx.runtimeNull ? 1 : 0;
 				var.baseType = StdTypes.T_BOOL;
 				var.dest = rtNullExcVrbl;
 			}
@@ -1616,63 +1614,34 @@ public class Magic extends CtxBasedConfig
 	
 	private boolean resolveDoStaticInit(ExCall call, Unit unitContext, Mthd mthdContext, int resolveFlags, Context ctx)
 	{
-		Mthd m, lm, tm, tmp;
-		boolean changedOrder;
-		
-		//check parameter
 		if (call.par != null)
 		{
 			call.printPos(ctx, "MAGIC.doStaticInit needs no parameters");
 			return false;
 		}
-		//adjust statistics and import references if required
+
 		if (ctx.dynaMem)
-			call.dest = unitContext.initStat; //remember unitContext for unit references
-		//insert references to all units with static initialization and check type hierarchy sorted order
-		lm = null;
-		m = ctx.staticInitMthds;
-		while (m != null)
+			call.dest = unitContext.initStat;
+
+		for (Mthd method = ctx.staticInitMthds; method != null; method = method.nextMthd)
 		{
 			if (ctx.dynaMem)
-				unitContext.getRefUnit(m.owner, true); //just prepare, don't remember referenced unit
-			mthdContext.stmtCnt += m.stmtCnt; //update statistics
+				unitContext.getRefUnit(method.owner, true);
+
+			mthdContext.stmtCnt += method.stmtCnt;
+
 			if (ctx.verbose)
-			{ //give verbose information if requested
+			{
 				ctx.out.print("inserting class initialization of ");
-				m.owner.printNameWithOuter(ctx.out);
+				method.owner.printNameWithOuter(ctx.out);
 				ctx.out.print(" in ");
 				unitContext.printNameWithOuter(ctx.out);
 				ctx.out.print('.');
 				mthdContext.printNamePar(ctx.out);
 				ctx.out.println();
 			}
-			//check order and set next method
-			tm = m;
-			changedOrder = false;
-			while (tm.nextMthd != null)
-			{
-				if (tm.nextMthd.owner.isParent(m.owner, ctx))
-				{ //tm.nextMthd must be before m, but is after => re-order
-					tmp = tm.nextMthd; //get method of parent
-					tm.nextMthd = tmp.nextMthd; //snip method of parent out of list
-					tmp.nextMthd = m; //next method of parent is owner of current method
-					if (lm == null)
-						ctx.staticInitMthds = tmp; //no previous method, insert at start of list
-					else
-						lm.nextMthd = tmp; //set as next method of last method right before current method
-					m = tmp; //continue with method of parent
-					changedOrder = true; //do not step onto next method
-				}
-				else
-					tm = tm.nextMthd; //checked method is not parent, check next one
-			}
-			if (!changedOrder)
-			{
-				lm = m;
-				m = m.nextMthd;
-			}
 		}
-		//everything ok, set type and mark several targets
+
 		call.baseType = TypeRef.T_VOID;
 		call.effectType = Expr.EF_NORM;
 		mthdContext.marker |= Marks.K_NINL;

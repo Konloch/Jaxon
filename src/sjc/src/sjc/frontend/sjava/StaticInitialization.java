@@ -1,0 +1,186 @@
+package sjc.frontend.sjava;
+
+import sjc.compbase.*;
+import sjc.frontend.ExVal;
+
+public class StaticInitialization
+{
+	public static boolean prepare(Context ctx, UnitList units)
+	{
+		if (ctx.staticInitMthds == null)
+			return true;
+
+		// Run each initializer at its first active use, including recursive initialization.
+		for (UnitList entry = units; entry != null; entry = entry.next)
+			if (!prepare(entry.unit, ctx))
+				return false;
+
+		ctx.staticInitMthds = null;
+		return true;
+	}
+
+	private static boolean prepare(Unit owner, Context ctx)
+	{
+		if (!(owner instanceof Clss) || owner.initGuard != null)
+			return true;
+
+		Unit parent = owner.extsID == null ? null : owner.extsID.unitDest;
+
+		if (parent != null && !prepare(parent, ctx))
+			return false;
+
+		JMthd method = (JMthd) owner.initStat;
+
+		// A subclass without a block still has to initialize its superclass.
+		if (method.block == null && (parent == null || parent.initGuard == null))
+			return true;
+
+		Vrbl guard = new Vrbl("<initialized>", Modifier.M_PRIV | Modifier.M_STAT | Modifier.MF_ISWRITTEN, method.fileID, method.line, method.col);
+		guard.owner = owner;
+		guard.type = ctx.intType;
+
+		if (!guard.enterSize(Vrbl.L_UNIT, ctx))
+			return false;
+
+		owner.initGuard = guard;
+
+		if (owner.vars == null)
+			owner.vars = guard;
+		else
+		{
+			Vrbl last = owner.vars;
+			while (last.nextVrbl != null)
+				last = last.nextVrbl;
+
+			last.nextVrbl = guard;
+		}
+
+		method.name = Unit.STATICMTHDNAME;
+		method.retType = new TypeRef(method.fileID, method.line, method.col);
+		method.retType.baseType = StdTypes.T_VOID;
+		method.marker = (method.marker & ~Marks.K_FINL) | Marks.K_NINL;
+		method.modifier |= Modifier.MA_ACCSSD | Modifier.M_NDCODE;
+
+		if (!guardInitializer(method, guard, parent, ctx))
+			return false;
+
+		method.nextMthd = owner.mthds;
+		owner.mthds = method;
+		return true;
+	}
+
+	private static boolean guardInitializer(JMthd method, Vrbl guard, Unit parent, Context ctx)
+	{
+		Unit helper = ctx.noThrowFrames || ctx.excThrowable == null ? null : ctx.rte.searchUnit("ClassInitialization");
+		Body body = new Body(method, parent, ctx);
+		StBlock start = new StBlock(null, null, method.fileID, method.line, method.col);
+		StIf first = check(guard, 0, start);
+		start.stmts = store(guard, 1);
+
+		// Recursive access sees the fields already assigned. Only a failed attempt blocks later reads.
+		if (helper == null)
+			start.stmts.nextStmt = body;
+		else
+		{
+			StTryCaFi attempt = new StTryCaFi(start, null, method.fileID, method.line, method.col);
+			attempt.tryBlock = body;
+			start.stmts.nextStmt = attempt;
+
+			CatchBlock handler = new CatchBlock(method.fileID, method.line, method.col);
+			handler.catchVar = new Vrbl("<cause>", 0, method.fileID, method.line, method.col);
+			handler.catchVar.type = new TypeRef(method.fileID, method.line, method.col);
+			handler.catchVar.type.baseType = StdTypes.T_QID;
+			handler.catchVar.type.qid = ctx.excThrowable.getQIDTo();
+			attempt.catchBlocks = handler;
+
+			StBlock failed = new StBlock(attempt, null, method.fileID, method.line, method.col);
+			failed.stmts = store(guard, 2);
+			failed.stmts.nextStmt = failure(helper, new ExVar(handler.catchVar.name, method.fileID, method.line, method.col));
+			handler.stmts = failed;
+
+			ExVal nil = new ExVal(method.fileID, method.line, method.col);
+			nil.baseType = StdTypes.T_NULL;
+			first.faStmt = check(guard, 2, failure(helper, nil));
+
+			// The outer catch must not reuse a frame inside the already resolved body.
+			method.freeTryFrames = null;
+			ctx.throwUsed = true;
+		}
+
+		method.block = new StBlock(null, null, method.fileID, method.line, method.col);
+		method.block.stmts = first;
+		return (method.block.resolve(0, method.owner, method, ctx) & Stmt.FA_ERROR) == 0;
+	}
+
+	private static ExBin state(Vrbl guard, int operator, int value)
+	{
+		ExVal number = new ExVal(guard.fileID, guard.line, guard.col);
+		number.baseType = StdTypes.T_INT;
+		number.intValue = value;
+
+		ExBin expression = new ExBin(operator, operator == (Ops.S_ASN << 16) ? 1 : 8, guard.fileID, guard.line, guard.col);
+		expression.le = new ExVar(guard.name, guard.fileID, guard.line, guard.col);
+		expression.ri = number;
+		return expression;
+	}
+
+	private static StIf check(Vrbl guard, int value, Stmt action)
+	{
+		StIf check = new StIf(guard.fileID, guard.line, guard.col);
+		check.cond = state(guard, Ops.S_CMP << 16 | Ops.C_EQ, value);
+		check.trStmt = action;
+		return check;
+	}
+
+	private static StExpr store(Vrbl guard, int value)
+	{
+		StExpr store = new StExpr(guard.fileID, guard.line, guard.col);
+		store.ex = state(guard, Ops.S_ASN << 16, value);
+		return store;
+	}
+
+	private static StExpr failure(Unit helper, Expr cause)
+	{
+		ExVar owner = new ExVar(helper.name, cause.fileID, cause.line, cause.col);
+		owner.baseType = StdTypes.T_DESC;
+		owner.qid = helper.getQIDTo();
+
+		ExCall call = new ExCall(cause.fileID, cause.line, cause.col);
+		call.id = "fail";
+		call.par = new FilledParam(cause, cause.fileID, cause.line, cause.col);
+
+		ExDeRef access = new ExDeRef(cause.fileID, cause.line, cause.col);
+		access.le = new Boxing.Operand(owner);
+		access.ri = call;
+
+		StExpr statement = new StExpr(cause.fileID, cause.line, cause.col);
+		statement.ex = access;
+		return statement;
+	}
+
+	private static class Body extends StEmpty
+	{
+		private final StBlock block;
+		private final Unit parent;
+		private final UnitList imported;
+
+		Body(JMthd method, Unit parent, Context ctx)
+		{
+			super(method.fileID, method.line, method.col);
+
+			block = method.block;
+			this.parent = parent;
+			imported = ctx.dynaMem && parent != null && parent.initGuard != null ? method.owner.getRefUnit(parent, true) : null;
+		}
+
+		@Override
+		protected void genOutput(Context ctx)
+		{
+			if (parent != null && parent.initGuard != null)
+				parent.genInitCall(0, imported, ctx);
+
+			if (block != null)
+				block.genOutput(ctx);
+		}
+	}
+}

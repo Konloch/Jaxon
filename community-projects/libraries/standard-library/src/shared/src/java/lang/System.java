@@ -87,30 +87,95 @@ public abstract class System implements Console, FileSystem
 	
 	public static class Out
 	{
+		private char highSurrogate;
+
+		private void flushSurrogate()
+		{
+			if (highSurrogate == 0)
+				return;
+
+			highSurrogate = 0;
+			Platform.console().print('?');
+		}
+
 		public void printChar(int c)
 		{
+			flushSurrogate();
 			Platform.console().print(c);
+		}
+
+		public void print(char c)
+		{
+			if (c < 128)
+			{
+				printChar(c);
+				return;
+			}
+
+			// A surrogate pair can span two calls to print.
+			if (c >= 0xD800 && c <= 0xDBFF)
+			{
+				flushSurrogate();
+				highSurrogate = c;
+				return;
+			}
+
+			int value = c;
+
+			if (c >= 0xDC00 && c <= 0xDFFF)
+			{
+				if (highSurrogate == 0)
+				{
+					printChar('?');
+					return;
+				}
+
+				value = 0x10000 + ((highSurrogate - 0xD800) << 10) + c - 0xDC00;
+				highSurrogate = 0;
+				printChar(0xF0 | (value >> 18));
+				printChar(0x80 | ((value >> 12) & 63));
+				printChar(0x80 | ((value >> 6) & 63));
+			}
+			else if (value < 0x800)
+				printChar(0xC0 | (value >> 6));
+			else
+			{
+				printChar(0xE0 | (value >> 12));
+				printChar(0x80 | ((value >> 6) & 63));
+			}
+
+			printChar(0x80 | (value & 63));
 		}
 		
 		public void print(int i)
 		{
 			if (i < 0)
-			{
 				printChar(45);
-				i = -i;
-			}
-			
-			if (i == 0)
-				printChar(48);
-			
 			else
-			{
-				if (i >= 10)
-					print(i / 10);
-				printChar(48 + i % 10);
-			}
+				i = -i;
+
+			// Keep the value negative so Integer.MIN_VALUE fits.
+			if (i <= -10)
+				print(-(i / 10));
+
+			printChar(48 - i % 10);
 		}
 		
+		public void print(long value)
+		{
+			print(String.valueOf(value));
+		}
+
+		public void print(float value)
+		{
+			print(String.valueOf(value));
+		}
+
+		public void print(double value)
+		{
+			print(String.valueOf(value));
+		}
+
 		public void printHex(int i)
 		{
 			int v, p;
@@ -154,40 +219,79 @@ public abstract class System implements Console, FileSystem
 				printChar(bzStr[i]);
 		}
 		
+		public void print(char[] value)
+		{
+			if (value == null)
+				throw new NullPointerException();
+
+			for (int i = 0; i < value.length; i++)
+				print(value[i]);
+		}
+
 		public void print(String s)
 		{
+			if (s == null)
+				s = "null";
+
 			for (int i = 0; i < s.count; i++)
-			{
-				if (s.value[i] >= 128)
-				{
-					byte[] bytes = s.substring(i).toByteArray();
-					for (byte b : bytes)
-						printChar(b & 255);
-					return;
-				}
-				printChar(s.value[i]);
-			}
+				print(s.value[i]);
 		}
 		
-		public void print(StringBuilder s)
+		public void print(Object value)
 		{
-			print(s.toString());
+			print(String.valueOf(value));
 		}
 		
 		public void println()
 		{
 			printChar(10);
 		}
+
+		public void println(char c)
+		{
+			print(c);
+			printChar(10);
+		}
 		
+		public void println(int i)
+		{
+			print(i);
+			printChar(10);
+		}
+
+		public void println(long value)
+		{
+			print(value);
+			printChar(10);
+		}
+
+		public void println(float value)
+		{
+			print(value);
+			printChar(10);
+		}
+
+		public void println(double value)
+		{
+			print(value);
+			printChar(10);
+		}
+
+		public void println(char[] value)
+		{
+			print(value);
+			printChar(10);
+		}
+
 		public void println(String s)
 		{
 			print(s);
 			printChar(10);
 		}
 		
-		public void println(StringBuilder sb)
+		public void println(Object value)
 		{
-			print(sb);
+			print(value);
 			printChar(10);
 		}
 	}

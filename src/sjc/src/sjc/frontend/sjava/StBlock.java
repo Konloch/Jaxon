@@ -91,12 +91,11 @@ public class StBlock extends StBreakable
 	{
 		Stmt stmt;
 		ExCall call;
-		Vrbl oldVars;
-		VrblStateList sure = null;
 		StExpr news;
 		
 		//remember block variable state
-		oldVars = mthdContext.vars;
+		breakVars = mthdContext.vars;
+
 		//check constructor specials
 		if (isOutestInConstr)
 		{ //in constructors, first statement has to be call to super
@@ -113,38 +112,40 @@ public class StBlock extends StBreakable
 			}
 			if (!stmts.resolveSuperThisCallStmt(unitContext, mthdContext, ctx))
 				return FA_ERROR;
+
+			if (((ExCall) ((StExpr) stmts).ex).id.equals(SJava.KEY_SUPER))
+			{
+				JUnit owner = (JUnit) unitContext;
+
+				if (owner.initializerState != null)
+					ctx.setVrblListState(null, mthdContext.checkInitVars, owner.initializerState);
+
+				if (mthdContext.varSize < owner.initDyna.varSize)
+					mthdContext.varSize = owner.initDyna.varSize;
+			}
+
 			//super- or this-call is resolved, start normal resolving at second statement
 			stmt = stmts.nextStmt;
 		}
 		else
 			stmt = stmts;
+
 		//check statements
 		while (stmt != null)
 		{
 			if ((flowCode = stmt.resolve(flowCode, unitContext, mthdContext, ctx)) == FA_ERROR)
 				return flowCode; //break on error
-			if ((flowAnalysisBuffer & FA_HAS_SHORTCUT) != 0)
-			{
-				flowAnalysisBuffer &= ~FA_HAS_SHORTCUT;
-				if (sure == null)
-					sure = ctx.copyVrblListState(mthdContext.vars, mthdContext.checkInitVars);
-			}
+
 			stmt = stmt.nextStmt;
 		}
-		//reset abbreviated variable-initializations
-		if (sure != null)
-		{
-			ctx.setVrblStatePotential(mthdContext.vars, mthdContext.checkInitVars, sure);
-			ctx.recycleVrblStatelist(sure);
-		}
+
+		mthdContext.vars = breakVars;
+		flowCode = mergeBreaks(flowCode, mthdContext, ctx);
+
 		//check if all variables are set if constructor
 		if (isOutestInConstr && mthdContext.checkInitVars != null && (flowCode & FA_NEXT_IS_UNREACHABLE) == 0 && !mthdContext.checkVarWriteState(mthdContext, ctx))
 			return FA_ERROR;
-		//update flow code
-		if ((flowAnalysisBuffer & FA_HAS_ENDBLOCK) == 0 && (flowCode & FA_NEXT_IS_UNREACHABLE) != 0)
-			flowCode |= FA_NEXT_IS_UNREACHABLE;
-		//everything done, restore block variable state
-		mthdContext.vars = oldVars;
+
 		return flowCode;
 	}
 	
@@ -155,29 +156,40 @@ public class StBlock extends StBreakable
 	
 	protected void genOutput(Context ctx)
 	{
-		genOutput(ctx, false);
+		genOutput(ctx, null);
 	}
 	
 	protected void innerGenOutput(Context ctx)
 	{
-		genOutput(ctx, false);
+		genOutput(ctx, null);
 	}
 	
-	protected void genOutput(Context ctx, boolean saveInstContext)
+	protected void genOutput(Context ctx, VrblList inits)
 	{
-		Stmt stmt;
-		
-		//save instance context if required
-		if (saveInstContext)
-			ctx.arch.genSaveInstContext();
-		//generate output for statements
 		breakDest = ctx.arch.getUnlinkedInstruction();
-		stmt = stmts;
+		Stmt stmt = stmts;
+
+		if (inits != null)
+		{
+			// Resolution puts the explicit or implicit super call first.
+			stmt.genOutput(ctx);
+			stmt = stmt.nextStmt;
+
+			for (VrblList init = inits; init != null; init = init.next)
+			{
+				if (init instanceof JUnit.InstanceBlock)
+					((JUnit.InstanceBlock) init).block.genOutput(ctx);
+				else
+					init.vrbl.genInitCode(true, ctx);
+			}
+		}
+
 		while (stmt != null)
 		{
 			stmt.genOutput(ctx);
 			stmt = stmt.nextStmt;
 		}
+
 		ctx.arch.appendInstruction(breakDest);
 		breakDest = null;
 	}

@@ -59,9 +59,16 @@ public class StTryCaFi extends StBlock
 	protected Stmt tryBlock, finallyBlock;
 	protected CatchBlock catchBlocks;
 	private UnitList runtimeClass;
-	private int excFrameOffset;
+	private int excFrameOffset, returnOffset;
+	private VrblStateList exitState;
+	private boolean hasExit;
 	private boolean cleanupNeeded;
 	private boolean pendingConstructor;
+	private boolean abruptFinally;
+	private boolean deferExits;
+	private PendingExit pendingExits;
+	private Thrown tryThrows, catchThrows;
+	private Instruction afterAll;
 	
 	//for description of throw frame, see Architecture
 	
@@ -90,8 +97,6 @@ public class StTryCaFi extends StBlock
 		CatchBlock curCatch, cmpCatch;
 		Vrbl var;
 		int singleRes, globalRes;
-		boolean allBlocksHaveNextUnreachable = false;
-		VrblStateList preState;
 		
 		//enter ourself in try-container of mthdContext, get exception frame offset
 		if (!(mthdContext instanceof JMthd))
@@ -112,6 +117,7 @@ public class StTryCaFi extends StBlock
 			myContainer.excFrameOffset = excFrameOffset = -(mthdContext.varSize += ctx.arch.throwFrameSize);
 		}
 		myContainer.stTryCaFi = this;
+		myContainer.inCatch = false;
 		myContainer.nextTryCaFiBlock = mthd.curTryFrame;
 		mthd.curTryFrame = myContainer;
 		mthd.freeTryFrames = dummyContainer;
@@ -148,8 +154,11 @@ public class StTryCaFi extends StBlock
 				}
 				cmpCatch = cmpCatch.nextCatchDecl;
 			}
-			if (!var.type.isCheckedExceptionType(ctx))
-				curCatch.isValid = true; //not checked exceptions are always valid
+
+			// Exception and Throwable can catch unchecked exceptions even when none are declared.
+			if (var.type.qid.unitDest == ctx.excChecked || var.type.qid.unitDest == ctx.excThrowable || !var.type.isCheckedExceptionType(ctx))
+				curCatch.isValid = true;
+
 			curCatch.catchVar.type.qid.unitDest.modifier |= Modifier.MA_ACCSSD;
 			if (ctx.dynaMem)
 				curCatch.importedClass = unitContext.getRefUnit(var.type.qid.unitDest, true);
@@ -158,44 +167,103 @@ public class StTryCaFi extends StBlock
 			var.nextVrbl = mthdContext.vars;
 			curCatch = curCatch.nextCatchDecl;
 		}
-		//check blocks
-		preState = ctx.copyVrblListState(mthdContext.vars, mthdContext.checkInitVars);
-		globalRes = (singleRes = tryBlock.resolve(flowCode, unitContext, mthdContext, ctx)) & FA_ERROR;
-		mthd.curTryFrame = myContainer.nextTryCaFiBlock;
-		if ((singleRes & FA_NEXT_IS_UNREACHABLE) != 0)
-			allBlocksHaveNextUnreachable = true;
+
+		// A catch can be entered before any assignment in the try has taken place.
+		VrblStateList preState = ctx.copyVrblListState(mthdContext.vars, mthdContext.checkInitVars);
+		exitState = ctx.copyVrblListState(mthdContext.vars, mthdContext.checkInitVars);
+		hasExit = false;
+		returnOffset = 0;
+		tryThrows = catchThrows = null;
+		abruptFinally = false;
+		breakVars = mthdContext.vars;
+		deferExits = finallyBlock != null;
+
+		singleRes = tryBlock.resolve(flowCode, unitContext, mthdContext, ctx);
+		globalRes = singleRes & FA_ERROR;
+		myContainer.inCatch = true;
+
+		if ((singleRes & FA_NEXT_IS_UNREACHABLE) == 0)
+			saveExit();
+
+		ctx.setVrblStatePotential(mthdContext.vars, mthdContext.checkInitVars, preState);
+
+		// A branch that returned or jumped can still have written a blank final.
+		for (VrblStateList state = preState; state != null; state = state.next)
+			if (state.vrbl.finalWrites != state.finalWrites)
+				state.vrbl.modifier = VrblStateList.append(state.vrbl.modifier, Modifier.MF_MAYBEWRITTEN);
+
+		ctx.recycleVrblStatelist(preState);
+
+		VrblStateList catchState = ctx.copyVrblListState(mthdContext.vars, mthdContext.checkInitVars);
+		VrblStateList finallyState = finallyBlock == null ? null : ctx.copyVrblListState(mthdContext.vars, mthdContext.checkInitVars);
+
 		curCatch = catchBlocks;
 		while (curCatch != null)
 		{
-			var = (mthdContext.vars = curCatch.catchVar).nextVrbl;
-			globalRes |= (singleRes = curCatch.stmts.resolve(flowCode, unitContext, mthdContext, ctx)) & FA_ERROR;
-			if ((singleRes & FA_HAS_ENDBLOCK) != 0 || (singleRes & FA_NEXT_IS_UNREACHABLE) == 0)
-				allBlocksHaveNextUnreachable = false;
-			mthdContext.vars = var;
+			ctx.setVrblListState(mthdContext.vars, mthdContext.checkInitVars, catchState);
+			mthdContext.vars = curCatch.catchVar;
+			singleRes = curCatch.stmts.resolve(flowCode, unitContext, mthdContext, ctx);
+			globalRes |= singleRes & FA_ERROR;
+			mthdContext.vars = curCatch.catchVar.nextVrbl;
+
+			if ((singleRes & FA_NEXT_IS_UNREACHABLE) == 0)
+				saveExit();
+
+			// Even an abrupt catch can write a final variable before entering finally.
+			for (VrblStateList state = finallyState; state != null; state = state.next)
+				if (state.vrbl.finalWrites != state.finalWrites || VrblStateList.written(state.vrbl.modifier))
+					state.modCopy = VrblStateList.append(state.modCopy, Modifier.MF_MAYBEWRITTEN);
+
 			curCatch = curCatch.nextCatchDecl;
 		}
+
+		ctx.recycleVrblStatelist(catchState);
+		mthd.curTryFrame = myContainer.nextTryCaFiBlock;
+
 		if (finallyBlock != null)
 		{
-			globalRes |= (singleRes = finallyBlock.resolve(flowCode, unitContext, mthdContext, ctx)) & FA_ERROR;
+			ctx.setVrblListState(mthdContext.vars, mthdContext.checkInitVars, finallyState);
+			ctx.recycleVrblStatelist(finallyState);
+
+			// Jumps from finally bypass this cleanup and can replace earlier jumps.
+			deferExits = false;
+			singleRes = finallyBlock.resolve(flowCode, unitContext, mthdContext, ctx);
+			globalRes |= singleRes & FA_ERROR;
+
 			if ((singleRes & FA_NEXT_IS_UNREACHABLE) != 0)
 			{
 				finallyBlock.flowWarn(ctx, "finally block does not end normally");
+				abruptFinally = true;
 				globalRes |= FA_NEXT_IS_UNREACHABLE;
 			}
+
+			if (pendingExits != null)
+				resolveExits(mthdContext, ctx);
+
+			ctx.setVrblStateSure(mthdContext.vars, mthdContext.checkInitVars, exitState);
 		}
-		if (allBlocksHaveNextUnreachable)
+		else
+			ctx.setVrblListState(mthdContext.vars, mthdContext.checkInitVars, exitState);
+
+		ctx.recycleVrblStatelist(exitState);
+		exitState = null;
+
+		if (!hasExit)
 			globalRes |= FA_NEXT_IS_UNREACHABLE;
-		ctx.setVrblListState(mthdContext.vars, mthdContext.checkInitVars, preState);
-		ctx.recycleVrblStatelist(preState);
+
+		globalRes = mergeBreaks(globalRes, mthdContext, ctx);
+
 		//restore exception container of mthdContext
 		dummyContainer = myContainer.nextTryCaFiBlock;
 		myContainer.nextTryCaFiBlock = mthd.freeTryFrames;
 		mthd.freeTryFrames = myContainer;
 		mthd.curTryFrame = dummyContainer;
 
-		if (pendingConstructor)
-			ctx.reified.defer(new CatchValidation(catchBlocks));
-		else if (!checkCatches(catchBlocks, ctx))
+		if (dummyContainer != null)
+			dummyContainer.stTryCaFi.recordThrow(this, null, dummyContainer.inCatch);
+		else if (pendingConstructor)
+			ctx.reified.defer(new CatchValidation(this, mthd));
+		else if (!checkExceptions(mthd, null, ctx))
 			return FA_ERROR;
 
 		//everything ok, check imports
@@ -203,6 +271,78 @@ public class StTryCaFi extends StBlock
 			runtimeClass = unitContext.getRefUnit(ctx.rteDynamicRuntime, true);
 		//everything done
 		return globalRes;
+	}
+
+	private static class PendingExit
+	{
+		StEndLoop jump;
+		VrblStateList state;
+		PendingExit next;
+	}
+
+	boolean deferExit(StEndLoop jump, Mthd mthdContext, Context ctx)
+	{
+		if (!deferExits)
+			return false;
+
+		PendingExit exit = new PendingExit();
+		exit.jump = jump;
+		exit.state = ctx.copyVrblListState(breakVars, mthdContext.checkInitVars);
+		exit.next = pendingExits;
+		pendingExits = exit;
+		return true;
+	}
+
+	private void resolveExits(Mthd mthdContext, Context ctx)
+	{
+		VrblStateList after = abruptFinally ? null : ctx.copyVrblListState(breakVars, mthdContext.checkInitVars);
+
+		while (pendingExits != null)
+		{
+			PendingExit exit = pendingExits;
+			pendingExits = exit.next;
+
+			if (!abruptFinally)
+			{
+				// Keep the jump's assignments and include possible writes to final variables.
+				ctx.setVrblListState(breakVars, mthdContext.checkInitVars, exit.state);
+
+				for (VrblStateList state = after; state != null; state = state.next)
+					state.vrbl.modifier = VrblStateList.append(state.vrbl.modifier, state.modCopy);
+
+				exit.jump.saveExit(outer, mthdContext, ctx);
+			}
+
+			ctx.recycleVrblStatelist(exit.state);
+		}
+
+		if (!abruptFinally)
+		{
+			ctx.setVrblListState(breakVars, mthdContext.checkInitVars, after);
+			ctx.recycleVrblStatelist(after);
+		}
+	}
+
+	// Merge paths that fall through the try or a catch.
+	private void saveExit()
+	{
+		for (VrblStateList state = exitState; state != null; state = state.next)
+			state.modCopy = hasExit ? VrblStateList.combine(state.modCopy, state.vrbl.modifier) : state.vrbl.modifier & Modifier.MF_WRITE;
+
+		hasExit = true;
+	}
+
+	// A return from finally can bypass any register restores after the block.
+	int getReturnOffset(Mthd mthd, Context ctx)
+	{
+		if (finallyBlock == null || returnOffset != 0)
+			return returnOffset;
+
+		int type = mthd.retType.getRegType(ctx);
+		int size = type == StdTypes.T_PTR ? ctx.arch.relocBytes : type == StdTypes.T_DPTR ? ctx.arch.relocBytes * 2 : TypeRef.getMinSize(type);
+		mthd.varSize = (mthd.varSize + size + ctx.arch.stackClearBits) & ~ctx.arch.stackClearBits;
+		returnOffset = -mthd.varSize;
+		return returnOffset;
 	}
 
 	// Try frames are reused before the concrete constructors of new T() are known.
@@ -214,10 +354,9 @@ public class StTryCaFi extends StBlock
 		TryCaFiContainer copy = new TryCaFiContainer();
 		copy.stTryCaFi = frame.stTryCaFi;
 		copy.excFrameOffset = frame.excFrameOffset;
+		copy.inCatch = frame.inCatch;
 		copy.nextTryCaFiBlock = snapshot(frame.nextTryCaFiBlock);
-
-		if (copy.stTryCaFi.catchBlocks != null)
-			copy.stTryCaFi.pendingConstructor = true;
+		copy.stTryCaFi.pendingConstructor = true;
 
 		return copy;
 	}
@@ -228,18 +367,107 @@ public class StTryCaFi extends StBlock
 	 */
 	private static class CatchValidation extends Reified.Validation
 	{
-		private final CatchBlock catches;
+		private final StTryCaFi statement;
+		private final JMthd method;
 
-		private CatchValidation(CatchBlock catches)
+		private CatchValidation(StTryCaFi statement, JMthd method)
 		{
-			this.catches = catches;
+			this.statement = statement;
+			this.method = method;
 		}
 
 		@Override
 		public boolean validate(Context ctx)
 		{
-			return checkCatches(catches, ctx);
+			return statement.checkExceptions(method, null, ctx);
 		}
+	}
+
+	private static class Thrown
+	{
+		Token source;
+		Unit type;
+		Thrown next;
+	}
+
+	// Wait for all assignments to catch parameters and all exits from finally.
+	void recordThrow(Token source, Unit type, boolean inCatch)
+	{
+		Thrown entry = new Thrown();
+		entry.source = source;
+		entry.type = type;
+		entry.next = inCatch ? catchThrows : tryThrows;
+
+		if (inCatch)
+			catchThrows = entry;
+		else
+			tryThrows = entry;
+	}
+
+	private boolean checkExceptions(JMthd method, TryCaFiContainer parent, Context ctx)
+	{
+		TryCaFiContainer frame = new TryCaFiContainer();
+		frame.stTryCaFi = this;
+		frame.nextTryCaFiBlock = parent;
+
+		if (!checkThrows(tryThrows, method, frame, ctx) || !checkCatches(catchBlocks, ctx))
+			return false;
+
+		frame.inCatch = true;
+		return checkThrows(catchThrows, method, frame, ctx);
+	}
+
+	private static boolean checkThrows(Thrown list, JMthd method, TryCaFiContainer frame, Context ctx)
+	{
+		for (Thrown entry = list; entry != null; entry = entry.next)
+		{
+			if (entry.source instanceof StTryCaFi)
+			{
+				if (!((StTryCaFi) entry.source).checkExceptions(method, frame, ctx))
+					return false;
+
+				continue;
+			}
+
+			if (entry.source instanceof StThrow)
+			{
+				Expr value = ((StThrow) entry.source).throwVal;
+				while (value instanceof ExEnc && ((ExEnc) value).convertTo == null)
+					value = ((ExEnc) value).ex;
+
+				if (value.getDestVar() instanceof CatchBlock.Parameter)
+				{
+					CatchBlock.Parameter param = (CatchBlock.Parameter) value.getDestVar();
+
+					if (!param.assigned)
+					{
+						for (UnitList type = param.caught; type != null; type = type.next)
+							if (!checkThrown(entry.source, type.unit, method, frame, ctx))
+								return false;
+
+						continue;
+					}
+				}
+			}
+
+			if (!checkThrown(entry.source, entry.type, method, frame, ctx))
+				return false;
+		}
+
+		return true;
+	}
+
+	private static boolean checkThrown(Token source, Unit type, JMthd method, TryCaFiContainer frame, Context ctx)
+	{
+		for (TryCaFiContainer block = frame; block != null; block = block.nextTryCaFiBlock)
+		{
+			StTryCaFi statement = block.stTryCaFi;
+
+			if ((!block.inCatch && statement.handlesThrowable(type, ctx)) || statement.abruptFinally)
+				return true;
+		}
+
+		return method.handlesThrowable(source, type, ctx);
 	}
 
 	private static boolean checkCatches(CatchBlock curCatch, Context ctx)
@@ -260,40 +488,47 @@ public class StTryCaFi extends StBlock
 		return true;
 	}
 	
-	protected boolean handlesThrowable(Unit thrown, Context ctx)
+	private boolean handlesThrowable(Unit thrown, Context ctx)
 	{
-		CatchBlock curCatch = catchBlocks;
-		
-		while (curCatch != null)
+		for (CatchBlock curCatch = catchBlocks; curCatch != null; curCatch = curCatch.nextCatchDecl)
 		{
-			if (curCatch.catchVar.type.qid.unitDest.isParent(thrown, ctx))
-			{
-				curCatch.isValid = true; //mark current catch-block valid
+			Unit caught = curCatch.catchVar.type.qid.unitDest;
+			boolean handles = caught.isParent(thrown, ctx);
+
+			if (!handles && !thrown.isParent(caught, ctx))
+				continue;
+
+			curCatch.isValid = true;
+
+			if (curCatch.catchVar instanceof CatchBlock.Parameter)
+				((CatchBlock.Parameter) curCatch.catchVar).add(handles ? thrown : caught);
+
+			if (handles)
 				return true;
-			}
-			if (thrown.isParent(curCatch.catchVar.type.qid.unitDest, ctx))
-				curCatch.isValid = true;
-			curCatch = curCatch.nextCatchDecl;
 		}
+
 		return false;
 	}
 	
 	protected void genOutput(Context ctx)
 	{
-		Instruction catchListStart, finallyStart, afterAll;
+		Instruction catchListStart, finallyStart;
 		CatchBlock curCatch;
 		int regExc, regRes, id, condHnd;
-		
+
+		afterAll = ctx.arch.getUnlinkedInstruction();
+
 		if (ctx.noThrowFrames)
 		{ //code-optimized skipping of catch-blocks
-			breakDest = ctx.arch.getUnlinkedInstruction();
+			breakDest = finallyBlock == null ? afterAll : ctx.arch.getUnlinkedInstruction();
 			cleanupNeeded = true;
 			tryBlock.genOutput(ctx);
 			cleanupNeeded = false;
 			ctx.arch.appendInstruction(breakDest);
+
 			if (finallyBlock != null)
 			{
-				breakDest = ctx.arch.getUnlinkedInstruction();
+				breakDest = afterAll;
 				finallyBlock.genOutput(ctx);
 				ctx.arch.appendInstruction(breakDest);
 			}
@@ -304,7 +539,6 @@ public class StTryCaFi extends StBlock
 			ctx.arch.insertFlowHint(Architecture.F_TRYSTART, id);
 			catchListStart = ctx.arch.getUnlinkedInstruction();
 			breakDest = finallyStart = ctx.arch.getUnlinkedInstruction();
-			afterAll = ctx.arch.getUnlinkedInstruction();
 			if ((regRes = buildGlobalAddress(ctx)) == 0)
 				return;
 			ctx.arch.genThrowFrameBuild(regRes, catchListStart, excFrameOffset);
@@ -341,6 +575,9 @@ public class StTryCaFi extends StBlock
 					curCatch = curCatch.nextCatchDecl;
 				}
 				ctx.arch.genJmp(finallyStart);
+
+				// A labelled break from a catch completes it just like falling through.
+				breakDest = finallyBlock == null ? afterAll : ctx.arch.getUnlinkedInstruction();
 				curCatch = catchBlocks;
 				while (curCatch != null)
 				{
@@ -348,6 +585,7 @@ public class StTryCaFi extends StBlock
 					ctx.arch.appendInstruction(curCatch.stIns);
 					curCatch.stIns = null;
 					cleanupNeeded = finallyBlock != null;
+
 					if (finallyBlock == null)
 					{
 						if (!resetFrame(ctx))
@@ -355,15 +593,16 @@ public class StTryCaFi extends StBlock
 					}
 					else
 						ctx.arch.genThrowFrameUpdate(catchListStart, finallyStart, excFrameOffset);
+
 					curCatch.stmts.genOutput(ctx);
-					if (finallyBlock != null)
-					{
-						ctx.arch.genStoreVarConstVal(ctx.arch.regBase, null, excFrameOffset + ctx.arch.throwFrameExcOff, 0, StdTypes.T_PTR);
-						ctx.arch.genJmp(finallyStart);
-					}
-					else
-						ctx.arch.genJmp(afterAll);
+					ctx.arch.genJmp(breakDest);
 					curCatch = curCatch.nextCatchDecl;
+				}
+
+				if (finallyBlock != null)
+				{
+					ctx.arch.appendInstruction(breakDest);
+					ctx.arch.genStoreVarConstVal(ctx.arch.regBase, null, excFrameOffset + ctx.arch.throwFrameExcOff, 0, StdTypes.T_PTR);
 				}
 			}
 			else
@@ -391,22 +630,30 @@ public class StTryCaFi extends StBlock
 			ctx.arch.appendInstruction(afterAll);
 			ctx.arch.insertFlowHint(Architecture.F_BLOCKEND, id);
 		}
-		breakDest = null;
+
+		breakDest = afterAll = null;
 	}
 	
 	protected void innerGenOutputCleanup(Context ctx)
 	{
 		if (!cleanupNeeded)
 			return;
+
 		int restore = ctx.arch.ensureFreeRegs(0, 0, 0, 0);
+
 		if (!ctx.noThrowFrames && !resetFrame(ctx))
 			return;
+
 		if (finallyBlock != null)
 		{
+			Instruction saved = breakDest;
+			breakDest = afterAll;
 			cleanupNeeded = false;
 			finallyBlock.genOutput(ctx);
 			cleanupNeeded = true;
+			breakDest = saved;
 		}
+
 		ctx.arch.deallocRestoreReg(0, 0, restore);
 	}
 

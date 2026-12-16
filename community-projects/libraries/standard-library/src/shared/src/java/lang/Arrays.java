@@ -244,107 +244,179 @@ public class Arrays
 	{
 		if (src == null || dest == null)
 			throw new NullPointerException("Source or destination array is null");
-		
-		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos + length > src.length || destPos + length > dest.length)
+
+		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos > src.length - length || destPos > dest.length - length)
 			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcPos + ", end=" + destPos);
-		
-		for (int i = 0; i < length; i++)
-			dest[destPos + i] = src[srcPos + i];
+
+		if (src == dest && destPos > srcPos && destPos - srcPos < length)
+		{
+			for (int i = length - 1; i >= 0; i--)
+				dest[destPos + i] = src[srcPos + i];
+		}
+		else
+		{
+			for (int i = 0; i < length; i++)
+				dest[destPos + i] = src[srcPos + i];
+		}
 	}
 	
 	public static void copy(byte[] src, int srcPos, byte[] dest, int destPos, int length)
 	{
 		if (src == null || dest == null)
 			throw new NullPointerException("Source or destination array is null");
-		
-		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos + length > src.length || destPos + length > dest.length)
+
+		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos > src.length - length || destPos > dest.length - length)
 			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcPos + ", end=" + destPos);
-		
-		for (int i = 0; i < length; i++)
-			dest[destPos + i] = src[srcPos + i];
+
+		if (src == dest && destPos > srcPos && destPos - srcPos < length)
+		{
+			for (int i = length - 1; i >= 0; i--)
+				dest[destPos + i] = src[srcPos + i];
+		}
+		else
+		{
+			for (int i = 0; i < length; i++)
+				dest[destPos + i] = src[srcPos + i];
+		}
 	}
 	
 	public static void copy(short[] src, int srcPos, short[] dest, int destPos, int length)
 	{
 		if (src == null || dest == null)
 			throw new NullPointerException("Source or destination array is null");
-		
-		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos + length > src.length || destPos + length > dest.length)
+
+		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos > src.length - length || destPos > dest.length - length)
 			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcPos + ", end=" + destPos);
-		
-		for (int i = 0; i < length; i++)
-			dest[destPos + i] = src[srcPos + i];
+
+		if (src == dest && destPos > srcPos && destPos - srcPos < length)
+		{
+			for (int i = length - 1; i >= 0; i--)
+				dest[destPos + i] = src[srcPos + i];
+		}
+		else
+		{
+			for (int i = 0; i < length; i++)
+				dest[destPos + i] = src[srcPos + i];
+		}
 	}
 	
 	public static void copy(char[] src, int srcPos, char[] dest, int destPos, int length)
 	{
 		if (src == null || dest == null)
 			throw new NullPointerException("Source or destination array is null");
-		
-		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos + length > src.length || destPos + length > dest.length)
+
+		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos > src.length - length || destPos > dest.length - length)
 			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcPos + ", end=" + destPos);
-		
-		for (int i = 0; i < length; i++)
-			dest[destPos + i] = src[srcPos + i];
+
+		if (src == dest && destPos > srcPos && destPos - srcPos < length)
+		{
+			for (int i = length - 1; i >= 0; i--)
+				dest[destPos + i] = src[srcPos + i];
+		}
+		else
+		{
+			for (int i = 0; i < length; i++)
+				dest[destPos + i] = src[srcPos + i];
+		}
 	}
 	
 	public static void copy(int[] src, int srcPos, int[] dest, int destPos, int length)
 	{
 		if (src == null || dest == null)
 			throw new NullPointerException("Source or destination array is null");
-		
-		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos + length > src.length || destPos + length > dest.length)
+
+		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos > src.length - length || destPos > dest.length - length)
 			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcPos + ", end=" + destPos);
-		
-		for (int i = 0; i < length; i++)
-			dest[destPos + i] = src[srcPos + i];
+
+		if (src == dest && destPos > srcPos && destPos - srcPos < length)
+		{
+			for (int i = length - 1; i >= 0; i--)
+				dest[destPos + i] = src[srcPos + i];
+		}
+		else
+		{
+			for (int i = 0; i < length; i++)
+				dest[destPos + i] = src[srcPos + i];
+		}
 	}
 	
 	public static void copy(long[] src, int srcPos, long[] dest, int destPos, int length)
 	{
 		if (src == null || dest == null)
 			throw new NullPointerException("Source or destination array is null");
-		
-		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos + length > src.length || destPos + length > dest.length)
+
+		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos > src.length - length || destPos > dest.length - length)
 			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcPos + ", end=" + destPos);
-		
-		for (int i = 0; i < length; i++)
-			dest[destPos + i] = src[srcPos + i];
+
+		if (src == dest && destPos > srcPos && destPos - srcPos < length)
+		{
+			for (int i = length - 1; i >= 0; i--)
+				dest[destPos + i] = src[srcPos + i];
+		}
+		else
+		{
+			for (int i = 0; i < length; i++)
+				dest[destPos + i] = src[srcPos + i];
+		}
 	}
 	
 	public static void copy(double[] src, int srcPos, double[] dest, int destPos, int length)
 	{
 		if (src == null || dest == null)
 			throw new NullPointerException("Source or destination array is null");
-		
-		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos + length > src.length || destPos + length > dest.length)
+
+		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos > src.length - length || destPos > dest.length - length)
 			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcPos + ", end=" + destPos);
-		
-		for (int i = 0; i < length; i++)
-			dest[destPos + i] = src[srcPos + i];
+
+		if (src == dest && destPos > srcPos && destPos - srcPos < length)
+		{
+			for (int i = length - 1; i >= 0; i--)
+				dest[destPos + i] = src[srcPos + i];
+		}
+		else
+		{
+			for (int i = 0; i < length; i++)
+				dest[destPos + i] = src[srcPos + i];
+		}
 	}
 	
 	public static void copy(float[] src, int srcPos, float[] dest, int destPos, int length)
 	{
 		if (src == null || dest == null)
 			throw new NullPointerException("Source or destination array is null");
-		
-		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos + length > src.length || destPos + length > dest.length)
+
+		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos > src.length - length || destPos > dest.length - length)
 			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcPos + ", end=" + destPos);
-		
-		for (int i = 0; i < length; i++)
-			dest[destPos + i] = src[srcPos + i];
+
+		if (src == dest && destPos > srcPos && destPos - srcPos < length)
+		{
+			for (int i = length - 1; i >= 0; i--)
+				dest[destPos + i] = src[srcPos + i];
+		}
+		else
+		{
+			for (int i = 0; i < length; i++)
+				dest[destPos + i] = src[srcPos + i];
+		}
 	}
 	
 	public static void copy(Object[] src, int srcPos, Object[] dest, int destPos, int length)
 	{
 		if (src == null || dest == null)
 			throw new NullPointerException("Source or destination array is null");
-		
-		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos + length > src.length || destPos + length > dest.length)
+
+		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos > src.length - length || destPos > dest.length - length)
 			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcPos + ", end=" + destPos);
-		
-		for (int i = 0; i < length; i++)
-			dest[destPos + i] = src[srcPos + i];
+
+		if (src == dest && destPos > srcPos && destPos - srcPos < length)
+		{
+			for (int i = length - 1; i >= 0; i--)
+				dest[destPos + i] = src[srcPos + i];
+		}
+		else
+		{
+			for (int i = 0; i < length; i++)
+				dest[destPos + i] = src[srcPos + i];
+		}
 	}
 }

@@ -14,6 +14,11 @@ public class WinServices implements ProcessEnvironment, FileOperations, Installa
 		return System._system.platform;
 	}
 
+	public String architecture()
+	{
+		return MAGIC.ptrSize == 8 ? "amd64" : "x86";
+	}
+
 	public File executable()
 	{
 		char[] buffer = new char[32768];
@@ -27,6 +32,69 @@ public class WinServices implements ProcessEnvironment, FileOperations, Installa
 	public int processId()
 	{
 		return WinBindings.getCurrentProcessId();
+	}
+
+	public int run(File executable, String[] arguments) throws IOException
+	{
+		String path = executable.getPath();
+		StringBuilder line = new StringBuilder();
+		quote(line, path);
+
+		for (String argument : arguments)
+		{
+			line.append(' ');
+			quote(line, argument);
+		}
+
+		char[] program = wide(path), command = wide(line.toString());
+		byte[] startup = new byte[MAGIC.ptrSize == 8 ? 104 : 68];
+		long[] info = new long[3];
+		startup[0] = (byte) startup.length;
+
+		if (WinBindings.createProcessW(MAGIC.addr(program[0]), MAGIC.addr(command[0]), 0, 0, 1, 0, 0, 0, MAGIC.addr(startup[0]), MAGIC.addr(info[0])) == 0)
+			throw new IOException("Could not start " + path);
+
+		WinBindings.closeHandle(MAGIC.ptrSize == 8 ? info[1] : info[0] >>> 32);
+		long process = MAGIC.ptrSize == 8 ? info[0] : (long) (int) info[0];
+
+		try
+		{
+			int code = 0;
+			if (WinBindings.waitForSingleObject(process, -1) != 0 || WinBindings.getExitCodeProcess(process, MAGIC.addr(code)) == 0)
+				throw new IOException("Could not get exit code for " + path);
+
+			return code;
+		}
+		finally
+		{
+			WinBindings.closeHandle(process);
+		}
+	}
+
+	private static void quote(StringBuilder line, String value) throws IOException
+	{
+		line.append('"');
+
+		int slashes = 0;
+		for (int i = 0; i < value.length(); i++)
+		{
+			char c = value.charAt(i);
+			if (c == 0)
+				throw new IOException("Invalid character in command line");
+
+			// Double backslashes before a quote, including the closing quote.
+			if (c == '"')
+				for (int j = 0; j <= slashes; j++)
+					line.append('\\');
+
+			line.append(c);
+			slashes = c == '\\' ? slashes + 1 : 0;
+		}
+
+		for (int i = 0; i < slashes; i++)
+			line.append('\\');
+
+		line.append('"');
 	}
 
 	public String getenv(String name)

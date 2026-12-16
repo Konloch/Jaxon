@@ -88,6 +88,7 @@ public abstract class Mthd extends Token
 	public Mthd ovldMthd; //will be null if the method is not overloaded
 	public Mthd declaration; //original declaration of a copied interface method
 	public Mthd bridgeTarget, sourceOverride;
+	public Overload extraOverrides, extraSlots;
 	public Mthd redirect; //will be null if the method is not redirected
 	public Vrbl nativeAddress; //will be null if method if not native
 	public QualIDList throwsList; //will be null if method does not throw anything
@@ -232,10 +233,26 @@ public abstract class Mthd extends Token
 		return declaration == null ? owner : declaration.owner;
 	}
 
+	public static class Overload
+	{
+		public Mthd method;
+		public Overload next;
+
+		public Overload(Mthd method, Overload next)
+		{
+			this.method = method;
+			this.next = next;
+		}
+	}
+
 	public boolean isOverloadedBy(Mthd overloader)
 	{
 		while (overloader != null)
 		{
+			for (Overload item = overloader.extraOverrides; item != null; item = item.next)
+				if (item.method == this || isOverloadedBy(item.method))
+					return true;
+
 			overloader = overloader.sourceOverride == null ? overloader.ovldMthd : overloader.sourceOverride;
 			if (overloader == this)
 				return true;
@@ -253,9 +270,10 @@ public abstract class Mthd extends Token
 			compErr(ctx, "uninitialized thrown in Mthd.handlesThrowable");
 			return false;
 		}
-		if (!ctx.excChecked.isParent(thrown, ctx))
-			return true; //not a checked Throwable
-		//check declared throwables
+
+		if (!ctx.isCheckedException(thrown))
+			return true;
+
 		thr = throwsList;
 		while (thr != null)
 		{

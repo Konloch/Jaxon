@@ -84,10 +84,18 @@ public class SJava extends Language
 		ctx.out.println();
 	}
 
-	protected static boolean checkVarInitType(Vrbl var, int marker, Unit unitContext, Context ctx)
+	protected static boolean checkVarInitType(Vrbl var, int marker, Unit unitContext, Mthd mthdContext, Context ctx)
 	{
 		if (var.init == null)
 			return true;
+
+		if ((marker & Marks.K_EXPC) == 0)
+		{
+			var.init = Boxing.convert(var.init, var.type, unitContext, mthdContext, ctx);
+
+			if (var.init == null)
+				return false;
+		}
 
 		if ((marker & Marks.K_NUCH) == 0)
 			checkUnchecked(var.type, var.init, ctx);
@@ -103,14 +111,10 @@ public class SJava extends Language
 			return var.init != null;
 		}
 
-		if (!var.type.isObjType() && (marker & Marks.K_EXPC) == 0)
+		if ((marker & Marks.K_EXPC) == 0 && ExEnc.canAssignPrimitive(var.init, var.type, ctx))
 		{
-			TypeRef destType = var.init.getBaseTypeConvertionType(var.type, false);
-			if (destType != null)
-			{
-				var.init = ExEnc.getConvertedResolvedExpr(var.init, destType, unitContext, ctx);
-				return var.init != null;
-			}
+			var.init = ExEnc.getConvertedResolvedExpr(var.init, var.type, unitContext, ctx);
+			return var.init != null;
 		}
 
 		var.init.printPos(ctx, "initializer requires ");

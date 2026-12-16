@@ -362,6 +362,10 @@ public abstract class X86Base extends Architecture
 	protected final static int SC_AE = 102; //above or equal
 	protected final static int SC_AB = 103; //above
 	protected final static int SC_US = 104; //unsigned
+	protected final static int SC_P = 105; //parity set
+	protected final static int SC_NO = 106; //no overflow
+	private static final int JUMP_UNORDERED = 0x100;
+	private static final int SKIP_UNORDERED = 0x200;
 	
 	//common variables
 	protected Mthd mthdContainer;
@@ -660,6 +664,24 @@ public abstract class X86Base extends Architecture
 		ins(I_POPreg, rInst);
 	}
 	
+	protected void genSignedDivision(int dividend, int divisor, int extend)
+	{
+		Instruction divide = getUnlinkedInstruction();
+		Instruction done = getUnlinkedInstruction();
+
+		// IDIV traps on MIN_VALUE / -1. NEG wraps and the remainder is always zero.
+		ins(I_CMPregimm, divisor, 0, 0, -1);
+		insJump(divide, Ops.C_NE);
+		ins(I_NEGreg, dividend);
+		ins(I_XORregreg, R_EDX, R_EDX);
+		insJump(done, 0);
+
+		appendInstruction(divide);
+		ins(extend);
+		ins(I_IDIVreg, divisor);
+		appendInstruction(done);
+	}
+
 	protected void genDefaultUnaOp(int dstR, int srcR, int op, int type)
 	{
 		int opPar = op & 0xFFFF, dst;
@@ -709,11 +731,153 @@ public abstract class X86Base extends Architecture
 		insJump(dest, 0);
 	}
 	
+	@Override
+	public int comparisonCondition(int type, int condition, boolean jumpOnTrue)
+	{
+		int branch = super.comparisonCondition(type, condition, jumpOnTrue);
+
+		if (type != StdTypes.T_FLT && type != StdTypes.T_DBL)
+			return branch;
+
+		// The x87 sets parity, carry and zero for NaN. JA and JAE already exclude it.
+		if (condition == Ops.C_GT || condition == Ops.C_GE)
+			return branch;
+
+		boolean unordered = condition == Ops.C_NE;
+		return branch | (jumpOnTrue == unordered ? JUMP_UNORDERED : SKIP_UNORDERED);
+	}
+
 	public void genCondJmp(Instruction dest, int cond)
 	{
+		if ((cond & SKIP_UNORDERED) != 0)
+		{
+			Instruction skip = getUnlinkedInstruction();
+			insJump(skip, SC_P);
+			insJump(dest, cond & ~SKIP_UNORDERED);
+			appendInstruction(skip);
+			return;
+		}
+
+		if ((cond & JUMP_UNORDERED) != 0)
+		{
+			insJump(dest, SC_P);
+			cond &= ~JUMP_UNORDERED;
+		}
+
 		insJump(dest, cond);
 	}
 	
+	protected void genFloatingDup(int dstR, int srcR)
+	{
+		if (dstR != curFPUReg || srcR != curFPUReg - FPUREGINC)
+		{
+			errorFPU();
+			return;
+		}
+
+		dupFPUIns = null;
+		ins(I_FDUP);
+	}
+
+	protected void genFloatingBinOp(int dstR, int src2R, int opPar, int type)
+	{
+		if (src2R != curFPUReg || dstR != curFPUReg - FPUREGINC)
+		{
+			errorFPU();
+			return;
+		}
+
+		switch (opPar)
+		{
+			case Ops.A_PLUS:
+				ins(I_FADDP);
+				break;
+			case Ops.A_MINUS:
+				ins(I_FSUBP);
+				break;
+			case Ops.A_MUL:
+				ins(I_FMULP);
+				break;
+			case Ops.A_DIV:
+				ins(I_FDIVP);
+				break;
+			default:
+				fatalError(ERR_UNSOP_GENBINOP);
+				return;
+		}
+
+		popFPUDone++;
+		roundFloatingValue(type);
+	}
+
+	protected void roundFloatingConversion(int toType, int fromType)
+	{
+		if (fromType == StdTypes.T_LONG || toType == StdTypes.T_FLT && (fromType == StdTypes.T_INT || fromType == StdTypes.T_DBL))
+			roundFloatingValue(toType);
+	}
+
+	private void roundFloatingValue(int type)
+	{
+		// Store and reload at the Java width before the next operation can use the extended x87 value.
+		genPush(curFPUReg, type);
+		genPop(curFPUReg, type);
+		popFPUDone--; // The temporary store leaves the result on the FPU stack.
+	}
+
+	protected void finishFloatingCast(int dst, int dstL, int toType, boolean useOnly487)
+	{
+		Instruction nan = getUnlinkedInstruction();
+		Instruction done = getUnlinkedInstruction();
+		int low = dst | RS_E;
+
+		// FISTP returns the signed minimum on overflow or NaN. Only that value overflows when subtracting one.
+		ins(I_CMPregimm, dstL == 0 ? low : dstL, 0, 0, 1);
+		insJump(done, SC_NO);
+
+		// Compare zero with the original value. Negative inputs already have the correct result.
+		if (useOnly487)
+			ins(I_FDUP);
+
+		genLoadConstVal(curFPUReg, 0, StdTypes.T_FLT);
+
+		if (useOnly487)
+		{
+			ins(I_PUSHreg, R_EAX);
+			ins(I_FCOMPP);
+			ins(I_FSTSW);
+			ins(I_FWAIT);
+			ins(I_SAHF);
+			ins(I_POPreg, R_EAX);
+		}
+		else
+			ins(I_FCOMIP);
+
+		insJump(done, SC_AE);
+		insJump(nan, SC_P);
+		ins(I_NOTreg, low);
+
+		if (dstL != 0)
+			ins(I_NOTreg, dstL);
+
+		insJump(done, 0);
+		appendInstruction(nan);
+		ins(I_XORregreg, low, low);
+
+		if (dstL != 0)
+			ins(I_XORregreg, dstL, dstL);
+
+		appendInstruction(done);
+		ins(I_FFREE);
+		ins(I_FINCSTP);
+		dupFPUIns = null;
+		popFPUDone++;
+
+		if (toType == StdTypes.T_CHAR)
+			ins(I_MOVZXregreg, low, dst);
+		else if (toType == StdTypes.T_BYTE || toType == StdTypes.T_SHRT)
+			ins(I_MOVSXregreg, low, dst);
+	}
+
 	public void genWriteIO(int addrR, int valR, int type, int memLoc)
 	{
 		int addr, val, typedRegA, restore1 = 0, restore2 = 0;
@@ -1069,6 +1233,12 @@ public abstract class X86Base extends Architecture
 				case SC_US:
 					bbbb = 0x9;
 					break; //jump if unsigned
+				case SC_P:
+					bbbb = 0xA;
+					break;
+				case SC_NO:
+					bbbb = 0x1;
+					break;
 				case Ops.C_LW:
 					bbbb = 0xC;
 					break; //jump if less
@@ -1430,6 +1600,12 @@ public abstract class X86Base extends Architecture
 					case SC_US:
 						v.print("JNS");
 						break; //jump if unsigned
+					case SC_P:
+						v.print("JP");
+						break;
+					case SC_NO:
+						v.print("JNO");
+						break;
 					case Ops.C_LW:
 						v.print("JL");
 						break; //jump if less

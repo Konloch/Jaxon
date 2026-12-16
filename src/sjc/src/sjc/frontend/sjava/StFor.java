@@ -85,8 +85,6 @@ public class StFor extends StLoop
 	{
 		Stmt jel;
 		Vrbl oldVarState;
-		int oldLoopState = flowCode & FA_INSIDE_LOOP;
-		VrblStateList preState = null;
 		
 		oldVarState = mthdContext.vars;
 		jel = init;
@@ -96,58 +94,57 @@ public class StFor extends StLoop
 				return FA_ERROR; //init-stmts may not change flow
 			jel = jel.nextStmt;
 		}
+
+		VrblStateList preState = enterLoop(mthdContext, ctx);
+
 		if (cond != null)
 		{
-			if (!cond.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(flowCode) | Expr.RF_CHECKREAD | Expr.RF_INSIDE_LOOP, null, ctx))
+			Condition condition = new Condition(mthdContext, ctx);
+			cond = condition.resolve(cond, false, unitContext, getExprFromStmtFlowCode(flowCode));
+
+			if (cond == null)
 				return FA_ERROR;
+
 			if (!cond.isBoolType())
 			{
 				printPos(ctx, "need boolean type in for-condition");
 				return FA_ERROR;
 			}
+
+			if (cond.calcConstantType(ctx) == StdTypes.T_INT)
+			{
+				if (cond.getConstIntValue(ctx) == 0)
+				{
+					loStmt.printPos(ctx, ERR_UNREACHABLE_CODE);
+					return FA_ERROR;
+				}
+			}
+			else
+				saveLoopExit(mthdContext, ctx);
+
+			condition.restore();
 		}
-		if (cond != null && cond.calcConstantType(ctx) == StdTypes.T_INT && cond.getConstIntValue(ctx) == 0)
-			loStmt.flowWarn(ctx, ERR_UNREACHABLE_CODE);
-		
-		if (cond != null && (cond.calcConstantType(ctx) != StdTypes.T_INT || cond.getConstIntValue(ctx) != 1))
-			preState = ctx.copyVrblListState(mthdContext.vars, mthdContext.checkInitVars);
-		
-		flowCode |= FA_INSIDE_LOOP;
-		if (((flowCode = loStmt.resolve(flowCode, unitContext, mthdContext, ctx)) & FA_ERROR) != 0)
-		{
-			if (preState != null)
-				ctx.recycleVrblStatelist(preState);
+
+		flowCode = resolveBody(flowCode, unitContext, mthdContext, ctx);
+
+		if ((flowCode & FA_ERROR) != 0)
 			return FA_ERROR;
-		}
-		if ((flowCode & FA_NEXT_IS_UNREACHABLE) != 0 && (flowAnalysisBuffer & FA_HAS_CONTINUE) == 0 && lupd != null)
+
+		if ((flowCode & FA_NEXT_IS_UNREACHABLE) != 0 && lupd != null)
 			lupd.flowWarn(ctx, ERR_UNREACHABLE_CODE);
 		
 		jel = lupd;
 		while (jel != null)
 		{
 			if ((jel.resolve(0, unitContext, mthdContext, ctx) & FA_ERROR) != 0)
-			{
-				if (preState != null)
-					ctx.recycleVrblStatelist(preState);
 				return FA_ERROR; //update-stmts may not change flow
-			}
+
 			jel = jel.nextStmt;
 		}
-		
-		if (preState != null)
-		{
-			ctx.setVrblListState(mthdContext.vars, mthdContext.checkInitVars, preState);
-			ctx.recycleVrblStatelist(preState);
-		}
-		
-		if ((cond == null || (cond.calcConstantType(ctx) == StdTypes.T_INT && cond.getConstIntValue(ctx) == 1)) && (flowAnalysisBuffer & FA_HAS_ENDBLOCK) == 0)
-		{ //endless loop without break
-			flowCode |= FA_NEXT_IS_UNREACHABLE;
-		}
-		if ((flowAnalysisBuffer & FA_HAS_ENDBLOCK) != 0)
-			flowCode &= ~FA_NEXT_IS_UNREACHABLE; //break existing
+
+		flowCode = finishLoop(flowCode, preState, mthdContext, ctx);
 		mthdContext.vars = oldVarState;
-		return (flowCode & ~FA_INSIDE_LOOP) | oldLoopState;
+		return flowCode;
 	}
 	
 	protected void innerGenOutput(Context ctx)

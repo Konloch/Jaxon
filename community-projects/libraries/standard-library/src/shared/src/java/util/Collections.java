@@ -16,6 +16,29 @@ public final class Collections
 			throw new NullPointerException("Missing collection");
 	}
 
+	public static <T extends Comparable<? super T>> void sort(List<T> list)
+	{
+		sort(list, null);
+	}
+
+	@SuppressWarnings("unchecked")
+	public static <T> void sort(List<T> list, Comparator<? super T> comparator)
+	{
+		checkCollection(list);
+
+		if (list instanceof ArrayList<?>)
+		{
+			((ArrayList<?>) list).sortValues(comparator);
+			return;
+		}
+
+		Object[] values = list.toArray();
+		Arrays.sortValues(values, 0, values.length, comparator);
+
+		for (int i = 0; i < values.length; i++)
+			list.set(i, (T) values[i]);
+	}
+
 	public static void reverse(List<?> list)
 	{
 		checkCollection(list);

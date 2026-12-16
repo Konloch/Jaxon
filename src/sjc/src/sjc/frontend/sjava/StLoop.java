@@ -18,7 +18,7 @@
 
 package sjc.frontend.sjava;
 
-import sjc.compbase.StringList;
+import sjc.compbase.*;
 
 /**
  * StLoop: loop container
@@ -31,12 +31,72 @@ import sjc.compbase.StringList;
 public abstract class StLoop extends StBreakable
 {
 	protected Stmt loStmt;
+	protected VrblStateList continueState;
 	
 	protected StLoop(StBreakable io, StringList ila, int fid, int il, int ic)
 	{
 		super(io, ila, fid, il, ic);
 	}
 	
+	protected VrblStateList enterLoop(Mthd mthdContext, Context ctx)
+	{
+		breakVars = mthdContext.vars;
+		return ctx.copyVrblListState(breakVars, mthdContext.checkInitVars);
+	}
+
+	protected void saveLoopExit(Mthd mthdContext, Context ctx)
+	{
+		flowAnalysisBuffer |= FA_HAS_ENDBLOCK;
+		breakState = saveExitState(breakState, mthdContext, ctx);
+	}
+
+	protected int resolveBody(int flowCode, Unit unitContext, Mthd mthdContext, Context ctx)
+	{
+		flowCode = loStmt.resolve(flowCode, unitContext, mthdContext, ctx);
+
+		if ((flowCode & FA_ERROR) != 0)
+			return FA_ERROR;
+
+		return mergeContinues(flowCode, mthdContext, ctx);
+	}
+
+	protected int finishLoop(int flowCode, VrblStateList preState, Mthd mthdContext, Context ctx)
+	{
+		if ((flowCode & FA_NEXT_IS_UNREACHABLE) == 0)
+		{
+			for (VrblStateList state = preState; state != null; state = state.next)
+			{
+				if (VrblStateList.written(state.modCopy) || !VrblStateList.written(state.vrbl.modifier))
+					continue;
+
+				if ((state.modCopy & Modifier.M_FIN) != 0)
+				{
+					printPos(ctx, "final variable may be assigned again in loop");
+					ctx.recycleVrblStatelist(preState);
+					return FA_ERROR;
+				}
+
+				if (state.vrbl.location == AccVar.L_LOCAL && !state.vrbl.invalidateCapture(this, ctx))
+				{
+					ctx.recycleVrblStatelist(preState);
+					return FA_ERROR;
+				}
+			}
+		}
+
+		ctx.recycleVrblStatelist(preState);
+		return mergeBreaks(flowCode | FA_NEXT_IS_UNREACHABLE, mthdContext, ctx);
+	}
+
+	private int mergeContinues(int flowCode, Mthd mthdContext, Context ctx)
+	{
+		if ((flowAnalysisBuffer & FA_HAS_CONTINUE) != 0)
+			flowCode = mergeExitState(flowCode, continueState, mthdContext, ctx);
+
+		continueState = null;
+		return flowCode;
+	}
+
 	protected boolean isBreakContDest(boolean named, boolean contNotBreak)
 	{
 		return true; //loops are always breakable and continuable

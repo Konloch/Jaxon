@@ -150,6 +150,14 @@ class WinBindings
 		return WinNative.WaitForSingleObject(WinNative.pointer(handle), timeout);
 	}
 
+	static int getExitCodeProcess(long process, long code)
+	{
+		if (WinNative.GetExitCodeProcess == 0)
+			WinNative.GetExitCodeProcess = WinNative.function(kernel32(), "GetExitCodeProcess");
+
+		return WinNative.GetExitCodeProcess(WinNative.pointer(process), WinNative.pointer(code));
+	}
+
 	static int releaseMutex(long handle)
 	{
 		if (WinNative.ReleaseMutex == 0)
@@ -196,6 +204,14 @@ class WinBindings
 			WinNative.ExpandEnvironmentStringsW = WinNative.function(kernel32(), "ExpandEnvironmentStringsW");
 
 		return WinNative.ExpandEnvironmentStringsW(WinNative.pointer(text), WinNative.pointer(buffer), length);
+	}
+
+	static int lcMapStringW(int locale, int flags, long text, int length, long buffer, int size)
+	{
+		if (WinNative.LCMapStringW == 0)
+			WinNative.LCMapStringW = WinNative.function(kernel32(), "LCMapStringW");
+
+		return WinNative.LCMapStringW(locale, flags, WinNative.pointer(text), length, WinNative.pointer(buffer), size);
 	}
 
 	static int compareStringOrdinal(long a, int na, long b, int nb, int ignoreCase)

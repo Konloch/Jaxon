@@ -55,6 +55,7 @@ public class StReturn extends Stmt
 	protected Expr retVal;
 	private final StBreakable outer;
 	private StBreakable outest;
+	private int returnOffset;
 	
 	protected StReturn(StBreakable io, int fid, int il, int ic)
 	{
@@ -85,6 +86,15 @@ public class StReturn extends Stmt
 			}
 			if (!retVal.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(flowCode) | Expr.RF_CHECKREAD, mthdContext.retType, ctx))
 				return FA_ERROR;
+
+			if ((mthdContext.marker & Marks.K_EXPC) == 0)
+			{
+				retVal = Boxing.convert(retVal, mthdContext.retType, unitContext, mthdContext, ctx);
+
+				if (retVal == null)
+					return FA_ERROR;
+			}
+
 			if (retVal.baseType == StdTypes.T_NULL)
 			{
 				res = mthdContext.retType.getRegType(ctx);
@@ -103,6 +113,17 @@ public class StReturn extends Stmt
 			else
 			{
 				res = retVal.compareType(mthdContext.retType, true, ctx); //get type-compare
+
+				if (res == TypeRef.C_NP && (mthdContext.marker & Marks.K_EXPC) == 0 && ExEnc.canAssignPrimitive(retVal, mthdContext.retType, ctx))
+				{
+					retVal = ExEnc.getConvertedResolvedExpr(retVal, mthdContext.retType, unitContext, ctx);
+
+					if (retVal == null)
+						return FA_ERROR;
+
+					res = TypeRef.C_EQ;
+				}
+
 				if (res == TypeRef.C_NP || res == TypeRef.C_TT)
 				{
 					printPos(ctx, "type of return-expression (");
@@ -135,32 +156,67 @@ public class StReturn extends Stmt
 			ctx.out.print(" before return");
 			return FA_ERROR;
 		}
+
+		returnOffset = 0;
 		outest = outer;
 		while (outest.outer != null)
+		{
+			if (retVal != null && returnOffset == 0 && outest instanceof StTryCaFi)
+				returnOffset = ((StTryCaFi) outest).getReturnOffset(mthdContext, ctx);
+
 			outest = outest.outer;
+		}
+
 		return flowCode | FA_NEXT_IS_UNREACHABLE;
 	}
 	
 	protected void innerGenOutput(Context ctx)
 	{
-		int reg, type;
-		
 		if (retVal != null)
 		{
-			type = retVal.getRegType(ctx);
-			if (ctx.arch.prepareFreeReg(0, 0, 0, type) != 0)
-			{ //there must be free registers
-				compErr(ctx, "no free reg at beginning of return-statement");
+			int type = retVal.getRegType(ctx);
+			int reg = allocReturnReg(type, ctx);
+
+			if (reg == 0)
 				return;
-			}
-			reg = ctx.arch.allocReg();
+
 			retVal.genOutputVal(reg, ctx);
+
+			if (returnOffset != 0)
+			{
+				ctx.arch.genStoreVarVal(ctx.arch.regBase, null, returnOffset, reg, type);
+				ctx.arch.deallocRestoreReg(reg, 0, 0);
+			}
+
 			outer.genOutputCleanup(null, ctx);
+
+			if (returnOffset != 0)
+			{
+				reg = allocReturnReg(type, ctx);
+
+				if (reg == 0)
+					return;
+
+				ctx.arch.genLoadVarVal(reg, ctx.arch.regBase, null, returnOffset, type);
+			}
+
 			ctx.arch.genMoveToPrimary(reg, type);
 			ctx.arch.deallocRestoreReg(reg, 0, 0);
 		}
 		else
 			outer.genOutputCleanup(null, ctx);
+
 		ctx.arch.genJmp(outest.breakDest);
+	}
+
+	private int allocReturnReg(int type, Context ctx)
+	{
+		if (ctx.arch.prepareFreeReg(0, 0, 0, type) != 0)
+		{
+			compErr(ctx, "no free reg at beginning of return-statement");
+			return 0;
+		}
+
+		return ctx.arch.allocReg();
 	}
 }

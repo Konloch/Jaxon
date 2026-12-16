@@ -64,96 +64,27 @@ public class EmulReal extends Real
 	
 	public int buildFloat(long mant, int base10exp)
 	{
-		boolean neg = false;
-		int base2exp = 0, tmp;
-		
-		if (mant == 0l)
-			return FLT_POS_ZERO;
-		//get sign bit
-		if (mant < 0l)
-		{
-			neg = true;
+		boolean negative = mant < 0L;
+
+		if (negative)
 			mant = -mant;
-		}
-		//respect base10exp
-		if (base10exp != 0)
-		{
-			//check for overflow
-			if (base10exp < -38)
-				return neg ? FLT_NEG_ZERO : FLT_POS_ZERO;
-			if (base10exp > 39)
-				return neg ? FLT_NEG_INF : FLT_POS_INF;
-			//left align for better precision
-			if ((tmp = 59 - bitsUsed(mant)) > 0)
-			{
-				mant = mant << tmp;
-				base2exp -= tmp;
-			}
-			//divide/multiply as required
-			while (base10exp > 0)
-			{
-				if ((mant & 0xF800000000000000l) != 0l)
-				{
-					mant = mant >>> 5;
-					base2exp += 5;
-				}
-				mant *= 10l;
-				base10exp--;
-			}
-			while (base10exp < 0)
-			{
-				if ((mant & 0xF800000000000000l) == 0l)
-				{
-					mant = mant << 4;
-					base2exp -= 4;
-				}
-				mant /= 10l;
-				base10exp++;
-			}
-		}
-		//reduce used bits in mant to a maximum of 31
-		if ((tmp = bitsUsed(mant) - 31) > 0)
-			return buildFloat(neg, (int) (mant >>> tmp), base2exp + tmp);
-		return buildFloat(neg, (int) mant, base2exp);
+
+		int result;
+
+		if (base10exp == 0)
+			result = (int) buildBinary(mant, 0, FLT_EXP_SHIFT, FLT_EXP_BIAS);
+		else
+			result = (int) Decimal.build(mant, base10exp, true);
+
+		return negative ? result | FLT_SIGN_BIT : result;
 	}
-	
+
 	public int buildFloat(boolean negative, int mant, int base2exp)
 	{
-		int res, tmp;
-		
-		if (mant == 0)
-			return negative ? FLT_POS_ZERO : FLT_NEG_ZERO;
-		//set res as mant using bit 24
-		if ((tmp = bitsUsed(mant) - (FLT_EXP_SHIFT + 1)) == 0)
-			res = mant; //nothing to adopt
-		else
-		{ //adjust base2exp and shift
-			base2exp += tmp;
-			if (tmp > 0)
-			{ //too many bits used, reduce precision with rounding
-				res = shiftRounded32(mant, tmp);
-				if (bitsUsed(res) > FLT_EXP_SHIFT + 1)
-				{ //overflow after rounding
-					res = res >>> 1;
-					base2exp++;
-				}
-			}
-			else
-				res = mant << -tmp; //too few bits used, fill up with zeros
-		}
-		//check exponent and build value
-		if (base2exp > 127)
-			res = FLT_POS_INF; //infinity
-		else if (base2exp < -173)
-			res = FLT_POS_ZERO; //result is 0
-		else if (base2exp < -FLT_EXP_BIAS + 1)
-			res = shiftRounded32(res, -FLT_EXP_BIAS + 1 - base2exp); //subnormal value
-		else
-			res = (res & FLT_MANT_MASK) | ((base2exp + FLT_EXP_BIAS) << FLT_EXP_SHIFT); //normal value
-		//return value
-		return negative ? res | FLT_SIGN_BIT : res;
+		int result = (int) buildBinary((long) mant & 0xFFFFFFFFL, base2exp, FLT_EXP_SHIFT, FLT_EXP_BIAS);
+		return negative ? result | FLT_SIGN_BIT : result;
 	}
-	
+
 	public int binOpFloat(int op1, int op2, int op)
 	{
 		switch (op)
@@ -166,6 +97,8 @@ public class EmulReal extends Real
 				return mulFloat(op1, op2);
 			case A_DIV:
 				return divFloat(op1, op2);
+			case A_MOD:
+				return modFloat(op1, op2);
 		}
 		return 0;
 	}
@@ -335,6 +268,19 @@ public class EmulReal extends Real
 		return buildFloat(neg, (int) mant, exp);
 	}
 	
+	protected int modFloat(int op1, int op2)
+	{
+		if (isNaNFloat(op1) || isNaNFloat(op2) || isInfiniteFloat(op1) || isZeroFloat(op2))
+			return FLT_NAN;
+
+		if ((op1 & ~FLT_SIGN_BIT) < (op2 & ~FLT_SIGN_BIT))
+			return op1;
+
+		int exp = getExponentFloat(op2);
+		long mant = remainder(getMantissaFloat(op1), getMantissaFloat(op2), getExponentFloat(op1) - exp);
+		return buildFloat(isNegativeFloat(op1), (int) mant, exp);
+	}
+
 	public int compareConstFloat(int le, int ri, int op)
 	{
 		switch (op)
@@ -409,94 +355,27 @@ public class EmulReal extends Real
 	
 	public long buildDouble(long mant, int base10exp)
 	{
-		boolean neg = false;
-		int base2exp = 0, tmp;
-		
-		if (mant == 0l)
-			return DBL_POS_ZERO;
-		//get sign bit
-		if (mant < 0l)
-		{
-			neg = true;
+		boolean negative = mant < 0L;
+
+		if (negative)
 			mant = -mant;
-		}
-		//respect base10exp
-		if (base10exp != 0)
-		{
-			//check for overflow
-			if (base10exp < -345)
-				return neg ? DBL_NEG_ZERO : DBL_POS_ZERO;
-			if (base10exp > 345)
-				return neg ? DBL_NEG_INF : DBL_POS_INF;
-			//left align for better precision
-			if ((tmp = 59 - bitsUsed(mant)) > 0)
-			{
-				mant = mant << tmp;
-				base2exp -= tmp;
-			}
-			//divide/multiply as required
-			while (base10exp > 0)
-			{
-				if ((mant & 0xF800000000000000l) != 0l)
-				{
-					mant = mant >>> 5;
-					base2exp += 5;
-				}
-				mant *= 10l;
-				base10exp--;
-			}
-			while (base10exp < 0)
-			{
-				if ((mant & 0xF800000000000000l) == 0l)
-				{
-					mant = mant << 4;
-					base2exp -= 4;
-				}
-				mant /= 10l;
-				base10exp++;
-			}
-		}
-		return buildDouble(neg, mant, base2exp);
+
+		long result;
+
+		if (base10exp == 0)
+			result = buildBinary(mant, 0, DBL_EXP_SHIFT, DBL_EXP_BIAS);
+		else
+			result = Decimal.build(mant, base10exp, false);
+
+		return negative ? result | DBL_SIGN_BIT : result;
 	}
-	
+
 	public long buildDouble(boolean negative, long mant, int base2exp)
 	{
-		int tmp;
-		long res;
-		
-		if (mant == 0l)
-			return negative ? DBL_NEG_ZERO : DBL_POS_ZERO;
-		//set res as mant using bit 52
-		if ((tmp = bitsUsed(mant) - (DBL_EXP_SHIFT + 1)) == 0)
-			res = mant; //nothing to adopt
-		else
-		{ //adjust base2exp and shift
-			base2exp += tmp;
-			if (tmp > 0)
-			{ //too many bits used, reduce precision with rounding
-				res = shiftRounded64(mant, tmp);
-				if (bitsUsed(res) > DBL_EXP_SHIFT + 1)
-				{ //overflow after rounding
-					res = res >>> 1;
-					base2exp++;
-				}
-			}
-			else
-				res = mant << -tmp; //too few bits used, fill up with zeros
-		}
-		//check exponent and build value
-		if (base2exp > 960)
-			res = DBL_POS_INF; //infinity
-		else if (base2exp < -1085)
-			res = DBL_POS_ZERO; //result is 0
-		else if (base2exp < -DBL_EXP_BIAS + 1)
-			res = shiftRounded64(res, -DBL_EXP_BIAS + 1 - base2exp); //subnormal value
-		else
-			res = (res & DBL_MANT_MASK) | (((long) (base2exp + DBL_EXP_BIAS)) << DBL_EXP_SHIFT); //normal value
-		//return value
-		return negative ? res | DBL_SIGN_BIT : res;
+		long result = buildBinary(mant, base2exp, DBL_EXP_SHIFT, DBL_EXP_BIAS);
+		return negative ? result | DBL_SIGN_BIT : result;
 	}
-	
+
 	public long binOpDouble(long op1, long op2, int op)
 	{
 		switch (op)
@@ -509,6 +388,8 @@ public class EmulReal extends Real
 				return mulDouble(op1, op2);
 			case A_DIV:
 				return divDouble(op1, op2);
+			case A_MOD:
+				return modDouble(op1, op2);
 		}
 		return 0l;
 	}
@@ -701,6 +582,33 @@ public class EmulReal extends Real
 		return buildDouble(neg, mant, exp);
 	}
 	
+	protected long modDouble(long op1, long op2)
+	{
+		if (isNaNDouble(op1) || isNaNDouble(op2) || isInfiniteDouble(op1) || isZeroDouble(op2))
+			return DBL_NAN;
+
+		if ((op1 & ~DBL_SIGN_BIT) < (op2 & ~DBL_SIGN_BIT))
+			return op1;
+
+		int exp = getExponentDouble(op2);
+		long mant = remainder(getMantissaDouble(op1), getMantissaDouble(op2), getExponentDouble(op1) - exp);
+		return buildDouble(isNegativeDouble(op1), mant, exp);
+	}
+
+	private static long remainder(long value, long divisor, int shift)
+	{
+		// A reduced significand has at most 53 bits. Keep each shift within a positive long.
+		value %= divisor;
+		while (shift > 0 && value != 0)
+		{
+			int bits = shift > 10 ? 10 : shift;
+			value = (value << bits) % divisor;
+			shift -= bits;
+		}
+
+		return value;
+	}
+
 	public int compareConstDouble(long le, long ri, int op)
 	{
 		switch (op)
@@ -775,24 +683,24 @@ public class EmulReal extends Real
 	
 	public int buildFloatFromDouble(long number)
 	{
-		int exp, shift;
-		long mant;
 		if (isNaNDouble(number))
 			return FLT_NAN;
-		exp = getExponentDouble(number);
-		mant = getMantissaDouble(number);
-		if ((shift = bitsUsed(mant) - 30) > 0)
-		{
-			mant = mant >>> shift;
-			exp += shift;
-		}
-		return buildFloat(isNegativeDouble(number), (int) mant, exp);
+
+		if (isInfiniteDouble(number))
+			return isNegativeDouble(number) ? FLT_NEG_INF : FLT_POS_INF;
+
+		int result = (int) buildBinary(getMantissaDouble(number), getExponentDouble(number), FLT_EXP_SHIFT, FLT_EXP_BIAS);
+		return isNegativeDouble(number) ? result | FLT_SIGN_BIT : result;
 	}
 	
 	public long buildDoubleFromFloat(int number)
 	{
 		if (isNaNFloat(number))
 			return DBL_NAN;
+
+		if (isInfiniteFloat(number))
+			return isNegativeFloat(number) ? DBL_NEG_INF : DBL_POS_INF;
+
 		return buildDouble(isNegativeFloat(number), getMantissaFloat(number), getExponentFloat(number));
 	}
 	
@@ -807,10 +715,13 @@ public class EmulReal extends Real
 	
 	private int compareHelperDouble(long le, long ri)
 	{
-		//conversion to int possible because only sign and ==0 matters
-		if (le < 0l)
-			return (ri < 0l) ? (int) ((ri - le) >>> 32) : -1;
-		return (ri < 0l) ? 1 : (int) ((le - ri) >>> 32);
+		if (le == ri)
+			return 0;
+
+		if (le < 0L && ri < 0L)
+			return le > ri ? -1 : 1;
+
+		return le < ri ? -1 : 1;
 	}
 	
 	private static int bitsUsed(long number)
@@ -844,13 +755,49 @@ public class EmulReal extends Real
 		return used;
 	}
 	
+	private static long buildBinary(long mant, int exp, int fractionBits, int bias)
+	{
+		if (mant == 0L)
+			return 0L;
+
+		// Clamp the exponent before rounding so subnormal results are rounded only once.
+		int shift = bitsUsed(mant) - fractionBits - 1;
+
+		if (exp + shift < 1 - bias)
+			shift = 1 - bias - exp;
+
+		int exponent = exp + shift + bias;
+		int infinity = (bias - fractionBits) * 2 + 1;
+
+		if (exponent >= infinity)
+			return (long) infinity << fractionBits;
+
+		long result = shift > 0 ? shiftRounded64(mant, shift) : mant << -shift;
+
+		// The implicit leading bit and any carry from rounding belong in the exponent.
+		return ((long) (exponent - 1) << fractionBits) + result;
+	}
+
 	private static long shiftRounded64(long number, int shift)
 	{
-		return (number >>> shift) + ((number >>> (shift - 1)) & 1l);
+		if (shift > 64)
+			return 0L;
+
+		if (shift == 64)
+			return number < 0L && number != 0x8000000000000000L ? 1L : 0L;
+
+		long result = number >>> shift;
+		long half = 1L << (shift - 1);
+		long remainder = number & ((1L << shift) - 1L);
+
+		if (remainder > half || remainder == half && (result & 1L) != 0L)
+			result++;
+
+		return result;
 	}
-	
+
 	private static int shiftRounded32(int number, int shift)
 	{
-		return (shift >= 32) ? 0 : (number >>> shift) + ((number >>> (shift - 1)) & 1);
+		return (int) shiftRounded64((long) number & 0xFFFFFFFFL, shift);
 	}
 }

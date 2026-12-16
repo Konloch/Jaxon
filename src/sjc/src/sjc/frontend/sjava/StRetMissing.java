@@ -50,9 +50,11 @@ public class StRetMissing extends Stmt
 	
 	protected int resolve(int flowCode, Unit unitContext, Mthd mthdContext, Context ctx)
 	{
-		if ((flowCode & FA_NEXT_IS_UNREACHABLE) == 0)
-			flowWarn(ctx, "reached end of method without return");
-		return flowCode;
+		if ((flowCode & FA_NEXT_IS_UNREACHABLE) != 0)
+			return flowCode;
+
+		printPos(ctx, "missing return statement");
+		return FA_ERROR;
 	}
 	
 	protected int innerResolve(int flowCode, Unit unitContext, Mthd mthdContext, Context ctx)

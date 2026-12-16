@@ -1,0 +1,251 @@
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public final class Long extends Number implements Comparable<Long>
+{
+	public static final long MIN_VALUE = 0x8000000000000000L;
+	public static final long MAX_VALUE = 0x7FFFFFFFFFFFFFFFL;
+	public static final int SIZE = 64;
+	public static final int BYTES = 8;
+	private static final String DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
+
+	// Each Unicode decimal block has ten consecutive digits. ASCII and fullwidth digits are handled directly.
+	private static final int[] DECIMAL_ZEROS = {
+			0x0660, 0x06F0, 0x07C0, 0x0966, 0x09E6, 0x0A66, 0x0AE6, 0x0B66, 0x0BE6,
+			0x0C66, 0x0CE6, 0x0D66, 0x0DE6, 0x0E50, 0x0ED0, 0x0F20, 0x1040, 0x1090,
+			0x17E0, 0x1810, 0x1946, 0x19D0, 0x1A80, 0x1A90, 0x1B50, 0x1BB0, 0x1C40,
+			0x1C50, 0xA620, 0xA8D0, 0xA900, 0xA9D0, 0xA9F0, 0xAA50, 0xABF0
+	};
+
+	private static Long[] cache;
+	private final long value;
+
+	public Long(long value)
+	{
+		this.value = value;
+	}
+
+	public Long(String value)
+	{
+		this.value = parseLong(value);
+	}
+
+	@Override
+	public int intValue()
+	{
+		return (int) value;
+	}
+
+	@Override
+	public long longValue()
+	{
+		return value;
+	}
+
+	@Override
+	public float floatValue()
+	{
+		return (float) value;
+	}
+
+	@Override
+	public double doubleValue()
+	{
+		return (double) value;
+	}
+
+	public static Long valueOf(long value)
+	{
+		if (value < -128 || value > 127)
+			return new Long(value);
+
+		if (cache == null)
+			cache = new Long[256];
+
+		int index = (int) value + 128;
+		if (cache[index] == null)
+			cache[index] = new Long(value);
+
+		return cache[index];
+	}
+
+	public static Long valueOf(String value)
+	{
+		return valueOf(parseLong(value));
+	}
+
+	public static Long valueOf(String value, int radix)
+	{
+		return valueOf(parseLong(value, radix));
+	}
+
+	public static long parseLong(String value)
+	{
+		return parseLong(value, 10);
+	}
+
+	public static long parseLong(String value, int radix)
+	{
+		if (value == null || value.length() == 0 || radix < 2 || radix > 36)
+			throw new NumberFormatException(value);
+
+		char first = value.charAt(0);
+		boolean negative = first == '-';
+		int start = negative || first == '+' ? 1 : 0;
+
+		if (start == value.length())
+			throw new NumberFormatException(value);
+
+		// Accumulate negative values so MIN_VALUE stays in range.
+		long limit = negative ? MIN_VALUE : -MAX_VALUE;
+		long threshold = limit / radix;
+		long result = 0;
+		for (int i = start; i < value.length(); i++)
+		{
+			int digit = parseDigit(value.charAt(i));
+
+			if (digit < 0 || digit >= radix || result < threshold)
+				throw new NumberFormatException(value);
+
+			result *= radix;
+
+			if (result < limit + digit)
+				throw new NumberFormatException(value);
+
+			result -= digit;
+		}
+
+		return negative ? result : -result;
+	}
+
+	private static int parseDigit(int c)
+	{
+		if (c >= 0xFF10 && c <= 0xFF5A)
+			c -= 0xFEE0;
+
+		if (c >= '0' && c <= '9')
+			return c - '0';
+
+		if (c >= 'a' && c <= 'z')
+			return c - 'a' + 10;
+
+		if (c >= 'A' && c <= 'Z')
+			return c - 'A' + 10;
+
+		int start = 0, end = DECIMAL_ZEROS.length;
+		while (start < end)
+		{
+			int middle = (start + end) >>> 1;
+			int digit = c - DECIMAL_ZEROS[middle];
+
+			if (digit < 0)
+				end = middle;
+			else if (digit > 9)
+				start = middle + 1;
+			else
+				return digit;
+		}
+
+		return -1;
+	}
+
+	public static int compare(long a, long b)
+	{
+		return a < b ? -1 : a == b ? 0 : 1;
+	}
+
+	@Override
+	public int compareTo(Long other)
+	{
+		if (other == null)
+			throw new NullPointerException("Missing Long");
+
+		return compare(value, other.value);
+	}
+
+	@Override
+	public boolean equals(Object other)
+	{
+		return other instanceof Long && value == ((Long) other).value;
+	}
+
+	public static int hashCode(long value)
+	{
+		return (int) (value ^ value >>> 32);
+	}
+
+	@Override
+	public int hashCode()
+	{
+		return hashCode(value);
+	}
+
+	public static String toString(long value)
+	{
+		return String.valueOf(value);
+	}
+
+	public static String toString(long value, int radix)
+	{
+		if (radix < 2 || radix > 36 || radix == 10)
+			return toString(value);
+
+		boolean negative = value < 0;
+
+		if (!negative)
+			value = -value;
+
+		char[] digits = new char[65];
+		int start = digits.length;
+		do
+		{
+			digits[--start] = DIGITS.charAt((int) -(value % radix));
+			value /= radix;
+		}
+		while (value != 0);
+
+		if (negative)
+			digits[--start] = '-';
+
+		return new String(digits, start, digits.length - start);
+	}
+
+	private static String toUnsignedString(long value, int shift)
+	{
+		char[] digits = new char[64];
+		int mask = (1 << shift) - 1;
+		int start = digits.length;
+		do
+		{
+			digits[--start] = DIGITS.charAt((int) value & mask);
+			value >>>= shift;
+		}
+		while (value != 0);
+
+		return new String(digits, start, digits.length - start);
+	}
+
+	public static String toHexString(long value)
+	{
+		return toUnsignedString(value, 4);
+	}
+
+	public static String toOctalString(long value)
+	{
+		return toUnsignedString(value, 3);
+	}
+
+	public static String toBinaryString(long value)
+	{
+		return toUnsignedString(value, 1);
+	}
+
+	@Override
+	public String toString()
+	{
+		return toString(value);
+	}
+}

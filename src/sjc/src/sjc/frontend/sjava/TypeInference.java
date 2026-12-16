@@ -10,6 +10,7 @@ class TypeInference
 	TypeRef[] actuals;
 	private TypeParameter[] params;
 	private TypeRef[] exact, lower, upper;
+	private LowerBound[] siblings;
 
 	TypeInference(TypeParameter[] params)
 	{
@@ -21,6 +22,11 @@ class TypeInference
 
 	TypeRef[] infer(ExAbsCall call, Mthd method, TypeRef receiver, boolean diamond, boolean report, Context ctx)
 	{
+		TypeInference constructor = null;
+
+		if (diamond && method.typeParams != null && call.typeArgs == null)
+			constructor = new TypeInference(method.typeParams);
+
 		actuals = new TypeRef[method.parCnt];
 		FilledParam filled = call.par;
 		Param param = method.param;
@@ -28,16 +34,44 @@ class TypeInference
 		{
 			TypeRef type = param.type;
 
-			if (!diamond && receiver != null)
+			if (receiver != null && (!diamond || receiver.enclosing != null))
 				type = Generics.member(receiver, method.sourceOwner(), type, ctx);
 
 			actuals[i] = Generics.capture(filled.expr, ctx);
+			TypeRef actual = actuals[i];
 
-			if (!collect(type, actuals[i], LOWER, ctx))
+			if (actual.baseType > 0 && actual.arrDim == 0 && type.baseType == TypeRef.T_QID &&
+					(depends(type) || constructor != null && constructor.depends(type)))
+			{
+				actual = Boxing.boxed(actual, ctx);
+
+				if (actual == null)
+					return failed(call, method, report, ctx);
+			}
+
+			if (!collect(type, actual, LOWER, ctx) || constructor != null && !constructor.collect(type, actual, LOWER, ctx))
 				return failed(call, method, report, ctx);
 
 			filled = filled.nextParam;
 			param = param.nextParam;
+		}
+
+		// For <T extends U> Box(T value), T puts a lower bound on the class argument U.
+		if (constructor != null)
+		{
+			for (int i = 0; i < method.typeParams.length; i++)
+			{
+				TypeRef actual = constructor.exact[i] == null ? constructor.lower[i] : constructor.exact[i];
+				if (actual == null)
+					continue;
+
+				TypeParameter paramType = method.typeParams[i];
+				for (int j = 0; j < paramType.boundCount(); j++)
+				{
+					if (!collect(paramType.getBound(j), actual, LOWER, ctx))
+						return failed(call, method, report, ctx);
+				}
+			}
 		}
 
 		TypeRef target = call.expectedType;
@@ -50,6 +84,21 @@ class TypeInference
 				return failed(call, method, report, ctx);
 		}
 
+		// A parameterized bound can determine another argument, e.g. T extends Base & Source<U>.
+		for (int i = 0; i < params.length; i++)
+		{
+			TypeRef actual = exact[i] == null ? lower[i] : exact[i];
+			if (actual == null || params[i].additional == null)
+				continue;
+
+			for (int j = 0; j < params[i].boundCount(); j++)
+			{
+				TypeRef bound = params[i].getBound(j);
+				if (bound.args != null && !collect(bound, actual, LOWER, ctx))
+					return failed(call, method, report, ctx);
+			}
+		}
+
 		TypeRef[] args = new TypeRef[params.length];
 		for (int i = 0; i < params.length; i++)
 		{
@@ -59,8 +108,25 @@ class TypeInference
 			{
 				type = Generics.substitute(params[i].bound, params, args, ctx);
 
-				if (!diamond && receiver != null)
+				if (receiver != null && (!diamond || receiver.enclosing != null))
 					type = Generics.member(receiver, method.sourceOwner(), type, ctx);
+
+				if (params[i].additional != null)
+				{
+					TypeParameter inferred = new TypeParameter(params[i].name, type, call.fileID, call.line, call.col);
+					inferred.additional = new TypeRef[params[i].additional.length];
+					for (int j = 0; j < inferred.additional.length; j++)
+					{
+						TypeRef bound = Generics.substitute(params[i].additional[j], params, args, ctx);
+
+						if (receiver != null && (!diamond || receiver.enclosing != null))
+							bound = Generics.member(receiver, method.sourceOwner(), bound, ctx);
+
+						inferred.additional[j] = bound;
+					}
+
+					type = Generics.variable(inferred);
+				}
 
 				if (upper[i] != null && !Generics.assignable(upper[i], type, ctx))
 					type = upper[i];
@@ -69,7 +135,21 @@ class TypeInference
 					return failed(call, method, report, ctx);
 			}
 
-			if (lower[i] != null && !Generics.assignable(type, lower[i], ctx) ||
+			// Siblings can implement an interface that their common superclass does not.
+			if (siblings != null && siblings[i] != null && exact[i] == null)
+			{
+				TypeRef bound = Generics.substitute(params[i].bound, params, args, ctx);
+
+				if (receiver != null && (!diamond || receiver.enclosing != null))
+					bound = Generics.member(receiver, method.sourceOwner(), bound, ctx);
+
+				if (upper[i] != null && !Generics.assignable(upper[i], type, ctx) && acceptsLower(i, upper[i], ctx))
+					type = upper[i];
+				else if (!depends(bound) && !Generics.assignable(bound, type, ctx) && acceptsLower(i, bound, ctx))
+					type = bound;
+			}
+
+			if (lower[i] != null && !acceptsLower(i, type, ctx) ||
 					upper[i] != null && !Generics.assignable(upper[i], type, ctx))
 			{
 				if (report)
@@ -89,7 +169,7 @@ class TypeInference
 			args[i] = type;
 		}
 
-		if (!Generics.checkBounds(params, args, diamond ? null : receiver, report, ctx))
+		if (!Generics.checkBounds(params, args, receiver, report, ctx))
 			return null;
 
 		return args;
@@ -97,6 +177,9 @@ class TypeInference
 
 	private boolean depends(TypeRef type)
 	{
+		if (type.enclosing != null && depends(type.enclosing))
+			return true;
+
 		if (type.param != null && type.param.index < params.length && params[type.param.index] == type.param)
 			return true;
 
@@ -144,8 +227,14 @@ class TypeInference
 		else
 			actual = Generics.view(actual, formal.qid.unitDest, ctx);
 
-		if (formal == null || actual == null || actual.args == null || formal.args == null)
+		if (formal == null || actual == null)
 			return direction == UPPER;
+
+		if (formal.enclosing != null && !collect(formal.enclosing, actual.enclosing, direction, ctx))
+			return false;
+
+		if (formal.args == null || actual.args == null)
+			return formal.args == null || direction == UPPER;
 
 		for (int i = 0; i < formal.args.length; i++)
 		{
@@ -180,6 +269,66 @@ class TypeInference
 		return true;
 	}
 
+	private static class LowerBound
+	{
+		TypeRef type;
+		LowerBound next;
+	}
+
+	private void rememberLower(int index, TypeRef type)
+	{
+		if (siblings == null)
+			siblings = new LowerBound[params.length];
+
+		LowerBound entry = new LowerBound();
+		entry.type = type;
+		entry.next = siblings[index];
+		siblings[index] = entry;
+	}
+
+	private boolean acceptsLower(int index, TypeRef type, Context ctx)
+	{
+		if (siblings == null || siblings[index] == null)
+			return Generics.assignable(type, lower[index], ctx);
+
+		for (LowerBound entry = siblings[index]; entry != null; entry = entry.next)
+		{
+			if (!Generics.assignable(type, entry.type, ctx))
+				return false;
+		}
+
+		return true;
+	}
+
+	private TypeRef commonType(TypeRef left, TypeRef right, Context ctx)
+	{
+		if (left.baseType != TypeRef.T_QID || right.baseType != TypeRef.T_QID || left.arrDim != right.arrDim)
+			return null;
+
+		TypeRef element = left.copy();
+		element.arrDim = 0;
+
+		Unit unit = element.qid.unitDest;
+		while (true)
+		{
+			TypeRef parent = Generics.view(element, unit, ctx);
+
+			if (parent != null)
+			{
+				parent = parent.copy();
+				parent.arrDim = left.arrDim;
+
+				if (Generics.assignable(parent, left, ctx) && Generics.assignable(parent, right, ctx))
+					return parent;
+			}
+
+			if (unit == ctx.langRoot)
+				return null;
+
+			unit = unit.extsID == null ? ctx.langRoot : unit.extsID.unitDest;
+		}
+	}
+
 	private boolean constrain(int index, TypeRef type, int direction, Context ctx)
 	{
 		if (direction == EXACT)
@@ -191,10 +340,26 @@ class TypeInference
 		}
 		else if (direction == LOWER)
 		{
+			if (siblings != null && siblings[index] != null)
+				rememberLower(index, type);
+
 			if (lower[index] == null || Generics.assignable(type, lower[index], ctx))
 				lower[index] = type;
 			else if (!Generics.assignable(lower[index], type, ctx))
-				return false;
+			{
+				TypeRef common = commonType(lower[index], type, ctx);
+
+				if (common == null)
+					return false;
+
+				if (siblings == null || siblings[index] == null)
+				{
+					rememberLower(index, lower[index]);
+					rememberLower(index, type);
+				}
+
+				lower[index] = common;
+			}
 		}
 		else
 		{
@@ -202,7 +367,15 @@ class TypeInference
 				upper[index] = type;
 			else if (!Generics.assignable(type, upper[index], ctx))
 				return false;
+
+			return true;
 		}
+
+		// For T extends U, the inferred T is a lower bound on U.
+		TypeRef bound = params[index].bound;
+
+		if (bound.param != null && depends(bound))
+			return constrain(bound.param.index, exact[index] == null ? type : exact[index], LOWER, ctx);
 
 		return true;
 	}

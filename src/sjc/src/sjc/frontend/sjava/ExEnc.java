@@ -94,6 +94,21 @@ public class ExEnc extends ExCheckType
 			codePrnt.exprEnc(convertTo, ex);
 	}
 	
+	// Assignment can narrow a representable constant. Method invocation requires widening.
+	static boolean canAssignPrimitive(Expr value, TypeRef target, Context ctx)
+	{
+		if (value.getBaseTypeConvertionType(target, false) != null)
+			return true;
+
+		if (target.arrDim != 0 || target.baseType < T_BYTE || target.baseType > T_CHAR ||
+				value.arrDim != 0 || value.baseType < T_BYTE || value.baseType > T_INT || value.calcConstantType(ctx) != T_INT)
+			return false;
+
+		int number = value.getConstIntValue(ctx);
+		return target.baseType == T_BYTE && number == (byte) number || target.baseType == T_SHRT && number == (short) number ||
+				target.baseType == T_CHAR && number == (char) number;
+	}
+
 	protected static Expr getConvertedResolvedExpr(Expr ex, TypeRef destType, Unit unitContext, Context ctx)
 	{
 		ExEnc enc;
@@ -123,6 +138,9 @@ public class ExEnc extends ExCheckType
 	{
 		if (value.isNullType())
 		{
+			while (value instanceof ExEnc && ((ExEnc) value).convertTo == null)
+				value = ((ExEnc) value).ex;
+
 			value.baseType = physical.isIntfType() ? T_NDPT : T_NNPT;
 			return value;
 		}
@@ -151,6 +169,15 @@ public class ExEnc extends ExCheckType
 		if (!ex.resolve(unitContext, mthdContext, resolveFlags, convertTo == null ? preferredType : convertTo, ctx))
 			return false;
 
+		if (convertTo != null && (mthdContext.marker & Marks.K_EXPC) == 0 &&
+				(convertTo.baseType > 0 && ex.baseType == T_QID || convertTo.baseType == T_QID && ex.baseType > 0))
+		{
+			ex = Boxing.cast(ex, convertTo, unitContext, mthdContext, ctx);
+
+			if (ex == null)
+				return false;
+		}
+
 		if (convertTo != null && (convertTo.baseType == T_QID || convertTo.arrDim > 0) && ex.isNullType() && !convertTo.isStructType())
 		{
 			ex = adapt(ex, convertTo, unitContext, ctx);
@@ -162,18 +189,19 @@ public class ExEnc extends ExCheckType
 		if (convertTo != null && convertTo.baseType == T_QID && convertTo.arrDim == 0 && convertTo.qid.unitDest == ctx.langRoot)
 			ex = ExRead.asObject(ex, ctx);
 
+		if (convertTo != null && (convertTo.baseType == T_QID || convertTo.arrDim > 0) && !convertTo.isStructType() &&
+				(ex.baseType == T_QID || ex.arrDim > 0) && convertTo.compareType(ex, true, ctx) == C_NP &&
+				!Generics.comparable(convertTo, ex, ctx))
+		{
+			printPos(ctx, "incompatible cast from ");
+			ex.printType(ctx.out);
+			ctx.out.print(" to ");
+			convertTo.printType(ctx.out);
+			return false;
+		}
+
 		if (convertTo != null && !Generics.reifiable(convertTo))
 		{
-			if (ex.args != null && convertTo.args != null && convertTo.qid.unitDest == ex.qid.unitDest &&
-					convertTo.compareType(ex, true, ctx) == C_NP)
-			{
-				printPos(ctx, "incompatible cast from ");
-				ex.printType(ctx.out);
-				ctx.out.print(" to ");
-				convertTo.printType(ctx.out);
-				return false;
-			}
-
 			if (ctx.reified != null && !Generics.same(convertTo, ex))
 				genericCheck = ctx.reified.check(convertTo, unitContext);
 
@@ -252,7 +280,7 @@ public class ExEnc extends ExCheckType
 				}
 				convertTo = null; //remove conversion as it is not required
 			}
-			else if (ex.baseType == StdTypes.T_BOOL || convertTo.baseType == StdTypes.T_BOOL)
+			else if (ex.baseType == T_BOOL && ex.arrDim == 0 || convertTo.baseType == T_BOOL && convertTo.arrDim == 0)
 			{ //invalid conversion from/to boolean
 				printPos(ctx, "boolean is not convertible");
 				return false;
@@ -273,6 +301,10 @@ public class ExEnc extends ExCheckType
 			//is constant
 			switch (baseType)
 			{ //toType
+				case T_BOOL:
+					constInt = myInt;
+					calcConstType = T_INT;
+					break;
 				case T_BYTE:
 					if (getIntOfEnc(myInt, myLong, ctx) && (int) ((byte) constInt) != constInt && (constInt & 0xFF) != constInt)
 					{
@@ -355,6 +387,24 @@ public class ExEnc extends ExCheckType
 			compErr(ctx, "ExEnc.genOutputAddr is invalid for converted types");
 	}
 	
+	@Override
+	public void genOutputAssignTo(int newValueReg, Expr newValue, Context ctx)
+	{
+		if (convertTo == null)
+			ex.genOutputAssignTo(newValueReg, newValue, ctx);
+		else
+			compErr(ctx, "ExEnc.genOutputAssignTo is invalid for converted types");
+	}
+
+	@Override
+	public void genOutputPrepareAssignTo(int destReg, int newValueReg, Expr newValue, Context ctx)
+	{
+		if (convertTo == null)
+			ex.genOutputPrepareAssignTo(destReg, newValueReg, newValue, ctx);
+		else
+			compErr(ctx, "ExEnc.genOutputPrepareAssignTo is invalid for converted types");
+	}
+
 	public boolean canGenAddr(Unit unitContext, boolean allowSpecialWriteAccess, int resolveFlags, Context ctx)
 	{
 		return convertTo == null && ex.canGenAddr(unitContext, allowSpecialWriteAccess, resolveFlags, ctx);
@@ -419,14 +469,17 @@ public class ExEnc extends ExCheckType
 				}
 				return true;
 			case T_FLT:
-				constInt = (int) ctx.arch.real.getLongOfFloat(i);
-				printPos(ctx, RANGEUNCH);
-				ctx.out.println(WARNONLY);
-				return false;
 			case T_DBL:
-				constInt = (int) ctx.arch.real.getLongOfDouble(l);
-				printPos(ctx, RANGEUNCH);
-				ctx.out.println(WARNONLY);
+				// Narrow to int first, even for byte, short and char.
+				long value = ex.baseType == T_FLT ? ctx.arch.real.getLongOfFloat(i) : ctx.arch.real.getLongOfDouble(l);
+
+				if (value > Integer.MAX_VALUE)
+					constInt = Integer.MAX_VALUE;
+				else if (value < Integer.MIN_VALUE)
+					constInt = Integer.MIN_VALUE;
+				else
+					constInt = (int) value;
+
 				return false;
 		}
 		compErr(ctx, "ExEnc.getIntOfEnc failed");

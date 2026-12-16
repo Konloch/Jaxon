@@ -96,10 +96,14 @@ public class ExBin extends ExCheckType
 	private final static String ARINOTOBJ = "arithmetic operators are not supported for object types";
 	protected Expr le, ri;
 	protected int op, rank;
+	protected int narrowUpdate;
 	private Expr concat;
+	private Expr remainder;
 	private Expr assignTarget;
 	private ExRead assigned;
 	private boolean genAssignCall, genAriCall;
+	private boolean zeroDivisor;
+	private int stringComparison;
 	private char ariCallOp;
 	
 	protected ExBin(int iop, int ira, int fid, int il, int ic)
@@ -116,19 +120,77 @@ public class ExBin extends ExCheckType
 	
 	public boolean resolve(Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
 	{
-		int cmpRes, opType, opPar, rcType;
-		boolean change;
-		Expr tmpEx;
-		TypeRef cmpType;
-		
-		opType = op >>> 16;
-		opPar = op & 0xFFFF;
-		//check normal expressions
+		int opType = op >>> 16, opPar = op & 0xFFFF;
 		resolveFlags |= RF_CHECKREAD;
+
+		if (opType == Ops.S_LOG)
+		{
+			Condition condition = new Condition(mthdContext, ctx);
+
+			if (!condition.resolveLogical(this, false, unitContext, resolveFlags))
+				return false;
+
+			condition.finish(true, true);
+			return true;
+		}
+
 		if (!le.resolve(unitContext, mthdContext, ((opType != Ops.S_ASN || opPar != 0) ? resolveFlags : (resolveFlags & ~RF_CHECKREAD)), null, ctx)
 				|| !ri.resolve(unitContext, mthdContext, resolveFlags, (opType == Ops.S_ASN
 				|| opType == Ops.S_CMP) ? le : null, ctx))
 			return false;
+
+		return resolveOperands(unitContext, mthdContext, resolveFlags, ctx);
+	}
+
+	boolean resolveOperands(Unit unitContext, Mthd mthdContext, int resolveFlags, Context ctx)
+	{
+		int cmpRes, opType = op >>> 16, opPar = op & 0xFFFF;
+		boolean change;
+		Expr tmpEx;
+		ExBoxAssign update = null;
+
+		if ((mthdContext.marker & Marks.K_EXPC) == 0)
+		{
+			if ((opType == Ops.S_ASNARI || opType == Ops.S_ASNBSH) && !(opPar == Ops.A_PLUS && ExStrConcat.isString(ri, ctx)))
+			{
+				if (Boxing.primitive(le, ctx) != 0)
+				{
+					update = new ExBoxAssign(this);
+
+					if (!update.resolve(unitContext, mthdContext, resolveFlags, null, ctx))
+						return false;
+
+					ri = update.operation;
+
+					if (narrowUpdate != 0)
+					{
+						ri = ExEnc.getConvertedResolvedExpr(ri, Boxing.primitiveType(le, narrowUpdate), unitContext, ctx);
+
+						if (ri == null)
+							return false;
+					}
+
+					opType = Ops.S_ASN;
+				}
+				else if (le.baseType > 0 && le.arrDim == 0)
+					ri = Boxing.unbox(ri, unitContext, mthdContext, ctx);
+			}
+
+			if (opType == Ops.S_ASN)
+				ri = Boxing.convert(ri, le, unitContext, mthdContext, ctx);
+			else if (requiresUnboxing(opType, opPar, ctx))
+			{
+				le = Boxing.unbox(le, unitContext, mthdContext, ctx);
+				ri = Boxing.unbox(ri, unitContext, mthdContext, ctx);
+			}
+
+			if (le == null || ri == null)
+				return false;
+		}
+
+		if ((opType == Ops.S_BSH || opType == Ops.S_ASNBSH) && !resolveShift(unitContext, mthdContext, ctx))
+			return false;
+
 		//try to get resulting type
 		switch (opType)
 		{ //resulting type depends on operator
@@ -150,62 +212,51 @@ public class ExBin extends ExCheckType
 
 					opType = Ops.S_ASN;
 				}
+				else if (needsNumericAssignment(opType, opPar, mthdContext, ctx))
+				{
+					if (le.getBaseTypeConvertible() == 0 || ri.getBaseTypeConvertible() == 0)
+					{
+						noImplicitConvert(ctx);
+						return false;
+					}
+
+					// Compute at the promoted width before narrowing the result back to the target.
+					assignTarget = new ExNumericAssign(le);
+					int type = opType == Ops.S_ASNBSH ? Ops.S_BSH : Ops.S_ARI;
+					ExBin operation = new ExBin(type << 16 | opPar, rank, fileID, line, col);
+					operation.le = assignTarget;
+					operation.ri = ri;
+
+					if (!operation.resolveOperands(unitContext, mthdContext, resolveFlags, ctx))
+						return false;
+
+					ri = operation.baseType == le.baseType ? operation : ExEnc.getConvertedResolvedExpr(operation, le, unitContext, ctx);
+
+					if (ri == null)
+						return false;
+
+					((JMthd) mthdContext).needsConcatSlot = true;
+					opType = Ops.S_ASN;
+				}
 				else if (ri.baseType == T_NULL)
 				{ //assign null-type
 					if (!assignNullType(ctx))
 						return false;
 				}
-				else
+				else if (opType != Ops.S_ASNBSH)
 				{
-					if (opType != Ops.S_ASN)
+					cmpRes = le.compareType(ri, true, ctx);
+
+					if (cmpRes == TypeRef.C_NP || cmpRes == TypeRef.C_OT)
 					{
-						if (opType == Ops.S_ASNARI)
-							cmpType = le;
-						else
-							cmpType = ctx.intType;
-						cmpRes = cmpType.compareType(ri, true, ctx); //get type-compare
-						if (cmpRes == TypeRef.C_NP || cmpRes == TypeRef.C_OT)
+						if ((mthdContext.marker & Marks.K_EXPC) != 0 || opType == Ops.S_ASN && !ExEnc.canAssignPrimitive(ri, le, ctx))
 						{
-							if ((mthdContext.marker & Marks.K_EXPC) == 0)
-							{
-								if ((ri = ExEnc.getConvertedResolvedExpr(ri, cmpType, unitContext, ctx)) == null)
-									return false;
-							}
-							else
-							{
-								if (opType == Ops.S_ASNBSH)
-									printPos(ctx, "right type of shift has to be int");
-								else
-									noImplicitConvert(ctx);
-								return false;
-							}
+							noImplicitConvert(ctx);
+							return false;
 						}
-					}
-					else
-					{
-						cmpRes = le.compareType(ri, true, ctx); //get type-compare
-						if (cmpRes == TypeRef.C_NP || cmpRes == TypeRef.C_OT)
-						{
-							if ((mthdContext.marker & Marks.K_EXPC) == 0)
-							{
-								TypeRef destType = ri.getBaseTypeConvertionType(le, false);
-								if (destType != null)
-								{
-									if ((ri = ExEnc.getConvertedResolvedExpr(ri, destType, unitContext, ctx)) == null)
-										return false;
-								}
-								else
-								{
-									noImplicitConvert(ctx);
-									return false;
-								}
-							}
-							else
-							{
-								noImplicitConvert(ctx);
-								return false;
-							}
-						}
+
+						if ((ri = ExEnc.getConvertedResolvedExpr(ri, le, unitContext, ctx)) == null)
+							return false;
 					}
 				}
 
@@ -233,6 +284,9 @@ public class ExBin extends ExCheckType
 					}
 				}
 
+				if (update != null)
+					assignTarget = update;
+
 				if (ctx.reified != null && opType == Ops.S_ASN && (isObjType() || isIntfType()))
 					assignTarget = ExFieldWrite.checked(le, ri, assignTarget, ctx);
 
@@ -242,31 +296,18 @@ public class ExBin extends ExCheckType
 						runtimeClass = unitContext.getRefUnit(ctx.rteDynamicRuntime, true);
 					genAssignCall = true;
 				}
-				else
-					switch (opType)
+				else if (opType == Ops.S_ASNARI)
+				{
+					if (baseType < 0)
 					{
-						case Ops.S_ASNARI:
-							if (baseType < 0)
-							{
-								printPos(ctx, ARINOTOBJ);
-								return false;
-							}
-							if (!checkAriBasicsAndCall(opPar, unitContext, ctx))
-								return false;
-							break;
-						case Ops.S_ASNBSH:
-							if (baseType < 0)
-							{
-								printPos(ctx, ARINOTOBJ);
-								return false;
-							}
-							if (le.baseType != T_BYTE && le.baseType != T_SHRT && le.baseType != T_CHAR && le.baseType != T_INT && le.baseType != T_LONG)
-							{
-								printPos(ctx, "left operand of shift has to be byte, short, char, int or long");
-								return false;
-							}
-							break;
+						printPos(ctx, ARINOTOBJ);
+						return false;
 					}
+
+					if (!checkAriBasicsAndCall(opPar, unitContext, mthdContext, ctx))
+						return false;
+				}
+
 				effectType = EF_NORM;
 				break;
 			case Ops.S_CMP: //if types are equal or convertable, the result is a boolean value
@@ -285,12 +326,20 @@ public class ExBin extends ExCheckType
 						}
 					}
 
-					if (le.baseType != T_QID)
+					if (le.isNullType())
+						le = ExEnc.adapt(le, ctx.objectType, unitContext, ctx);
+					else if (le.baseType != T_QID && le.arrDim == 0)
 					{
 						printPos(ctx, "only objects can be instanceof a class");
 						return false;
 					}
-					if (!prepareObjectConversion(le, ri, unitContext, ctx))
+					else if (le.compareType(ri, true, ctx) == TypeRef.C_NP && !Generics.comparable(le, ri, ctx))
+					{
+						printPos(ctx, "incompatible types in instanceof");
+						return false;
+					}
+
+					if (!prepareObjectConversion(le.isNullType() ? ctx.objectType : le, ri, unitContext, ctx))
 						return false;
 
 					if (genericCheck != null)
@@ -298,6 +347,18 @@ public class ExBin extends ExCheckType
 				}
 				else
 				{ //all other compares
+					if (opPar != Ops.C_EQ && opPar != Ops.C_NE && (le.getBaseTypeConvertible() == 0 || ri.getBaseTypeConvertible() == 0))
+					{
+						printPos(ctx, "ordered comparisons require numeric operands");
+						return false;
+					}
+
+					if (le.baseType == T_VOID || ri.baseType == T_VOID)
+					{
+						printPos(ctx, "cannot compare void");
+						return false;
+					}
+
 					if (le.baseType == T_NULL)
 					{
 						if (ri.baseType == T_NULL)
@@ -314,37 +375,35 @@ public class ExBin extends ExCheckType
 							ri = tmpEx;
 						}
 					}
+
 					if (ri.baseType == T_NULL)
 					{ //check null-type
 						if (!assignNullType(ctx))
 							return false;
 					}
-					else
+					else if (le.compareType(ri, true, ctx) == TypeRef.C_NP && !Generics.comparable(le, ri, ctx))
 					{
-						if (le.compareType(ri, true, ctx) == TypeRef.C_NP)
+						if ((mthdContext.marker & Marks.K_EXPC) != 0)
 						{
-							if ((mthdContext.marker & Marks.K_EXPC) == 0)
-							{
-								if (!checkImplicitIntBaseTypeConversion(unitContext, ctx))
-									return false;
-								//else: success in implicit conversion
-							}
-							else
-							{
-								noImplicitConvert(ctx);
-								return false;
-							}
+							noImplicitConvert(ctx);
+							return false;
 						}
-						if (le.baseType < 0 || le.arrDim > 0 || ri.baseType < 0 || ri.arrDim > 0)
-						{ //compare pointers, check type of compare
-							if (opPar != Ops.C_EQ && opPar != Ops.C_NE)
-							{
-								printPos(ctx, "objects can only be compared as (not) equal");
-								return false;
-							}
-						}
+
+						if (!checkImplicitIntBaseTypeConversion(unitContext, ctx))
+							return false;
 					}
 				}
+
+				if ((opPar == Ops.C_EQ || opPar == Ops.C_NE) && le.baseType == T_QID)
+				{
+					ExStr left = ExStr.getConstant(le, ctx);
+					ExStr right = ExStr.getConstant(ri, ctx);
+
+					// Only constant strings are guaranteed to share the interned instance.
+					if (left != null && right != null)
+						stringComparison = left.value.equals(right.value) == (opPar == Ops.C_EQ) ? 1 : -1;
+				}
+
 				if (le.calcConstantType(ctx) != 0 && ri.calcConstantType(ctx) == 0)
 				{
 					change = false;
@@ -424,8 +483,10 @@ public class ExBin extends ExCheckType
 					printPos(ctx, ARINOTOBJ);
 					return false;
 				}
-				if (!checkAriBasicsAndCall(opPar, unitContext, ctx))
+
+				if (!checkAriBasicsAndCall(opPar, unitContext, mthdContext, ctx))
 					return false;
+
 				if (le.calcConstantType(ctx) != 0 && ri.calcConstantType(ctx) == 0)
 					switch (opPar)
 					{ //if left side is constant and right side is not, try to change sides
@@ -441,26 +502,12 @@ public class ExBin extends ExCheckType
 					}
 				break;
 			case Ops.S_BSH:
-				if ((mthdContext.marker & Marks.K_EXPC) == 0 && ri.arrDim == 0 && (ri.baseType == T_BYTE || ri.baseType == T_SHRT || ri.baseType == T_CHAR))
-				{
-					if ((ri = ExEnc.getConvertedResolvedExpr(ri, ctx.intType, unitContext, ctx)) == null)
-						return false;
-				}
-				if (!ri.isIntType())
-				{
-					printPos(ctx, "right operand of shift has to be int");
-					return false;
-				}
-				if (le.arrDim != 0 || (le.baseType != T_BYTE && le.baseType != T_SHRT && le.baseType != T_CHAR && le.baseType != T_INT && le.baseType != T_LONG))
-				{
-					printPos(ctx, "left operand of shift has to be byte, short, char, int or long");
-					return false;
-				}
 				if ((mthdContext.marker & Marks.K_EXPC) == 0 && le.baseType != T_INT && le.baseType != T_LONG)
 				{
 					if ((le = ExEnc.getConvertedResolvedExpr(le, ctx.intType, unitContext, ctx)) == null)
 						return false;
 				}
+
 				getTypeOf(le);
 				break;
 			case Ops.S_LOG: //logical operators need boolean values as operands and have boolean result
@@ -476,21 +523,68 @@ public class ExBin extends ExCheckType
 				ctx.err = true;
 				return false;
 		}
-		//if division, check if right parameter is not constant zero
-		if (opType == Ops.S_ASN || opType == Ops.S_ARI)
-		{
-			opPar = op & 0xFFFF;
-			rcType = ri.calcConstantType(ctx);
-			if ((opPar == Ops.A_DIV || opPar == Ops.A_MOD) && ((rcType == T_INT && ri.getConstIntValue(ctx) == 0) || (rcType == T_LONG && ri.getConstLongValue(ctx) == 0l)))
-			{
-				printPos(ctx, "division by constant zero");
-				return false;
-			}
-		}
-		//everything OK
+
 		return true;
 	}
-	
+
+	private boolean resolveShift(Unit unitContext, Mthd mthdContext, Context ctx)
+	{
+		if (le.arrDim != 0 || le.baseType < T_BYTE || le.baseType > T_LONG)
+		{
+			printPos(ctx, "left operand of shift has to be byte, short, char, int or long");
+			return false;
+		}
+
+		if (ri.isIntType())
+			return true;
+
+		if ((mthdContext.marker & Marks.K_EXPC) != 0 || ri.arrDim != 0 || ri.baseType < T_BYTE || ri.baseType > T_LONG)
+		{
+			printPos(ctx, "right operand of shift has to be an integer");
+			return false;
+		}
+
+		// Only the low five or six bits of the distance are used, even for a long.
+		ri = ExEnc.getConvertedResolvedExpr(ri, ctx.intType, unitContext, ctx);
+		return ri != null;
+	}
+
+	private boolean resolveRemainder(Unit unitContext, Mthd mthdContext, Context ctx)
+	{
+		Unit helper = ctx.rte.searchUnit("FloatingPoint");
+
+		if (helper == null)
+		{
+			printPos(ctx, "floating-point remainder requires rte.FloatingPoint");
+			return false;
+		}
+
+		ExVar owner = new ExVar(helper.name, fileID, line, col);
+		owner.baseType = StdTypes.T_DESC;
+		owner.qid = helper.getQIDTo();
+
+		ExCall call = new ExCall(fileID, line, col);
+		call.id = "remainder";
+		call.par = new FilledParam(new Boxing.Operand(le), le.fileID, le.line, le.col);
+		call.par.nextParam = new FilledParam(new Boxing.Operand(ri), ri.fileID, ri.line, ri.col);
+
+		ExDeRef access = new ExDeRef(fileID, line, col);
+		access.le = new Boxing.Operand(owner);
+		access.ri = call;
+
+		if (!access.resolve(unitContext, mthdContext, RF_CHECKREAD, null, ctx))
+			return false;
+
+		if (access.baseType != baseType || access.arrDim != 0 || (call.dest.modifier & Modifier.M_STAT) == 0)
+		{
+			printPos(ctx, "invalid rte.FloatingPoint.remainder method");
+			return false;
+		}
+
+		remainder = access;
+		return true;
+	}
+
 	private static void discardFoldedString(Expr expr, Unit unitContext)
 	{
 		while (expr instanceof ExEnc && ((ExEnc) expr).convertTo == null)
@@ -503,23 +597,82 @@ public class ExBin extends ExCheckType
 			unitContext.constObjList = unitContext.constObjList.nextConstInit;
 	}
 
+	private boolean requiresUnboxing(int opType, int opPar, Context ctx)
+	{
+		if (opType == Ops.S_CMP)
+		{
+			if (opPar == Ops.C_EQ || opPar == Ops.C_NE)
+				return le.baseType > 0 && le.arrDim == 0 || ri.baseType > 0 && ri.arrDim == 0;
+
+			return opPar != Ops.C_INOF;
+		}
+
+		if (opType == Ops.S_ARI)
+			return opPar != Ops.A_PLUS || !ExStrConcat.isString(le, ctx) && !ExStrConcat.isString(ri, ctx);
+
+		return opType == Ops.S_BSH || opType == Ops.S_LOG;
+	}
+
+	private TypeRef promotedType(Context ctx)
+	{
+		return ri.getBaseTypeConvertionType(le.getBaseTypeConvertionType(ctx.intType, true), true);
+	}
+
+	private boolean needsNumericAssignment(int opType, int opPar, Mthd mthdContext, Context ctx)
+	{
+		if (opType == Ops.S_ASNBSH)
+			return (mthdContext.marker & Marks.K_EXPC) == 0 && (le.baseType == T_BYTE || le.baseType == T_SHRT || le.baseType == T_CHAR);
+
+		if (opType != Ops.S_ASNARI)
+			return false;
+
+		if (opPar == Ops.A_MOD && (le.baseType == T_FLT || le.baseType == T_DBL || ri.baseType == T_FLT || ri.baseType == T_DBL))
+			return true;
+
+		if ((mthdContext.marker & Marks.K_EXPC) != 0)
+			return false;
+
+		TypeRef type = promotedType(ctx);
+		return type != null && type.baseType != le.baseType;
+	}
+
 	private boolean checkImplicitIntBaseTypeConversion(Unit unitContext, Context ctx)
 	{
-		TypeRef dest = ri.getBaseTypeConvertionType(le.getBaseTypeConvertionType(ctx.intType, true), true);
+		TypeRef dest = promotedType(ctx);
+
 		if (dest != null)
 		{
 			if (le.baseType != dest.baseType && (le = ExEnc.getConvertedResolvedExpr(le, dest, unitContext, ctx)) == null)
 				return false;
+
 			return ri.baseType == dest.baseType || (ri = ExEnc.getConvertedResolvedExpr(ri, dest, unitContext, ctx)) != null;
 		}
-		if (le.baseType == ri.baseType)
+
+		if (le.isBoolType() && ri.isBoolType())
 			return true;
+
 		noImplicitConvert(ctx);
 		return false;
 	}
 	
-	private boolean checkAriBasicsAndCall(int opPar, Unit unitContext, Context ctx)
+	private boolean checkAriBasicsAndCall(int opPar, Unit unitContext, Mthd mthdContext, Context ctx)
 	{
+		if (baseType == T_BOOL && opPar != Ops.A_AND && opPar != Ops.A_OR && opPar != Ops.A_XOR)
+		{
+			printPos(ctx, "invalid arithmetic operator for boolean");
+			return false;
+		}
+
+		if (baseType != T_FLT && baseType != T_DBL && (opPar == Ops.A_DIV || opPar == Ops.A_MOD))
+		{
+			int constant = ri.calcConstantType(ctx);
+			zeroDivisor = constant == T_INT && ri.getConstIntValue(ctx) == 0 || constant == T_LONG && ri.getConstLongValue(ctx) == 0L;
+
+			// Even a literal division by zero throws only when the expression executes.
+			if (zeroDivisor)
+				return true;
+		}
+
 		switch (baseType)
 		{
 			case T_FLT:
@@ -531,6 +684,8 @@ public class ExBin extends ExCheckType
 					case Ops.A_MUL:
 					case Ops.A_DIV:
 						break;
+					case Ops.A_MOD:
+						return calcConstantType(ctx) != 0 || resolveRemainder(unitContext, mthdContext, ctx);
 					default:
 						printPos(ctx, "not a valid float/double operation");
 						return false;
@@ -610,8 +765,12 @@ public class ExBin extends ExCheckType
 	{
 		int opType;
 		
-		if (arrDim > 0)
+		if (arrDim > 0 || zeroDivisor)
 			return 0;
+
+		if (stringComparison != 0)
+			return T_INT;
+
 		opType = op >>> 16;
 		if (opType != Ops.S_ARI && opType != Ops.S_BSH && opType != Ops.S_LOG && opType != Ops.S_CMP)
 			return 0;
@@ -638,7 +797,10 @@ public class ExBin extends ExCheckType
 		int l, r;
 		long ll, lr;
 		int opType, par;
-		
+
+		if (stringComparison != 0)
+			return stringComparison > 0 ? 1 : 0;
+
 		if (le.baseType != ri.baseType)
 		{
 			compErr(ctx, INVCALLGETCONST);
@@ -731,7 +893,7 @@ public class ExBin extends ExCheckType
 			compErr(ctx, INVCALLGETCONST);
 			return 0;
 		}
-		if (le.calcConstantType(ctx) != T_INT || ri.calcConstantType(ctx) != T_INT)
+		if (zeroDivisor || le.calcConstantType(ctx) != T_INT || ri.calcConstantType(ctx) != T_INT)
 		{
 			compErr(ctx, INVCALLGETCONST);
 			return 0;
@@ -750,7 +912,7 @@ public class ExBin extends ExCheckType
 					case Ops.A_OR:
 						return l | r;
 					case Ops.A_XOR:
-						return r ^ r;
+						return l ^ r;
 					case Ops.A_PLUS:
 						return checkBits(l + r);
 					case Ops.A_MINUS:
@@ -758,16 +920,9 @@ public class ExBin extends ExCheckType
 					case Ops.A_MUL:
 						return checkBits(l * r);
 					case Ops.A_DIV:
-						if (r == 0)
-						{
-							compErr(ctx, "division by zero");
-							ctx.out.println();
-							return 0;
-						}
-						else
-							return checkBits(l / r);
+						return checkBits(r == -1 ? -l : l / r);
 					case Ops.A_MOD:
-						return checkBits(l % r);
+						return checkBits(r == -1 ? 0 : l % r);
 				}
 				break;
 			case Ops.S_BSH:
@@ -818,7 +973,7 @@ public class ExBin extends ExCheckType
 		long ll, lr;
 		int r, opType, par;
 		
-		if (le.calcConstantType(ctx) != T_LONG)
+		if (zeroDivisor || le.calcConstantType(ctx) != T_LONG)
 		{
 			compErr(ctx, INVCALLGETCONST);
 			return 0l;
@@ -863,7 +1018,7 @@ public class ExBin extends ExCheckType
 					case Ops.A_OR:
 						return ll | lr;
 					case Ops.A_XOR:
-						return lr ^ lr;
+						return ll ^ lr;
 					case Ops.A_PLUS:
 						return ll + lr;
 					case Ops.A_MINUS:
@@ -871,15 +1026,9 @@ public class ExBin extends ExCheckType
 					case Ops.A_MUL:
 						return ll * lr;
 					case Ops.A_DIV:
-						if (lr == 0l)
-						{
-							printPos(ctx, "division by zero");
-							ctx.out.println();
-						}
-						else
-							return ll / lr;
+						return lr == -1L ? -ll : ll / lr;
 					case Ops.A_MOD:
-						return ll % lr;
+						return lr == -1L ? 0L : ll % lr;
 				}
 			}
 		}
@@ -915,6 +1064,11 @@ public class ExBin extends ExCheckType
 	@Override
 	public void genOutputRaw(int reg, Context ctx)
 	{
+		genOutputRaw(reg, false, ctx);
+	}
+
+	void genOutputRaw(int reg, boolean post, Context ctx)
+	{
 		Instruction trueDest, falseDest, after;
 		int opType = op >>> 16, opPar = op & 0xFFFF, riConstType = 0;
 		int addr, reg1, reg2, restore1, restore2, restore3, restoreReg = 0;
@@ -923,6 +1077,12 @@ public class ExBin extends ExCheckType
 		if (concat != null)
 		{
 			concat.genOutputVal(reg, ctx);
+			return;
+		}
+
+		if (remainder != null)
+		{
+			remainder.genOutputVal(reg, ctx);
 			return;
 		}
 
@@ -1011,41 +1171,40 @@ public class ExBin extends ExCheckType
 			case Ops.S_ASNARI:
 				if (chkAriErr(ctx))
 					return;
-				if (reg == 0)
-				{
-					restoreReg = ctx.arch.prepareFreeReg(0, 0, 0, baseType);
-					reg = ctx.arch.allocReg();
-					deallocReg = true;
-				}
+
 				restore1 = ctx.arch.prepareFreeReg(reg, 0, 0, StdTypes.T_PTR);
 				addr = ctx.arch.allocReg();
 				le.genOutputAddr(addr, ctx);
+
+				// Keep the original value for postfix expressions, including signed zero.
+				int previous = post ? reg : 0;
+
+				if (previous != 0)
+					ctx.arch.genLoadVarVal(previous, addr, null, 0, baseType);
+
+				if (reg == 0 || post)
+				{
+					restoreReg = ctx.arch.prepareFreeReg(addr, previous, 0, baseType);
+					reg = ctx.arch.allocReg();
+					deallocReg = true;
+				}
+
 				restore2 = ctx.arch.prepareFreeReg(addr, 0, reg, baseType);
 				reg1 = ctx.arch.allocReg();
-				ctx.arch.genLoadVarVal(reg1, addr, null, 0, baseType);
-				if (riConstType == 0 || genAriCall)
-				{
-					restore3 = ctx.arch.prepareFreeReg(reg, reg1, 0, baseType);
-					reg2 = ctx.arch.allocReg();
-					ri.genOutputVal(reg2, ctx);
-					if (genAriCall)
-						genOutAriCall(reg, reg1, reg2, ctx);
-					else
-						ctx.arch.genBinOp(reg, reg1, reg2, (Ops.S_ARI << 16) | opPar, baseType);
-					ctx.arch.deallocRestoreReg(reg2, 0, restore3);
-				}
+
+				if (previous != 0)
+					ctx.arch.genDup(reg1, previous, baseType);
 				else
-				{
-					if (riConstType == T_INT)
-						ctx.arch.genBinOpConstRi(reg, reg1, ri.getConstIntValue(ctx), (Ops.S_ARI << 16) | opPar, baseType);
-					else
-						ctx.arch.genBinOpConstDoubleOrLongRi(reg, reg1, ri.getConstLongValue(ctx), (Ops.S_ARI << 16) | opPar, baseType == T_DBL);
-				}
+					ctx.arch.genLoadVarVal(reg1, addr, null, 0, baseType);
+
+				genArithmetic(reg, reg1, opPar, riConstType, ctx);
 				ctx.arch.deallocRestoreReg(reg1, reg, restore2);
 				ctx.arch.genAssign(addr, reg, baseType);
-				ctx.arch.deallocRestoreReg(addr, 0, restore1);
+
 				if (deallocReg)
 					ctx.arch.deallocRestoreReg(reg, 0, restoreReg);
+
+				ctx.arch.deallocRestoreReg(addr, 0, restore1);
 				return;
 			case Ops.S_ASNBSH:
 				if (baseType < 0 || arrDim > 0)
@@ -1100,27 +1259,11 @@ public class ExBin extends ExCheckType
 			case Ops.S_ARI:
 				if (chkAriErr(ctx))
 					return;
+
 				restore1 = ctx.arch.prepareFreeReg(0, 0, reg, baseType);
 				reg1 = ctx.arch.allocReg();
 				le.genOutputVal(reg1, ctx);
-				if (riConstType == 0 || genAriCall)
-				{
-					restore2 = ctx.arch.prepareFreeReg(reg1, 0, 0, baseType);
-					reg2 = ctx.arch.allocReg();
-					ri.genOutputVal(reg2, ctx);
-					if (genAriCall)
-						genOutAriCall(reg, reg1, reg2, ctx);
-					else
-						ctx.arch.genBinOp(reg, reg1, reg2, (Ops.S_ARI << 16) | opPar, baseType);
-					ctx.arch.deallocRestoreReg(reg2, 0, restore2);
-				}
-				else
-				{
-					if (riConstType == T_INT)
-						ctx.arch.genBinOpConstRi(reg, reg1, ri.getConstIntValue(ctx), (Ops.S_ARI << 16) | opPar, baseType);
-					else
-						ctx.arch.genBinOpConstDoubleOrLongRi(reg, reg1, ri.getConstLongValue(ctx), (Ops.S_ARI << 16) | opPar, baseType == T_DBL);
-				}
+				genArithmetic(reg, reg1, opPar, riConstType, ctx);
 				ctx.arch.deallocRestoreReg(reg1, reg, restore1);
 				return;
 			case Ops.S_BSH: //no type-check, already done by exSubResolve
@@ -1160,6 +1303,59 @@ public class ExBin extends ExCheckType
 		compErr(ctx, "missing code-generation for operator in ExBin.genOutputVal");
 	}
 	
+	private void genArithmetic(int reg, int reg1, int opPar, int riConstType, Context ctx)
+	{
+		Mthd exception = ctx.rteArithmeticExceptionMd;
+
+		if (zeroDivisor)
+		{
+			if (exception == null)
+				compErr(ctx, "division by constant zero");
+			else
+				ctx.arch.genCallConst(exception, exception.parSize);
+
+			return;
+		}
+
+		int operation = (Ops.S_ARI << 16) | opPar;
+
+		if (riConstType != 0 && !genAriCall)
+		{
+			if (riConstType == T_INT)
+				ctx.arch.genBinOpConstRi(reg, reg1, ri.getConstIntValue(ctx), operation, baseType);
+			else
+				ctx.arch.genBinOpConstDoubleOrLongRi(reg, reg1, ri.getConstLongValue(ctx), operation, baseType == T_DBL);
+
+			return;
+		}
+
+		int restore = ctx.arch.prepareFreeReg(reg1, reg, 0, baseType);
+		int reg2 = ctx.arch.allocReg();
+		ri.genOutputVal(reg2, ctx);
+
+		if (exception != null && baseType != T_FLT && baseType != T_DBL && (opPar == Ops.A_DIV || opPar == Ops.A_MOD))
+		{
+			Instruction done = ctx.arch.getUnlinkedInstruction();
+			int cond;
+
+			if (baseType == T_LONG)
+				cond = ctx.arch.genCompValToConstDoubleOrLongVal(reg2, 0L, false, Ops.C_NE);
+			else
+				cond = ctx.arch.genCompValToConstVal(reg2, 0, baseType, Ops.C_NE);
+
+			ctx.arch.genCondJmp(done, cond);
+			ctx.arch.genCallConst(exception, exception.parSize);
+			ctx.arch.appendInstruction(done);
+		}
+
+		if (genAriCall)
+			genOutAriCall(reg, reg1, reg2, ctx);
+		else
+			ctx.arch.genBinOp(reg, reg1, reg2, operation, baseType);
+
+		ctx.arch.deallocRestoreReg(reg2, 0, restore);
+	}
+
 	private void genOutAriCall(int reg, int reg1, int reg2, Context ctx)
 	{
 		int restore;

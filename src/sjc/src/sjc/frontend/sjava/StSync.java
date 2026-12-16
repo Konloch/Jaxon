@@ -77,41 +77,44 @@ public class StSync extends StBreakable
 	
 	protected int innerResolve(int flowCode, Unit unitContext, Mthd mthdContext, Context ctx)
 	{
-		//resolve syncBlock
-		if (((flowCode = syncBlock.resolve(flowCode, unitContext, mthdContext, ctx)) & FA_ERROR) != 0)
-			return FA_ERROR;
-		//check and resolve syncObj
 		switch (syncType)
 		{
 			case SYNC_NORM: //object to synchronize on is explicitly given
 				if (!syncObj.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(flowCode) | Expr.RF_CHECKREAD, null, ctx))
 					return FA_ERROR;
-				if (!syncObj.isObjType())
+
+				if (!syncObj.isObjType() && !syncObj.isIntfType())
 				{
 					printPos(ctx, "need object to synchronize on");
 					return FA_ERROR;
 				}
-				if (syncObj.baseType == StdTypes.T_NNPT)
+
+				if (syncObj.baseType == StdTypes.T_NNPT || syncObj.baseType == StdTypes.T_NDPT)
 				{
 					printPos(ctx, "null is not a valid object to synchronize on");
 					return FA_ERROR;
 				}
-				//allocate space for buffer variable if synchronization is not done on inst/clss
-				mthdContext.varSize = -(syncObjOffset = (-mthdContext.varSize - ctx.arch.relocBytes) & ~ctx.arch.stackClearBits);
+
+				if (!ctx.noSyncCalls)
+					mthdContext.varSize = -(syncObjOffset = (-mthdContext.varSize - ctx.arch.relocBytes) & ~ctx.arch.stackClearBits);
+
 				break;
 			case SYNC_INST: //implicit dynamic method, sync on instance in instance register, nothing to resolve
 				break;
 			case SYNC_CLSS: //implicit static method, mark class descriptor as needed and remember it
-				(mthdOwnerClass = mthdContext.owner).modifier |= Modifier.MA_ACCSSD;
+				if (!ctx.noSyncCalls)
+					(mthdOwnerClass = mthdContext.owner).modifier |= Modifier.MA_ACCSSD;
+
 				break;
 			default:
 				compErr(ctx, "invalid syncType");
 				return FA_ERROR;
 		}
-		//everything ok
+
 		if (!ctx.noSyncCalls && ctx.dynaMem)
 			runtimeClass = unitContext.getRefUnit(ctx.rteDynamicRuntime, true);
-		return flowCode;
+
+		return syncBlock.resolve(flowCode, unitContext, mthdContext, ctx);
 	}
 	
 	protected boolean isBreakContDest(boolean named, boolean contNotBreak)
@@ -121,28 +124,38 @@ public class StSync extends StBreakable
 	
 	protected void innerGenOutput(Context ctx)
 	{
-		int regSyncObj = 0;
-		if (ctx.noSyncCalls)
-			return;
+		int regSyncObj;
+
 		//evaluate expression and call runtime for "enter"
 		switch (syncType)
 		{
 			case SYNC_NORM:
-				if (ctx.arch.prepareFreeReg(0, 0, 0, StdTypes.T_PTR) != 0)
+				if (ctx.arch.prepareFreeReg(0, 0, 0, syncObj.getRegType(ctx)) != 0)
 				{ //should be 0 always
 					compErr(ctx, ERR_NOFREEREG);
 					return;
 				}
+
 				regSyncObj = ctx.arch.allocReg();
 				syncObj.genOutputVal(regSyncObj, ctx);
-				ctx.arch.genStoreVarVal(ctx.arch.regBase, null, syncObjOffset, regSyncObj, StdTypes.T_PTR);
-				genOutputDoSyncCall(regSyncObj, 0, ctx);
+
+				if (!ctx.noSyncCalls)
+				{
+					ctx.arch.genStoreVarVal(ctx.arch.regBase, null, syncObjOffset, regSyncObj, StdTypes.T_PTR);
+					genOutputDoSyncCall(regSyncObj, 0, ctx);
+				}
+
 				ctx.arch.deallocRestoreReg(regSyncObj, 0, 0);
 				break;
 			case SYNC_INST:
-				genOutputDoSyncCall(ctx.arch.regInst, 0, ctx);
+				if (!ctx.noSyncCalls)
+					genOutputDoSyncCall(ctx.arch.regInst, 0, ctx);
+
 				break;
 			case SYNC_CLSS:
+				if (ctx.noSyncCalls)
+					break;
+
 				if (ctx.dynaMem)
 					genOutputDoSyncCall(ctx.arch.regClss, 0, ctx); //unit context existing
 				else
@@ -152,6 +165,7 @@ public class StSync extends StBreakable
 						compErr(ctx, ERR_NOFREEREG);
 						return;
 					}
+
 					regSyncObj = ctx.arch.allocReg();
 					ctx.arch.genLoadConstUnitContext(regSyncObj, mthdOwnerClass.outputLocation);
 					genOutputDoSyncCall(regSyncObj, 0, ctx);
@@ -159,9 +173,8 @@ public class StSync extends StBreakable
 				}
 				break;
 		}
-		//generate code for synchronized block
+
 		syncBlock.genOutput(ctx);
-		//clean up
 		innerGenOutputCleanup(ctx);
 	}
 	

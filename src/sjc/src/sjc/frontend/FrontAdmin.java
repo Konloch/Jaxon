@@ -105,6 +105,7 @@ public class FrontAdmin
 	private final Context ctx;
 	private final Language[] langs;
 	private TextPrinter filelister;
+	private Unit runtimeChecks;
 	
 	public static void printKnownLanguages(TextPrinter v)
 	{
@@ -274,7 +275,32 @@ public class FrontAdmin
 				ctx.out.println("to use exceptions at least declare Exception extends Throwable");
 				return false;
 			}
+
+			ctx.excRuntime = ctx.defUnits.searchUnit("RuntimeException");
+			ctx.excError = ctx.defUnits.searchUnit("Error");
 		}
+
+		// The shared SDK supplies catchable checks for statically linked applications.
+		if (!ctx.dynaMem && !ctx.noThrowFrames)
+			runtimeChecks = ctx.rte.searchUnit("RuntimeChecks");
+
+		if (runtimeChecks != null)
+		{
+			runtimeChecks.modifier |= Modifier.MA_ACCSSD;
+			ctx.runtimeNull = true;
+			ctx.runtimeBound = ctx.doBoundCheck;
+
+			// Older runtimes can provide null and bounds checks without these methods.
+			ctx.rteArithmeticExceptionMd = findMthd(runtimeChecks, "arithmeticException");
+			ctx.rteNegativeArraySizeMd = findMthd(runtimeChecks, "negativeArraySize");
+
+			for (Vrbl var = ctx.rteSIntfDesc.vars; var != null; var = var.nextVrbl)
+				if (var.name.equals("parents"))
+					ctx.genIntfParents = true;
+		}
+		else
+			runtimeChecks = ctx.rteDynamicRuntime;
+
 		ctx.objectType.qid.unitDest = ctx.langRoot;
 		ctx.stringType.qid.unitDest = ctx.langString;
 		ctx.clssType.qid.unitDest = ctx.rteSClassDesc;
@@ -436,11 +462,18 @@ public class FrontAdmin
 			error |= (ctx.rteDRCheckArrayStoreMd = checkMthd(ctx.rteDynamicRuntime, "checkArrayStore", //address, newValue
 					parSize(StdTypes.T_PTR) + parSize(StdTypes.T_PTR))) == null;
 		if (ctx.runtimeBound)
-			error |= (ctx.rteDRBoundExcMd = checkMthd(ctx.rteDynamicRuntime, "boundException", //object, index
+			error |= (ctx.rteDRBoundExcMd = checkMthd(runtimeChecks, "boundException", //object, index
 					parSize(StdTypes.T_PTR) + parSize(StdTypes.T_INT))) == null;
 		if (ctx.runtimeNull)
-			error |= (ctx.rteDRNullExcMd = checkMthd(ctx.rteDynamicRuntime, "nullException", //no parameter
+			error |= (ctx.rteDRNullExcMd = checkMthd(runtimeChecks, "nullException", //no parameter
 					0)) == null;
+
+		if (ctx.rteArithmeticExceptionMd != null)
+			error |= checkMthd(runtimeChecks, ctx.rteArithmeticExceptionMd, 0) == null;
+
+		if (ctx.rteNegativeArraySizeMd != null)
+			error |= checkMthd(runtimeChecks, ctx.rteNegativeArraySizeMd, 0) == null;
+
 		if (ctx.profilerUsed)
 		{
 			if ((ctx.rteDRProfilerMd = checkMthd(ctx.rteDynamicRuntime, "profiler", //id, mode
@@ -676,12 +709,10 @@ public class FrontAdmin
 		return (res + ctx.arch.stackClearBits) & ~ctx.arch.stackClearBits;
 	}
 	
-	private Mthd checkMthd(Unit inUnit, String name, int reqParSize)
+	private Mthd findMthd(Unit inUnit, String name)
 	{
-		Mthd mthd, foundMthd = null;
-		
-		mthd = inUnit.mthds;
-		while (mthd != null)
+		Mthd foundMthd = null;
+		for (Mthd mthd = inUnit.mthds; mthd != null; mthd = mthd.nextMthd)
 		{
 			if (mthd.name != null && mthd.name.equals(name))
 			{
@@ -690,27 +721,43 @@ public class FrontAdmin
 					ctx.out.print("warning: ambiguous");
 					printMthdUnit(inUnit, name);
 				}
+
 				foundMthd = mthd;
 			}
-			mthd = mthd.nextMthd;
 		}
+
+		return foundMthd;
+	}
+
+	private Mthd checkMthd(Unit inUnit, String name, int reqParSize)
+	{
+		Mthd foundMthd = findMthd(inUnit, name);
+
 		if (foundMthd == null)
 		{
 			ctx.out.print("missing");
 			printMthdUnit(inUnit, name);
 			return null;
 		}
+
+		return checkMthd(inUnit, foundMthd, reqParSize);
+	}
+
+	private Mthd checkMthd(Unit inUnit, Mthd foundMthd, int reqParSize)
+	{
 		if (foundMthd.relOff == Mthd.INV_RELOFF)
 		{
 			ctx.out.print("invalid");
-			printMthdUnit(inUnit, name);
+			printMthdUnit(inUnit, foundMthd.name);
 			return null;
 		}
+
 		if (reqParSize != -1 && foundMthd.parSize != reqParSize)
 		{
 			ctx.out.print("warning: non-matching signature of");
-			printMthdUnit(inUnit, name);
+			printMthdUnit(inUnit, foundMthd.name);
 		}
+
 		foundMthd.modifier |= Modifier.MA_ACCSSD | Modifier.M_NDCODE;
 		return foundMthd;
 	}

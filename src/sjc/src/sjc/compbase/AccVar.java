@@ -83,6 +83,8 @@ public abstract class AccVar extends Token
 	//required fields for interface-checks, overloading and code-generation
 	public int minSize, relOff, location; //varPos is offset for scalars and relocs
 	public int modifier; //modifier of variable
+	public int finalWrites;
+	public boolean captureInvalid, captured;
 	//note: for inline-arrays varPos contains offset of length field,
 	//   the real array offset is defined through instScalarSize of containing unit
 	
@@ -93,6 +95,19 @@ public abstract class AccVar extends Token
 		location = L_NOTRDY;
 	}
 	
+	public boolean invalidateCapture(Token pos, Context ctx)
+	{
+		captureInvalid = true;
+
+		if (!captured)
+			return true;
+
+		pos.printPos(ctx, "captured variable ");
+		ctx.out.print(name);
+		ctx.out.print(" must be final or effectively final");
+		return false;
+	}
+
 	public boolean enterSize(int loc, Context ctx)
 	{
 		int mod;

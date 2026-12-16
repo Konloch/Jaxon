@@ -10,6 +10,11 @@ import java.io.OutputStream;
  */
 public interface FileSystem
 {
+	interface PathKeys
+	{
+		String pathKey(String path);
+	}
+
 	char separator();
 
 	boolean isDirectory(String path);

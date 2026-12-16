@@ -146,4 +146,36 @@ public final class ByteBuffer
 
 		return value;
 	}
+
+	@Override
+	public boolean equals(Object other)
+	{
+		if (this == other)
+			return true;
+
+		if (!(other instanceof ByteBuffer))
+			return false;
+
+		ByteBuffer buffer = (ByteBuffer) other;
+		int length = data.length - pos;
+
+		if (length != buffer.data.length - buffer.pos)
+			return false;
+
+		for (int i = 0; i < length; i++)
+			if (data[pos + i] != buffer.data[buffer.pos + i])
+				return false;
+
+		return true;
+	}
+
+	@Override
+	public int hashCode()
+	{
+		int hash = 1;
+		for (int i = data.length - 1; i >= pos; i--)
+			hash = 31 * hash + data[i];
+
+		return hash;
+	}
 }

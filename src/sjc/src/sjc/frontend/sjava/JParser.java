@@ -119,6 +119,7 @@ public class JParser extends ScannerTokens
 	private int progressCounter;
 	private Clss curClass; //required for anonymous inner classes
 	private Mthd curMthd; //required for anonymous inner classes
+	private Clss constructorCallClass;
 	
 	private int mod_modifier; //Java modifiers delivered by getModifier
 	private int mod_marker; //SJC special modifiers delivered by getModifier
@@ -583,9 +584,9 @@ public class JParser extends ScannerTokens
 		if (parent == null)
 			return null;
 
-		if (parent.args != null)
+		if (parent.args != null || parent.enclosing != null)
 		{
-			if (!checkConcreteArguments(parent.args))
+			if (parent.args != null && !checkConcreteArguments(parent.args))
 				return null;
 
 			parent.qid.parentType = parent;
@@ -659,18 +660,35 @@ public class JParser extends ScannerTokens
 				return null;
 			}
 
-			if (accept(S_CMP, C_LW))
+			while (true)
 			{
-				if (creation && accept(S_CMP, C_GT))
-					t.args = new TypeRef[0];
-				else if ((t.args = typeArguments(depth, 0)) == null)
-					return null;
-
-				if (has(S_DEL, D_DOT))
+				if (accept(S_CMP, C_LW))
 				{
-					parserError("parameterized owner types are not supported");
+					if (creation && accept(S_CMP, C_GT))
+						t.args = new TypeRef[0];
+					else if ((t.args = typeArguments(depth, 0)) == null)
+						return null;
+				}
+
+				if (!accept(S_DEL, D_DOT))
+					break;
+
+				if (!has(S_ID) || t.args != null && t.args.length == 0 || ++depth >= 255)
+				{
+					parserError("invalid member type");
 					return null;
 				}
+
+				StringList name = new StringList(t.qid.name.str), last = name;
+				for (StringList part = t.qid.name.next; part != null; part = part.next)
+					last = new StringList(last, part.str);
+
+				TypeRef member = new TypeRef(curFID, s.nxtSym.syline, s.nxtSym.sycol);
+				new StringList(last, ident());
+				member.baseType = TypeRef.T_QID;
+				member.qid = new QualID(name, QualID.Q_UNIT, curFID, member.line, member.col);
+				member.enclosing = t;
+				t = member;
 			}
 		}
 
@@ -697,6 +715,7 @@ public class JParser extends ScannerTokens
 		int syl = s.nxtSym.syline, syc = s.nxtSym.sycol;
 		String name = ident();
 		TypeRef bound = null;
+		TypeRef[] additional = null;
 
 		if (accept(S_OKE, O_EXTS))
 		{
@@ -709,11 +728,14 @@ public class JParser extends ScannerTokens
 			if ((bound = typeRef(false, true)) == null)
 				return null;
 
-			if (bound.arrDim != 0 || has(S_ARI, A_AND))
+			if (bound.arrDim != 0)
 			{
-				parserError("expected a single non-array upper bound");
+				parserError("expected a non-array upper bound");
 				return null;
 			}
+
+			if (accept(S_ARI, A_AND) && (additional = additionalBounds(0)) == null)
+				return null;
 		}
 
 		TypeParameter[] params;
@@ -732,7 +754,40 @@ public class JParser extends ScannerTokens
 		}
 
 		params[index] = new TypeParameter(name, bound, curFID, syl, syc);
+		params[index].additional = additional;
 		return params;
+	}
+
+	private TypeRef[] additionalBounds(int index)
+	{
+		if (index >= 254)
+		{
+			parserError("too many type parameter bounds");
+			return null;
+		}
+
+		if (!has(S_ID))
+		{
+			parserError("expected an interface bound after &");
+			return null;
+		}
+
+		TypeRef bound = typeRef(false, true);
+		if (bound == null)
+			return null;
+
+		TypeRef[] bounds;
+
+		if (accept(S_ARI, A_AND))
+		{
+			if ((bounds = additionalBounds(index + 1)) == null)
+				return null;
+		}
+		else
+			bounds = new TypeRef[index + 1];
+
+		bounds[index] = bound;
+		return bounds;
 	}
 
 	private TypeRef[] typeArguments(int depth, int index)
@@ -935,16 +990,28 @@ public class JParser extends ScannerTokens
 			return null;
 		}
 
+		Clss oldCurClass = curClass;
+		Mthd oldCurMthd = curMthd;
+		curClass = unit;
+		curMthd = unit.initStat;
+
 		Vrbl first = null, last = null;
 		while (has(S_ID))
 		{
-			Vrbl constant = unit.constant(s.nxtSym.strBuf, s.nxtSym.syline, s.nxtSym.sycol);
+			EnumClass.Constant constant = unit.constant(s.nxtSym.strBuf, s.nxtSym.syline, s.nxtSym.sycol);
+			constant.srcStart = s.nxtSym.sypos;
 			accept();
 
-			if (accept(S_ENC, E_RO) && !accept(S_ENC, E_RC))
+			if (accept(S_ENC, E_RO))
 			{
-				parserError("enum constructor arguments are not supported");
-				return null;
+				if (!has(S_ENC, E_RC) && (constant.args = getCallParam()) == null)
+					return null;
+
+				if (!accept(S_ENC, E_RC))
+				{
+					parserError("missing \")\" after enum constructor arguments");
+					return null;
+				}
 			}
 
 			if (has(S_ENC, E_BO))
@@ -952,6 +1019,8 @@ public class JParser extends ScannerTokens
 				parserError("enum constant bodies are not supported");
 				return null;
 			}
+
+			constant.srcLength = s.endOfLastSymbol - constant.srcStart;
 
 			if (last == null)
 				first = constant;
@@ -963,6 +1032,9 @@ public class JParser extends ScannerTokens
 			if (!accept(S_DEL, D_COM))
 				break;
 		}
+
+		curClass = oldCurClass;
+		curMthd = oldCurMthd;
 
 		if (accept(S_DEL, D_SEM) && !clssFields(unit))
 			return null;
@@ -987,12 +1059,11 @@ public class JParser extends ScannerTokens
 		int mod, mark, syl, syc, type;
 		FilledAnno anno;
 		TypeRef trf;
-		JMthd nm, lm = null, tmp;
+		JMthd nm, lm = null;
 		Vrbl nv, lv = null;
 		Clss oldCurClass;
 		Mthd oldCurMthd;
 		StBlock sb;
-		Stmt ss;
 		
 		oldCurClass = curClass;
 		curClass = c;
@@ -1007,43 +1078,40 @@ public class JParser extends ScannerTokens
 			mod = mod_modifier;
 			mark = mod_marker;
 			anno = mod_anno;
-			if (mod == M_STAT && accept(S_ENC, E_BO))
+
+			if ((mod == M_STAT || mod == 0 && mark == 0 && anno == null) && accept(S_ENC, E_BO))
 			{
-				tmp = ((JMthd) c.initStat);
-				tmp.name = Unit.STATICMTHDNAME;
 				loopLevel = mthdStmtCnt = 0;
 				oldCurMthd = curMthd;
-				curMthd = tmp;
+				curMthd = mod == M_STAT ? c.initStat : c.initDyna;
+
 				if ((sb = stmtBlock(null, null, false)) == null)
 					return false;
-				if (tmp.block == null)
-				{ //first static block in current class
-					tmp.modifier |= Modifier.M_NDCODE;
-					tmp.nextMthd = ctx.staticInitMthds;
-					ctx.staticInitMthds = tmp;
-					tmp.block = new StBlock(null, null, c.fileID, c.line, c.col);
-					tmp.block.stmts = sb;
-				}
+
+				if (mod == M_STAT)
+					c.addStaticInitializer(sb, mthdStmtCnt, ctx);
 				else
-				{ //go through other blocks, append current static block (keep order)
-					ss = tmp.block.stmts;
-					while (ss.nextStmt != null)
-						ss = ss.nextStmt;
-					ss.nextStmt = sb;
-				}
-				tmp.stmtCnt += mthdStmtCnt;
+					c.addInstanceInitializer(lv, sb);
+
 				if (!accept(S_ENC, E_BC))
 				{
-					parserError("missing \"}\" after static-init-block");
+					parserError("missing \"}\" after initializer block");
 					return false;
 				}
+
 				curMthd = oldCurMthd;
 			}
 			else
 			{
 				if ((mod & (M_PUB | M_PROT | M_PRIV)) == 0)
 					mod |= Modifier.M_PACP; //default: package private
-				if (has(S_OKE, O_CLSS) || has(S_OKE, O_ENUM) || has(S_OKE, O_INTF) || has(S_OKE, O_ANDC))
+
+				TypeParameter[] params = null;
+
+				if (accept(S_CMP, C_LW) && (params = typeParameters(0)) == null)
+					return false;
+
+				if (params == null && (has(S_OKE, O_CLSS) || has(S_OKE, O_ENUM) || has(S_OKE, O_INTF) || has(S_OKE, O_ANDC)))
 				{
 					type = s.nxtSym.par;
 					accept();
@@ -1052,9 +1120,9 @@ public class JParser extends ScannerTokens
 				}
 				else if (lookAhead(S_ENC, E_RO))
 				{ //constructor
-					if (c instanceof EnumClass)
+					if (c instanceof EnumClass && (mod & (M_PUB | M_PROT)) != 0)
 					{
-						parserError("enum constructors are not supported");
+						parserError("enum constructors must be private");
 						return false;
 					}
 
@@ -1064,8 +1132,23 @@ public class JParser extends ScannerTokens
 						return false;
 					}
 
-					if ((nm = methodDecl(mod, anno, null, null, false, syl, syc)) == null)
+					if (c instanceof EnumClass)
+						mod = M_PRIV;
+
+					if ((nm = methodDecl(mod, anno, null, params, false, syl, syc)) == null)
 						return false;
+
+					if (c instanceof EnumClass && nm.block.stmts instanceof StExpr)
+					{
+						Expr first = ((StExpr) nm.block.stmts).ex;
+
+						if (first instanceof ExCall && ((ExCall) first).id.equals(SJava.KEY_SUPER))
+						{
+							first.printPos(ctx, "enum constructors cannot call super explicitly");
+							ctx.out.println();
+							return false;
+						}
+					}
 
 					nm.marker = mark;
 					if (lm != null)
@@ -1076,20 +1159,6 @@ public class JParser extends ScannerTokens
 				}
 				else
 				{ //vardecl or methoddecl
-					TypeParameter[] params = null;
-
-					if (accept(S_CMP, C_LW))
-					{
-						if ((params = typeParameters(0)) == null)
-							return false;
-
-						if (lookAhead(S_ENC, E_RO))
-						{
-							parserError("independently generic constructors are not supported");
-							return false;
-						}
-					}
-
 					if ((trf = typeRef(true, true)) == null)
 						return false;
 
@@ -1124,12 +1193,6 @@ public class JParser extends ScannerTokens
 							return false;
 						}
 
-						if (c instanceof EnumClass && (mod & M_STAT) == 0)
-						{
-							parserError("enum instance fields are not supported");
-							return false;
-						}
-
 						if ((mod & (Modifier.M_PUB | Modifier.M_PROT | Modifier.M_PACP | Modifier.M_PRIV | Modifier.M_FIN | Modifier.M_STAT | Modifier.M_TRANS | Modifier.M_VOLAT | Modifier.MM_FLASH | Modifier.MM_REFTOFLASH)) != mod)
 						{
 							parserError("invalid modifier for variable");
@@ -1138,6 +1201,10 @@ public class JParser extends ScannerTokens
 						mod |= Modifier.MF_ISWRITTEN; //all global variables are treated as already written (special handling of final variables is done later)
 						if ((nv = varDecl(c, mod, mod_anno, trf)) == null)
 							return false;
+
+						if ((mod & M_STAT) != 0)
+							c.initStaticObjects(nv, ctx);
+
 						if (!accept(S_DEL, D_SEM))
 						{
 							parserError(MISSING_SEM_AFTER_VRBL);
@@ -1414,8 +1481,11 @@ public class JParser extends ScannerTokens
 				varType = varType.copy();
 				varType.arrDim = origArrDim;
 			}
+
+			int start = s.nxtSym.sypos;
 			id = s.nxtSym.strBuf;
 			accept();
+
 			if (anno != null)
 				now = new VrblAnno(id, mod, anno, curFID, s.nxtSym.syline, s.nxtSym.sycol);
 			else
@@ -1425,33 +1495,35 @@ public class JParser extends ScannerTokens
 			now.type.arrDim += getArrDim();
 			if (accept(S_ASN, RES))
 			{
+				if (curMthd == null)
+				{
+					resetCurMthd = true;
+					curMthd = (now.modifier & Modifier.M_STAT) != 0 ? owner.initStat : owner.initDyna;
+				}
+
 				if (accept(S_ENC, E_BO))
 				{ //array init
 					if ((ai = arrayInit()) == null)
 						return null;
-					if ((now.modifier & Modifier.M_STAT) == 0)
-						now.init = new ExArrayCopy(ai, varType, true); //use copy of constant array
-					else
-						now.init = ai; //use constant array directly
+
+					now.init = ExArrayValues.create(ai, varType, true, (now.modifier & Modifier.M_STAT) != 0);
+
 					if (!accept(S_ENC, E_BC))
 					{
 						parserError(MISSING_BC_AFTER_ARRAY_INIT);
 						return null;
 					}
 				}
-				else
-				{ //normal init
-					if (curMthd == null)
-					{
-						resetCurMthd = true;
-						curMthd = (now.modifier & Modifier.M_STAT) != 0 ? owner.initStat : owner.initDyna;
-					}
-					if ((now.init = expr()) == null)
-						return null;
-					if (resetCurMthd)
-						curMthd = null;
-				}
+				else if ((now.init = expr()) == null)
+					return null;
+
+				if (resetCurMthd)
+					curMthd = null;
 			}
+
+			now.srcStart = start;
+			now.srcLength = s.endOfLastSymbol - start;
+
 			if (first == null)
 				first = now;
 			if (lf != null)
@@ -1668,7 +1740,7 @@ public class JParser extends ScannerTokens
 		return b;
 	}
 	
-	private Stmt stmt(StBreakable outer, boolean noUnreadyExpr)
+	private Stmt stmt(StBreakable outer, boolean noVarDecl)
 	{
 		int syl, syc, syp;
 		StBlock sb;
@@ -1688,16 +1760,38 @@ public class JParser extends ScannerTokens
 		CatchBlock lastCatch = null, thisCatch;
 		TypeRef type;
 		String singleLabel = null;
-		StringList labels = null, tmpStrList;
-		
-		while (has(S_ID) && lookAhead(S_DEL, D_COL))
+		StringList labels = null;
+
+		if (has(S_ID) && lookAhead(S_DEL, D_COL))
 		{
-			tmpStrList = labels;
+			for (StBreakable block = outer; block != null; block = block.outer)
+			{
+				for (StringList label = block.labels; label != null; label = label.next)
+				{
+					if (s.nxtSym.strBuf.equals(label.str))
+					{
+						parserError("duplicate label");
+						return null;
+					}
+				}
+			}
+
 			labels = new StringList(s.nxtSym.strBuf);
-			labels.next = tmpStrList;
 			accept(); //consume label
 			accept(); //consume colon
+
+			// Only the label directly on a loop can be a continue target.
+			if (has(S_FLC, F_IF) || has(S_FLC, F_BRK) || has(S_ID) && lookAhead(S_DEL, D_COL))
+			{
+				sb = new StBlock(outer, labels, curFID, s.nxtSym.syline, s.nxtSym.sycol);
+
+				if ((sb.stmts = stmt(sb, true)) == null)
+					return null;
+
+				return sb;
+			}
 		}
+
 		syl = s.nxtSym.syline;
 		syc = s.nxtSym.sycol;
 		syp = s.nxtSym.sypos;
@@ -1727,8 +1821,6 @@ public class JParser extends ScannerTokens
 			{
 				case F_IF: //if-else
 					accept();
-					if (labels != null)
-						parserWarning(UNREACHABLE_LABEL);
 					si = new StIf(curFID, syl, syc);
 					si.srcStart = syp;
 					if (!accept(S_ENC, E_RO))
@@ -1818,6 +1910,12 @@ public class JParser extends ScannerTokens
 					sw.srcLength = s.endOfLastSymbol - syp;
 					return sw;
 				case F_RET: //return
+					if (curMthd == curClass.initDyna || curMthd == curClass.initStat)
+					{
+						parserError("return not allowed in initializer block");
+						return null;
+					}
+
 					accept();
 					if (labels != null)
 						parserWarning(UNREACHABLE_LABEL);
@@ -1837,8 +1935,6 @@ public class JParser extends ScannerTokens
 					return sr;
 				case F_BRK: //break
 					accept();
-					if (labels != null)
-						parserWarning(UNREACHABLE_LABEL);
 					if (has(S_ID))
 					{
 						singleLabel = s.nxtSym.strBuf;
@@ -1959,14 +2055,18 @@ public class JParser extends ScannerTokens
 							return null;
 						}
 						thisCatch = new CatchBlock(curFID, syl, syc);
+						int catchModifier = accept(S_MOD, M_FIN) ? M_FIN : 0;
+
 						if ((type = typeRef(false, false)) == null)
 							return null;
+
 						if (!has(S_ID))
 						{
 							parserError("missing identifier for exception in catch-block");
 							return null;
 						}
-						thisCatch.catchVar = new Vrbl(s.nxtSym.strBuf, 0, curFID, s.nxtSym.syline, s.nxtSym.sycol);
+
+						thisCatch.catchVar = new CatchBlock.Parameter(s.nxtSym.strBuf, catchModifier, curFID, s.nxtSym.syline, s.nxtSym.sycol);
 						accept();
 						thisCatch.catchVar.type = type;
 						if (!accept(S_ENC, E_RC))
@@ -2001,7 +2101,7 @@ public class JParser extends ScannerTokens
 							parserError("missing \"{\" in finally-block");
 							return null;
 						}
-						if ((st.finallyBlock = stmtBlock(outer, labels, false)) == null)
+						if ((st.finallyBlock = stmtBlock(st, null, false)) == null)
 							return null;
 						if (!accept(S_ENC, E_BC))
 						{
@@ -2081,7 +2181,16 @@ public class JParser extends ScannerTokens
 		//expression
 		if (labels != null)
 			parserWarning(UNREACHABLE_LABEL);
-		return exprVarDecl(false);
+
+		Stmt statement = exprVarDecl(false);
+
+		if (statement instanceof StVrbl && (noVarDecl || labels != null))
+		{
+			parserError("local variable declaration not allowed here");
+			return null;
+		}
+
+		return statement;
 	}
 	
 	private boolean genericTypeAhead(boolean cast, boolean enhancedFor)
@@ -2112,6 +2221,15 @@ public class JParser extends ScannerTokens
 		// Report malformed declarations at the argument list on the real pass.
 		if (typeArguments(0, 0) == null)
 			return !cast && (has(S_ID) || has(S_DEL, D_COM) || has(S_CMP, C_GT) || has(S_OKE, O_VOID) || has(S_EOF));
+
+		while (has(S_DEL, D_DOT) && lookAhead(S_ID))
+		{
+			accept();
+			accept();
+
+			if (accept(S_CMP, C_LW) && typeArguments(0, 0) == null)
+				return !cast;
+		}
 
 		getArrDim();
 
@@ -2365,11 +2483,13 @@ public class JParser extends ScannerTokens
 					parserError("case expected before statements in switch-list");
 					return false;
 				}
-				if ((ns = stmt(ss, true)) == null)
+
+				if ((ns = stmt(ss, false)) == null)
 				{
 					parserError("statement expected in switch-list");
 					return false;
 				}
+
 				if (ls != null)
 					ls.nextStmt = ns; //enter in list if not first statement
 				else
@@ -2574,13 +2694,14 @@ public class JParser extends ScannerTokens
 		return new String(buf);
 	}
 	
-	private Expr getIDFragment()
+	private Expr getIDFragment(boolean qualified)
 	{
 		int syl, syc, mod;
 		ExCall call;
 		ExVar var;
 		ExNew nob;
 		TypeRef nobType;
+		TypeRef[] typeArgs = null;
 		ExArrayInit ai;
 		String id;
 		Clss anonymousInner;
@@ -2591,8 +2712,23 @@ public class JParser extends ScannerTokens
 		syc = s.nxtSym.sycol;
 		if (accept(S_OKE, O_NEW))
 		{
+			if (accept(S_CMP, C_LW) && ((typeArgs = typeArguments(0, 0)) == null || !checkConcreteArguments(typeArgs)))
+				return null;
+
 			if ((nobType = typeRef(false, true, true, 0)) == null)
 				return null;
+
+			if (typeArgs != null && (nobType.arrDim > 0 || !has(S_ENC, E_RO)))
+			{
+				parserError("constructor type arguments require a constructor call");
+				return null;
+			}
+
+			if (typeArgs != null && nobType.args != null && nobType.args.length == 0)
+			{
+				parserError("cannot use diamond with explicit constructor type arguments");
+				return null;
+			}
 
 			if (nobType.args != null && nobType.args.length == 0 && !has(S_ENC, E_RO))
 			{
@@ -2614,7 +2750,8 @@ public class JParser extends ScannerTokens
 					parserError("expected \"}\" after array init in new-expression");
 					return null;
 				}
-				return new ExArrayCopy(ai, nobType, false);
+
+				return ExArrayValues.create(ai, nobType, false, false);
 			}
 			else
 			{ //not explicitly initialized array
@@ -2629,6 +2766,8 @@ public class JParser extends ScannerTokens
 				else
 				{ //no array, must be constructor
 					nob.asArray = false;
+					nob.typeArgs = typeArgs;
+
 					if (nob.obj.baseType != TypeRef.T_QID)
 					{
 						parserError("object of basis-type not allowed");
@@ -2659,9 +2798,16 @@ public class JParser extends ScannerTokens
 						}
 
 						mod = M_FIN | M_PRIV;
-						if ((curMthd.modifier & Modifier.M_STAT) != 0)
+
+						boolean constructorArgument = constructorCallClass != null && curClass == constructorCallClass;
+
+						if ((curMthd.modifier & Modifier.M_STAT) != 0 || constructorArgument)
 							mod |= M_STAT;
+
 						anonymousInner = new Clss(curClass.pack, curClass.impt, mod, curClass.marker, curFID, syl, syc);
+						anonymousInner.anonymous = true;
+						anonymousInner.explicitOuter = qualified;
+
 						if (!clssFields(anonymousInner))
 							return null;
 						if (!accept(S_ENC, E_BC))
@@ -2677,22 +2823,25 @@ public class JParser extends ScannerTokens
 							tmpUnit = tmpUnit.nextUnit;
 						}
 
-						anonymousInner.extsID = nobType.qid;
+						if (qualified)
+							nob.qualifiedParent = nobType;
+						else
+							anonymousInner.extsID = nobType.qid;
 
-						if (nobType.args != null)
-							anonymousInner.extsID.parentType = nobType;
+						if (qualified || nobType.args != null || nobType.enclosing != null)
+							nobType.qid.parentType = nobType;
 
 						nob.obj = new TypeRef(curFID, syl, syc);
 						nob.obj.baseType = TypeRef.T_QID;
 						nob.obj.qid = new QualID(new StringList(anonymousInner.name = "$anon" + intToHex(counter)), QualID.Q_UNIT, curFID, syl, syc);
+						// Nested anonymous classes can share the same generated name.
+						nob.obj.qid.unitDest = anonymousInner;
 						insertInnerUnit(curClass, anonymousInner);
 					}
 				}
 				return nob;
 			}
 		}
-
-		TypeRef[] typeArgs = null;
 
 		if (accept(S_CMP, C_LW))
 		{
@@ -2706,6 +2855,8 @@ public class JParser extends ScannerTokens
 			}
 		}
 
+		int start = s.nxtSym.sypos;
+
 		if ((id = ident()) == null)
 		{
 			parserError("identifier expected in expression (getIDFragement)");
@@ -2718,9 +2869,22 @@ public class JParser extends ScannerTokens
 			call.id = id;
 			call.typeArgs = typeArgs;
 
+			if (typeArgs != null && !qualified && !call.isSuperThisCall(ctx))
+			{
+				parserError("expected this or super after explicit constructor type arguments");
+				return null;
+			}
+
 			if (!has(S_ENC, E_RC))
 			{
+				Clss previous = constructorCallClass;
+
+				if (call.isSuperThisCall(ctx))
+					constructorCallClass = curClass;
+
 				call.par = getCallParam();
+				constructorCallClass = previous;
+
 				if (call.par == null)
 					return null;
 			}
@@ -2731,8 +2895,11 @@ public class JParser extends ScannerTokens
 			}
 			return call;
 		}
+
 		//variable
 		var = new ExVar(id, curFID, syl, syc);
+		var.srcStart = start;
+		var.srcLength = s.endOfLastSymbol - start;
 		return var;
 	}
 	
@@ -2785,7 +2952,7 @@ public class JParser extends ScannerTokens
 		return ret;
 	}
 	
-	private Expr getOperandFragment(boolean acceptFurtherFragments)
+	private Expr getOperandFragment()
 	{
 		int syl, syc;
 		ExEnc enc;
@@ -2806,12 +2973,6 @@ public class JParser extends ScannerTokens
 
 			if (has(S_TYP) || genericTypeAhead(true, false))
 			{
-				if (!acceptFurtherFragments && has(S_TYP))
-				{
-					parserError("standard-type-conversion in right enclosure");
-					return null;
-				}
-
 				if ((enc.convertTo = typeRef(false, true)) == null)
 					return null;
 
@@ -2832,20 +2993,18 @@ public class JParser extends ScannerTokens
 
 			if ((enc.ex = expr()) == null)
 				return null;
+
 			if (has(S_ENC, E_SOC))
 			{
 				//check if enclosed expression is realy just a type and an expr follows
 				if ((enc.convertTo = getTypeRefOfExpr(enc.ex)) == null)
 					return null;
+
 				enc.convertTo.arrDim = getArrDim();
+
 				if (!accept(S_ENC, E_RC))
 				{
 					parserError("missing \")\" after conversion to array");
-					return null;
-				}
-				if ((enc.ex = getOperandFragment(false)) == null)
-				{
-					parserError("expecteded expression after conversion to array");
 					return null;
 				}
 			}
@@ -2856,17 +3015,20 @@ public class JParser extends ScannerTokens
 					parserError("missing \")\" in enclosed expression");
 					return null;
 				}
-				if (has(S_DEL, D_DOT) || has(S_ENC, E_SO)) //not a conversion but encapsulated dereferenzation
+
+				if (has(S_DEL, D_DOT) || has(S_ENC, E_SO))
 					return appendDeRefArray(enc);
-				if (acceptFurtherFragments && (tmpEx = getOperandFragment(false)) != null)
-				{ //conversion
-					//check if enclosed expression is realy just a type
-					enc.convertTo = getTypeRefOfExpr(enc.ex);
-					if (enc.convertTo == null)
-						return null;
-					enc.ex = tmpEx;
-				}
+
+				if (!has(S_ENC, E_RO) && !has(S_NUM) && !has(S_SCT) && !has(S_ID) && !has(S_OKE, O_NEW) && !has(S_LOG, L_NOT) && !has(S_ARI, A_CPL))
+					return enc;
+
+				if ((enc.convertTo = getTypeRefOfExpr(enc.ex)) == null)
+					return null;
 			}
+
+			if ((enc.ex = getOperand()) == null)
+				return null;
+
 			return enc;
 		}
 		if (has(S_NUM))
@@ -2905,9 +3067,9 @@ public class JParser extends ScannerTokens
 				return appendDeRefArray(tmpEx);
 			return tmpEx;
 		}
-		if (has(S_ID) || has(S_OKE, O_NEW))
+		if (has(S_ID) || has(S_OKE, O_NEW) || has(S_CMP, C_LW))
 		{
-			if ((tmpEx = getIDFragment()) == null)
+			if ((tmpEx = getIDFragment(false)) == null)
 				return null;
 
 			if (has(S_DEL, D_DOT) || has(S_ENC, E_SO))
@@ -2915,8 +3077,8 @@ public class JParser extends ScannerTokens
 
 			return tmpEx;
 		}
-		if (acceptFurtherFragments)
-			parserError("operand expected in expression");
+
+		parserError("operand expected in expression");
 		return null;
 	}
 	
@@ -2934,7 +3096,7 @@ public class JParser extends ScannerTokens
 				deref.srcStart = s.nxtSym.sypos;
 				accept();
 				deref.le = res;
-				if ((deref.ri = getIDFragment()) == null)
+				if ((deref.ri = getIDFragment(true)) == null)
 					return null;
 				res = deref;
 				deref.srcLength = s.nxtSym.sypos - deref.srcStart;
@@ -2977,7 +3139,7 @@ public class JParser extends ScannerTokens
 		}
 		//get operand
 		op = getPrePstOperator();
-		ret = getOperandFragment(true);
+		ret = getOperandFragment();
 		if (ret == null)
 			return null;
 		if (op != 0)

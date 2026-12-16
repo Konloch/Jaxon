@@ -6,6 +6,7 @@ package kernel.macos;
  */
 public class Darwin
 {
+	public static final String ARCH = Native.ARCH;
 	public static final int CALLOC = 2, EXIT = 3, WRITE = 4, READ = 5, OPEN = 6, CLOSE = 7;
 	public static final int STAT = 8, FSTAT = 9, LSEEK = 10, MKDIR = 11, REMOVE = 12, RENAME = 13;
 	public static final int OPENDIR = 14, READDIR = 15, CLOSEDIR = 16, ERROR = 17;

@@ -108,6 +108,7 @@ public class TypeRef extends Token
 	public int typeSpecial; //required to check struct and inline arrays and flash-objects, initialized to 0 "everything normal"
 	public QualID qid; //used if type is non-standard
 	public TypeRef[] args;
+	public TypeRef enclosing;
 	public TypeParameter param;
 	public int wildcard;
 	
@@ -149,6 +150,12 @@ public class TypeRef extends Token
 			case T_QID:
 				if (param != null)
 					v.print(param.name);
+				else if (enclosing != null)
+				{
+					enclosing.printType(v);
+					v.print('.');
+					v.print(qid.getLastPID());
+				}
 				else
 					qid.printFullQID(v);
 
@@ -204,8 +211,38 @@ public class TypeRef extends Token
 
 	public boolean resolveType(Unit inUnit, Mthd inMthd, Context ctx)
 	{
+		return resolveType(inUnit, inMthd, null, ctx);
+	}
+
+	public boolean resolveType(Unit inUnit, Mthd inMthd, TypeRef receiver, Context ctx)
+	{
 		if (baseType != T_QID)
 			return true;
+
+		boolean creation = receiver != null;
+
+		if (enclosing != null)
+		{
+			if (!enclosing.resolveType(inUnit, inMthd, ctx))
+				return false;
+
+			receiver = enclosing;
+		}
+		else if (!creation && args != null)
+			receiver = Generics.qualifier(qid, inUnit, ctx);
+
+		if (receiver != null && (qid.unitDest == null || enclosing != null))
+		{
+			qid.unitDest = Generics.memberUnit(receiver.qid.unitDest, qid.getLastPID());
+
+			if ((creation || enclosing != null) && (qid.unitDest == null || creation && qid.name.next != null ||
+					(qid.unitDest.modifier & Modifier.M_STAT) != 0))
+			{
+				printPos(ctx, "expected a non-static member class ");
+				qid.printFullQID(ctx.out);
+				return false;
+			}
+		}
 
 		if (!resolveName(inUnit, inMthd, ctx))
 			return false;
@@ -215,6 +252,22 @@ public class TypeRef extends Token
 
 		if (param == null && inUnit.minimumAccessLevel(qid, qid.unitDest.name, qid.unitDest, qid.unitDest.modifier, true, ctx) == Modifier.M_ERROR)
 			return false;
+
+		if (param == null && Generics.genericOwner(qid.unitDest))
+		{
+			if (receiver == null && qid.name != null && qid.name.next != null)
+				receiver = Generics.qualifier(qid, inUnit, ctx);
+
+			if (args != null || receiver != null || qid.unitDest.typeParams == null)
+				enclosing = Generics.ownerType(qid.unitDest.outerUnit, receiver, inUnit, inMthd, ctx);
+
+			if (enclosing != null && args == null && qid.unitDest.typeParams != null)
+			{
+				printPos(ctx, "missing type arguments for member class ");
+				qid.printFullQID(ctx.out);
+				return false;
+			}
+		}
 
 		return args == null || Generics.resolveArguments(this, inUnit, inMthd, ctx);
 	}
@@ -262,7 +315,7 @@ public class TypeRef extends Token
 			return getRegType(ctx) != cmp.getRegType(ctx) ? C_NP : meNull ? C_OT : C_TT;
 		}
 
-		if (param != null || cmp.param != null || args != null || cmp.args != null)
+		if (param != null || cmp.param != null || args != null || cmp.args != null || enclosing != null || cmp.enclosing != null)
 			return Generics.compare(this, cmp, searchParent, ctx);
 
 		//check additional array conditions
@@ -328,7 +381,6 @@ public class TypeRef extends Token
 					{
 						case StdTypes.T_BYTE:
 						case StdTypes.T_SHRT:
-						case StdTypes.T_CHAR:
 						case StdTypes.T_INT:
 						case StdTypes.T_LONG:
 						case StdTypes.T_FLT:
@@ -352,8 +404,6 @@ public class TypeRef extends Token
 				case StdTypes.T_CHAR:
 					switch (destBaseType)
 					{
-						case StdTypes.T_BYTE:
-							return viceversa ? this : null;
 						case StdTypes.T_CHAR:
 						case StdTypes.T_INT:
 						case StdTypes.T_LONG:
@@ -462,6 +512,7 @@ public class TypeRef extends Token
 			baseType = T_VOID; //void for constructors
 			qid = null;
 			args = null;
+			enclosing = null;
 			param = null;
 			arrDim = typeSpecial = wildcard = 0;
 		}
@@ -472,6 +523,7 @@ public class TypeRef extends Token
 			arrDim = from.arrDim;
 			typeSpecial = from.typeSpecial;
 			args = from.args;
+			enclosing = from.enclosing;
 			param = from.param;
 			wildcard = from.wildcard;
 		}
@@ -591,6 +643,6 @@ public class TypeRef extends Token
 	
 	public boolean isCheckedExceptionType(Context ctx)
 	{
-		return (qid != null && arrDim == 0 && ctx.excChecked != null && ctx.excChecked.isParent(qid.unitDest, ctx));
+		return qid != null && arrDim == 0 && ctx.isCheckedException(qid.unitDest);
 	}
 }

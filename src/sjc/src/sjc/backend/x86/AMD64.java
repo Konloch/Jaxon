@@ -729,6 +729,7 @@ public class AMD64 extends X86Base
 				errorFPU();
 				return;
 			}
+
 			switch (fromType)
 			{
 				case StdTypes.T_BYTE:
@@ -737,24 +738,31 @@ public class AMD64 extends X86Base
 				case StdTypes.T_INT:
 					if ((src = getReg(1, src, StdTypes.T_INT, false)) == 0)
 						return;
+
 					ins(I_PUSHreg, src);
 					ins(I_FILDmem, REX | R_ESP, 0, 0, 0, 0l, FPU32);
 					ins(I_POPreg, src);
-					return;
+					break;
 				case StdTypes.T_LONG:
 					if ((src = getReg(1, src, StdTypes.T_LONG, false)) == 0)
 						return;
+
 					ins(I_PUSHreg, src);
 					ins(I_FILDmem, REX | R_ESP, 0, 0, 0, 0l, FPU64);
-					ins(I_POPreg, src); //shorter than the line above
-					return;
+					ins(I_POPreg, src);
+					break;
 				case StdTypes.T_FLT:
 				case StdTypes.T_DBL:
-					return; //nothing to do
+					break;
+				default:
+					fatalError("error in AMD64.genConvertVal to floating point");
+					return;
 			}
-			fatalError("error in AMD64.genConvertVal to floating point");
+
+			roundFloatingConversion(toType, fromType);
 			return;
 		}
+
 		//toType is not floating point
 		if (fromType == StdTypes.T_FLT || fromType == StdTypes.T_DBL)
 		{
@@ -769,24 +777,24 @@ public class AMD64 extends X86Base
 				case StdTypes.T_SHRT:
 				case StdTypes.T_CHAR:
 				case StdTypes.T_INT:
-					if ((dst = getReg(1, dst, toType, false)) == 0)
+					if ((dst = getReg(1, dst, toType, true)) == 0)
 						return;
+
+					ins(I_FDUP);
 					ins(I_PUSHreg, dst | RS_E);
 					ins(I_FISTTPmem, REX | R_ESP, 0, 0, 0, 0l, FPU32);
 					ins(I_POPreg, dst | RS_E);
-					if (toType != StdTypes.T_INT)
-						ins(I_MOVSXregreg, dst | RS_E, dst);
-					dupFPUIns = null;
-					popFPUDone++;
+					finishFloatingCast(dst, 0, toType, false);
 					return;
 				case StdTypes.T_LONG:
-					if ((dst = getReg(1, dst, StdTypes.T_LONG, false)) == 0)
+					if ((dst = getReg(1, dst, StdTypes.T_LONG, true)) == 0)
 						return;
+
+					ins(I_FDUP);
 					ins(I_PUSHreg, dst);
 					ins(I_FISTTPmem, REX | R_ESP, 0, 0, 0, 0l, FPU64);
 					ins(I_POPreg, dst);
-					dupFPUIns = null;
-					popFPUDone++;
+					finishFloatingCast(dst, 0, toType, false);
 					return;
 			}
 			fatalError("error in AMD64.genConvertVal from floating point");
@@ -837,39 +845,13 @@ public class AMD64 extends X86Base
 		//toType!=T_LONG, use only requested part of source
 		if ((dst = getReg(1, dst, StdTypes.T_INT, true)) == 0 || (src = getReg(1, src, toType, false)) == 0)
 			return;
+
+		// The destination type determines how the low byte or word is extended.
 		switch (fromType)
 		{
 			case StdTypes.T_BYTE:
-				switch (toType)
-				{
-					case StdTypes.T_BYTE:
-					case StdTypes.T_SHRT:
-					case StdTypes.T_CHAR:
-					case StdTypes.T_INT:
-						//nothing to do for byte->byte/short/char/int
-						if (dst != (src | RS_E))
-							ins(I_MOVregreg, dst, src);
-						//else: nothing to do
-						return;
-				}
-				break;
 			case StdTypes.T_SHRT:
 			case StdTypes.T_CHAR:
-				switch (toType)
-				{
-					case StdTypes.T_BYTE:
-						ins(I_MOVSXregreg, dst, src);
-						return;
-					case StdTypes.T_SHRT:
-					case StdTypes.T_CHAR:
-					case StdTypes.T_INT:
-						//nothing to do for short/char->short/char/int
-						if (dst != (src | RS_E))
-							ins(I_MOVregreg, dst, src);
-						//else: nothing to do
-						return;
-				}
-				break;
 			case StdTypes.T_INT:
 			case StdTypes.T_LONG:
 				switch (toType)
@@ -882,22 +864,30 @@ public class AMD64 extends X86Base
 						ins(I_MOVZXregreg, dst, src);
 						return;
 					case StdTypes.T_INT:
-						//nothing to do for int->int
-						if (dst != (src | RS_E))
+						if (dst != src)
 							ins(I_MOVregreg, dst, src);
-						//else: nothing to do
+
 						return;
 				}
 				break;
 		}
+
 		fatalError(ERR_UNSTYPE_GENCONVERTVAL);
 	}
 	
 	public void genDup(int dstR, int srcR, int type)
 	{
 		int dst, src;
+
 		if (dstR == srcR) /*nothing to do*/
 			return;
+
+		if (type == StdTypes.T_FLT || type == StdTypes.T_DBL)
+		{
+			genFloatingDup(dstR, srcR);
+			return;
+		}
+
 		if ((dst = getReg(1, dstR, type, true)) == 0 || (src = getReg(1, srcR, type, false)) == 0)
 			return;
 		switch (type)
@@ -1130,29 +1120,7 @@ public class AMD64 extends X86Base
 		{
 			case StdTypes.T_FLT:
 			case StdTypes.T_DBL:
-				if (src2 != curFPUReg || dstR != curFPUReg - FPUREGINC)
-				{
-					errorFPU();
-					return;
-				}
-				dupFPUIns = null;
-				popFPUDone++;
-				switch (opPar)
-				{
-					case Ops.A_PLUS:
-						ins(I_FADDP);
-						return;
-					case Ops.A_MINUS:
-						ins(I_FSUBP);
-						return;
-					case Ops.A_MUL:
-						ins(I_FMULP);
-						return;
-					case Ops.A_DIV:
-						ins(I_FDIVP);
-						return;
-				}
-				fatalError(ERR_UNSOP_GENBINOP);
+				genFloatingBinOp(dstR, src2, opPar, type);
 				return;
 			case StdTypes.T_BOOL:
 				if (opType != Ops.S_ARI || !(opPar == Ops.A_AND || opPar == Ops.A_OR || opPar == Ops.A_XOR))
@@ -1261,8 +1229,9 @@ public class AMD64 extends X86Base
 								}
 								else
 									usedMask = storeReg(RegD); //dstsrc1==R_EAX && src2!=R_EDX, save to be destroyed R_EDX
-								ins(I_CDQ, 0);
-								ins(I_IDIVreg, src2);
+
+								genSignedDivision(R_EAX, src2, I_CDQ);
+
 								if (opPar == Ops.A_DIV)
 								{
 									if (dst != R_EAX)
@@ -1437,8 +1406,9 @@ public class AMD64 extends X86Base
 								}
 								else
 									usedMask = storeReg(RegD); //dstsrc1==R_EAX && src2!=R_EDX, save to be destroyed R_EDX
-								ins(I_CQO, 0);
-								ins(I_IDIVreg, src2);
+
+								genSignedDivision(REX | R_EAX, src2, I_CQO);
+
 								if (opPar == Ops.A_DIV)
 								{
 									if (dst != (REX | R_EAX))

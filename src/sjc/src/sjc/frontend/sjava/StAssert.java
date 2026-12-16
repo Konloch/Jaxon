@@ -57,34 +57,51 @@ public class StAssert extends Stmt
 			myFlow |= FA_DEAD_CODE;
 			skipEncode = true;
 		}
-		if (!cond.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(myFlow) | Expr.RF_CHECKREAD, null, ctx))
+
+		VrblStateList before = ctx.copyVrblListState(mthdContext.vars, mthdContext.checkInitVars);
+		Condition condition = new Condition(mthdContext, ctx);
+		cond = condition.resolve(cond, false, unitContext, getExprFromStmtFlowCode(myFlow));
+
+		if (cond == null)
 			return FA_ERROR;
+
 		if (!cond.isBoolType())
 		{
 			printPos(ctx, "need boolean type in assert-condition");
 			return FA_ERROR;
 		}
-		if (cond.calcConstantType(ctx) == StdTypes.T_INT && cond.getConstIntValue(ctx) == 0)
+
+		if (cond.calcConstantType(ctx) == StdTypes.T_INT && cond.getConstIntValue(ctx) == 1)
 		{
 			myFlow |= FA_DEAD_CODE;
 			skipEncode = true;
 		}
+
 		if (msg != null)
 		{
 			if (!msg.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(myFlow) | Expr.RF_CHECKREAD, null, ctx))
 				return FA_ERROR;
+
 			if (msg.compareType(ctx.stringType, false, ctx) != TypeRef.C_EQ)
 			{
 				printPos(ctx, "need string type in assert-message");
 				return FA_ERROR;
 			}
 		}
+
+		// Only a successful assertion or a disabled assertion can complete normally.
+		condition.restore();
+		ctx.setVrblStateCombined(mthdContext.vars, mthdContext.checkInitVars, before);
+		ctx.recycleVrblStatelist(before);
+
 		if (!skipEncode)
 		{
 			ctx.assertUsed = true;
+
 			if (ctx.dynaMem)
 				runtimeClass = unitContext.getRefUnit(ctx.rteDynamicRuntime, true);
 		}
+
 		return flowCode;
 	}
 	

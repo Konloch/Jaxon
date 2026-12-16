@@ -52,6 +52,7 @@ import sjc.debug.CodePrinter;
 public class ExChoose extends ExBin
 {
 	protected Expr ce; //extends ExBin, so le and ri are recycled
+	private ExStr constantString;
 	
 	protected ExChoose(int iop, int ira, int fid, int il, int ic)
 	{
@@ -65,55 +66,99 @@ public class ExChoose extends ExBin
 	
 	public boolean resolve(Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
 	{
-		boolean trRes = false, faRes = false;
-		VrblStateList preState, trState;
-		
-		//resolve left sub-expression
-		if (!le.resolve(unitContext, mthdContext, resolveFlags | RF_CHECKREAD, ctx.boolType, ctx))
-			return false; //left side always has impact on following code
-		
-		//resolve middle and right sub-expression
-		preState = ctx.copyVrblListState(mthdContext.vars, mthdContext.checkInitVars);
-		trRes = ce.resolve(unitContext, mthdContext, resolveFlags | RF_CHECKREAD, preferredType, ctx);
-		trState = ctx.copyVrblListState(mthdContext.vars, mthdContext.checkInitVars);
-		ctx.setVrblListState(mthdContext.vars, mthdContext.checkInitVars, preState);
-		faRes = ri.resolve(unitContext, mthdContext, resolveFlags | RF_CHECKREAD, preferredType == null ? ce : preferredType, ctx);
-		if (le.calcConstantType(ctx) == StdTypes.T_INT)
-		{
-			if (le.getConstIntValue(ctx) == 1)
-			{
-				//SUN-Java warns: ri.flowWarn(ctx, ERR_UNREACHABLE_CODE);
-				ctx.setVrblListState(mthdContext.vars, mthdContext.checkInitVars, trState);
-			}
-			else
-			{
-				//SUN-Java warns: ce.flowWarn(ctx, ERR_UNREACHABLE_CODE);
-				//do not change var-state as right state is the only relevant
-			}
-		}
-		else
-			ctx.setVrblStateCombined(mthdContext.vars, mthdContext.checkInitVars, trState);
-		ctx.recycleVrblStatelist(trState);
-		ctx.recycleVrblStatelist(preState);
-		if (!trRes || !faRes)
+		return resolve(unitContext, mthdContext, resolveFlags, preferredType, ctx, null, true);
+	}
+
+	boolean resolve(Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx, Condition result, boolean whenTrue)
+	{
+		Condition condition = new Condition(mthdContext, ctx);
+		le = condition.resolve(le, true, unitContext, resolveFlags);
+
+		if (le == null)
 			return false;
-		
+
+		// Numeric branches determine their type before any assignment conversion.
+		boolean implicit = (mthdContext.marker & Marks.K_EXPC) == 0;
+		TypeRef branchType = preferredType;
+
+		if (implicit && branchType != null && branchType.getBaseTypeConvertible() != 0)
+			branchType = null;
+
+		Condition middleState = result == null ? null : new Condition(mthdContext, ctx);
+		resolveFlags |= RF_CHECKREAD;
+
+		if (middleState == null ? !ce.resolve(unitContext, mthdContext, resolveFlags, branchType, ctx)
+				: !middleState.resolve(ce, whenTrue, unitContext, resolveFlags, branchType))
+			return false;
+
+		condition.swap();
+
+		if (branchType == null && (!implicit || ce.getBaseTypeConvertible() == 0))
+			branchType = ce;
+
+		if (result == null ? !ri.resolve(unitContext, mthdContext, resolveFlags, branchType, ctx)
+				: !result.resolve(ri, whenTrue, unitContext, resolveFlags, branchType))
+			return false;
+
+		if (result == null)
+			condition.finish(true, true);
+		else
+			result.mergeBranches(condition, middleState);
+
 		//check types
 		if (!le.isBoolType())
 		{
 			printPos(ctx, "need boolean type before choose operator");
 			return false;
 		}
+
+		// Keep unboxing inside the selected branch. Two matching wrappers stay references.
+		int middle = Boxing.primitive(ce, ctx);
+		int right = Boxing.primitive(ri, ctx);
+
+		if (implicit && ce.arrDim == 0 && ri.arrDim == 0 &&
+				(middle == T_BOOL || ce.baseType == T_BOOL) == (right == T_BOOL || ri.baseType == T_BOOL) &&
+				(middle != 0 && ri.baseType > 0 || right != 0 && ce.baseType > 0 ||
+				middle != 0 && right != 0 && middle != right && middle != StdTypes.T_BOOL && right != StdTypes.T_BOOL))
+		{
+			ce = Boxing.unbox(ce, unitContext, mthdContext, ctx);
+			ri = Boxing.unbox(ri, unitContext, mthdContext, ctx);
+
+			if (ce == null || ri == null)
+				return false;
+		}
+
+		if (implicit && ce.baseType != ri.baseType && ce.getBaseTypeConvertible() != 0 && ri.getBaseTypeConvertible() != 0)
+		{
+			TypeRef type = numericType(ctx);
+
+			if (ce.baseType != type.baseType)
+				ce = ExEnc.getConvertedResolvedExpr(ce, type, unitContext, ctx);
+
+			if (ri.baseType != type.baseType)
+				ri = ExEnc.getConvertedResolvedExpr(ri, type, unitContext, ctx);
+
+			if (ce == null || ri == null)
+				return false;
+		}
+
 		if (ce.baseType == StdTypes.T_NULL)
 		{
-			if (!nullCopy(ce, ri, ctx))
+			if (implicit)
+				ri = Boxing.convert(ri, ctx.objectType, unitContext, mthdContext, ctx);
+
+			if (ri == null || !nullCopy(ce, ri, ctx))
 				return false;
 		}
 		else if (ri.baseType == StdTypes.T_NULL)
 		{
-			if (!nullCopy(ri, ce, ctx))
+			if (implicit)
+				ce = Boxing.convert(ce, ctx.objectType, unitContext, mthdContext, ctx);
+
+			if (ce == null || !nullCopy(ri, ce, ctx))
 				return false;
 		}
+
 		switch (ce.compareType(ri, true, ctx))
 		{
 			case TypeRef.C_TT:
@@ -124,10 +169,24 @@ public class ExChoose extends ExBin
 				getTypeOf(ri);
 				break;
 			default:
-				if (preferredType != null && preferredType.args != null && Generics.assignable(preferredType, ce, ctx) &&
-						Generics.assignable(preferredType, ri, ctx))
+				// A reference conditional can have two unrelated branches convertible to its target.
+				if (implicit && (preferredType == null || preferredType.baseType == T_QID))
 				{
-					getTypeOf(preferredType);
+					ce = Boxing.convert(ce, ctx.objectType, unitContext, mthdContext, ctx);
+					ri = Boxing.convert(ri, ctx.objectType, unitContext, mthdContext, ctx);
+
+					if (ce == null || ri == null)
+						return false;
+				}
+
+				TypeRef target = preferredType;
+
+				if (target == null && implicit)
+					target = commonType(ctx);
+
+				if (target != null && Generics.assignable(target, ce, ctx) && Generics.assignable(target, ri, ctx))
+				{
+					getTypeOf(target);
 					break;
 				}
 
@@ -145,19 +204,67 @@ public class ExChoose extends ExBin
 			return ce != null && ri != null;
 		}
 
+		if (baseType == T_QID && le.calcConstantType(ctx) == T_INT)
+		{
+			ExStr yes = ExStr.getConstant(ce, ctx);
+			ExStr no = ExStr.getConstant(ri, ctx);
+
+			if (yes != null && no != null)
+				constantString = le.getConstIntValue(ctx) == 1 ? yes : no;
+		}
+
 		return true;
 	}
 	
+	private TypeRef commonType(Context ctx)
+	{
+		if (ce.arrDim == 0 && ce.baseType == T_QID)
+		{
+			for (Unit unit = ce.qid.unitDest; unit.extsID != null; unit = unit.extsID.unitDest)
+			{
+				TypeRef parent = Generics.view(ce, unit.extsID.unitDest, ctx);
+
+				if (parent != null && Generics.assignable(parent, ri, ctx))
+					return parent;
+			}
+		}
+
+		return ctx.objectType;
+	}
+
+	private TypeRef numericType(Context ctx)
+	{
+		// An int constant that fits the other branch keeps its narrower type.
+		if (ce.baseType == T_INT && ri.baseType < T_INT && ExEnc.canAssignPrimitive(ce, ri, ctx))
+			return ri;
+
+		if (ri.baseType == T_INT && ce.baseType < T_INT && ExEnc.canAssignPrimitive(ri, ce, ctx))
+			return ce;
+
+		// Mixing char with byte or short promotes both branches to int.
+		TypeRef type = ce.getBaseTypeConvertionType(ri, true);
+		return type == null ? ctx.intType : type;
+	}
+
+	@Override
+	public boolean isCompInitConstObject(Context ctx)
+	{
+		return constantString != null;
+	}
+
+	@Override
+	public ExConstInitObj getConstInitObj(Context ctx)
+	{
+		return constantString;
+	}
+
 	public int calcConstantType(Context ctx)
 	{
-		if (le.calcConstantType(ctx) == StdTypes.T_INT)
-		{
-			if (le.getConstIntValue(ctx) == 1)
-				return ce.calcConstantType(ctx);
-			else
-				return ri.calcConstantType(ctx);
-		}
-		return 0;
+		if (le.calcConstantType(ctx) != T_INT)
+			return 0;
+
+		int type = ce.calcConstantType(ctx);
+		return type != 0 && ri.calcConstantType(ctx) == type ? type : 0;
 	}
 	
 	public int getConstIntValue(Context ctx)
@@ -197,7 +304,7 @@ public class ExChoose extends ExBin
 					ctx.arch.genLoadConstVal(reg, getConstIntValue(ctx), getRegType(ctx));
 					return;
 				case StdTypes.T_LONG:
-					ctx.arch.genLoadConstDoubleOrLongVal(reg, getConstLongValue(ctx), false);
+					ctx.arch.genLoadConstDoubleOrLongVal(reg, getConstLongValue(ctx), getRegType(ctx) == StdTypes.T_DBL);
 					return;
 				default:
 					compErr(ctx, "unkown constant type in ExChoose.genOutputVal");

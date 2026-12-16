@@ -40,53 +40,121 @@ public class TextReader
 	public char nextChar, lookAhead;
 	public int line, col, pos;
 	public byte[] data;
-	
+	public boolean invalidUTF8;
+
 	protected boolean errorOccurred;
-	
+	private int offset, lookAheadPos;
+	private char lowSurrogate;
+
 	public boolean initData(byte[] idata)
 	{
 		line = 1;
 		col = 1;
 		pos = 0;
+		offset = 0;
+		lookAheadPos = 0;
 		nextChar = '\0';
 		lookAhead = '\0';
-		if ((data = idata) == null)
-		{
-			errorOccurred = true;
+		lowSurrogate = '\0';
+		invalidUTF8 = false;
+		data = idata;
+		errorOccurred = data == null;
+
+		if (errorOccurred)
 			return false;
-		}
-		if (data.length >= 1)
-		{
-			nextChar = (char) ((int) data[0] & 0xFF);
-			if (data.length >= 2)
-				lookAhead = (char) ((int) data[1] & 0xFF);
-		}
+
+		nextChar = decode();
+		lookAhead = decode();
 		return true;
 	}
-	
+
+	public void copyFrom(TextReader source)
+	{
+		nextChar = source.nextChar;
+		lookAhead = source.lookAhead;
+		line = source.line;
+		col = source.col;
+		pos = source.pos;
+		data = source.data;
+		invalidUTF8 = source.invalidUTF8;
+		errorOccurred = source.errorOccurred;
+		offset = source.offset;
+		lookAheadPos = source.lookAheadPos;
+		lowSurrogate = source.lowSurrogate;
+	}
+
+	private char decode()
+	{
+		// Both halves of a surrogate pair refer to the same source byte offset.
+		if (lowSurrogate != '\0')
+		{
+			char next = lowSurrogate;
+			lowSurrogate = '\0';
+			return next;
+		}
+
+		lookAheadPos = offset;
+
+		if (offset >= data.length)
+			return '\0';
+
+		int first = data[offset++] & 255;
+
+		if (first < 128)
+			return (char) first;
+
+		int count = first < 0xC2 || first > 0xF4 ? -1 : first < 0xE0 ? 1 : first < 0xF0 ? 2 : 3;
+		int value = first & (127 >> (count + 1));
+		int read = 0;
+		while (read < count && offset < data.length)
+		{
+			int next = data[offset] & 255;
+
+			if ((next & 0xC0) != 0x80)
+				break;
+
+			value = (value << 6) | (next & 63);
+			offset++;
+			read++;
+		}
+
+		if (read != count || count == 2 && value < 0x800 || count == 3 && value < 0x10000 ||
+				value >= 0xD800 && value <= 0xDFFF || value > 0x10FFFF)
+		{
+			invalidUTF8 = true;
+			return (char) 0xFFFD;
+		}
+
+		if (value < 0x10000)
+			return (char) value;
+
+		value -= 0x10000;
+		lowSurrogate = (char) (0xDC00 + (value & 1023));
+		return (char) (0xD800 + (value >> 10));
+	}
+
 	public void readChar()
 	{
 		if (errorOccurred)
 			return;
-		pos++;
-		switch (nextChar = lookAhead)
+
+		pos = lookAheadPos;
+		nextChar = lookAhead;
+
+		switch (nextChar)
 		{
 			case '\n':
 				line++;
 				col = 0;
 				break;
 			case '\0':
-				if (pos > data.length)
-					errorOccurred = true;
 				return;
 			case '\r':
 				break;
 			default:
 				col++;
 		}
-		if (pos + 1 >= data.length)
-			lookAhead = '\0';
-		else
-			lookAhead = (char) data[pos + 1];
+
+		lookAhead = decode();
 	}
 }

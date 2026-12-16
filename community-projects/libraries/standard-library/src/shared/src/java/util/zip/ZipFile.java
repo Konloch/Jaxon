@@ -73,7 +73,7 @@ public class ZipFile implements Closeable
 			ZipEntry entry = new ZipEntry(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(java.lang.Arrays.clone(data, pos + 46, 0, name))).toString());
 			entry.owner = this;
 			entry.method = word(data, pos + 10);
-			entry.crc = integer(data, pos + 16);
+			entry.crc = integer(data, pos + 16) & 0xFFFFFFFFL;
 			entry.compressed = integer(data, pos + 20);
 			entry.size = integer(data, pos + 24);
 			int local = integer(data, pos + 42);
@@ -117,23 +117,66 @@ public class ZipFile implements Closeable
 
 	public Enumeration<? extends ZipEntry> entries()
 	{
+		if (data == null)
+			throw new IllegalStateException("ZIP file closed");
+
 		Cursor cursor = new Cursor();
 		cursor.entries = entries;
 		return cursor;
 	}
 
+	public ZipEntry getEntry(String name)
+	{
+		if (name == null)
+			throw new NullPointerException();
+
+		if (data == null)
+			throw new IllegalStateException("ZIP file closed");
+
+		ZipEntry entry = findEntry(name);
+
+		if (entry == null && !name.endsWith("/"))
+			return findEntry(name + "/");
+
+		return entry;
+	}
+
 	public InputStream getInputStream(ZipEntry entry) throws IOException
 	{
+		if (entry == null)
+			throw new NullPointerException();
+
+		if (data == null)
+			throw new IllegalStateException("ZIP file closed");
+
+		if (entry.owner != this)
+		{
+			entry = findEntry(entry.getName());
+
+			if (entry == null)
+				return null;
+		}
+
 		return new ByteArrayInputStream(readEntry(entry));
+	}
+
+	private ZipEntry findEntry(String name)
+	{
+		for (ZipEntry entry : entries)
+			if (entry.getName().equals(name))
+				return entry;
+
+		return null;
 	}
 
 	public byte[] readEntry(String name) throws IOException
 	{
-		for (ZipEntry entry : entries)
-			if (entry.getName().equals(name))
-				return readEntry(entry);
+		ZipEntry entry = findEntry(name);
 
-		throw new IOException("Missing ZIP entry " + name);
+		if (entry == null)
+			throw new IOException("Missing ZIP entry " + name);
+
+		return readEntry(entry);
 	}
 
 	private byte[] readEntry(ZipEntry entry) throws IOException

@@ -21,6 +21,7 @@ package sjc.frontend;
 import sjc.compbase.*;
 import sjc.osio.TextPrinter;
 import sjc.osio.TextReader;
+import sjc.real.Decimal;
 
 /**
  * SScanner: scanner for the SJava-language
@@ -110,12 +111,7 @@ public class SScanner extends ScannerTokens
 		if (r == null)
 			r = new TextReader();
 
-		r.initData(source.r.data);
-		r.nextChar = source.r.nextChar;
-		r.lookAhead = source.r.lookAhead;
-		r.line = source.r.line;
-		r.col = source.r.col;
-		r.pos = source.r.pos;
+		r.copyFrom(source.r);
 
 		nxtSym.copyFrom(source.nxtSym);
 		lahSym.copyFrom(source.lahSym);
@@ -159,9 +155,10 @@ public class SScanner extends ScannerTokens
 		nxtSym = lahSym;
 		lahSym = l2aSym;
 		l2aSym = dumSym;
-		//get the symbol
+
 		if (!getSym())
 			return false;
+
 		//check if square brackets open+close
 		if (lahSym.type == S_ENC && lahSym.par == E_SO && l2aSym.type == S_ENC && l2aSym.par == E_SC)
 		{
@@ -185,6 +182,19 @@ public class SScanner extends ScannerTokens
 	}
 	
 	private boolean getSym()
+	{
+		boolean scanned = scanSymbol();
+
+		if (r.invalidUTF8)
+		{
+			scannerError("invalid UTF-8 sequence in input");
+			return false;
+		}
+
+		return scanned;
+	}
+
+	private boolean scanSymbol()
 	{
 		l2aSym.type = RES;
 		l2aSym.strBuf = null;
@@ -1055,163 +1065,192 @@ public class SScanner extends ScannerTokens
 	
 	private boolean readNumValue(int base)
 	{
-		boolean didRead = false, expNeg = false, useFloat = false;
-		int nv, exp = 0, expTmp = 0;
-		long ov = 0L, buf = 0L, lb = base;
-		
 		l2aSym.type = S_NUM;
-		if (r.nextChar != '.')
+
+		if (base != 16)
 		{
-			while (r.nextChar != '\0' && (nv = getNumericExt(r.nextChar, base)) >= 0 && nv < base)
+			// A floating point literal is decimal even when its first digit is zero.
+			int end = r.pos;
+			while (end < r.data.length && isNum((char) r.data[end]))
+				end++;
+
+			if (end < r.data.length)
 			{
-				buf = buf * lb + (long) nv;
-				if ((buf ^ 0x8000000000000000l) < (ov ^ 0x8000000000000000l))
-				{
-					scannerError("constant value too big for long-buffer");
-					return false;
-				}
-				ov = buf;
-				r.readChar();
-				didRead = true;
+				char next = (char) r.data[end];
+
+				if (next == '.' || next == 'e' || next == 'E' || next == 'f' || next == 'F' || next == 'd' || next == 'D')
+					return readFloatingPoint();
 			}
-			if (!didRead)
+		}
+
+		boolean didRead = false;
+		int nv;
+		long ov = 0L, buf = 0L, lb = base;
+		while (r.nextChar != '\0' && (nv = getNumericExt(r.nextChar, base)) >= 0 && nv < base)
+		{
+			buf = buf * lb + (long) nv;
+
+			if ((buf ^ 0x8000000000000000L) < (ov ^ 0x8000000000000000L))
 			{
-				scannerError("invalid character for value");
+				scannerError("constant value too big for long-buffer");
 				return false;
 			}
-			//check for integer-types
-			switch (r.nextChar)
-			{
-				case 'l':
-				case 'L': //type to long
-					r.readChar();
-					l2aSym.par = T_LONG;
-					l2aSym.longBuf = buf;
-					return true;
-				case 'f':
-				case 'F': //convert to float, handled below
-				case 'd':
-				case 'D': //convert to double, handled below
-				case 'e':
-				case 'E':
-				case '.': //floating-point, handled below
-					break;
-				default:
-					if (isAlphaExt(r.nextChar))
-					{ //invalid constant
-						scannerError("invalid constant value");
-						return false;
-					}
-					//default type is int, check range before conversion
-					if ((base == 10 && (buf & 0xFFFFFFFF80000000l) != 0l && buf != 0x0000000080000000l) || (buf & 0xFFFFFFFF00000000l) != 0l)
-					{
-						scannerError("constant too big for int");
-						return false;
-					}
-					l2aSym.par = T_INT;
-					l2aSym.intBuf = (int) buf;
-					return true;
-			}
-		}
-		//continue with digits after dot if existing
-		if (r.nextChar == '.')
-		{
-			if (base != 10)
-			{ //float and double are always base 10, but may be we already read too much of them in another base
-				if (buf >= 8l || buf < 0l)
-				{ //used invalid base, which is not supported by SJC
-					scannerError("floating-point-values need base 10");
-					return false;
-				}
-				base = 10; //ok, did not loose anything so far, read on with base 10
-			}
+
+			ov = buf;
 			r.readChar();
-			nv = getNumericExt(r.nextChar, base);
-			while (r.nextChar != '\0' && nv >= 0)
-			{
-				if ((buf >>> 4) > 0xCCCCCCCCCCCCCCl)
-				{
-					scannerError("constant value too big for long-buffer");
-					return false;
-				}
-				buf = buf * 10l + (long) nv;
-				exp--;
-				r.readChar();
-				nv = getNumericExt(r.nextChar, base);
-			}
+			didRead = true;
 		}
-		//continue with exponent if existing
-		if (r.nextChar == 'e')
+
+		if (!didRead)
+		{
+			scannerError("invalid character for value");
+			return false;
+		}
+
+		if (r.nextChar == 'l' || r.nextChar == 'L')
 		{
 			r.readChar();
-			switch (r.nextChar)
-			{
-				case '-':
-					expNeg = true; //no break
-				case '+':
-					r.readChar(); //accept both - and +
-			}
-			nv = getNumericExt(r.nextChar, base);
-			while (r.nextChar != '\0' && nv >= 0)
-			{
-				if ((expTmp = expTmp * 10 + nv) > 330)
-				{ //double is -308..308, add precision of double for safety
-					scannerError("exponent too big");
-					return false;
-				}
-				r.readChar();
-				nv = getNumericExt(r.nextChar, base);
-			}
-			if (expNeg)
-				exp -= expTmp;
-			else
-				exp += expTmp;
+			l2aSym.par = T_LONG;
+			l2aSym.longBuf = buf;
+			return true;
 		}
-		//check trailing character
-		switch (r.nextChar)
-		{
-			case 'f':
-			case 'F':
-				useFloat = true; //no break
-			case 'd':
-			case 'D':
-				r.readChar(); //accept all f, F, d, D
-		}
+
 		if (isAlphaExt(r.nextChar))
-		{ //invalid constant
+		{
 			scannerError("invalid constant value");
 			return false;
 		}
-		//everything ok, set up floating point number
-		if (useFloat)
+
+		if ((base == 10 && (buf & 0xFFFFFFFF80000000L) != 0L && buf != 0x0000000080000000L) || (buf & 0xFFFFFFFF00000000L) != 0L)
 		{
-			l2aSym.par = T_FLT;
-			l2aSym.intBuf = ctx.arch.real.buildFloat(buf, exp);
-			return true;
+			scannerError("constant too big for int");
+			return false;
 		}
-		l2aSym.par = T_DBL;
-		l2aSym.longBuf = ctx.arch.real.buildDouble(buf, exp);
+
+		l2aSym.par = T_INT;
+		l2aSym.intBuf = (int) buf;
 		return true;
 	}
-	
+
+	private boolean readFloatingPoint()
+	{
+		Decimal number = new Decimal();
+		while (isNum(r.nextChar))
+		{
+			number.append(r.nextChar - '0');
+			r.readChar();
+		}
+
+		int exp = 0;
+
+		if (r.nextChar == '.')
+		{
+			r.readChar();
+
+			while (isNum(r.nextChar))
+			{
+				number.append(r.nextChar - '0');
+				exp--;
+				r.readChar();
+			}
+		}
+
+		if (r.nextChar == 'e' || r.nextChar == 'E')
+		{
+			r.readChar();
+			boolean negative = r.nextChar == '-';
+
+			if (negative || r.nextChar == '+')
+				r.readChar();
+
+			if (!isNum(r.nextChar))
+			{
+				scannerError("missing exponent digits");
+				return false;
+			}
+
+			int exponent = 0;
+			while (isNum(r.nextChar))
+			{
+				if (exponent < 100000000)
+					exponent = exponent * 10 + (r.nextChar - '0');
+
+				r.readChar();
+			}
+
+			exp += negative ? -exponent : exponent;
+		}
+
+		boolean single = r.nextChar == 'f' || r.nextChar == 'F';
+
+		if (single || r.nextChar == 'd' || r.nextChar == 'D')
+			r.readChar();
+
+		if (isAlphaExt(r.nextChar))
+		{
+			scannerError("invalid constant value");
+			return false;
+		}
+
+		boolean zero = number.isZero();
+		long bits = number.bits(exp, single);
+
+		if (bits == 0L && !zero || bits == Decimal.infinity(single))
+		{
+			scannerError("floating-point value out of range");
+			return false;
+		}
+
+		if (single)
+		{
+			l2aSym.par = T_FLT;
+			l2aSym.intBuf = (int) bits;
+		}
+		else
+		{
+			l2aSym.par = T_DBL;
+			l2aSym.longBuf = bits;
+		}
+
+		return true;
+	}
+
 	private char readChValue()
 	{
 		int iv;
 		char cv;
 		
 		cv = r.nextChar;
+
 		if (cv < '\u0020')
 		{
 			scannerError("control-character inside symbol");
 			return '#';
 		}
+
 		if (r.nextChar != '\\')
 		{
 			r.readChar();
 			return cv;
 		}
-		///escape-sequence
+
 		r.readChar();
+
+		if (r.nextChar >= '0' && r.nextChar <= '7')
+		{
+			// Only a leading 0 through 3 permits a third octal digit.
+			iv = 0;
+			int remaining = r.nextChar <= '3' ? 3 : 2;
+			while (remaining > 0 && r.nextChar >= '0' && r.nextChar <= '7')
+			{
+				iv = (iv << 3) | (r.nextChar - '0');
+				r.readChar();
+				remaining--;
+			}
+
+			return (char) iv;
+		}
+
 		switch (r.nextChar)
 		{
 			case '"':
@@ -1229,9 +1268,6 @@ public class SScanner extends ScannerTokens
 			case 't':
 				r.readChar();
 				return '\t';
-			case '0':
-				r.readChar();
-				return '\0';
 			case '\\':
 				r.readChar();
 				return '\\';

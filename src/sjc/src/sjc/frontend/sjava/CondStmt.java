@@ -36,6 +36,7 @@ import sjc.compbase.Token;
 public class CondStmt extends Token
 {
 	protected Expr cond;
+	protected Expr stringMatch;
 	protected Instruction stIns;
 	protected Stmt stmt;
 	protected CondStmt nextCondStmt;

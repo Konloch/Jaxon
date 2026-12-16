@@ -24,22 +24,33 @@ class ProjectBuild
 	private String runtime;
 	private SourcePaths inputs = new SourcePaths();
 
-	static int run(String selection)
+	static int run(String selection, String[] arguments)
 	{
 		try
 		{
-			if(!new File("jaxon.yaml").isFile())
+			if (!new File("jaxon.yaml").isFile())
 				throw new IOException("Missing jaxon.yaml. Build from the project folder, or run jaxon new MyApp windows.");
 
-			java.io.Closeable handle = Host.lockProject();
+			ProjectBuild selected = null;
+			Closeable handle = Host.lockProject();
+
 			try
 			{
-				return build(selection);
+				String source = read("jaxon.yaml");
+				Yaml manifest = manifest(source);
+				ProjectBuild[] builds = targets(manifest);
+				selected = select(builds, selection, arguments == null ? null : Host.target());
+
+				int code = build(source, manifest, builds, selected);
+				if (code != 0 || arguments == null)
+					return code;
 			}
 			finally
 			{
 				handle.close();
 			}
+
+			return Host.run(selected.output, arguments);
 		}
 		catch (IOException e)
 		{
@@ -53,11 +64,59 @@ class ProjectBuild
 		return 1;
 	}
 
-	private static int build(String selection) throws IOException
+	private static ProjectBuild select(ProjectBuild[] builds, String selection, String host) throws IOException
 	{
-		String source = read("jaxon.yaml");
-		Yaml manifest = manifest(source);
-		ProjectBuild[] builds = targets(manifest);
+		if (selection == null && host == null)
+			return null;
+
+		String id = selection == null ? null : targetName(selection);
+		ProjectBuild selected = null;
+
+		int best = 0;
+		for (ProjectBuild build : builds)
+		{
+			if (selection != null && !build.id.equals(id) && !build.qualified.equals(id))
+				continue;
+
+			if (host == null)
+				return build;
+
+			int match = build.match(host);
+			if (selection != null && match == 0)
+				throw new IOException("Cannot run " + build.qualified + " on " + host + ". Use jaxon build " + build.id + " to cross-compile.");
+
+			if (match > best)
+			{
+				selected = build;
+				best = match;
+			}
+		}
+
+		if (selected == null && selection != null)
+			throw new IOException("Target is not configured in jaxon.yaml: " + selection);
+
+		if (selected == null)
+			throw new IOException("No runnable target for " + host + " in jaxon.yaml");
+
+		return selected;
+	}
+
+	private int match(String host)
+	{
+		boolean gui = qualified.endsWith("-gui");
+		String target = gui ? qualified.substring(0, qualified.length() - 4) : qualified;
+
+		if (target.equals(host))
+			return gui ? 3 : 4;
+
+		if (host.endsWith("-amd64") && target.equals(platform(host) + "-x86"))
+			return gui ? 1 : 2;
+
+		return 0;
+	}
+
+	private static int build(String source, Yaml manifest, ProjectBuild[] builds, ProjectBuild selected) throws IOException
+	{
 		Yaml deps = manifest.get("dependencies");
 		SourcePaths backends = new SourcePaths();
 		boolean os = false;
@@ -76,17 +135,8 @@ class ProjectBuild
 		if (!os)
 			backends.add(projectPath("src/operating-system/src").getPath());
 
-		if (selection != null)
+		if (selected != null)
 		{
-			String id = targetName(selection);
-			ProjectBuild selected = null;
-			for (ProjectBuild build : builds)
-				if (build.id.equals(id) || build.qualified.equals(id))
-					selected = build;
-
-			if (selected == null)
-				throw new IOException("Target is not configured in jaxon.yaml: " + selection);
-
 			builds = new ProjectBuild[1];
 			builds[0] = selected;
 		}
@@ -95,7 +145,7 @@ class ProjectBuild
 			if (build.libraries != null)
 				build.libraries.checkFiles();
 
-		Deploy packages = Deploy.restore(source, selection == null ? null : builds[0].id);
+		Deploy packages = Deploy.restore(source, selected == null ? null : selected.id);
 		String[] excluded = backends.array();
 		for(ProjectBuild build : builds)
 			build.sources(packages, deps, excluded);

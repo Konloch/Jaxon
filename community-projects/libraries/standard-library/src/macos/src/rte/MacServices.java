@@ -18,6 +18,38 @@ public class MacServices extends UnixServices
 		return System._system.platform;
 	}
 
+	public String architecture()
+	{
+		return Darwin.ARCH;
+	}
+
+	public int run(File executable, String[] arguments) throws IOException
+	{
+		NativeLibrary library = NativeLibrary.load("/usr/lib/libSystem.B.dylib");
+
+		try
+		{
+			NativeFunction wait = library.function("waitpid");
+			long environment = MAGIC.rMem64(library.function("_NSGetEnviron").call());
+			int pid = spawn(library, executable, arguments, environment);
+
+			int status = 0, result;
+			do
+			{
+				result = (int) wait.call(pid, MAGIC.addr(status), 0);
+			} while (result == -1 && Darwin.errno() == 4);
+
+			if (result != pid)
+				throw new IOException("Could not wait for " + executable.getPath());
+
+			return exitCode(status);
+		}
+		finally
+		{
+			library.close();
+		}
+	}
+
 	private static String string(long address)
 	{
 		int length = 0;

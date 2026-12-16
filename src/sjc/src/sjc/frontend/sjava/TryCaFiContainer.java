@@ -31,4 +31,5 @@ public class TryCaFiContainer
 	protected StTryCaFi stTryCaFi;
 	protected TryCaFiContainer nextTryCaFiBlock;
 	protected int excFrameOffset;
+	protected boolean inCatch;
 }

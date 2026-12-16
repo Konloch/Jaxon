@@ -58,7 +58,6 @@ public class StForEnh extends StLoop
 	protected int innerResolve(int flowCode, Unit unitContext, Mthd mthdContext, Context ctx)
 	{
 		Vrbl oldVarState = mthdContext.vars;
-		int oldLoopState = flowCode & FA_INSIDE_LOOP;
 		int flags = getExprFromStmtFlowCode(flowCode) | Expr.RF_CHECKREAD;
 
 		// An array needs two addresses. An iterator needs the object and its interface map.
@@ -80,10 +79,10 @@ public class StForEnh extends StLoop
 		Expr element;
 		if (iter.arrDim > 0)
 		{
-			iterDeArray = new ExDeArray(fileID, line, col);
-			iterDeArray.le = iter;
+			iterDeArray = new ArrayElement(iter, iterPtrOffset);
+			TypeRef preferredElement = iter.baseType > 0 && iter.arrDim == 1 ? null : type;
 
-			if (!iterDeArray.resolveElement(unitContext, mthdContext, flags, type, ctx))
+			if (!iterDeArray.resolveElement(unitContext, mthdContext, flags, preferredElement, ctx))
 				return FA_ERROR;
 
 			element = iterDeArray;
@@ -94,6 +93,22 @@ public class StForEnh extends StLoop
 				return FA_ERROR;
 
 			element = next;
+		}
+
+		if ((mthdContext.marker & Marks.K_EXPC) == 0 && element.typeSpecial == TypeRef.S_NOSPECIAL &&
+				!element.isStructType() && !element.isFlashType())
+		{
+			Expr converted = Boxing.convert(element, type, unitContext, mthdContext, ctx);
+
+			if (converted == element && type.baseType != element.baseType && type.baseType != TypeRef.T_CHAR &&
+					element.getBaseTypeConvertionType(type, false) != null)
+				converted = ExEnc.getConvertedResolvedExpr(element, type, unitContext, ctx);
+
+			if (converted == null)
+				return FA_ERROR;
+
+			if (converted != element)
+				element = next = converted;
 		}
 
 		if (type.compareType(element, false, ctx) != TypeRef.C_EQ &&
@@ -107,33 +122,24 @@ public class StForEnh extends StLoop
 			return FA_ERROR;
 		}
 
-		VrblStateList preState = null;
+		if (next != null && (next = ExEnc.adapt(next, type, unitContext, ctx)) == null)
+			return FA_ERROR;
 
-		if (iter.arrDim == 0)
-		{
-			if ((next = ExEnc.adapt(next, type, unitContext, ctx)) == null)
-				return FA_ERROR;
+		VrblStateList preState = enterLoop(mthdContext, ctx);
 
-			preState = ctx.copyVrblListState(oldVarState, mthdContext.checkInitVars);
-		}
+		// The source may be empty even if every iteration returns.
+		saveLoopExit(mthdContext, ctx);
 
 		mthdContext.vars = var.varList;
 		valOffset = var.varList.relOff;
 		var.varList.modifier |= Modifier.MF_ISWRITTEN;
-		flowCode = loStmt.resolve(flowCode | FA_INSIDE_LOOP, unitContext, mthdContext, ctx);
+		flowCode = resolveBody(flowCode, unitContext, mthdContext, ctx);
 		mthdContext.vars = oldVarState;
-
-		if (preState != null)
-		{
-			ctx.setVrblStatePotential(oldVarState, mthdContext.checkInitVars, preState);
-			ctx.recycleVrblStatelist(preState);
-		}
 
 		if ((flowCode & FA_ERROR) != 0)
 			return FA_ERROR;
 
-		// The source may be empty even if every iteration returns.
-		return (flowCode & ~(FA_INSIDE_LOOP | FA_NEXT_IS_UNREACHABLE)) | oldLoopState;
+		return finishLoop(flowCode, preState, mthdContext, ctx);
 	}
 
 	private boolean resolveIterator(Unit unitContext, Mthd mthdContext, int flags, TypeRef type, Context ctx)
@@ -187,6 +193,30 @@ public class StForEnh extends StLoop
 		result.le = receiver;
 		result.ri = call;
 		return result;
+	}
+
+	// Conversions read the current element without evaluating the array expression again.
+	private static class ArrayElement extends ExDeArray
+	{
+		private final int offset;
+
+		private ArrayElement(Expr array, int offset)
+		{
+			super(array.fileID, array.line, array.col);
+
+			le = array;
+			this.offset = offset;
+		}
+
+		@Override
+		public void genOutputVal(int reg, Context ctx)
+		{
+			int restore = ctx.arch.prepareFreeReg(0, 0, reg, StdTypes.T_PTR);
+			int address = ctx.arch.allocReg();
+			ctx.arch.genLoadVarVal(address, ctx.arch.regBase, null, offset, StdTypes.T_PTR);
+			genOutputValOfElemAddr(reg, address, ctx);
+			ctx.arch.deallocRestoreReg(address, reg, restore);
+		}
 	}
 
 	private static class LoopValue extends Expr
@@ -318,8 +348,15 @@ public class StForEnh extends StLoop
 		ctx.arch.insertKillHint(addr1);
 		ctx.arch.insertKillHint(valReg);
 		ctx.arch.genCondJmp(breakDest, idCond);
-		iterDeArray.genOutputValOfElemAddr(valReg, addr1, ctx);
+
+		if (next == null)
+			iterDeArray.genOutputValOfElemAddr(valReg, addr1, ctx);
+
 		ctx.arch.deallocRestoreReg(addr1, valReg, restore1);
+
+		if (next != null)
+			next.genOutputVal(valReg, ctx);
+
 		ctx.arch.genStoreVarVal(ctx.arch.regBase, null, valOffset, valReg, valRegType);
 		ctx.arch.deallocRestoreReg(valReg, 0, restoreVal);
 		ctx.arch.genJmp(loopDest);

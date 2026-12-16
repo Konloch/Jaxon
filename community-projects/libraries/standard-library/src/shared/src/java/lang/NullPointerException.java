@@ -6,6 +6,11 @@ package java.lang;
  */
 public class NullPointerException extends RuntimeException
 {
+	public NullPointerException()
+	{
+		this((String) null);
+	}
+
 	public NullPointerException(String detailMessage)
 	{
 		super(detailMessage);

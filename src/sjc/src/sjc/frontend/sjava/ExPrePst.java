@@ -20,6 +20,7 @@ package sjc.frontend.sjava;
 
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
+import sjc.frontend.ExVal;
 
 /**
  * ExPrePst: expression with pre- or post-operator
@@ -52,6 +53,7 @@ public class ExPrePst extends Expr
 	private final Expr ex;
 	private final int op;
 	private final boolean pre; //true for pre-, false for post-operation
+	private ExBin update;
 	
 	protected ExPrePst(Expr iex, int iop, boolean ipr, int fid, int il, int ic)
 	{
@@ -71,6 +73,38 @@ public class ExPrePst extends Expr
 		//check normal expressions
 		if (!ex.resolve(unitContext, mthdContext, resolveFlags | RF_CHECKREAD, preferredType, ctx))
 			return false;
+
+		boolean floating = ex.arrDim == 0 && (ex.baseType == T_FLT || ex.baseType == T_DBL);
+		int boxed = (mthdContext.marker & Marks.K_EXPC) == 0 ? Boxing.primitive(ex, ctx) : 0;
+
+		if ((op >>> 16) == Ops.S_PFX && (floating || boxed != 0))
+		{
+			ExVal one = new ExVal(fileID, line, col);
+			one.baseType = floating ? ex.baseType : T_INT;
+
+			if (one.baseType == T_FLT)
+				one.intValue = ctx.arch.real.buildFloat(1, 0);
+			else if (one.baseType == T_DBL)
+				one.longValue = ctx.arch.real.buildDouble(1, 0);
+			else
+				one.intValue = 1;
+
+			int operator = (op & 0xFFFF) == Ops.P_INC ? Ops.A_PLUS : Ops.A_MINUS;
+			update = new ExBin(Ops.S_ASNARI << 16 | operator, 1, fileID, line, col);
+			update.le = ex;
+			update.ri = one;
+
+			if (boxed >= T_BYTE && boxed <= T_CHAR)
+				update.narrowUpdate = boxed;
+
+			if (!update.resolveOperands(unitContext, mthdContext, resolveFlags | RF_CHECKREAD, ctx))
+				return false;
+
+			getTypeOf(update);
+			effectType = EF_NORM;
+			return true;
+		}
+
 		if (!ex.canGenAddr(unitContext, false, resolveFlags, ctx))
 		{
 			ex.printPos(ctx, "invalid operand for unary operation");
@@ -82,7 +116,7 @@ public class ExPrePst extends Expr
 		switch (op >>> 16)
 		{
 			case Ops.S_PFX:
-				if (arrDim > 0 || (baseType != T_BYTE && baseType != T_SHRT && baseType != T_INT && baseType != T_LONG))
+				if (getBaseTypeConvertible() == 0)
 				{
 					printPos(ctx, "pre-/postfix operation only allowed for numbers");
 					return false;
@@ -99,6 +133,12 @@ public class ExPrePst extends Expr
 	
 	public void genOutput(Context ctx)
 	{ //statement consists only of this expression
+		if (update != null)
+		{
+			update.genOutput(ctx);
+			return;
+		}
+
 		int opPar = op & 0xFFFF;
 		int addr, restore;
 		
@@ -123,6 +163,22 @@ public class ExPrePst extends Expr
 	
 	public void genOutputVal(int reg, Context ctx)
 	{
+		if (update != null)
+		{
+			if (!pre && reg != 0 && (baseType == T_FLT || baseType == T_DBL))
+			{
+				update.genOutputRaw(reg, true, ctx);
+				return;
+			}
+
+			update.genOutputVal(reg, ctx);
+
+			if (!pre && reg != 0)
+				ExBoxAssign.loadPrevious(reg, ctx);
+
+			return;
+		}
+
 		int opPar = op & 0xFFFF;
 		int addr, restore;
 		

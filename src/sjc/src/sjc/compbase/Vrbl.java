@@ -273,6 +273,10 @@ public class Vrbl extends AccVar
 				case StdTypes.T_LONG:
 					ctx.arch.genStoreVarConstDoubleOrLongVal(reg, null, relOff, 0l, asDouble);
 					break;
+				case StdTypes.T_DPTR:
+					ctx.arch.genStoreVarConstVal(reg, null, relOff, 0, StdTypes.T_PTR);
+					ctx.arch.genStoreVarConstVal(reg, null, relOff + ctx.arch.relocBytes, 0, StdTypes.T_PTR);
+					break;
 				default:
 					ctx.arch.genStoreVarConstVal(reg, null, relOff, 0, regType);
 			}

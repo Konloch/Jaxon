@@ -10,6 +10,7 @@ class LinNative
 	static final int GETPID = 20, ACCESS = 33, RENAME = 38, MKDIR = 39, RMDIR = 40, READLINK = 85;
 	static final int FLOCK = 143, POLL = 168, STAT = 195, LSTAT = 196, FSTAT = 197, GETDENTS64 = 220, RENAMEAT2 = 353;
 	static final int O_LARGEFILE = 0x8000;
+	static final int WAIT4 = 114;
 	private static final int LLSEEK = 140;
 
 	// i386 uses the kernel's stat64 layout.
@@ -19,6 +20,11 @@ class LinNative
 	{
 		int stack = MAGIC.rMem32(MAGIC.imageBase - 4);
 		return (long) MAGIC.rMem32(stack + index * 4);
+	}
+
+	static long environment()
+	{
+		return MAGIC.rMem32(MAGIC.imageBase - 4) + (stack(0) + 2) * 4;
 	}
 
 	static byte readByte(long address)

@@ -49,10 +49,30 @@ public class Jaxon
 			return Installer.run(args);
 
 		if (args.length <= 2 && args[0].equals("build"))
-			return ProjectBuild.run(args.length == 2 ? args[1] : null);
+			return ProjectBuild.run(args.length == 2 ? args[1] : null, null);
 
 		if(args.length >= 3 && args[0].equals("build"))
 			return Build.run(args);
+
+		if (args[0].equals("run"))
+		{
+			String target = args.length > 1 && !args[1].equals("--") ? args[1] : null;
+			int start = target == null ? 1 : 2;
+
+			if (start < args.length)
+			{
+				if (!args[start].equals("--"))
+					return error("Usage: jaxon run [target] [-- arguments...]");
+
+				start++;
+			}
+
+			String[] arguments = new String[args.length - start];
+			for (int i = 0; i < arguments.length; i++)
+				arguments[i] = args[start + i];
+
+			return ProjectBuild.run(target, arguments);
+		}
 
 		String command = args[0];
 		boolean version = command.equals("version") || command.equals("-v") || command.equals("-version") || command.equals("--version");

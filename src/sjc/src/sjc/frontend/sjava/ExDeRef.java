@@ -96,7 +96,7 @@ public class ExDeRef extends Expr
 	
 	protected Expr le, ri;
 	private UnitList leImportedClassIndexed;
-	private boolean isSuper, noGenLeftSide, leftStatic;
+	private boolean isSuper, noGenLeftSide, leftStatic, thisReceiver;
 	private UnitList runtimeClass; //used for exception-call if not native
 	private Magic magic;
 	private ExRead read;
@@ -114,7 +114,7 @@ public class ExDeRef extends Expr
 		else if (le.baseType == StdTypes.T_MAGC)
 			magic.printExpression(ri, codePrnt);
 		else
-			codePrnt.exprDeref(le, ri, leftStatic);
+			codePrnt.exprDeref(le, ri, leftStatic && !hasStaticQualifier());
 	}
 	
 	public boolean resolve(Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
@@ -127,6 +127,11 @@ public class ExDeRef extends Expr
 		Mthd inMthd = null;
 		CtxBasedConfig config;
 		
+		// Keep casts distinct from parentheses before resolution removes redundant conversions.
+		Expr receiver = le;
+		while (receiver instanceof ExEnc && ((ExEnc) receiver).convertTo == null)
+			receiver = ((ExEnc) receiver).ex;
+
 		//try to resolve left side
 		if (le instanceof ExVar)
 		{ //this is the left-out-identifier, only this one has full search-space
@@ -155,16 +160,19 @@ public class ExDeRef extends Expr
 					ctx.out.print(" in super-deref");
 					return false;
 				}
-				if (!(ri instanceof ExCall))
+
+				if (!(ri instanceof ExCall) && !(ri instanceof ExVar))
 				{
-					printPos(ctx, "super only supported for calls");
+					printPos(ctx, "super requires a field or method");
 					return false;
 				}
+
 				isSuper = true;
+
 				if (ctx.dynaMem)
 					leImportedClassIndexed = asVar.importedClass;
 			}
-			else if (!asVar.varResolve(null, unitContext, mthdContext, unitContext, mthdContext, resolveFlags | RF_CHECKREAD, false, null, ctx))
+			else if (!asVar.varResolve(null, unitContext, mthdContext, unitContext, mthdContext, resolveFlags | RF_CHECKREAD, false, false, null, ctx))
 				return false;
 		}
 		else
@@ -270,27 +278,33 @@ public class ExDeRef extends Expr
 				ctx.out.print(ERREXT);
 				return false;
 			}
+
+			if (le.param != null && (asCall.dest.owner.modifier & Modifier.M_INDIR) != 0 && asCall.dest.owner != le.qid.unitDest)
+			{
+				TypeRef type = Generics.view(le, asCall.dest.owner, ctx);
+				if (type == null)
+					return false;
+
+				le = ExEnc.adapt(le, type, unitContext, ctx);
+
+				if (le == null)
+					return false;
+			}
+
 			if ((asCall.dest.modifier & Modifier.M_STAT) != 0)
 			{
-				leftStatic = true;
-				if (((inMthd.modifier & Modifier.M_STAT) == 0 || inUnit != asCall.dest.owner))
+				if (ctx.dynaMem && (!leftStatic || inUnit != asCall.dest.owner))
 				{
-					printPos(ctx, "static method should be called through real owner class, discarding left side");
-					ctx.out.println();
-					asVar = new ExVar(asCall.dest.owner.name, le.fileID, le.line, le.col);
-					asVar.qid = asCall.dest.owner.getQIDTo();
-					le = asVar;
-					le.baseType = StdTypes.T_DESC;
-					if (ctx.dynaMem)
+					if ((leImportedClassIndexed = unitContext.getRefUnit(asCall.dest.owner, true)) == null)
 					{
-						if ((leImportedClassIndexed = unitContext.getRefUnit(asVar.qid.unitDest, true)) == null)
-						{
-							ctx.out.print(" in class-deref");
-							return false;
-						}
+						ctx.out.print(" in class-deref");
+						return false;
 					}
 				}
+
+				leftStatic = true;
 			}
+
 			if (isSuper && (asCall.dest.modifier & Modifier.M_ABSTR) != 0)
 			{
 				printPos(ctx, "can not call abstract method of super class");
@@ -312,6 +326,10 @@ public class ExDeRef extends Expr
 					printPos(ctx, "can not access this in static method");
 					return false;
 				}
+
+				if (inUnit == unitContext && !JMthd.checkInstance(mthdContext, asVar, ctx))
+					return false;
+
 				//search referenced outer class
 				asVar.outerLevel = 0;
 				asVar.outerAccessStart = unitContext;
@@ -336,30 +354,49 @@ public class ExDeRef extends Expr
 			}
 			else
 			{ //there is a name to resolve
-				if (!asVar.varResolve(inPack, inUnit, inMthd, unitContext, mthdContext, resolveFlags, true, preferredType, ctx))
+				if (le.param != null && le.arrDim == 0 && le.param.nextInterface(inUnit) != null)
+				{
+					Unit owner = le.param.unit == null ? unitContext : le.param.unit;
+					asVar.dest = null;
+
+					for (Unit bound = inUnit; bound != null; bound = le.param.nextInterface(bound))
+					{
+						if (!searchBound(bound, owner, asVar, ctx))
+							return false;
+					}
+
+					if (asVar.dest != null && (asVar.dest.owner.modifier & Modifier.M_INDIR) != 0)
+					{
+						inUnit = asVar.dest.owner;
+						inMthd = inUnit.initDyna;
+					}
+				}
+
+				if (!asVar.varResolve(inPack, inUnit, inMthd, unitContext, mthdContext, resolveFlags, true, isSuper, preferredType, ctx))
 				{
 					ctx.out.print(ERREXT);
 					return false;
 				}
+
+				thisReceiver = receiver instanceof ExVar && ((ExVar) receiver).isThis;
+
 				if (inPack != null)
 					leftStatic = noGenLeftSide = true;
-				else if (asVar.dest instanceof Vrbl && (asVar.dest.location == AccVar.L_CLSSSCL || asVar.dest.location == AccVar.L_CLSSREL))
+				else if (asVar.dest != null && (asVar.dest.modifier & Modifier.M_STAT) != 0)
 				{
-					if (inUnit != asVar.dest.owner)
-					{
-						printPos(ctx, "static variable should be accessed through real owner class, discarding left side");
-						ctx.out.println();
-						if (!asVar.ensureClassContext)
-						{
-							compErr(ctx, "!ensureClassContext in access to static variable through object");
-							return false;
-						}
-						noGenLeftSide = true;
-					}
-				}
-				//else: left side returns something to be generated at runtime
-				if (asVar.dest != null && (asVar.dest.modifier & Modifier.M_STAT) != 0)
 					leftStatic = true;
+					noGenLeftSide = asVar.ensureClassContext || hasStaticQualifier();
+				}
+
+				if (isSuper)
+					noGenLeftSide = true;
+
+				// Only the current instance shares the constructor's blank final assignment state.
+				if ((thisReceiver || leftStatic) && !asVar.checkRead(resolveFlags, ctx))
+				{
+					ctx.out.print(ERREXT);
+					return false;
+				}
 			}
 			//check special case for flash array
 			if (inUnit == ctx.rteSArray && le.typeSpecial == TypeRef.S_FLASHREF)
@@ -369,13 +406,15 @@ public class ExDeRef extends Expr
 		}
 		else if (ri instanceof ExNew)
 		{
-			if (le.baseType != T_QID)
+			if (le.baseType != T_QID || le.arrDim != 0)
 			{
 				printPos(ctx, "new in deref needs instance on left side");
 				return false;
 			}
+
 			asNew = (ExNew) ri;
-			if (!asNew.resolve(le.qid.unitDest.initDyna, unitContext, mthdContext, resolveFlags, preferredType, ctx))
+
+			if (!asNew.resolve(le, unitContext, mthdContext, resolveFlags, preferredType, ctx))
 			{
 				ctx.out.print(ERREXT);
 				return false;
@@ -395,7 +434,7 @@ public class ExDeRef extends Expr
 		TypeRef storage = null;
 		if (ri instanceof ExCall)
 			storage = ((ExCall) ri).dest.retType;
-		else if (ri instanceof ExVar && !leftStatic && asVar.dest != null && (param != null || args != null))
+		else if (ri instanceof ExVar && !leftStatic && asVar.dest != null && (param != null || args != null || enclosing != null))
 		{
 			storage = asVar.dest.type;
 			getTypeOf(Generics.member(le, asVar.dest.owner, storage, ctx));
@@ -425,9 +464,47 @@ public class ExDeRef extends Expr
 		return true;
 	}
 	
+	private boolean searchBound(Unit unit, Unit owner, ExVar field, Context ctx)
+	{
+		for (Vrbl var = unit.vars; var != null; var = var.nextVrbl)
+		{
+			if (!var.name.equals(field.id))
+				continue;
+
+			if ((var.modifier & Modifier.M_PRIV) != 0 || (var.modifier & Modifier.M_PACP) != 0 && unit.pack.packDest != owner.pack.packDest)
+				return true;
+
+			if (field.dest != null && field.dest != var)
+			{
+				field.printPos(ctx, "ambiguous field ");
+				ctx.out.print(field.id);
+				return false;
+			}
+
+			field.dest = var;
+			return true;
+		}
+
+		if (unit.extsID != null && !searchBound(unit.extsID.unitDest, owner, field, ctx))
+			return false;
+
+		for (QualIDList list = unit.extsImplIDList; list != null; list = list.nextQualID)
+		{
+			if (!searchBound(list.qid.unitDest, owner, field, ctx))
+				return false;
+		}
+
+		return true;
+	}
+
+	private boolean hasStaticQualifier()
+	{
+		return leftStatic && !isSuper && (le.baseType == T_QID || le.arrDim != 0);
+	}
+
 	public int calcConstantType(Context ctx)
 	{
-		return ri.calcConstantType(ctx);
+		return hasStaticQualifier() ? 0 : ri.calcConstantType(ctx);
 	}
 	
 	public int getConstIntValue(Context ctx)
@@ -442,7 +519,7 @@ public class ExDeRef extends Expr
 	
 	public boolean isCompInitConstObject(Context ctx)
 	{
-		return (noGenLeftSide || le.baseType == StdTypes.T_DESC || le.baseType == StdTypes.T_MAGC) && ri.isCompInitConstObject(ctx);
+		return (le.baseType == StdTypes.T_DESC || le.baseType == StdTypes.T_MAGC) && ri.isCompInitConstObject(ctx);
 	}
 	
 	public ExConstInitObj getConstInitObj(Context ctx)
@@ -465,12 +542,47 @@ public class ExDeRef extends Expr
 		return ri.getDestVar();
 	}
 	
+	// Evaluate an expression qualifying a static member before any arguments or assigned value.
+	private void genStaticQualifier(int reg, Context ctx)
+	{
+		if (!hasStaticQualifier())
+			return;
+
+		int restore = ctx.arch.prepareFreeReg(reg, 0, 0, le.getRegType(ctx));
+		int qualifier = ctx.arch.allocReg();
+		le.genOutputVal(qualifier, ctx);
+		ctx.arch.deallocRestoreReg(qualifier, 0, restore);
+	}
+
+	static void genNullCheck(int reg, UnitList runtimeClass, Context ctx)
+	{
+		if (!ctx.runtimeNull)
+			return;
+
+		Instruction done = ctx.arch.getUnlinkedInstruction();
+		int cond = ctx.arch.genCompPtrToNull(reg, Ops.C_NE);
+		ctx.arch.genCondJmp(done, cond);
+
+		if (ctx.dynaMem)
+		{
+			ctx.arch.genSaveUnitContext();
+			ctx.arch.genLoadUnitContext(ctx.arch.regClss, runtimeClass.relOff);
+			ctx.arch.genCall(ctx.rteDRNullExcMd.relOff, ctx.arch.regClss, ctx.rteDRNullExcMd.parSize);
+			ctx.arch.genRestUnitContext();
+		}
+		else
+			ctx.arch.genCallConst(ctx.rteDRNullExcMd, ctx.rteDRNullExcMd.parSize);
+
+		ctx.arch.appendInstruction(done);
+	}
+
 	public void genOutputAddr(int reg, Context ctx)
 	{
 		ExVar asVar;
-		int extReg, restore2, condHnd;
-		Instruction excCheckDone;
-		
+		int extReg, restore2;
+
+		genStaticQualifier(reg, ctx);
+
 		if (le.baseType == StdTypes.T_MAGC)
 		{ //left side is "MAGIC", this is an error
 			compErr(ctx, "ExDeref.genOutputAddr not valid for MAGIC");
@@ -480,7 +592,7 @@ public class ExDeRef extends Expr
 		else if (calcConstantType(ctx) != 0)
 			compErr(ctx, "ExDeref.genOutputAddr not valid for constant value");
 		else if (ri instanceof ExCall)
-			compErr(ctx, "ExDeref.genOutputAddr not valid for call"); //super is supported only for calls => print same message
+			compErr(ctx, "ExDeref.genOutputAddr not valid for call");
 		else if (ri instanceof ExVar)
 		{
 			asVar = (ExVar) ri;
@@ -504,22 +616,7 @@ public class ExDeRef extends Expr
 				restore2 = ctx.arch.prepareFreeReg(0, 0, reg, le.getRegType(ctx));
 				extReg = ctx.arch.allocReg();
 				le.genOutputVal(extReg, ctx);
-				if (ctx.runtimeNull)
-				{
-					excCheckDone = ctx.arch.getUnlinkedInstruction();
-					condHnd = ctx.arch.genCompPtrToNull(extReg, Ops.C_NE);
-					ctx.arch.genCondJmp(excCheckDone, condHnd);
-					if (ctx.dynaMem)
-					{
-						ctx.arch.genSaveUnitContext();
-						ctx.arch.genLoadUnitContext(ctx.arch.regClss, runtimeClass.relOff);
-						ctx.arch.genCall(ctx.rteDRNullExcMd.relOff, ctx.arch.regClss, ctx.rteDRNullExcMd.parSize);
-						ctx.arch.genRestUnitContext();
-					}
-					else
-						ctx.arch.genCallConst(ctx.rteDRNullExcMd, ctx.rteDRNullExcMd.parSize);
-					ctx.arch.appendInstruction(excCheckDone);
-				}
+				genNullCheck(extReg, runtimeClass, ctx);
 				asVar.genOutputAddr(reg, extReg, ctx);
 				ctx.arch.deallocRestoreReg(extReg, reg, restore2);
 			}
@@ -530,6 +627,12 @@ public class ExDeRef extends Expr
 	
 	public boolean canGenAddr(Unit unitContext, boolean allowSpecialWriteAccess, int resolveFlags, Context ctx)
 	{
+		AccVar field = ri.getDestVar();
+
+		if (!allowSpecialWriteAccess && field != null && (field.modifier & Modifier.M_FIN) != 0 &&
+				(!thisReceiver || leftStatic || field.owner != unitContext))
+			return false;
+
 		return ri.canGenAddr(unitContext, allowSpecialWriteAccess, resolveFlags, ctx);
 	}
 	
@@ -547,9 +650,10 @@ public class ExDeRef extends Expr
 		ExCall asCall;
 		ExVar asVar;
 		ExNew asNew;
-		int leRegType, extReg, restore, restore2, type, condHnd;
-		Instruction excCheckDone;
-		
+		int leRegType, extReg, restore, restore2, type;
+
+		genStaticQualifier(reg, ctx);
+
 		if (le.baseType == StdTypes.T_MAGC)
 			magic.genOutput(reg, ri, ctx); //left side is "MAGIC", special handling
 		else if (noGenLeftSide || ri.calcConstantType(ctx) != 0)
@@ -585,8 +689,8 @@ public class ExDeRef extends Expr
 				}
 				else
 				{
-					if (le.baseType == StdTypes.T_DESC)
-					{ //left side is a reference to a unit
+					if (leftStatic)
+					{
 						if (ctx.dynaMem)
 						{
 							ctx.arch.genSaveUnitContext();
@@ -606,23 +710,8 @@ public class ExDeRef extends Expr
 						extReg = ctx.arch.allocReg();
 						ctx.arch.genSaveInstContext();
 						le.genOutputVal(extReg, ctx);
-						if (ctx.runtimeNull)
-						{
-							excCheckDone = ctx.arch.getUnlinkedInstruction();
-							condHnd = ctx.arch.genCompPtrToNull(extReg, Ops.C_NE);
-							ctx.arch.genCondJmp(excCheckDone, condHnd);
-							if (ctx.dynaMem)
-							{
-								ctx.arch.genSaveUnitContext();
-								ctx.arch.genLoadUnitContext(ctx.arch.regClss, runtimeClass.relOff);
-								ctx.arch.genCall(ctx.rteDRNullExcMd.relOff, ctx.arch.regClss, ctx.rteDRNullExcMd.parSize);
-								ctx.arch.genRestUnitContext();
-							}
-							else
-								ctx.arch.genCallConst(ctx.rteDRNullExcMd, ctx.rteDRNullExcMd.parSize);
-							ctx.arch.appendInstruction(excCheckDone);
-						}
 						asCall.genOutputPar(ctx);
+						genNullCheck(extReg, runtimeClass, ctx);
 						ctx.arch.genLoadInstContext(extReg);
 						asCall.genOutputCall(reg, extReg, ctx);
 						ctx.arch.genRestInstContext();
@@ -657,22 +746,7 @@ public class ExDeRef extends Expr
 					{ //left side is something that returns an object
 						le.genOutputVal(extReg, ctx);
 						asVar.useResu = true;
-						if (ctx.runtimeNull)
-						{
-							excCheckDone = ctx.arch.getUnlinkedInstruction();
-							condHnd = ctx.arch.genCompPtrToNull(extReg, Ops.C_NE);
-							ctx.arch.genCondJmp(excCheckDone, condHnd);
-							if (ctx.dynaMem)
-							{
-								ctx.arch.genSaveUnitContext();
-								ctx.arch.genLoadUnitContext(ctx.arch.regClss, runtimeClass.relOff);
-								ctx.arch.genCall(ctx.rteDRNullExcMd.relOff, ctx.arch.regClss, ctx.rteDRNullExcMd.parSize);
-								ctx.arch.genRestUnitContext();
-							}
-							else
-								ctx.arch.genCallConst(ctx.rteDRNullExcMd, ctx.rteDRNullExcMd.parSize);
-							ctx.arch.appendInstruction(excCheckDone);
-						}
+						genNullCheck(extReg, runtimeClass, ctx);
 					}
 					asVar.genOutputVal(reg, extReg, ctx);
 					ctx.arch.deallocRestoreReg(extReg, reg, restore2);
@@ -684,6 +758,7 @@ public class ExDeRef extends Expr
 				restore2 = ctx.arch.prepareFreeReg(reg, 0, 0, StdTypes.T_PTR);
 				extReg = ctx.arch.allocReg();
 				le.genOutputVal(extReg, ctx);
+				genNullCheck(extReg, runtimeClass, ctx);
 				asNew.genOutputVal(reg, extReg, ctx);
 				ctx.arch.deallocRestoreReg(extReg, reg, restore2);
 			}
@@ -694,16 +769,47 @@ public class ExDeRef extends Expr
 		}
 	}
 	
+	private boolean checkFieldReceiver(Context ctx)
+	{
+		return ctx.runtimeNull && !leftStatic && !isSuper && le.baseType == T_QID && !le.isStructType() && ri instanceof ExVar;
+	}
+
+	@Override
+	public void genOutputPrepareAssignTo(int destReg, int newValueReg, Expr newValue, Context ctx)
+	{
+		if (!checkFieldReceiver(ctx) || newValue instanceof ExBoxAssign || newValue instanceof ExStrAssign)
+		{
+			super.genOutputPrepareAssignTo(destReg, newValueReg, newValue, ctx);
+			return;
+		}
+
+		// A simple field store evaluates the right side before checking the saved receiver.
+		le.genOutputVal(destReg, ctx);
+		newValue.genOutputVal(newValueReg, ctx);
+		genNullCheck(destReg, runtimeClass, ctx);
+
+		ExVar field = (ExVar) ri;
+		field.useResu = true;
+		field.genOutputAddr(destReg, destReg, ctx);
+	}
+
 	public void genOutputAssignTo(int newValueReg, Expr newValue, Context ctx)
 	{
 		ExVar asVar;
-		int leRegType, extReg, restore2, condHnd;
-		Instruction excCheckDone;
-		
-		if (le.baseType == StdTypes.T_MAGC)
+		int leRegType, extReg, restore2;
+
+		genStaticQualifier(newValueReg, ctx);
+
+		if (checkFieldReceiver(ctx))
+		{
+			// A generic field uses its declared storage width even when read as an interface.
+			int type = ri.getDestVar().type.getRegType(ctx);
+			super.genOutputAssignTo(newValueReg, newValue, type, type, ctx);
+		}
+		else if (le.baseType == StdTypes.T_MAGC)
 			super.genOutputAssignTo(newValueReg, newValue, ctx);
 		else if (noGenLeftSide || ri.calcConstantType(ctx) != 0)
-			ri.genOutputVal(newValueReg, ctx);
+			ri.genOutputAssignTo(newValueReg, newValue, ctx);
 		else if (ri instanceof ExVar)
 		{
 			asVar = (ExVar) ri;
@@ -730,22 +836,7 @@ public class ExDeRef extends Expr
 				{ //left side is something that returns an object
 					le.genOutputVal(extReg, ctx);
 					asVar.useResu = true;
-					if (ctx.runtimeNull)
-					{
-						excCheckDone = ctx.arch.getUnlinkedInstruction();
-						condHnd = ctx.arch.genCompPtrToNull(extReg, Ops.C_NE);
-						ctx.arch.genCondJmp(excCheckDone, condHnd);
-						if (ctx.dynaMem)
-						{
-							ctx.arch.genSaveUnitContext();
-							ctx.arch.genLoadUnitContext(ctx.arch.regClss, runtimeClass.relOff);
-							ctx.arch.genCall(ctx.rteDRNullExcMd.relOff, ctx.arch.regClss, ctx.rteDRNullExcMd.parSize);
-							ctx.arch.genRestUnitContext();
-						}
-						else
-							ctx.arch.genCallConst(ctx.rteDRNullExcMd, ctx.rteDRNullExcMd.parSize);
-						ctx.arch.appendInstruction(excCheckDone);
-					}
+					genNullCheck(extReg, runtimeClass, ctx);
 				}
 				asVar.genOutputAssignTo(extReg, newValueReg, newValue, ctx);
 				ctx.arch.deallocRestoreReg(extReg, 0, restore2);

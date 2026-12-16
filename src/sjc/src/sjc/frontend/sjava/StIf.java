@@ -67,60 +67,50 @@ public class StIf extends Stmt
 	
 	protected int innerResolve(int flowCode, Unit unitContext, Mthd mthdContext, Context ctx)
 	{
-		int trRes = FA_NO_FLOWCHANGE, faRes = FA_NO_FLOWCHANGE;
-		VrblStateList preState, trState;
 		int flowTrue = flowCode, flowFalse = flowCode, flowFilter = -1;
-		
-		if (!cond.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(flowCode) | Expr.RF_CHECKREAD, null, ctx))
+		Condition condition = new Condition(mthdContext, ctx);
+		cond = condition.resolve(cond, true, unitContext, getExprFromStmtFlowCode(flowCode));
+
+		if (cond == null)
 			return FA_ERROR;
+
 		if (!cond.isBoolType())
 		{
 			printPos(ctx, "need boolean type in if-condition");
 			return FA_ERROR;
 		}
+
 		if (cond.calcConstantType(ctx) == StdTypes.T_INT)
 		{
 			if (cond.getConstIntValue(ctx) == 1)
 				flowFalse |= FA_DEAD_CODE;
 			else
 				flowTrue |= FA_DEAD_CODE;
+
 			if ((flowCode & FA_DEAD_CODE) == 0)
 				flowFilter = ~FA_DEAD_CODE; //filter dead code
 		}
-		
-		preState = ctx.copyVrblListState(mthdContext.vars, mthdContext.checkInitVars);
-		if ((trRes = trStmt.resolve(flowTrue, unitContext, mthdContext, ctx)) == FA_ERROR)
+
+		int trRes = trStmt.resolve(flowTrue, unitContext, mthdContext, ctx);
+
+		if ((trRes & FA_ERROR) != 0)
 			return FA_ERROR;
+
+		int faRes = FA_NO_FLOWCHANGE;
+
 		if (faStmt != null)
 		{
-			trState = ctx.copyVrblListState(mthdContext.vars, mthdContext.checkInitVars);
-			ctx.setVrblListState(mthdContext.vars, mthdContext.checkInitVars, preState);
-			if ((faRes = faStmt.resolve(flowFalse, unitContext, mthdContext, ctx)) == FA_ERROR)
+			condition.swap();
+			faRes = faStmt.resolve(flowFalse, unitContext, mthdContext, ctx);
+
+			if ((faRes & FA_ERROR) != 0)
 				return FA_ERROR;
-			if (((trRes | faRes) & FA_NEXT_IS_UNREACHABLE) != 0)
-			{ //at least one of tr/fa has next_unreachable set
-				if ((trRes & FA_NEXT_IS_UNREACHABLE) != 0)
-				{
-					if ((faRes & FA_NEXT_IS_UNREACHABLE) != 0)
-						ctx.setVrblListState(mthdContext.vars, mthdContext.checkInitVars, preState);
-					//else: nothing to do if only faStmt is relevant
-				}
-				else
-					ctx.setVrblListState(mthdContext.vars, mthdContext.checkInitVars, trState);
-			}
-			else
-				ctx.setVrblStateCombined(mthdContext.vars, mthdContext.checkInitVars, trState);
-			ctx.recycleVrblStatelist(trState);
+
+			condition.finish((faRes & FA_NEXT_IS_UNREACHABLE) == 0, (trRes & FA_NEXT_IS_UNREACHABLE) == 0);
 		}
 		else
-		{ //there is no faStmt
-			if ((trRes & FA_NEXT_IS_UNREACHABLE) != 0)
-				ctx.setVrblListState(mthdContext.vars, mthdContext.checkInitVars, preState);
-			else
-				ctx.setVrblStatePotential(mthdContext.vars, mthdContext.checkInitVars, preState);
-		}
-		ctx.recycleVrblStatelist(preState);
-		
+			condition.finish((trRes & FA_NEXT_IS_UNREACHABLE) == 0, true);
+
 		return ((trRes & faRes & FA_NEXT_IS_UNREACHABLE) //flags both branches must have
 				| ((trRes | faRes) & ~FA_NEXT_IS_UNREACHABLE)) //all other flags one branch may have
 				& flowFilter; //filter dead code if entry hadn't set this flag

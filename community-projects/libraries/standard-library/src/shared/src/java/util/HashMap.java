@@ -288,14 +288,25 @@ public class HashMap<K, V> implements Map<K, V>
 		if (size != map.size())
 			return false;
 
-		HashIterator<K, V> iterator = new HashIterator<K, V>(this);
-		while (iterator.hasNext())
+		try
 		{
-			Node<K, V> node = iterator.nextNode();
-			Object value = map.get(node.key);
+			HashIterator<K, V> iterator = new HashIterator<K, V>(this);
+			while (iterator.hasNext())
+			{
+				Node<K, V> node = iterator.nextNode();
+				Object value = map.get(node.key);
 
-			if (!equal(node.value, value) || value == null && !map.containsKey(node.key))
-				return false;
+				if (!equal(node.value, value) || value == null && !map.containsKey(node.key))
+					return false;
+			}
+		}
+		catch (NullPointerException ignored)
+		{
+			return false;
+		}
+		catch (ClassCastException ignored)
+		{
+			return false;
 		}
 
 		return true;

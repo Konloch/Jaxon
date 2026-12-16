@@ -293,34 +293,48 @@ class Host
 		}
 	}
 
+	static String target() throws IOException
+	{
+		String os = System.getProperty("os.name"), arch = System.getProperty("os.arch");
+
+		if (File.separatorChar == '\\')
+			os = "windows";
+		else if (os.equals("Mac OS X"))
+			os = "macos";
+		else if (!os.equals("Linux"))
+			throw new IOException("Unsupported Jaxon platform: " + os);
+
+		if (arch.equals("i386") || arch.equals("i486") || arch.equals("i586") || arch.equals("i686"))
+			arch = "x86";
+
+		String target = ProjectBuild.targetName(os + "-" + arch);
+		if (target == null)
+			throw new IOException("Unsupported Jaxon architecture for " + os + ": " + arch);
+
+		return target;
+	}
+
+	static int run(File executable, String[] arguments) throws IOException
+	{
+		ProcessBuilder command = new ProcessBuilder(executable.getAbsolutePath());
+		for (String argument : arguments)
+			command.command().add(argument);
+
+		try
+		{
+			return command.inheritIO().start().waitFor();
+		}
+		catch (InterruptedException e)
+		{
+			Thread.currentThread().interrupt();
+			throw new IOException("Interrupted while running " + executable, e);
+		}
+	}
+
 	private static File nativeExecutable() throws IOException
 	{
 		String path = System.getProperty("jaxon.native");
-		String arch = System.getProperty("os.arch"), target;
-
-		if (File.separatorChar == '\\')
-			target = "windows-x86";
-		else if (System.getProperty("os.name").equals("Linux"))
-		{
-			if (arch.equals("amd64") || arch.equals("x86_64"))
-				target = "linux-amd64";
-			else if (arch.equals("x86") || arch.equals("i386") || arch.equals("i486") || arch.equals("i586") || arch.equals("i686"))
-				target = "linux-x86";
-			else
-				throw new IOException("Unsupported Jaxon Linux architecture: " + arch);
-		}
-		else if (System.getProperty("os.name").equals("Mac OS X"))
-		{
-			if (arch.equals("aarch64") || arch.equals("arm64"))
-				target = "macos-arm64";
-			else if (arch.equals("amd64") || arch.equals("x86_64"))
-				target = "macos-amd64";
-			else
-				throw new IOException("Unsupported Jaxon macOS architecture: " + arch);
-		}
-		else
-			throw new IOException("Unsupported Jaxon installation platform");
-
+		String target = File.separatorChar == '\\' ? "windows-x86" : target();
 		File dir = path == null ? new File(executable().getParentFile(), "../../../build/" + target) : new File(path);
 		return new File(dir, File.separatorChar == '\\' ? "jaxon.exe" : "jaxon");
 	}

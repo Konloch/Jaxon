@@ -72,45 +72,53 @@ public class StWhile extends StLoop
 	
 	protected int innerResolve(int flowCode, Unit unitContext, Mthd mthdContext, Context ctx)
 	{
-		int oldLoopState = flowCode & FA_INSIDE_LOOP;
-		VrblStateList preState = null;
-		
-		flowCode |= FA_INSIDE_LOOP;
+		VrblStateList preState = enterLoop(mthdContext, ctx);
+
 		if (inclusiveWhile)
-		{ //inclusive-while is executed at least once
-			flowCode = loStmt.resolve(flowCode, unitContext, mthdContext, ctx);
-			if (!cond.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(flowCode) | (Expr.RF_CHECKREAD | Expr.RF_INSIDE_LOOP), null, ctx))
-				return FA_ERROR;
-		}
-		else
 		{
-			if (!cond.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(flowCode) | (Expr.RF_CHECKREAD | Expr.RF_INSIDE_LOOP), null, ctx))
+			flowCode = resolveBody(flowCode, unitContext, mthdContext, ctx);
+
+			if ((flowCode & FA_ERROR) != 0)
 				return FA_ERROR;
-			if (cond.calcConstantType(ctx) != StdTypes.T_INT || cond.getConstIntValue(ctx) != 1)
-				preState = ctx.copyVrblListState(mthdContext.vars, mthdContext.checkInitVars);
-			flowCode = loStmt.resolve(flowCode, unitContext, mthdContext, ctx);
-			if (preState != null)
-			{
-				ctx.setVrblListState(mthdContext.vars, mthdContext.checkInitVars, preState);
-				ctx.recycleVrblStatelist(preState);
-			}
 		}
-		
+
+		Condition condition = new Condition(mthdContext, ctx);
+		cond = condition.resolve(cond, false, unitContext, getExprFromStmtFlowCode(flowCode));
+
+		if (cond == null)
+			return FA_ERROR;
+
 		if (!cond.isBoolType())
 		{
 			printPos(ctx, "need boolean type in while-condition");
 			return FA_ERROR;
 		}
-		if ((flowAnalysisBuffer & FA_HAS_ENDBLOCK) != 0)
-			flowCode &= ~FA_NEXT_IS_UNREACHABLE; //break existing
-		else if (cond.calcConstantType(ctx) == StdTypes.T_INT)
+
+		boolean constant = cond.calcConstantType(ctx) == StdTypes.T_INT;
+		boolean alwaysFalse = constant && cond.getConstIntValue(ctx) == 0;
+
+		if (!inclusiveWhile && alwaysFalse)
 		{
-			if (cond.getConstIntValue(ctx) == 1)
-				flowCode |= FA_NEXT_IS_UNREACHABLE; //endless loop without break
+			loStmt.printPos(ctx, ERR_UNREACHABLE_CODE);
+			return FA_ERROR;
 		}
-		else
-			flowCode &= ~FA_NEXT_IS_UNREACHABLE; //condition existing
-		return (flowCode & ~FA_INSIDE_LOOP) | oldLoopState;
+
+		if ((flowCode & FA_NEXT_IS_UNREACHABLE) == 0 && (!constant || alwaysFalse))
+			saveLoopExit(mthdContext, ctx);
+
+		condition.restore();
+
+		if (!inclusiveWhile)
+		{
+			flowCode = resolveBody(flowCode, unitContext, mthdContext, ctx);
+
+			if ((flowCode & FA_ERROR) != 0)
+				return FA_ERROR;
+		}
+		else if (alwaysFalse)
+			flowCode |= FA_NEXT_IS_UNREACHABLE;
+
+		return finishLoop(flowCode, preState, mthdContext, ctx);
 	}
 	
 	protected void innerGenOutput(Context ctx)

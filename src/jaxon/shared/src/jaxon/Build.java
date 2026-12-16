@@ -215,7 +215,7 @@ class Build
 				throw new IOException("Cannot replace compiler symbols at " + info.getPath());
 
 			File previous = new File(host.output, "previous-symbols");
-			boolean backup = project && info.isFile();
+			boolean backup = info.isFile();
 
 			if(writeSymbols)
 			{
@@ -238,7 +238,7 @@ class Build
 				if(backup && !Host.replace(previous, info))
 					throw new IOException("Previous symbols saved at " + previous.getPath());
 
-				if(project && writeSymbols && !backup)
+				if(writeSymbols && !backup)
 					info.delete();
 
 				throw new IOException("Could not publish compiler output");

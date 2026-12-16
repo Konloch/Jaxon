@@ -574,6 +574,7 @@ public class IA32 extends X86Base
 				errorFPU();
 				return;
 			}
+
 			switch (fromType)
 			{
 				case StdTypes.T_BYTE:
@@ -582,30 +583,41 @@ public class IA32 extends X86Base
 				case StdTypes.T_INT:
 					if ((src = getReg(1, srcR, StdTypes.T_INT, false)) == 0)
 						return;
+
 					ins(I_PUSHreg, src);
 					ins(I_FILDmem, R_ESP, 0, 0, 0, FPU32);
+
 					if (useOnly487)
 						ins(I_FWAIT);
+
 					ins(I_POPreg, src);
-					return;
+					break;
 				case StdTypes.T_LONG:
 					if ((src = getReg(1, srcR, StdTypes.T_LONG, false)) == 0 || (srcL = getReg(2, srcR, StdTypes.T_LONG, false)) == 0)
 						return;
+
 					ins(I_PUSHreg, srcL);
 					ins(I_PUSHreg, src);
 					ins(I_FILDmem, R_ESP, 0, 0, 0, FPU64);
+
 					if (useOnly487)
 						ins(I_FWAIT);
+
 					ins(I_POPreg, src);
 					ins(I_POPreg, srcL);
-					return;
+					break;
 				case StdTypes.T_FLT:
 				case StdTypes.T_DBL:
-					return; //nothing to do
+					break;
+				default:
+					fatalError("error in IA32.genConvertVal to floating point");
+					return;
 			}
-			fatalError("error in IA32.genConvertVal to floating point");
+
+			roundFloatingConversion(toType, fromType);
 			return;
 		}
+
 		//toType is not floating point
 		if (fromType == StdTypes.T_FLT || fromType == StdTypes.T_DBL)
 		{
@@ -620,9 +632,12 @@ public class IA32 extends X86Base
 				case StdTypes.T_SHRT:
 				case StdTypes.T_CHAR:
 				case StdTypes.T_INT:
-					if ((dst = getReg(1, dstR, toType, false)) == 0)
+					if ((dst = getReg(1, dstR, toType, true)) == 0)
 						return;
+
+					ins(I_FDUP);
 					ins(I_PUSHreg, dst | RS_E);
+
 					if (useFISTTP)
 						ins(I_FISTTPmem, R_ESP, 0, 0, 0, FPU32); //introduced with P4-SSE3
 					else
@@ -645,17 +660,18 @@ public class IA32 extends X86Base
 							ins(I_FWAIT);
 						ins(I_POPreg, dst | RS_E);                 //remove original FCW
 					}
+
 					ins(I_POPreg, dst | RS_E);
-					if (toType != StdTypes.T_INT)
-						ins(I_MOVSXregreg, dst | RS_E, dst);
-					dupFPUIns = null;
-					popFPUDone++;
+					finishFloatingCast(dst, 0, toType, useOnly487);
 					return;
 				case StdTypes.T_LONG:
-					if ((dst = getReg(1, dstR, StdTypes.T_LONG, false)) == 0 || (dstL = getReg(2, dstR, StdTypes.T_LONG, false)) == 0)
+					if ((dst = getReg(1, dstR, StdTypes.T_LONG, true)) == 0 || (dstL = getReg(2, dstR, StdTypes.T_LONG, true)) == 0)
 						return;
+
+					ins(I_FDUP);
 					ins(I_PUSHreg, dstL);
 					ins(I_PUSHreg, dst);
+
 					if (useFISTTP)
 						ins(I_FISTTPmem, R_ESP, 0, 0, 0, FPU64); //introduced with P4-SSE3
 					else
@@ -678,10 +694,10 @@ public class IA32 extends X86Base
 							ins(I_FWAIT);
 						ins(I_POPreg, dst | RS_E);                 //remove original FCW
 					}
+
 					ins(I_POPreg, dst);
 					ins(I_POPreg, dstL);
-					dupFPUIns = null;
-					popFPUDone++;
+					finishFloatingCast(dst, dstL, toType, useOnly487);
 					return;
 			}
 			fatalError("error in IA32.genConvertVal from floating point");
@@ -737,38 +753,13 @@ public class IA32 extends X86Base
 			}
 			return;
 		}
-		//toType!=T_LONG
+
+		// The destination type determines how the low byte or word is extended.
 		switch (fromType)
 		{
 			case StdTypes.T_BYTE:
-				switch (toType)
-				{
-					case StdTypes.T_BYTE:
-					case StdTypes.T_SHRT:
-					case StdTypes.T_CHAR:
-					case StdTypes.T_INT:
-						//nothing to do for byte->byte/short/char/int
-						if (dst != (src | RS_E))
-							ins(I_MOVregreg, dst, src);
-						return;
-				}
-				break;
 			case StdTypes.T_SHRT:
 			case StdTypes.T_CHAR:
-				switch (toType)
-				{
-					case StdTypes.T_BYTE:
-						ins(I_MOVSXregreg, dst, src);
-						return;
-					case StdTypes.T_SHRT:
-					case StdTypes.T_CHAR:
-					case StdTypes.T_INT:
-						//nothing to do for short/char->short/char/int
-						if (dst != (src | RS_E))
-							ins(I_MOVregreg, dst, src);
-						return;
-				}
-				break;
 			case StdTypes.T_INT:
 			case StdTypes.T_LONG:
 				switch (toType)
@@ -781,22 +772,30 @@ public class IA32 extends X86Base
 						ins(I_MOVZXregreg, dst, src);
 						return;
 					case StdTypes.T_INT:
-					case StdTypes.T_LONG:
-						//nothing to do for int/long->int
-						if (dst != (src | RS_E))
+						if (dst != src)
 							ins(I_MOVregreg, dst, src);
+
 						return;
 				}
 				break;
 		}
+
 		fatalError(ERR_UNSTYPE_GENCONVERTVAL);
 	}
 	
 	public void genDup(int dstR, int srcR, int type)
 	{
 		int dst, src;
+
 		if (dstR == srcR) /*nothing to do*/
 			return;
+
+		if (type == StdTypes.T_FLT || type == StdTypes.T_DBL)
+		{
+			genFloatingDup(dstR, srcR);
+			return;
+		}
+
 		if ((dst = getReg(1, dstR, StdTypes.T_INT, true)) == 0 || (src = getReg(1, srcR, StdTypes.T_INT, false)) == 0)
 			return;
 		switch (type)
@@ -1027,7 +1026,11 @@ public class IA32 extends X86Base
 		{ //special case without src2Hi and where src2Lo has to go to ECX for shift
 			if (src2Lo != R_ECX)
 				ins(I_MOVregreg, R_ECX, src2Lo);
+
+			// Select the correct half of a long using only the low six bits.
+			ins(I_ANDregimm, R_ECX, 0, 0, 0x3F);
 		}
+
 		if (src1Hi != R_EDX || src1Lo != R_EAX)
 		{
 			ins(I_POPreg, R_EAX);
@@ -1055,33 +1058,13 @@ public class IA32 extends X86Base
 			fatalError(ERR_UNSCASE_GENBINOP);
 			return;
 		}
+
 		if (type == StdTypes.T_FLT || type == StdTypes.T_DBL)
 		{
-			if (src2R != curFPUReg || dstR != curFPUReg - FPUREGINC)
-			{
-				errorFPU();
-				return;
-			}
-			dupFPUIns = null;
-			popFPUDone++;
-			switch (opPar)
-			{
-				case Ops.A_PLUS:
-					ins(I_FADDP);
-					return;
-				case Ops.A_MINUS:
-					ins(I_FSUBP);
-					return;
-				case Ops.A_MUL:
-					ins(I_FMULP);
-					return;
-				case Ops.A_DIV:
-					ins(I_FDIVP);
-					return;
-			}
-			fatalError(ERR_UNSOP_GENBINOP);
+			genFloatingBinOp(dstR, src2R, opPar, type);
 			return;
 		}
+
 		//no floating point operation
 		if ((dst = getReg(1, dstR, StdTypes.T_INT, false)) == 0 || (src2 = getReg(1, src2R, StdTypes.T_INT, false)) == 0)
 			return;
@@ -1192,8 +1175,9 @@ public class IA32 extends X86Base
 								}
 								else
 									usedMask = storeReg(RegD); //dstsrc1==R_EAX && src2!=R_EDX, save to be destroyed R_EDX
-								ins(I_CDQ);
-								ins(I_IDIVreg, src2);
+
+								genSignedDivision(R_EAX, src2, I_CDQ);
+
 								if (opPar == Ops.A_DIV)
 								{
 									if (dst != R_EAX)
@@ -1581,10 +1565,17 @@ public class IA32 extends X86Base
 				switch (opType)
 				{
 					case Ops.S_BSH:
+						val &= 0x3F;
+
+						if (val == 0)
+							return;
+
 						if (val != 32)
 							break; //optimize only if a complete register may be shifted
+
 						if ((dst = getReg(1, dstR, StdTypes.T_LONG, false)) == 0 || (dstL = getReg(2, dstR, StdTypes.T_LONG, false)) == 0)
 							return;
+
 						switch (opPar)
 						{
 							case Ops.B_SHL:

@@ -20,6 +20,7 @@ package sjc.frontend.sjava;
 
 import sjc.compbase.*;
 import sjc.debug.DebugWriter;
+import sjc.frontend.ExVal;
 
 /**
  * Clss: class-dependent part of java-units
@@ -157,6 +158,11 @@ public class Clss extends JUnit
 	//required fields for resolving
 	public IndirUnitMapList implemented;
 	public UnitList referenced;
+	boolean anonymous;
+	boolean explicitOuter;
+	VrblStateList captureLocals;
+	Param captureParams;
+	Capture captures;
 	
 	protected Clss(QualID ip, QualIDList ii, int imod, int imark, int fid, int il, int ic)
 	{
@@ -170,6 +176,286 @@ public class Clss extends JUnit
 		initStat.owner = initDyna.owner = this;
 	}
 	
+	JMthd staticInitializer(Context ctx)
+	{
+		JMthd method = (JMthd) initStat;
+
+		if (method.block == null)
+		{
+			method.name = Unit.STATICMTHDNAME;
+			method.modifier |= Modifier.M_NDCODE;
+			method.nextMthd = ctx.staticInitMthds;
+			ctx.staticInitMthds = method;
+			method.block = new StBlock(null, null, fileID, line, col);
+		}
+
+		return method;
+	}
+
+	void addStaticInitializer(Stmt statement, int count, Context ctx)
+	{
+		JMthd method = staticInitializer(ctx);
+		Stmt last = method.block.stmts;
+
+		if (last == null)
+			method.block.stmts = statement;
+		else
+		{
+			while (last.nextStmt != null)
+				last = last.nextStmt;
+
+			last.nextStmt = statement;
+		}
+
+		method.stmtCnt += count;
+	}
+
+	// Keep runtime initializers in declaration order with static blocks.
+	void initStaticObjects(Vrbl first, Context ctx)
+	{
+		for (Vrbl var = first; var != null; var = var.nextVrbl)
+		{
+			Expr value = var.init;
+
+			if (value == null)
+				continue;
+
+			boolean scalar = var.type.baseType > 0 && var.type.arrDim == 0;
+			boolean constant = (var.modifier & Modifier.M_FIN) != 0;
+
+			if (scalar && constant && value instanceof ExVal)
+				continue;
+
+			boolean literal = scalar && value instanceof ExVal || value instanceof ExStr;
+			boolean reference = referenceInitializer(value);
+			boolean deferred = constant && var.type.arrDim == 0 && (scalar || reference);
+			boolean array = value instanceof ExArrayInit || value instanceof ExArrayValues.Primitive;
+			boolean allocation = value instanceof ExNew && !(value instanceof ExArrayValues);
+
+			if (!scalar && !reference && !array && !(value.getRightMostExpr() instanceof ExNew) && value.baseType <= 0 &&
+					!(value instanceof ExUna) && !(value.getRightMostExpr() instanceof ExCall))
+				continue;
+
+			if (!deferred)
+			{
+				var.location = scalar ? Vrbl.L_CLSSSCL : Vrbl.L_CLSSREL;
+				var.init = null;
+			}
+
+			ExBin assign = new ExBin(Ops.S_ASN << 16, 1, fileID, var.line, var.col);
+			assign.le = new StaticFieldInit(var);
+			assign.ri = value;
+
+			StExpr statement = deferred || literal || array || allocation ? new StaticInit(var) : new StExpr(fileID, var.line, var.col);
+			statement.ex = assign;
+			addStaticInitializer(statement, 1, ctx);
+		}
+	}
+
+	private static boolean referenceInitializer(Expr value)
+	{
+		return value instanceof ExStr || value instanceof ExBin || value instanceof ExEnc || value.getRightMostExpr() instanceof ExVar;
+	}
+
+	private static boolean needsInitialization(Unit unit)
+	{
+		for (Unit current = unit; current != null; current = current.extsID == null ? null : current.extsID.unitDest)
+			if (current.initStat instanceof JMthd && ((JMthd) current.initStat).block != null)
+				return true;
+
+		return false;
+	}
+
+	// A constant expression can refer to a field whose initializer has not been visited yet.
+	static boolean resolveConstant(Vrbl field, Context ctx)
+	{
+		Unit owner = field.owner;
+
+		if (!(owner instanceof Clss) || field.type.arrDim != 0 || field.init == null || field.init instanceof ExVal)
+			return field.resolveConstant(owner, ctx);
+
+		boolean scalar = field.type.baseType > 0;
+
+		if (!scalar && field.type.qid.unitDest != ctx.langString)
+		{
+			if (!referenceInitializer(field.init))
+				return field.resolveConstant(owner, ctx);
+
+			field.location = Vrbl.L_CLSSREL;
+			return true;
+		}
+
+		field.location = Vrbl.L_CONSTTR;
+
+		if (!field.init.resolve(owner, owner.initStat, Expr.RF_CHECKREAD, field.type, ctx) ||
+				!SJava.checkVarInitType(field, owner.marker & Marks.K_EXPC, owner, owner.initStat, ctx))
+			return false;
+
+		if (scalar)
+			field.location = field.init.calcConstantType(ctx) == 0 ? Vrbl.L_CLSSSCL : Vrbl.L_CONST;
+		else
+			field.location = field.init.isCompInitConstObject(ctx) && field.init.getConstInitObj(ctx) instanceof ExStr ? Vrbl.L_CONST : Vrbl.L_CLSSREL;
+
+		return true;
+	}
+
+	private static class StaticInit extends StExpr
+	{
+		private final Vrbl field;
+
+		StaticInit(Vrbl field)
+		{
+			super(field.fileID, field.line, field.col);
+			this.field = field;
+		}
+	}
+
+	public static boolean prepareStaticInitializers(Context ctx)
+	{
+		return prepareStaticInitializers(null, ctx);
+	}
+
+	private static boolean prepareStaticInitializers(Clss owner, Context ctx)
+	{
+		Mthd previous = null;
+		for (Mthd method = ctx.staticInitMthds; method != null; method = method.nextMthd)
+		{
+			if (owner != null ? method.owner != owner : method.owner instanceof Clss && ((Clss) method.owner).explicitOuter)
+			{
+				previous = method;
+				continue;
+			}
+
+			// A superclass initializer can read this class before its first assignment.
+			JMthd init = (JMthd) method;
+			boolean inherited = init.owner.extsID != null && needsInitialization(init.owner.extsID.unitDest);
+
+			Stmt last = null;
+			for (Stmt stmt = init.block.stmts; stmt != null; stmt = stmt.nextStmt)
+			{
+				if (stmt instanceof StaticInit)
+				{
+					Vrbl field = ((StaticInit) stmt).field;
+					ExBin assign = (ExBin) ((StaticInit) stmt).ex;
+					Expr value = assign.ri;
+					boolean preload = last == null && !inherited;
+
+					if (field.init != null)
+					{
+						if (field.location == Vrbl.L_CONSTDC && !resolveConstant(field, ctx))
+							return false;
+
+						if (field.location != Vrbl.L_CONST)
+						{
+							if (field.location == Vrbl.L_CLSSSCL || field.type.qid.unitDest == ctx.langString)
+								assign.ri = new Boxing.Operand(field.init);
+
+							field.init = null;
+						}
+					}
+					else if (value instanceof ExArrayInit || value instanceof ExArrayValues.Primitive)
+					{
+						ExArrayInit image;
+
+						if (value instanceof ExArrayInit)
+							image = (ExArrayInit) value;
+						else
+						{
+							ExArrayValues.Primitive array = (ExArrayValues.Primitive) value;
+
+							if (!array.prepare(init.owner, init, Expr.RF_CHECKREAD, ctx))
+								return false;
+
+							image = array.image();
+						}
+
+						// Earlier initializers must see null until this declaration runs.
+						if (image != null && !preload)
+							assign.ri = image;
+						else
+							field.init = image;
+
+						if (field.init != null && (field.modifier & Modifier.M_FIN) != 0)
+						{
+							if ((field.modifier & Modifier.MA_ACCSSD) == 0 && field.type.compareType(image.forcedType, false, ctx) == TypeRef.C_EQ)
+								field.location = Vrbl.L_CONSTDC;
+							else if (!image.resolve(init.owner, init, Expr.RF_CHECKREAD, field.type, ctx) ||
+									!SJava.checkVarInitType(field, init.owner.marker & Marks.K_EXPC, init.owner, init, ctx))
+								return false;
+						}
+					}
+					else if (value instanceof ExNew)
+					{
+						ExNew instance = (ExNew) value;
+
+						// Keep constant allocations in the image only when no earlier code can observe them.
+						if (preload && (instance.asArray || instance.par == null))
+						{
+							if (!instance.resolve(init.owner, init, Expr.RF_CHECKREAD, field.type, ctx))
+								return false;
+
+							assign.ri = new Boxing.Operand(instance);
+
+							if (instance.isCompInitConstObject(ctx) && (instance.asArray || !needsInitialization(instance.qid.unitDest)))
+							{
+								field.init = assign.ri;
+
+								if ((field.modifier & Modifier.M_FIN) != 0 &&
+										!SJava.checkVarInitType(field, init.owner.marker & Marks.K_EXPC, init.owner, init, ctx))
+									return false;
+							}
+						}
+					}
+					else if (preload)
+						field.init = value;
+
+					if (field.init != null)
+					{
+						if (last == null)
+							init.block.stmts = stmt.nextStmt;
+						else
+							last.nextStmt = stmt.nextStmt;
+
+						init.stmtCnt--;
+						continue;
+					}
+				}
+
+				last = stmt;
+			}
+
+			if (init.block.stmts == null)
+			{
+				if (previous == null)
+					ctx.staticInitMthds = method.nextMthd;
+				else
+					previous.nextMthd = method.nextMthd;
+
+				init.block = null;
+				init.name = null;
+				init.modifier &= ~Modifier.M_NDCODE;
+			}
+			else
+				previous = method;
+		}
+
+		return true;
+	}
+
+	static class StaticFieldInit extends ExVar
+	{
+		StaticFieldInit(Vrbl field)
+		{
+			super(field.name, field.fileID, field.line, field.col);
+		}
+
+		@Override
+		public boolean canGenAddr(Unit unitContext, boolean allowSpecialWriteAccess, int resolveFlags, Context ctx)
+		{
+			return super.canGenAddr(unitContext, true, resolveFlags, ctx);
+		}
+	}
+
 	public boolean validateModifierAfterImportResolve(Context ctx)
 	{
 		if (this == ctx.langRoot)
@@ -181,25 +467,15 @@ public class Clss extends JUnit
 				return false;
 			}
 		}
-		else
+		else if (!pendingParent())
 		{
 			if (extsID == null && this != ctx.structClass)
 				extsID = ctx.langRoot.getQIDTo(); //objects must extend language-root
-			if (extsID != null)
-			{ //this class extends another class
-				if (!resolveExtsIplsQID(extsID, ctx))
-					return false;
 
-				if (extsID.unitDest instanceof EnumClass.Base && !(this instanceof EnumClass))
-				{
-					printPos(ctx, "only enum declarations can extend java.lang.Enum");
-					ctx.out.println();
-					return false;
-				}
-
-				modifier |= extsID.unitDest.modifier & (Modifier.M_STRUCT | Modifier.MM_FLASH); //copy struct- and flash-flag from parent
-			}
+			if (extsID != null && (!resolveExtsIplsQID(extsID, ctx) || !checkParent(ctx)))
+				return false;
 		}
+
 		if ((modifier & (Modifier.M_ABSTR | Modifier.M_FIN)) == (Modifier.M_ABSTR | Modifier.M_FIN))
 		{
 			printPos(ctx, "class can not be both final and abstract");
@@ -209,6 +485,50 @@ public class Clss extends JUnit
 		return true;
 	}
 	
+	private boolean checkParent(Context ctx)
+	{
+		if (extsID.unitDest instanceof EnumClass.Base && !(this instanceof EnumClass))
+		{
+			printPos(ctx, "only enum declarations can extend java.lang.Enum");
+			ctx.out.println();
+			return false;
+		}
+
+		modifier |= extsID.unitDest.modifier & (Modifier.M_STRUCT | Modifier.MM_FLASH);
+		return true;
+	}
+
+	private boolean pendingParent()
+	{
+		return explicitOuter && extsID == null;
+	}
+
+	@Override
+	public boolean resolveInterface(Context ctx)
+	{
+		// Only the creation expression knows the type of the enclosing instance.
+		return pendingParent() || super.resolveInterface(ctx);
+	}
+
+	boolean resolveQualifiedParent(QualID parent, Context ctx)
+	{
+		if (!pendingParent())
+			return hasValidInterface();
+
+		int accessLevel = minimumAccessLevel(parent, parent.unitDest.name, parent.unitDest, parent.unitDest.modifier, true, ctx);
+
+		if (accessLevel == Modifier.M_ERROR)
+			return false;
+
+		parent.unitDest.modifier |= accessLevel;
+		extsID = parent;
+
+		if (!checkParent(ctx) || !resolveInterface(ctx))
+			return false;
+
+		return ((JMthd) initStat).block == null || prepareStaticInitializers(this, ctx);
+	}
+
 	protected boolean resolveIntfExtsIpls(Context ctx)
 	{
 		Vrbl checkVrbl;
@@ -222,7 +542,7 @@ public class Clss extends JUnit
 					return false;
 				if ((extsID.unitDest.modifier & Modifier.M_INDIR) != 0)
 				{
-					if (name.charAt(0) == '$')
+					if (anonymous)
 					{ //anonymous inner class implements interface instead of extending class
 						extsImplIDList = new QualIDList(); //current extsImplIDList is empty
 						extsImplIDList.qid = extsID; //move already resolved qid
@@ -243,7 +563,14 @@ public class Clss extends JUnit
 					ctx.out.println(name);
 					return false;
 				}
-				if ((modifier & Modifier.M_STAT) != 0 && (extsID.unitDest.modifier & Modifier.M_STAT) == 0)
+
+				if (explicitOuter && (extsID.unitDest.outerUnit == null || (extsID.unitDest.modifier & Modifier.M_STAT) != 0))
+				{
+					printPos(ctx, "qualified new requires a non-static inner class");
+					return false;
+				}
+
+				if ((modifier & Modifier.M_STAT) != 0 && !explicitOuter && (extsID.unitDest.modifier & Modifier.M_STAT) == 0)
 				{
 					printPos(ctx, "static class can not extend non-static class in class ");
 					ctx.out.println(name);
@@ -447,50 +774,53 @@ public class Clss extends JUnit
 	
 	protected boolean checkInstVarInit(Vrbl var, Context ctx)
 	{
-		JMthd addedConstr;
-		VrblList lastInit;
-		
-		//check validity
-		if ((modifier & Modifier.M_STRUCT) != 0)
-		{
-			var.printPos(ctx, "initialization of struct variables not supported");
-			return false;
-		}
-		//check if a constructor already exists
-		if (!explConstr)
-		{ //insert standard constructor for initialization
-			addedConstr = new JMthd(name, Modifier.M_PUB, fileID, line, col);
-			addedConstr.nextMthd = mthds;
-			(mthds = addedConstr).isConstructor = true;
-			addedConstr.block = new StBlock(null, null, fileID, line, col);
-			if (ctx.verbose)
-			{
-				ctx.out.print("needed to insert standard constructor for initialization of instance variables in unit ");
-				ctx.out.println(name);
-			}
-			if (!addedConstr.checkNameAndType(this, ctx))
-				return false;
-		}
-		//check variable's init
-		if (var.init == null || !var.init.resolveType(this, ctx))
+		// A boxed zero needs a real initializer. A prior constructor or initializer can also write this field.
+		if (var.init.isConstZero() && (var.type.baseType != StdTypes.T_QID || var.init.baseType == StdTypes.T_NULL) &&
+				instInitVars == null && (extsID == null || !extsID.unitDest.explConstr))
+			return true;
+
+		if (!var.init.resolveType(this, ctx))
 		{
 			var.printPos(ctx, "invalid instance variable initialization");
 			return false;
 		}
-		//check assignment of null (not needed as instance block must be zero after allocation)
-		if (var.init.baseType == StdTypes.T_NULL)
-			return true; //null, do not insert into instInitVars
-		//insert variable into list
-		if (instInitVars == null)
-			instInitVars = new VrblList(var);
-		else
+
+		appendInitializer(new VrblList(var));
+		return true;
+	}
+
+	private boolean prepareConstructor(Context ctx)
+	{
+		if ((modifier & Modifier.M_STRUCT) != 0)
 		{
-			lastInit = instInitVars;
-			while (lastInit.next != null)
-				lastInit = lastInit.next;
-			lastInit.next = new VrblList(var);
+			printPos(ctx, "initialization of struct variables not supported");
+			return false;
 		}
-		//everything ok
+
+		if (explConstr)
+			return true;
+
+		JMthd addedConstr = new JMthd(name, Modifier.M_PUB, fileID, line, col);
+		addedConstr.nextMthd = mthds;
+		addedConstr.isConstructor = true;
+		addedConstr.block = new StBlock(null, null, fileID, line, col);
+		mthds = addedConstr;
+
+		if (ctx.verbose)
+		{
+			ctx.out.print("needed to insert standard constructor for initialization of unit ");
+			ctx.out.println(name);
+		}
+
+		return addedConstr.checkNameAndType(this, ctx);
+	}
+
+	boolean handlesInitializerException(Token whom, Unit thrown, Context ctx)
+	{
+		for (Mthd method = mthds; method != null; method = method.nextMthd)
+			if (method.isConstructor && !method.handlesThrowable(whom, thrown, ctx))
+				return false;
+
 		return true;
 	}
 	
@@ -511,7 +841,10 @@ public class Clss extends JUnit
 		boolean fulfilled, sigOK = true;
 		QualIDList chkIntf;
 		int i;
-		
+
+		if (instInitVars != null && !prepareConstructor(ctx))
+			return false;
+
 		//check variable specials
 		if (inlArr != null ^ isInlArrCountDefined())
 		{ //either both active or both inactive
@@ -564,43 +897,27 @@ public class Clss extends JUnit
 			else
 				destMthd = null;
 
-			if (destMthd != null && (destMthd.modifier & checkMthd.modifier & Modifier.M_STAT) == 0)
-			{ //this will overwrite another method
-				if (!MethodBridge.compatible(self, checkMthd, destMthd, ctx))
+			if (destMthd != null)
+			{
+				if (!MethodBridge.checkOverrides(self, checkMthd, destMthd, ctx))
 					sigOK = false;
-				else
+				else if ((checkMthd.modifier & Modifier.M_STAT) == 0)
 				{
-					if ((checkMthd.modifier & (Modifier.M_PUB | Modifier.M_PROT | Modifier.M_PACP | Modifier.M_PRIV)) > (destMthd.modifier & (Modifier.M_PUB | Modifier.M_PROT | Modifier.M_PACP | Modifier.M_PRIV)))
+					switch (destMthd.modifier & (Modifier.M_PUB | Modifier.M_PROT | Modifier.M_PACP))
 					{
-						checkMthd.printPos(ctx, "method ");
-						ctx.out.print(checkMthd.name);
-						ctx.out.print(" may not reduce visability level in class ");
-						ctx.out.println(name);
-						sigOK = false;
+						case Modifier.M_PUB:
+							checkMthd.modifier |= Modifier.MA_PUB;
+							break;
+						case Modifier.M_PROT:
+							checkMthd.modifier |= Modifier.MA_PROT;
+							break;
+						case Modifier.M_PACP:
+							checkMthd.modifier |= Modifier.MA_PACP;
+							break;
 					}
-					else
-						switch (destMthd.modifier & (Modifier.M_PUB | Modifier.M_PROT | Modifier.M_PACP))
-						{
-							case Modifier.M_PUB:
-								checkMthd.modifier |= Modifier.MA_PUB;
-								break;
-							case Modifier.M_PROT:
-								checkMthd.modifier |= Modifier.MA_PROT;
-								break;
-							case Modifier.M_PACP:
-								checkMthd.modifier |= Modifier.MA_PACP;
-								break;
-						}
 
-					Mthd entry = MethodBridge.entry(this, checkMthd, destMthd, ctx);
-
-					if (entry == null)
+					if (!MethodBridge.bindOverrides(this, checkMthd, destMthd, ctx))
 						return false;
-
-					if (entry != checkMthd)
-						checkMthd.sourceOverride = destMthd;
-
-					(entry.ovldMthd = destMthd).modifier |= Modifier.M_OVERLD | Modifier.M_NDDESC;
 				}
 			}
 
@@ -657,6 +974,9 @@ public class Clss extends JUnit
 			chkIntf = chkIntf.nextQualID;
 		}
 
+		//Keep the synthetic outer variable out of the field shadowing check.
+		Vrbl declaredVars = vars;
+
 		//check existence of outer class
 		if (outerUnit != null && (modifier & Modifier.M_STAT) == 0)
 		{ //check extends and on demand add internal variable "$outer"
@@ -667,7 +987,7 @@ public class Clss extends JUnit
 				ctx.out.println(" has to be static");
 				fulfilled = false;
 			}
-			else if (extsID != null && extsID.unitDest.outerUnit != null)
+			else if (!explicitOuter && extsID != null && extsID.unitDest.outerUnit != null && (extsID.unitDest.modifier & Modifier.M_STAT) == 0)
 			{ //check if outer is compatible
 				if (extsID.unitDest.outerUnit != outerUnit && !extsID.unitDest.outerUnit.isParent(outerUnit, ctx))
 				{
@@ -679,7 +999,7 @@ public class Clss extends JUnit
 				}
 			}
 			else
-			{ //no outer unit so far, add "$outer" variable
+			{ //qualified anonymous classes need their own lexical outer instance
 				checkVrbl = new Vrbl(OUTERVARNAME, 0, fileID, line, col);
 				checkVrbl.owner = this;
 				checkVrbl.type = ctx.objectType;
@@ -693,10 +1013,11 @@ public class Clss extends JUnit
 				vars = checkVrbl;
 			}
 		}
+
 		//check extension of variables
 		if (extsID != null)
 		{
-			checkVrbl = vars;
+			checkVrbl = declaredVars;
 			while (checkVrbl != null)
 			{
 				if ((tmpVrbl = extsID.unitDest.searchVariable(checkVrbl.name, ctx)) != null && (tmpVrbl.modifier & (Modifier.M_PUB | Modifier.M_PROT | Modifier.M_PACP | Modifier.M_PRIV)) != Modifier.M_PRIV)
@@ -827,7 +1148,7 @@ public class Clss extends JUnit
 		Unit parent = null;
 		boolean doInstOff = true;
 		Vrbl checkVrbl, inlArrVrbl = null;
-		Mthd checkMthd, omthd;
+		Mthd checkMthd;
 		UnitList imported;
 		int offTmp;
 		int mthdPtrCnt = ctx.dynaMem ? 2 : 1; //additionally need to remember owner of method in dynamic environment
@@ -931,19 +1252,9 @@ public class Clss extends JUnit
 				{
 					if ((checkMthd.modifier & Modifier.M_ABSTR) == 0)
 					{
-						omthd = checkMthd;
-						if (ctx.genAllMthds)
+						if (ctx.genAllMthds || accessed(checkMthd))
 							checkMthd.modifier |= Modifier.M_NDCODE;
-						else
-							while (omthd != null)
-							{
-								if ((omthd.modifier & Modifier.MA_ACCSSD) != 0)
-								{
-									checkMthd.modifier |= Modifier.M_NDCODE;
-									break;
-								}
-								omthd = omthd.ovldMthd;
-							}
+
 						if ((checkMthd.modifier & Modifier.M_NDCODE) == 0)
 						{
 							if (ctx.debugCode)
@@ -1140,8 +1451,11 @@ public class Clss extends JUnit
 			outputError = true;
 			return false;
 		}
-		if (ctx.genAllUnitDesc || (marker & Marks.K_FOCD) != 0)
+
+		// A marker interface needs its own implementation map even without any methods.
+		if (ctx.genAllUnitDesc || implemented != null || (marker & Marks.K_FOCD) != 0)
 			modifier |= Modifier.MA_ACCSSD;
+
 		if (!ctx.dynaMem && (modifier & Modifier.MA_ACCSSD) == 0)
 		{
 			if (ctx.verbose)
@@ -1412,38 +1726,48 @@ public class Clss extends JUnit
 		return outputGenerated = true;
 	}
 	
+	private boolean accessed(Mthd method)
+	{
+		for (Mthd parent = method; parent != null; parent = parent.ovldMthd)
+			if ((parent.modifier & Modifier.MA_ACCSSD) != 0)
+				return true;
+
+		for (Mthd.Overload item = method.extraSlots; item != null; item = item.next)
+			if (accessed(item.method))
+				return true;
+
+		return false;
+	}
+
+	private void enterMethod(Object objLoc, Mthd method, Mthd slot, Context ctx)
+	{
+		if (slot.relOff != 0)
+		{
+			ctx.arch.putRef(objLoc, slot.relOff, method.outputLocation, 0);
+
+			if (ctx.dynaMem)
+				ctx.arch.putRef(objLoc, slot.relOff + ctx.arch.relocBytes, outputLocation, 0);
+		}
+
+		for (Mthd.Overload item = slot.extraSlots; item != null; item = item.next)
+			enterMethod(objLoc, method, item.method, ctx);
+	}
+
 	public IndirUnitMapList enterInheritableReferences(Object objLoc, IndirUnitMapList lastIntf, Context ctx)
 	{ //returns pointer to first interface map
 		UnitList refc;
 		IndirUnitMapList inheritedIntfMaps = null;
-		Mthd mthd;
-		
+
 		//handle parent and enter parent's interface map pointer into lastIntf if not null
 		if (extsID != null && (inheritedIntfMaps = extsID.unitDest.enterInheritableReferences(objLoc, null, ctx)) != null && lastIntf != null)
 		{
 			ctx.arch.putRef(lastIntf.outputLocation, ctx.rteSIMnext, inheritedIntfMaps.outputLocation, 0);
 		}
-		//enter pointers to dynamic methods
-		mthd = mthds;
-		if (ctx.dynaMem)
-			while (mthd != null)
-			{
-				if (mthd.relOff != 0)
-				{ //always put method and owner
-					ctx.arch.putRef(objLoc, mthd.relOff, mthd.outputLocation, 0); //put address of method
-					ctx.arch.putRef(objLoc, mthd.relOff + ctx.arch.relocBytes, outputLocation, 0); //put ourselve as owner
-				}
-				mthd = mthd.nextMthd;
-			}
-		else
-			while (mthd != null)
-			{
-				if (mthd.relOff != 0 && (mthd.modifier & Modifier.M_STAT) == 0)
-				{ //only if dynamic call, only address needed
-					ctx.arch.putRef(objLoc, mthd.relOff, mthd.outputLocation, 0); //put address of method
-				}
-				mthd = mthd.nextMthd;
-			}
+
+		for (Mthd mthd = mthds; mthd != null; mthd = mthd.nextMthd)
+			if (ctx.dynaMem || (mthd.modifier & Modifier.M_STAT) == 0)
+				enterMethod(objLoc, mthd, mthd, ctx);
+
 		//handle references to other units
 		if ((refc = referenced) != null)
 		{

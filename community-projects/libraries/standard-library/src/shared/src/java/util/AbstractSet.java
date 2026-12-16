@@ -16,7 +16,22 @@ public abstract class AbstractSet<E> extends AbstractCollection<E> implements Se
 			return false;
 
 		Set<?> set = (Set<?>) value;
-		return set.size() == size() && containsAll(set);
+
+		if (set.size() != size())
+			return false;
+
+		try
+		{
+			return containsAll(set);
+		}
+		catch (NullPointerException ignored)
+		{
+			return false;
+		}
+		catch (ClassCastException ignored)
+		{
+			return false;
+		}
 	}
 
 	@Override

@@ -69,7 +69,7 @@ public class ExVal extends Expr
 		//nothing to resolve for a constant value, but check if there is a preferred type
 		if (preferredType != null && preferredType.arrDim == 0 && compareType(preferredType, false, ctx) != TypeRef.C_EQ)
 		{
-			if (calcConstantType(ctx) == T_INT && baseType != T_FLT)
+			if (calcConstantType(ctx) == T_INT && baseType != T_FLT && baseType != T_BOOL)
 			{
 				switch (preferredType.baseType)
 				{

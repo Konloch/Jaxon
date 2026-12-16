@@ -44,8 +44,6 @@ public abstract class Stmt extends TokenAbstrPrintable
 	protected final static int FA_NO_FLOWCHANGE = 0;
 	protected final static int FA_HAS_ENDBLOCK = 0x01;
 	protected final static int FA_HAS_CONTINUE = 0x02;
-	protected final static int FA_HAS_SHORTCUT = 0x04;
-	protected final static int FA_INSIDE_LOOP = 0x08;
 	protected final static int FA_NEXT_IS_UNREACHABLE = 0x10;
 	protected final static int FA_DEAD_CODE = 0x20;
 	protected final static int FA_ERROR = 0x40;
@@ -65,9 +63,10 @@ public abstract class Stmt extends TokenAbstrPrintable
 	{
 		if ((flowCode & FA_NEXT_IS_UNREACHABLE) != 0)
 		{
-			flowWarn(ctx, ERR_UNREACHABLE_CODE);
-			flowCode &= ~FA_NEXT_IS_UNREACHABLE; //print warning only once
+			printPos(ctx, ERR_UNREACHABLE_CODE);
+			return FA_ERROR;
 		}
+
 		return innerResolve(flowCode, unitContext, mthdContext, ctx);
 	}
 	
@@ -86,12 +85,7 @@ public abstract class Stmt extends TokenAbstrPrintable
 	
 	protected int getExprFromStmtFlowCode(int stmtFlowCode)
 	{
-		int exprResolveFlags = Expr.RF_NONE;
-		if ((stmtFlowCode & FA_INSIDE_LOOP) != 0)
-			exprResolveFlags |= Expr.RF_INSIDE_LOOP;
-		if ((stmtFlowCode & FA_DEAD_CODE) != 0)
-			exprResolveFlags |= Expr.RF_DEAD_CODE;
-		return exprResolveFlags;
+		return (stmtFlowCode & FA_DEAD_CODE) != 0 ? Expr.RF_DEAD_CODE : Expr.RF_NONE;
 	}
 	
 	protected void genOutput(Context ctx)
