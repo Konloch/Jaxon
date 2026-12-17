@@ -218,12 +218,19 @@ public class SScanner extends ScannerTokens
 				{
 					r.readChar();
 					r.readChar();
-					if (!isAlphaNum(r.nextChar))
+					if (!isAlphaNum(r.nextChar) && r.nextChar != '.')
 					{
 						scannerError("invalid number");
 						return false;
 					}
 					return readNumValue(16);
+				}
+
+				if (r.nextChar == '0' && (r.lookAhead == 'b' || r.lookAhead == 'B'))
+				{
+					r.readChar();
+					r.readChar();
+					return readNumValue(2);
 				}
 
 				return readNumValue(r.nextChar == '0' && isNum(r.lookAhead) ? 8 : 10);
@@ -236,6 +243,7 @@ public class SScanner extends ScannerTokens
 						//separators
 						case ' ':
 						case '\t':
+						case '\014':
 						case '\r':
 						case '\n':
 							r.readChar();
@@ -290,6 +298,13 @@ public class SScanner extends ScannerTokens
 							return true;
 						case '\'':
 							r.readChar();
+
+							if (r.nextChar == '\'')
+							{
+								scannerError("empty character-constant");
+								return false;
+							}
+
 							l2aSym.intBuf = readChValue();
 							if (l2aSym.type == S_ERR)
 								return false; //there were an error in readChValue
@@ -366,7 +381,16 @@ public class SScanner extends ScannerTokens
 						case '.':
 							r.readChar();
 							l2aSym.type = S_DEL;
-							l2aSym.par = D_DOT;
+
+							if (r.nextChar == '.' && r.lookAhead == '.')
+							{
+								r.readChar();
+								r.readChar();
+								l2aSym.par = D_ELLIPSIS;
+							}
+							else
+								l2aSym.par = D_DOT;
+
 							return true;
 						case ',':
 							r.readChar();
@@ -1070,15 +1094,22 @@ public class SScanner extends ScannerTokens
 		return -1;
 	}
 	
+	private boolean isFloatingDigit(char c, boolean hex)
+	{
+		return isNum(c) || hex && (c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F');
+	}
+
 	private boolean readNumValue(int base)
 	{
 		l2aSym.type = S_NUM;
 
-		if (base != 16)
+		if (base != 2)
 		{
-			// A floating point literal is decimal even when its first digit is zero.
+			// Leading zeroes do not make a decimal floating point literal octal.
+			boolean hex = base == 16;
+
 			int end = r.pos;
-			while (end < r.data.length && isNum((char) r.data[end]))
+			while (end < r.data.length && isFloatingDigit((char) r.data[end], hex))
 				end++;
 
 			if (end < r.data.length)
@@ -1090,14 +1121,14 @@ public class SScanner extends ScannerTokens
 					TextReader number = new TextReader();
 					number.copyFrom(r);
 
-					while (isNum(number.nextChar))
+					while (isFloatingDigit(number.nextChar, hex))
 						number.readChar();
 
 					next = number.nextChar;
 				}
 
-				if (next == '.' || next == 'e' || next == 'E' || next == 'f' || next == 'F' || next == 'd' || next == 'D')
-					return readFloatingPoint();
+				if (next == '.' || (hex ? next == 'p' || next == 'P' : next == 'e' || next == 'E' || next == 'f' || next == 'F' || next == 'd' || next == 'D'))
+					return readFloatingPoint(hex);
 			}
 		}
 
@@ -1108,7 +1139,7 @@ public class SScanner extends ScannerTokens
 		{
 			// Check before multiplying. An overflowing result can still exceed the previous value.
 			if (base == 10 ? buf < 0 || buf > 1844674407370955161L || buf == 1844674407370955161L && nv > 5 :
-					(buf >>> (base == 16 ? 60 : 61)) != 0)
+					(buf >>> (base == 16 ? 60 : base == 8 ? 61 : 63)) != 0)
 			{
 				scannerError("constant value too big for long-buffer");
 				return false;
@@ -1144,7 +1175,7 @@ public class SScanner extends ScannerTokens
 			return true;
 		}
 
-		if (isAlphaExt(r.nextChar))
+		if (isNum(r.nextChar) || !r.javaSource && isAlphaExt(r.nextChar))
 		{
 			scannerError("invalid constant value");
 			return false;
@@ -1162,13 +1193,16 @@ public class SScanner extends ScannerTokens
 		return true;
 	}
 
-	private boolean readFloatingPoint()
+	private boolean readFloatingPoint(boolean hex)
 	{
 		Decimal number = new Decimal();
-		while (isNum(r.nextChar))
+
+		boolean didRead = false;
+		while (isFloatingDigit(r.nextChar, hex))
 		{
-			number.append(r.nextChar - '0');
+			number.append(getNumericExt(r.nextChar, 16), hex);
 			r.readChar();
+			didRead = true;
 		}
 
 		int exp = 0;
@@ -1177,15 +1211,22 @@ public class SScanner extends ScannerTokens
 		{
 			r.readChar();
 
-			while (isNum(r.nextChar))
+			while (isFloatingDigit(r.nextChar, hex))
 			{
-				number.append(r.nextChar - '0');
-				exp--;
+				number.append(getNumericExt(r.nextChar, 16), hex);
+				exp -= hex ? 4 : 1;
 				r.readChar();
+				didRead = true;
 			}
 		}
 
-		if (r.nextChar == 'e' || r.nextChar == 'E')
+		if (!didRead || hex && r.nextChar != 'p' && r.nextChar != 'P')
+		{
+			scannerError("invalid floating-point literal");
+			return false;
+		}
+
+		if (hex || r.nextChar == 'e' || r.nextChar == 'E')
 		{
 			r.readChar();
 			boolean negative = r.nextChar == '-';
@@ -1223,7 +1264,7 @@ public class SScanner extends ScannerTokens
 		}
 
 		boolean zero = number.isZero();
-		long bits = number.bits(exp, single);
+		long bits = number.bits(exp, single, hex);
 
 		if (bits == 0L && !zero || bits == Decimal.infinity(single))
 		{
@@ -1289,12 +1330,18 @@ public class SScanner extends ScannerTokens
 			case 'b':
 				r.readChar();
 				return '\b';
+			case 'f':
+				r.readChar();
+				return '\014';
 			case 'n':
 				r.readChar();
 				return '\n';
 			case 'r':
 				r.readChar();
 				return '\r';
+			case 's':
+				r.readChar();
+				return ' ';
 			case 't':
 				r.readChar();
 				return '\t';

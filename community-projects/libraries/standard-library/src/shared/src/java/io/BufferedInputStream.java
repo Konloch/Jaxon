@@ -80,10 +80,12 @@ public class BufferedInputStream extends FilterInputStream
 	{
 		checkOpen();
 		checkRange(b, off, len);
+
 		int total = 0;
 		while (total < len)
 		{
 			int n = count - pos;
+
 			if (n <= 0 && markpos < 0 && len - total >= buf.length)
 				n = in.read(b, off + total, len - total);
 			else
@@ -93,6 +95,7 @@ public class BufferedInputStream extends FilterInputStream
 					fill();
 					n = count - pos;
 				}
+
 				if (n > 0)
 				{
 					n = Math.min(n, len - total);
@@ -102,12 +105,19 @@ public class BufferedInputStream extends FilterInputStream
 				else
 					n = -1;
 			}
+
 			if (n <= 0)
 				return total == 0 ? n : total;
+
 			total += n;
-			if (total < len && in.available() == 0)
+			if (total == len)
+				break;
+
+			checkOpen();
+			if (in.available() == 0)
 				break;
 		}
+
 		return total;
 	}
 

@@ -1299,8 +1299,9 @@ public class IA32 extends X86Base
 								ins(I_ADDregreg, R_EDX, R_ECX); //add hi result
 								longMoveRes(dstL, dst);
 								return;
-							case Ops.A_DIV: //found this strange code in the internet - didn't find a contra-example
-							case Ops.A_MOD: //mostly the same code for div/mod
+							case Ops.A_DIV:
+							case Ops.A_MOD:
+								// Divide unsigned magnitudes and restore the sign of the requested result.
 								nextJumpsUnsigned = false;
 								longDeshuffle(dstL, dst, src2L, src2);
 								ins(I_PUSHreg, R_ESI);
@@ -1359,11 +1360,17 @@ public class IA32 extends X86Base
 								ins(I_DIVreg, R_EBX);
 								ins(I_POPreg, R_EBX);
 								ins(I_MOVregreg, R_ECX, R_EAX);
-								ins(I_IMULregreg, R_EDI, R_EAX);
+
+								// Remainder correction needs the original divisor in EDI:ESI.
+								int product = opPar == Ops.A_MOD ? R_ECX : R_EDI;
+								ins(I_IMULregreg, product, opPar == Ops.A_MOD ? R_EDI : R_EAX);
 								ins(I_MULreg, R_ESI);
-								ins(I_ADDregreg, R_EDX, R_EDI);
+								ins(I_ADDregreg, R_EDX, product);
 								ins(I_SUBregreg, R_EBX, R_EAX);
-								ins(I_MOVregreg, R_EAX, R_ECX);
+
+								if (opPar == Ops.A_DIV)
+									ins(I_MOVregreg, R_EAX, R_ECX);
+
 								ins(I_POPreg, R_ECX);
 								ins(I_SBBregreg, R_ECX, R_EDX);
 								ins(I_SBBregreg, R_EDX, R_EDX);

@@ -59,6 +59,7 @@ public class StWhile extends StLoop
 {
 	protected Expr cond;
 	protected boolean inclusiveWhile;
+	private boolean reachesCondition;
 	
 	protected StWhile(StBreakable io, StringList ila, int fid, int il, int ic)
 	{
@@ -80,10 +81,20 @@ public class StWhile extends StLoop
 
 			if ((flowCode & FA_ERROR) != 0)
 				return FA_ERROR;
+
+			if ((flowCode & FA_NEXT_IS_UNREACHABLE) != 0)
+			{
+				// Remember which blank finals the body assigned before resolving the condition.
+				for (VrblStateList state = preState; state != null; state = state.next)
+					state.finalWrites = state.vrbl.finalWrites - state.finalWrites;
+
+				Condition.markImpossible(preState, false);
+			}
 		}
 
 		Condition condition = new Condition(mthdContext, ctx);
-		cond = condition.resolve(cond, false, unitContext, getExprFromStmtFlowCode(flowCode));
+		int flags = (flowCode & FA_NEXT_IS_UNREACHABLE) == 0 ? getExprFromStmtFlowCode(flowCode) : Expr.RF_DEAD_CODE;
+		cond = condition.resolve(cond, false, unitContext, flags);
 
 		if (cond == null)
 			return FA_ERROR;
@@ -115,7 +126,22 @@ public class StWhile extends StLoop
 			if ((flowCode & FA_ERROR) != 0)
 				return FA_ERROR;
 		}
-		else if (alwaysFalse)
+		else if ((flowCode & FA_NEXT_IS_UNREACHABLE) != 0)
+		{
+			for (VrblStateList state = preState; state != null; state = state.next)
+			{
+				if ((state.modCopy & Modifier.M_FIN) != 0 && state.finalWrites != 0 && VrblStateList.written(state.vrbl.modifier))
+				{
+					printPos(ctx, "final variable may be assigned again in loop");
+					ctx.recycleVrblStatelist(preState);
+					return FA_ERROR;
+				}
+			}
+		}
+
+		reachesCondition = (flowCode & FA_NEXT_IS_UNREACHABLE) == 0;
+
+		if (alwaysFalse)
 			flowCode |= FA_NEXT_IS_UNREACHABLE;
 
 		return finishLoop(flowCode, preState, mthdContext, ctx);
@@ -123,32 +149,50 @@ public class StWhile extends StLoop
 	
 	protected void innerGenOutput(Context ctx)
 	{
-		Instruction loopDest;
-		int id;
-		
-		loopDest = ctx.arch.getUnlinkedInstruction();
+		boolean constant = cond.calcConstantType(ctx) == StdTypes.T_INT;
+		boolean alwaysFalse = constant && cond.getConstIntValue(ctx) == 0;
+
+		if (!inclusiveWhile && alwaysFalse)
+			return;
+
+		Instruction loopDest = ctx.arch.getUnlinkedInstruction();
 		breakDest = ctx.arch.getUnlinkedInstruction();
-		contDest = ctx.arch.getUnlinkedInstruction();
-		id = ctx.arch.insertFlowHint(Architecture.F_BLOCKSTART, 0);
-		if (!inclusiveWhile)
-		{
-			if (cond.calcConstantType(ctx) == StdTypes.T_INT)
-			{
-				//condition is constant, reduce output
-				if (cond.getConstIntValue(ctx) == 0)
-					return; //loop will never be executed
-				//else: constant true, no check, just start the loop
-			}
-			else
-				ctx.arch.genJmp(contDest); //not constant, first check condition
-		}
+		int id = ctx.arch.insertFlowHint(Architecture.F_BLOCKSTART, 0);
+
+		if (!reachesCondition || alwaysFalse)
+			contDest = breakDest;
+		else if (constant)
+			contDest = loopDest;
+		else
+			contDest = ctx.arch.getUnlinkedInstruction();
+
+		if (!inclusiveWhile && reachesCondition && !constant)
+			ctx.arch.genJmp(contDest);
+
 		ctx.arch.insertFlowHint(Architecture.F_LOOPSTART, id);
+
+		if (!inclusiveWhile && !reachesCondition && !constant)
+		{
+			ctx.arch.insertFlowHint(Architecture.F_CONDSTART, id);
+			ctx.arch.insertSourceHint(cond);
+			cond.genOutputCondJmp(breakDest, false, loopDest, ctx);
+			ctx.arch.insertFlowHint(Architecture.F_CONDEND, id);
+		}
+
 		ctx.arch.appendInstruction(loopDest);
 		loStmt.genOutput(ctx);
-		ctx.arch.insertFlowHint(Architecture.F_CONDSTART, id);
-		ctx.arch.appendInstruction(contDest);
-		ctx.arch.insertSourceHint(cond);
-		cond.genOutputCondJmp(loopDest, true, breakDest, ctx);
+
+		if (contDest == loopDest)
+			ctx.arch.genJmp(loopDest);
+		else if (contDest != breakDest)
+		{
+			ctx.arch.insertFlowHint(Architecture.F_CONDSTART, id);
+			ctx.arch.appendInstruction(contDest);
+			ctx.arch.insertSourceHint(cond);
+			cond.genOutputCondJmp(loopDest, true, breakDest, ctx);
+			ctx.arch.insertFlowHint(Architecture.F_CONDEND, id);
+		}
+
 		ctx.arch.insertFlowHint(Architecture.F_LOOPEND, id);
 		ctx.arch.appendInstruction(breakDest);
 		ctx.arch.insertFlowHint(Architecture.F_BLOCKEND, id);

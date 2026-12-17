@@ -20,7 +20,7 @@ public class ByteArrayInputStream extends InputStream
 	}
 	
 	@Override
-	public int read() throws IOException
+	public int read()
 	{
 		if (position >= buffer.length)
 			return -1;
@@ -29,9 +29,10 @@ public class ByteArrayInputStream extends InputStream
 	}
 	
 	@Override
-	public int read(byte[] dest, int destPos, int length) throws IOException
+	public int read(byte[] dest, int destPos, int length)
 	{
 		checkRange(dest, destPos, length);
+
 		if (position >= buffer.length)
 			return -1;
 		
@@ -44,17 +45,18 @@ public class ByteArrayInputStream extends InputStream
 	}
 	
 	@Override
-	public long skip(long n) throws IOException
+	public long skip(long n)
 	{
 		if (n <= 0)
 			return 0;
+
 		long skipped = Math.min(n, buffer.length - position);
 		position += skipped;
 		return skipped;
 	}
 	
 	@Override
-	public int available() throws IOException
+	public int available()
 	{
 		return buffer.length - position;
 	}
@@ -66,7 +68,7 @@ public class ByteArrayInputStream extends InputStream
 	}
 	
 	@Override
-	public void reset() throws IOException
+	public void reset()
 	{
 		position = markPosition;
 	}

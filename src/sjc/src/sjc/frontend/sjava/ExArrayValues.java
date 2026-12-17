@@ -49,7 +49,7 @@ class ExArrayValues extends ExNew
 		return true;
 	}
 
-	private ExArrayValues(ExArrayInit init, TypeRef type)
+	ExArrayValues(ExArrayInit init, TypeRef type)
 	{
 		super(init.fileID, init.line, init.col);
 
@@ -99,6 +99,8 @@ class ExArrayValues extends ExNew
 			ExDeArray element = new ExDeArray(value.fileID, value.line, value.col);
 			element.le = array;
 			element.ind = number;
+			// The same list determines the allocation length and each initializer index.
+			element.initializerElement = true;
 
 			ExBin assign = new ExBin(Ops.S_ASN << 16, 1, value.fileID, value.line, value.col);
 			assign.le = element;
@@ -157,7 +159,7 @@ class ExArrayValues extends ExNew
 
 	static class Primitive extends ExArrayValues
 	{
-		private final ExArrayInit init;
+		final ExArrayInit init;
 		private final boolean implicit;
 		private final boolean shared;
 		private boolean prepared, constant;
@@ -191,7 +193,7 @@ class ExArrayValues extends ExNew
 				{
 					if (Boxing.compatible(value, element, ctx) && (mthdContext.marker & Marks.K_EXPC) == 0)
 						value = Boxing.convert(value, element, unitContext, mthdContext, ctx);
-					else if (ExEnc.canAssignPrimitive(value, element, ctx))
+					else if ((mthdContext.marker & Marks.K_EXPC) == 0 && ExEnc.canAssignPrimitive(value, element, ctx))
 						value = ExEnc.getConvertedResolvedExpr(value, element, unitContext, ctx);
 					else
 					{

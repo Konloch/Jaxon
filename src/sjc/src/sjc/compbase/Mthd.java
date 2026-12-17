@@ -81,6 +81,9 @@ public abstract class Mthd extends Token
 	public Vrbl vars; //changes during resolving, always containing current var-view
 	public VrblList checkInitVars; //usually null, set to unwritten unit vars for constructor
 	public Mthd nextMthd;
+	private Call calls;
+	private Mthd pending;
+	public boolean reached;
 	public Unit owner;
 	public int modifier, marker; //marker is initialized to 0
 	public int relOff;
@@ -112,6 +115,53 @@ public abstract class Mthd extends Token
 		relOff = INV_RELOFF;
 	}
 	
+	private static class Call
+	{
+		private Mthd dest;
+		private Call next;
+	}
+
+	public void addCall(Mthd dest)
+	{
+		Call call = new Call();
+		call.dest = dest;
+		call.next = calls;
+		calls = call;
+	}
+
+	public void markCalls()
+	{
+		if (reached)
+			return;
+
+		reached = true;
+		Mthd method = this;
+		while (method != null)
+		{
+			Mthd next = method.pending;
+			method.pending = null;
+
+			for (Call call = method.calls; call != null; call = call.next)
+			{
+				Mthd dest = call.dest;
+
+				if (dest.reached || (dest.modifier & Modifier.M_NAT) != 0)
+					continue;
+
+				// Abstract methods connect a dispatch slot to its implementations.
+				dest.reached = true;
+
+				if ((dest.modifier & Modifier.M_ABSTR) == 0)
+					dest.modifier |= Modifier.M_NDCODE;
+
+				dest.pending = next;
+				next = dest;
+			}
+
+			method = next;
+		}
+	}
+
 	public abstract Mthd copy();
 	
 	public abstract boolean checkNameAndType(Unit owner, Context ctx);
@@ -129,6 +179,8 @@ public abstract class Mthd extends Token
 	
 	public void resetResolveState()
 	{
+		calls = null;
+		reached = false;
 		varSize = 0;
 		stmtCnt = 0;
 		isResolved = false;

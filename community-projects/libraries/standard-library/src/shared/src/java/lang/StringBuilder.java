@@ -115,7 +115,7 @@ public class StringBuilder
 	}
 	
 	//ensure capacity of the underlying char array
-	private void ensureCapacity(int minCapacity)
+	public void ensureCapacity(int minCapacity)
 	{
 		if (minCapacity > value.length)
 		{

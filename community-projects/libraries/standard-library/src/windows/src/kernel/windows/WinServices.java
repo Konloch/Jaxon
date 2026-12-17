@@ -16,7 +16,7 @@ public class WinServices implements ProcessEnvironment, FileOperations, Installa
 
 	public String architecture()
 	{
-		return MAGIC.ptrSize == 8 ? "amd64" : "x86";
+		return Win32.ARCH;
 	}
 
 	public File executable()

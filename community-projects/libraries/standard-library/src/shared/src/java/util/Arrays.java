@@ -1,18 +1,22 @@
 package java.util;
 
+import rte.DynamicRuntime;
+import rte.SArray;
+
 /**
  * @author Konloch
  * @since 12/10/2026
  */
 public final class Arrays
 {
-	public static String[] copyOf(String[] source, int length)
+	@SuppressWarnings("unchecked")
+	public static <T> T[] copyOf(T[] source, int length)
 	{
 		checkCopy(source, length);
 
-		String[] copy = new String[length];
-		for (int i = 0; i < length && i < source.length; i++)
-			copy[i] = source[i];
+		SArray array = (SArray) (Object) source;
+		T[] copy = (T[]) (Object) DynamicRuntime.newArray(length, array._r_dim, -1, array._r_stdType, array._r_unitType);
+		java.lang.Arrays.copy(source, 0, copy, 0, Math.min(source.length, length));
 
 		return copy;
 	}

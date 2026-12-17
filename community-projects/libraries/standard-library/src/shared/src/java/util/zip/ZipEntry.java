@@ -47,4 +47,10 @@ public class ZipEntry
 	{
 		return crc;
 	}
+
+	@Override
+	public String toString()
+	{
+		return getName();
+	}
 }

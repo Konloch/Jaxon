@@ -1,9 +1,9 @@
 package sjc.real;
 
-// Exact decimal input for both floating point formats. The compiler also runs without java.math.
+// Exact decimal and hexadecimal input for both floating point formats. The compiler also runs without java.math.
 public class Decimal
 {
-	// Multiplication by ten including the carry fits in a signed int.
+	// Multiplication by sixteen including the carry fits in a signed int.
 	private static final int WORD_BITS = 27;
 	private static final int WORD_MASK = (1 << WORD_BITS) - 1;
 	private static final int MAX_DIGITS = 768;
@@ -15,10 +15,15 @@ public class Decimal
 
 	public void append(int digit)
 	{
-		// Even a binary64 rounding midpoint has at most 768 significant decimal digits.
-		if (digits >= MAX_DIGITS)
+		append(digit, false);
+	}
+
+	public void append(int digit, boolean hex)
+	{
+		// Keep every binary64 rounding midpoint and track any nonzero tail.
+		if (digits >= (hex ? 15 : MAX_DIGITS))
 		{
-			discarded++;
+			discarded += hex ? 4 : 1;
 
 			if (digit != 0)
 				sticky = true;
@@ -26,7 +31,7 @@ public class Decimal
 			return;
 		}
 
-		multiply(10, digit);
+		multiply(hex ? 16 : 10, digit);
 
 		if (length != 0)
 			digits++;
@@ -56,6 +61,11 @@ public class Decimal
 
 	public long bits(int exp, boolean single)
 	{
+		return bits(exp, single, false);
+	}
+
+	public long bits(int exp, boolean single, boolean hex)
+	{
 		if (length == 0)
 			return 0L;
 
@@ -63,20 +73,23 @@ public class Decimal
 		int bias = single ? 127 : 1023;
 		exp += discarded;
 
-		if (exp > 308)
-			return infinity(single);
-
-		if (exp < -324 - MAX_DIGITS)
-			return 0L;
-
-		// Keep the power of two in the exponent and the power of five in an exact fraction.
 		Decimal divisor = new Decimal();
 		divisor.append(1);
 
-		Decimal factor = exp < 0 ? divisor : this;
-		int power = exp < 0 ? -exp : exp;
-		for (int i = 0; i < power; i++)
-			factor.multiply(5, 0);
+		if (!hex)
+		{
+			if (exp > 308)
+				return infinity(single);
+
+			if (exp < -324 - MAX_DIGITS)
+				return 0L;
+
+			// Keep the power of two in the exponent and the power of five in an exact fraction.
+			Decimal factor = exp < 0 ? divisor : this;
+			int power = exp < 0 ? -exp : exp;
+			for (int i = 0; i < power; i++)
+				factor.multiply(5, 0);
+		}
 
 		// Normalize to [1, 2) before extracting the significand.
 		while (compare(divisor) >= 0)

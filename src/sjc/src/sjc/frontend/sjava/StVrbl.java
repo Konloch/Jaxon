@@ -107,6 +107,8 @@ public class StVrbl extends Stmt
 			if (!var.type.resolveType(unitContext, mthdContext, ctx) || !var.checkNameAgainstVrbl(mthdContext.vars, ctx) || !var.checkNameAgainstParam(mthdContext.param, ctx) || !var.enterSize(Vrbl.L_LOCAL, ctx))
 				return FA_ERROR;
 
+			int previous = offset;
+
 			if (var.minSize < 0)
 				offset += var.minSize * ctx.arch.relocBytes; //this is a reloc, use size given in ctx
 			else
@@ -154,8 +156,18 @@ public class StVrbl extends Stmt
 				if (!SJava.checkVarInitType(var, mthdContext.marker, unitContext, mthdContext, ctx))
 					return FA_ERROR;
 
-				if ((var.modifier & Modifier.M_FIN) != 0 && var.type.arrDim == 0 && var.type.baseType > 0 && !(var.init instanceof ExVal))
-					var.init = foldConstant(var.init, ctx);
+				if ((var.modifier & Modifier.M_FIN) != 0 && var.type.arrDim == 0 && var.type.baseType > 0)
+				{
+					if (!(var.init instanceof ExVal))
+						var.init = foldConstant(var.init, ctx);
+
+					// Constant reads use the literal directly and cannot take its address.
+					if (!ctx.debugCode && !var.captured && var.init instanceof ExVal && var.init.calcConstantType(ctx) != 0)
+					{
+						offset = previous;
+						var.relOff = AccVar.INV_RELOFF;
+					}
+				}
 
 				var.modifier = (var.modifier & ~Modifier.MF_WRITE) | Modifier.MF_ISWRITTEN;
 			}
@@ -176,6 +188,7 @@ public class StVrbl extends Stmt
 		
 		var = varList;
 		for (i = 0; i < varCount; i++, var = var.nextVrbl)
-			var.genInitCode(forceInit, ctx);
+			if (var.relOff != AccVar.INV_RELOFF)
+				var.genInitCode(forceInit, ctx);
 	}
 }

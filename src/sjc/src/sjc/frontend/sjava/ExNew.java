@@ -114,6 +114,12 @@ public class ExNew extends ExAbsCall
 	{
 		FilledParam pa;
 
+		if (asArray && receiver != null)
+		{
+			printPos(ctx, "qualified new requires a constructor call");
+			return false;
+		}
+
 		//resolve type to instantiate
 		if (!obj.resolveType(unitContext, mthdContext, receiver, ctx))
 			return false;
@@ -364,6 +370,9 @@ public class ExNew extends ExAbsCall
 		{
 			if (!asArray)
 			{
+				if (destTypeUnit.initStat != null)
+					mthdContext.addCall(destTypeUnit.initStat);
+
 				if ((destTypeUnit.modifier & Modifier.M_ABSTR) != 0)
 				{
 					printPos(ctx, "new can not be called for abstract class");

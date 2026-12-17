@@ -28,6 +28,12 @@ class Boxing
 			case StdTypes.T_LONG:
 				unit = ctx.defUnits.searchUnit("Long");
 				break;
+			case StdTypes.T_FLT:
+				unit = ctx.defUnits.searchUnit("Float");
+				break;
+			case StdTypes.T_DBL:
+				unit = ctx.defUnits.searchUnit("Double");
+				break;
 			case StdTypes.T_BOOL:
 				unit = ctx.defUnits.searchUnit("Boolean");
 				break;
@@ -62,6 +68,12 @@ class Boxing
 
 		if (unit.name.equals("Long"))
 			return StdTypes.T_LONG;
+
+		if (unit.name.equals("Float"))
+			return StdTypes.T_FLT;
+
+		if (unit.name.equals("Double"))
+			return StdTypes.T_DBL;
 
 		if (unit.name.equals("Boolean"))
 			return StdTypes.T_BOOL;
@@ -112,11 +124,11 @@ class Boxing
 		if (wrapper == null || value.param == null && !Generics.assignable(value, wrapper, ctx))
 			return value;
 
-		if (value.param != null)
+		for (TypeParameter param = value.param; param != null; param = param.bound.param)
 		{
-			for (int i = 0; i < value.param.boundCount(); i++)
+			for (int i = param.bound.param == null ? 0 : 1; i < param.boundCount(); i++)
 			{
-				if (!Generics.assignable(value.param.getBound(i), wrapper, ctx))
+				if (!Generics.assignable(param.getBound(i), wrapper, ctx))
 					return value;
 			}
 		}
@@ -214,6 +226,10 @@ class Boxing
 			call.id = "intValue";
 		else if (type == StdTypes.T_LONG)
 			call.id = "longValue";
+		else if (type == StdTypes.T_FLT)
+			call.id = "floatValue";
+		else if (type == StdTypes.T_DBL)
+			call.id = "doubleValue";
 		else if (type == StdTypes.T_CHAR)
 			call.id = "charValue";
 		else

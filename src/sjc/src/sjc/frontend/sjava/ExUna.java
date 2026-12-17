@@ -50,7 +50,7 @@ import sjc.debug.CodePrinter;
 public class ExUna extends Expr
 {
 	protected Expr ex;
-	private final int op;
+	final int op;
 	private char ariCallOp;
 	private boolean genAriCall;
 	private UnitList runtimeClass;
@@ -68,7 +68,7 @@ public class ExUna extends Expr
 	
 	public boolean resolve(Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
 	{
-		if (!ex.resolve(unitContext, mthdContext, resolveFlags | RF_CHECKREAD, preferredType, ctx))
+		if (!ex.resolve(unitContext, mthdContext, resolveFlags | RF_CHECKREAD, null, ctx))
 			return false;
 
 		return resolveOperand(unitContext, mthdContext, ctx);
@@ -290,7 +290,7 @@ public class ExUna extends Expr
 	private void genOutAriCall(int reg, int reg1, Context ctx)
 	{
 		int restore;
-		Mthd target = ctx.rteDABinAriCallMds[baseType];
+		Mthd target = ctx.rteDAUnaAriCallMds[baseType];
 		
 		restore = ctx.arch.ensureFreeRegs(reg, 0, reg1, 0);
 		if (ctx.dynaMem)

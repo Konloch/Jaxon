@@ -19,7 +19,7 @@ public class LinServices extends UnixServices
 
 	public String architecture()
 	{
-		return MAGIC.ptrSize == 8 ? "amd64" : "x86";
+		return LinNative.ARCH;
 	}
 
 	public int run(File executable, String[] arguments) throws IOException

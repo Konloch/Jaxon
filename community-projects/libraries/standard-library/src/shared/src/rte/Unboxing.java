@@ -46,6 +46,22 @@ public class Unboxing
 		return value.longValue();
 	}
 
+	public static float floatValue(Float value)
+	{
+		if (value == null)
+			throw new NullPointerException("Missing Float");
+
+		return value.floatValue();
+	}
+
+	public static double doubleValue(Double value)
+	{
+		if (value == null)
+			throw new NullPointerException("Missing Double");
+
+		return value.doubleValue();
+	}
+
 	public static boolean booleanValue(Boolean value)
 	{
 		if (value == null)

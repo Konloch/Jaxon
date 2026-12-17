@@ -66,8 +66,13 @@ public class DataInputStream extends FilterInputStream
 
 	public final long readLong() throws IOException
 	{
-		long high = readInt();
-		return (high << 32) | (readInt() & 0xFFFFFFFFL);
+		readFully(bytes, 0, 8);
+
+		long value = 0;
+		for (int i = 0; i < 8; i++)
+			value = (value << 8) | (bytes[i] & 255);
+
+		return value;
 	}
 
 	public final String readUTF() throws IOException

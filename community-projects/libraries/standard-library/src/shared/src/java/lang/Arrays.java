@@ -1,5 +1,7 @@
 package java.lang;
 
+import rte.SArray;
+
 /**
  * @author Konloch
  * @since 7/18/2024
@@ -407,6 +409,55 @@ public class Arrays
 
 		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos > src.length - length || destPos > dest.length - length)
 			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcPos + ", end=" + destPos);
+
+		if (length == 0 || src == dest && srcPos == destPos)
+			return;
+
+		// Within one array every reference already satisfies the component type.
+		if (!MAGIC.movable && !MAGIC.assignCall && !MAGIC.assignHeapCall && (MAGIC.ptrSize == 4 || MAGIC.ptrSize == 8) &&
+				src == dest && src.length <= 0x7FFFFFFF / MAGIC.ptrSize - MAGIC.getInstRelocEntries("SArray"))
+		{
+			// Reference slots run backwards from the array header.
+			int step = -MAGIC.ptrSize;
+
+			if (destPos > srcPos)
+			{
+				srcPos += length - 1;
+				destPos += length - 1;
+				step = MAGIC.ptrSize;
+			}
+
+			int offset = -(MAGIC.getInstRelocEntries("SArray") + 1 + srcPos) * MAGIC.ptrSize;
+			int distance = (srcPos - destPos) * MAGIC.ptrSize;
+			int end = offset + step * length;
+
+			if (MAGIC.ptrSize == 8 && length >= 4)
+			{
+				// Keep the same copy order even when the ranges overlap by one slot.
+				int second = step + step;
+				int third = second + step;
+				int stride = third + step;
+				int limit = end - step * (length & 3);
+				for (; offset != limit; offset += stride)
+				{
+					int target = offset + distance;
+					MAGIC.wMem64(MAGIC.cast2Ref(src) + target, MAGIC.rMem64(MAGIC.cast2Ref(src) + offset));
+					MAGIC.wMem64(MAGIC.cast2Ref(src) + (target + step), MAGIC.rMem64(MAGIC.cast2Ref(src) + (offset + step)));
+					MAGIC.wMem64(MAGIC.cast2Ref(src) + (target + second), MAGIC.rMem64(MAGIC.cast2Ref(src) + (offset + second)));
+					MAGIC.wMem64(MAGIC.cast2Ref(src) + (target + third), MAGIC.rMem64(MAGIC.cast2Ref(src) + (offset + third)));
+				}
+			}
+
+			for (; offset != end; offset += step)
+			{
+				if (MAGIC.ptrSize == 8)
+					MAGIC.wMem64(MAGIC.cast2Ref(src) + (offset + distance), MAGIC.rMem64(MAGIC.cast2Ref(src) + offset));
+				else
+					MAGIC.wMem32(MAGIC.cast2Ref(src) + (offset + distance), MAGIC.rMem32(MAGIC.cast2Ref(src) + offset));
+			}
+
+			return;
+		}
 
 		if (src == dest && destPos > srcPos && destPos - srcPos < length)
 		{

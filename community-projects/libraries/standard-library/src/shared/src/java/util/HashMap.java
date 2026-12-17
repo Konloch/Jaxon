@@ -90,6 +90,11 @@ public class HashMap<K, V> implements Map<K, V>
 		threshold = capacity == MAX_CAPACITY || limit >= 2147483648.0f ? 0x7FFFFFFF : (int) limit;
 	}
 
+	private Node<K, V> find(Object key)
+	{
+		return table == null ? null : find(key, hash(key));
+	}
+
 	private Node<K, V> find(Object key, int hash)
 	{
 		if (table == null)
@@ -117,7 +122,7 @@ public class HashMap<K, V> implements Map<K, V>
 	@Override
 	public boolean containsKey(Object key)
 	{
-		return find(key, hash(key)) != null;
+		return find(key) != null;
 	}
 
 	@Override
@@ -137,13 +142,14 @@ public class HashMap<K, V> implements Map<K, V>
 	@Override
 	public V get(Object key)
 	{
-		return getOrDefault(key, null);
+		Node<K, V> node = find(key);
+		return node == null ? null : node.value;
 	}
 
 	@Override
 	public V getOrDefault(Object key, V defaultValue)
 	{
-		Node<K, V> node = find(key, hash(key));
+		Node<K, V> node = find(key);
 		return node == null ? defaultValue : node.value;
 	}
 
@@ -237,6 +243,8 @@ public class HashMap<K, V> implements Map<K, V>
 	@Override
 	public void clear()
 	{
+		changes++;
+
 		if (size == 0)
 			return;
 
@@ -244,7 +252,6 @@ public class HashMap<K, V> implements Map<K, V>
 			table[i] = null;
 
 		size = 0;
-		changes++;
 	}
 
 	@Override
@@ -420,12 +427,14 @@ public class HashMap<K, V> implements Map<K, V>
 		{
 			this.map = map;
 			expected = map.changes;
-			advance();
+
+			if (map.size != 0)
+				advance();
 		}
 
 		private void advance()
 		{
-			while (next == null && map.table != null && index < map.table.length)
+			while (next == null && index < map.table.length)
 				next = map.table[index++];
 		}
 
@@ -607,7 +616,7 @@ public class HashMap<K, V> implements Map<K, V>
 
 			Map.Entry<?, ?> entry = (Map.Entry<?, ?>) value;
 			Object key = entry.getKey();
-			Node<K, V> node = map.find(key, hash(key));
+			Node<K, V> node = map.find(key);
 			return node != null && equal(entry.getValue(), node.value);
 		}
 

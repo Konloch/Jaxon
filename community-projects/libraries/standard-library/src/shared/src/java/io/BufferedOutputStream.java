@@ -42,15 +42,16 @@ public class BufferedOutputStream extends FilterOutputStream
 	@Override
 	public void write(byte[] b, int off, int len) throws IOException
 	{
-		InputStream.checkRange(b, off, len);
 		if (len >= buf.length)
 		{
 			flushBuffer();
 			out.write(b, off, len);
 			return;
 		}
+
 		if (len > buf.length - count)
 			flushBuffer();
+
 		Arrays.copy(b, off, buf, count, len);
 		count += len;
 	}

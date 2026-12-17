@@ -9,6 +9,13 @@ import rte.WinFile;
  */
 public class Win32
 {
+	static final String ARCH = "x86";
+
+	static long callback()
+	{
+		return rte.X86Callback.cdecl();
+	}
+
 	/**
 	 * Buffer needed to convert W to A
 	 */

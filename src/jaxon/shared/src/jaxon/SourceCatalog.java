@@ -209,7 +209,7 @@ class SourceCatalog
 		return project == null ? list : project;
 	}
 
-	private static String trim(String text)
+	static String trim(String text)
 	{
 		int first = 0, last = text.length();
 		while(first < last && text.charAt(first) <= ' ')
@@ -320,6 +320,17 @@ class SourceCatalog
 			releases.latest = release;
 
 		return release;
+	}
+
+	List<String> search(String query)
+	{
+		List<String> matches = new ArrayList<>();
+		for(String name : packages.keySet())
+			if(name.indexOf(query) >= 0)
+				matches.add(name);
+
+		Collections.sort(matches);
+		return matches;
 	}
 
 	Release find(String name, String version) throws IOException

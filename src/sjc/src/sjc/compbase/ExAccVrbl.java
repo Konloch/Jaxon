@@ -119,6 +119,10 @@ public abstract class ExAccVrbl extends Expr
 
 		if (!allowSpecialWriteAccess && (isFinal || isAddrOnStack()))
 		{
+			// A switch label can bypass the declaration without making an initialized final assignable.
+			if (isFinal && dest.location == AccVar.L_LOCAL && dest instanceof Vrbl && ((Vrbl) dest).init != null)
+				return false;
+
 			if (VrblStateList.written(dest.modifier) && (isFinal || !dest.invalidateCapture(this, ctx)))
 				return false;
 

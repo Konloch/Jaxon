@@ -20,6 +20,8 @@ package sjc.frontend.sjava;
 
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
+import sjc.output.ExportSignature;
+import sjc.output.SharedLibrary;
 
 /**
  * ExVar: access to a variable
@@ -94,6 +96,9 @@ public class ExVar extends ExAccVrbl
 	
 	protected String id;
 	private ExRead read;
+	boolean bufferAccess;
+	Param bufferLength;
+	private boolean lengthParameter;
 	
 	protected ExVar(String ip, int fid, int il, int ic)
 	{
@@ -128,6 +133,12 @@ public class ExVar extends ExAccVrbl
 	@Override
 	public boolean canGenAddr(Unit unitContext, boolean allowSpecialWriteAccess, int resolveFlags, Context ctx)
 	{
+		if (lengthParameter)
+		{
+			printPos(ctx, "Borrowed buffer length is read-only");
+			return false;
+		}
+
 		if (!super.canGenAddr(unitContext, allowSpecialWriteAccess, resolveFlags, ctx))
 			return false;
 
@@ -153,7 +164,7 @@ public class ExVar extends ExAccVrbl
 		return true;
 	}
 	
-	protected boolean varResolveSuper(Unit inUnit, Mthd inMthd, Context ctx)
+	protected boolean varResolveSuper(Unit inUnit, Unit unitContext, Mthd inMthd, Context ctx)
 	{
 		if (inUnit == ctx.langRoot || inUnit.extsID == null)
 		{
@@ -167,14 +178,14 @@ public class ExVar extends ExAccVrbl
 			return false;
 		}
 
-		if (!JMthd.checkInstance(inMthd, this, ctx))
+		if (inUnit == unitContext && !JMthd.checkInstance(inMthd, this, ctx))
 			return false;
 
 		Unit parent = inUnit.extsID.unitDest;
 		getTypeOf(Generics.view(Generics.self(inUnit, ctx), parent, ctx));
 
 		if (ctx.dynaMem)
-			importedClass = inUnit.getRefUnit(parent, true);
+			importedClass = unitContext.getRefUnit(parent, true);
 
 		return true;
 	}
@@ -265,6 +276,9 @@ public class ExVar extends ExAccVrbl
 				//check access level of class or interface
 				if (baseType != StdTypes.T_PACK)
 				{
+					if (!asDeRef && inUnit != null && !inUnit.checkImports(this, id, qid.unitDest, ctx))
+						return false;
+
 					if ((accessLevel = unitContext.minimumAccessLevel(this, id, qid.unitDest, qid.unitDest.modifier, true, ctx)) == Modifier.M_ERROR)
 						return false;
 					qid.unitDest.modifier |= accessLevel;
@@ -283,11 +297,33 @@ public class ExVar extends ExAccVrbl
 					compErr(ctx, "inMthd/dvar==null");
 					return false;
 				}
+
+				if (dvar.owner != inUnit && !(dvar instanceof Capture))
+				{
+					dest = null;
+
+					if (!ExDeRef.searchBound(inUnit, inUnit, this, ctx))
+						return false;
+
+					if (dest == null && (dvar.modifier & Modifier.M_PRIV) != 0 && !ctx.doNotCheckVisibility)
+					{
+						printPos(ctx, "private field ");
+						ctx.out.print(id);
+						ctx.out.print(" is not inherited");
+						return false;
+					}
+
+					if (dest == null)
+						dest = dvar;
+					else
+						dvar = (Vrbl) dest;
+				}
+
 				//check if owner is resolved already
 				if (dvar.location == AccVar.L_NOTRDY && !dvar.owner.resolveInterface(ctx))
 					return false; //output already done
 				//check access level
-				boolean allowExtension = isSuper || inUnit == unitContext || (dvar.modifier & Modifier.M_STAT) != 0;
+				boolean allowExtension = isSuper || (dvar.modifier & Modifier.M_STAT) != 0 || unitContext.isParent(inUnit, ctx);
 
 				if ((accessLevel = unitContext.minimumAccessLevel(this, dvar.name, dvar.owner, dvar.modifier, allowExtension, ctx)) == Modifier.M_ERROR)
 					return false;
@@ -353,10 +389,14 @@ public class ExVar extends ExAccVrbl
 				}
 				else
 				{
-					if (dvar.owner != unitContext && (dvar.location != AccVar.L_CONST ||
+					// An instance can escape before its class initializer fails.
+					if ((dvar.owner != unitContext || (mthdContext.modifier & Modifier.M_STAT) == 0) && (dvar.location != AccVar.L_CONST ||
 							constObject && (dvar.type.arrDim != 0 || dvar.type.qid.unitDest != ctx.langString)))
 					{
 						initOwner = dvar.owner;
+
+						if (initOwner.initStat != null)
+							mthdContext.addCall(initOwner.initStat);
 
 						if (ctx.dynaMem)
 							importedClass = unitContext.getRefUnit(initOwner, true);
@@ -390,6 +430,33 @@ public class ExVar extends ExAccVrbl
 				ctx.relations.addRelation(dest.owner, null, dest, unitContext, mthdContext);
 		}
 
+		if (ctx.imgOut instanceof SharedLibrary && dest instanceof Param && (inMthd.marker & Marks.K_EXPORT) != 0)
+		{
+			for (Param p = inMthd.param; p != null; p = p.nextParam)
+			{
+				if (!ExportSignature.buffer(p))
+					continue;
+
+				if (p.nextParam == dest)
+				{
+					lengthParameter = true;
+					break;
+				}
+
+				if (p != dest)
+					continue;
+
+				if (!bufferAccess)
+				{
+					printPos(ctx, "Borrowed buffers require direct indexing or .length");
+					return false;
+				}
+
+				bufferLength = p.nextParam;
+				break;
+			}
+		}
+
 		return asDeRef || checkRead(resolveFlags, ctx);
 	}
 
@@ -413,6 +480,12 @@ public class ExVar extends ExAccVrbl
 		return true;
 	}
 	
+	boolean isFrameOperand(int type)
+	{
+		return read == null && initOwner == null && constType == 0 && outerLevel == 0 && isAddrOnStack() &&
+				dest.relOff != AccVar.INV_RELOFF && dest.type.baseType == type && dest.type.arrDim == 0;
+	}
+
 	@Override
 	public void genOutputVal(int reg, Context ctx)
 	{
@@ -556,7 +629,7 @@ public class ExVar extends ExAccVrbl
 			{
 				if (impt.qid.type == QualID.Q_IMPORTPACK)
 				{
-					if (resolveInPackage(impt.qid.packDest, true))
+					if (resolveInPackage(impt.qid.packDest, false) && (qid.unitDest.modifier & Modifier.M_PUB) != 0)
 						return true;
 				}
 			}

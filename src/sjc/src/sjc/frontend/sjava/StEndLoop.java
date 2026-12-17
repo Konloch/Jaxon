@@ -74,15 +74,18 @@ public class StEndLoop extends Stmt
 		boolean found = false;
 		
 		o = outer;
+
 		if (labelToEnd == null)
 		{ //no label given
 			while (o != null && !o.isBreakContDest(false, contNotBreak))
 				o = o.outer;
+
 			if (o == null)
 			{
-				compErr(ctx, "break/cont-dest not found");
+				printPos(ctx, contNotBreak ? "continue outside loop" : "break outside loop or switch");
 				return FA_ERROR;
 			}
+
 			toEnd = o;
 		}
 		else

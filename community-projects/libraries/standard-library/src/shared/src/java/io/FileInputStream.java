@@ -38,6 +38,12 @@ public class FileInputStream extends InputStream
 	@Override
 	public int read(byte[] dest, int destPos, int length) throws IOException
 	{
+		if (length == 0)
+		{
+			checkRange(dest, destPos, length);
+			return 0;
+		}
+
 		return stream.read(dest, destPos, length);
 	}
 

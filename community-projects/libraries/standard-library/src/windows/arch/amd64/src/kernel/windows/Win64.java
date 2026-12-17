@@ -83,8 +83,23 @@ public class Win64
 	public static String[] getCommandLineArgs()
 	{
 		init();
+		long command = GetCommandLineW();
+		String[] simple = simpleArguments(command);
+
+		if (simple != null)
+			return simple;
+
+		if (CommandLineToArgvW == 0)
+		{
+			CommandLineToArgvW = loadFunction(loadLibrary("shell32.dll"), "CommandLineToArgvW");
+
+			if (CommandLineToArgvW == 0)
+				throw new RuntimeException("Could not load CommandLineToArgvW");
+		}
+
 		int count = 0;
-		long argv = CommandLineToArgvW(GetCommandLineW(), MAGIC.addr(count));
+		long argv = CommandLineToArgvW(command, MAGIC.addr(count));
+
 		if (argv == 0)
 			throw new RuntimeException("Could not read Windows command line");
 
@@ -111,6 +126,75 @@ public class Win64
 		{
 			LocalFree(argv);
 		}
+	}
+
+	private static String[] simpleArguments(long command)
+	{
+		int c = MAGIC.rMem16(command);
+
+		if (c <= 32)
+			return null;
+
+		// Skip the executable name. Leave quoting in the argument list to Windows.
+		if (c == '"')
+		{
+			command += 2;
+			while ((c = MAGIC.rMem16(command)) != '"')
+			{
+				if (c == 0)
+					return null;
+
+				command += 2;
+			}
+
+			command += 2;
+			c = MAGIC.rMem16(command);
+
+			if (c > 32)
+				return null;
+		}
+		else
+		{
+			while (c > 32)
+			{
+				if (c == '"')
+					return null;
+
+				command += 2;
+				c = MAGIC.rMem16(command);
+			}
+		}
+
+		int count = 0;
+		boolean word = false;
+		for (long p = command; (c = MAGIC.rMem16(p)) != 0; p += 2)
+		{
+			if (c == '"' || c < 32 && c != '\t')
+				return null;
+
+			if (c > 32 && !word)
+				count++;
+
+			word = c > 32;
+		}
+
+		String[] args = new String[count];
+		for (int i = 0; i < count; i++)
+		{
+			while (MAGIC.rMem16(command) <= 32)
+				command += 2;
+
+			StringBuilder arg = new StringBuilder();
+			while ((c = MAGIC.rMem16(command)) > 32)
+			{
+				arg.append((char) c);
+				command += 2;
+			}
+
+			args[i] = arg.toString();
+		}
+
+		return args;
 	}
 
 	private static byte[] name(String text)

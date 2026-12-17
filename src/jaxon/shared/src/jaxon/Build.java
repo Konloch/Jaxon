@@ -6,6 +6,7 @@ import jaxon.project.BootCD;
 import jaxon.project.MacLibrary;
 import jaxon.project.NativeMac;
 import sjc.output.ELFLibrary;
+import sjc.output.SharedLibrary;
 import sjc.output.WinDLL;
 
 /**
@@ -18,6 +19,8 @@ class Build
 	private static final String[] WIN_APP = {"-s", "12m", "-a", "4198912", "-o", "pe32", "-O", "gui", "-l"};
 	private static final String[] WIN_EXE64 = {"-t", "amd64", "-s", "12m", "-a", "4202496", "-o", "pe64", "-O", "console", "-l"};
 	private static final String[] WIN_APP64 = {"-t", "amd64", "-s", "12m", "-a", "4202496", "-o", "pe64", "-O", "gui", "-l"};
+	private static final String[] WIN_EXE_ARM64 = {"-t", "arm64", "-s", "12m", "-a", "4202496", "-o", "pe64", "-O", "console", "-l"};
+	private static final String[] WIN_APP_ARM64 = {"-t", "arm64", "-s", "12m", "-a", "4202496", "-o", "pe64", "-O", "gui", "-l"};
 	private static final String[] LIBRARY = {"-s", "12m", "-a", "4198400", "-l"};
 	private static final String[] LIBRARY64 = {"-t", "amd64", "-s", "12m", "-a", "4198400", "-l"};
 	private static final String[] LIBRARY_ARM64 = {"-t", "arm64", "-s", "12m", "-a", "4198400", "-l"};
@@ -25,6 +28,8 @@ class Build
 	private static final String[] LINUX64 = {"-t", "amd64", "-s", "12m", "-a", "4202496", "-o", "elf64", "-l"};
 	private static final String[] LINUX_LIB = {"-s", "12m", "-a", "1049008", "-o", "boot", "-O", "#llb", "-l"};
 	private static final String[] LINUX_LIB64 = {"-t", "amd64", "-s", "12m", "-a", "4202496", "-o", "elf64", "-O", "dynamic", "-l"};
+	private static final String[] LINUX_ARM64 = {"-t", "arm64", "-s", "12m", "-a", "4325376", "-o", "elf64", "-l"};
+	private static final String[] LINUX_LIB_ARM64 = {"-t", "arm64", "-s", "12m", "-a", "4325376", "-o", "elf64", "-O", "dynamic", "-l"};
 	private static final String[] OS32 = {"-t", "ia32", "-o", "boot", "-O", "#floppy32"};
 	private static final String[] OS64 = {"-t", "amd64", "-o", "boot", "-O", "#floppy64"};
 	private static final String[] OS_ISO = {"-t", "ia32", "-o", "raw", "-O", "BOOT_ISO.IMG", "-s", "32m",
@@ -32,7 +37,7 @@ class Build
 	private static final String[] ATMEGA = {"-t", "atmega", "-P", "batmel32.bin", "-e", "0x60", "-o", "boot",
 			"-a", "0", "-y", "-L", "-E", "-B", "-C", "-k"};
 
-	static int run(String[] args)
+	static int run(String[] args, boolean analyze)
 	{
 		try
 		{
@@ -42,15 +47,21 @@ class Build
 				File src = new File(args[i]);
 
 				if (linux64(args[1]) && new File(src, "kernel/linux/LinSystem.java").isFile())
-					Deploy.addAMD64Sources(src, "linux", sources);
+					Deploy.addArchSources(src, "linux", args[1].endsWith("-arm64") ? "arm64" : "amd64", sources);
 				else
 					sources.append(args[i]);
 			}
 
+			HostIO host = new HostIO();
+
+			if (analyze)
+				host.analysis = new BinaryAnalysis();
+
 			java.io.Closeable handle = Host.lockProject();
+
 			try
 			{
-				return compile(args[1], sources.array(), true, null, new File("build", "build_sym_info.txt"), null, null, new HostIO());
+				return compile(args[1], sources.array(), true, null, new File("build", "build_sym_info.txt"), null, null, host);
 			}
 			finally
 			{
@@ -65,7 +76,7 @@ class Build
 
 	static boolean linux64(String profile)
 	{
-		return profile.equals("lin64") || profile.equals("llb64");
+		return profile.equals("lin64") || profile.equals("llb64") || profile.equals("lin-arm64") || profile.equals("llb-arm64");
 	}
 
 	static int compile(String profile, String[] sources, boolean writeSymbols, File dest, File info, File sdk, File bootloader, HostIO host)
@@ -73,7 +84,8 @@ class Build
 		String[] flags;
 		String group, filename, result;
 		boolean windows64 = profile.equals("win-exe64") || profile.equals("win-app64");
-		boolean windows = windows64 || profile.equals("win-exe") || profile.equals("win-app");
+		boolean windowsArm = profile.equals("win-exe-arm64") || profile.equals("win-app-arm64");
+		boolean windows = windows64 || windowsArm || profile.equals("win-exe") || profile.equals("win-app");
 		boolean linux64 = linux64(profile);
 		boolean linux = linux64 || profile.equals("lin") || profile.equals("llb");
 		boolean os = profile.equals("os-32") || profile.equals("os-64");
@@ -82,7 +94,15 @@ class Build
 		boolean mac = project && (profile.equals("mac-amd64") || profile.equals("mac-arm64"));
 		boolean iso = project && profile.equals("os-iso");
 
-		if(mac)
+		if (project && (ProjectBuild.wasm(profile) || profile.equals("wasi")))
+		{
+			host.wasm = new sjc.backend.wasm.WASM(profile.equals("wasm64"));
+			flags = new String[]{"-s", "4m", "-a", "1048576", "-I", "0"};
+			group = null;
+			filename = "build.wasm";
+			result = null;
+		}
+		else if(mac)
 		{
 			flags = new String[0];
 			group = null;
@@ -109,7 +129,9 @@ class Build
 		}
 		else if(windows)
 		{
-			if(windows64)
+			if (windowsArm)
+				flags = profile.equals("win-app-arm64") ? WIN_APP_ARM64 : WIN_EXE_ARM64;
+			else if(windows64)
 				flags = profile.equals("win-app64") ? WIN_APP64 : WIN_EXE64;
 			else
 				flags = profile.equals("win-app") ? WIN_APP : WIN_EXE;
@@ -120,7 +142,9 @@ class Build
 		}
 		else if(linux)
 		{
-			if (linux64)
+			if (profile.endsWith("-arm64"))
+				flags = profile.equals("llb-arm64") ? LINUX_LIB_ARM64 : LINUX_ARM64;
+			else if (linux64)
 				flags = profile.equals("llb64") ? LINUX_LIB64 : LINUX64;
 			else
 				flags = profile.equals("llb") ? LINUX_LIB : LINUX;
@@ -213,6 +237,9 @@ class Build
 		File binary = new File(host.output, filename);
 		File kernel = iso ? new File(host.output, "BOOT_ISO.IMG") : null;
 		File symbols = new File(host.output, "syminfo.txt");
+		File header = library ? new File(dest.getPath() + ".h") : host.bindings;
+		File staged = null, saved = null;
+		boolean published = false, complete = false;
 
 		try
 		{
@@ -244,6 +271,34 @@ class Build
 			File previous = new File(host.output, "previous-symbols");
 			boolean backup = info.isFile();
 
+			if (header != null)
+			{
+				Host.checkPath(header);
+				String text = library ? host.libraryOutput.header : WasmLang.bindings();
+				String marker = library ? SharedLibrary.HEADER_MARKER : WasmLang.JAVASCRIPT;
+				String existing = header.isFile() ? ProjectBuild.read(header.getPath()) : null;
+
+				if (header.exists() && (existing == null || !existing.startsWith(marker)))
+					throw new IOException((library ? "Cannot replace user header " : "Cannot replace user bindings ") + header.getPath());
+
+				if (!text.equals(existing))
+				{
+					staged = new File(host.output, "exports.h");
+					DeployFiles.write(staged, text);
+
+					if (existing != null)
+					{
+						saved = new File(host.output, "previous.h");
+						Files.copy(header.toPath(), saved.toPath());
+					}
+
+					if (!Host.move(staged, header, existing != null))
+						throw new IOException((library ? "Cannot publish library header " : "Cannot publish bindings ") + header.getPath());
+
+					published = true;
+				}
+			}
+
 			if(writeSymbols)
 			{
 				if(backup)
@@ -268,11 +323,16 @@ class Build
 				if(writeSymbols && !backup)
 					info.delete();
 
-				throw new IOException("Could not publish compiler output");
+				throw new IOException("Could not publish compiler output " + dest.getPath());
 			}
+
+			complete = true;
 
 			if(backup)
 				previous.delete();
+
+			if (!project && host.analysis != null)
+				host.analysis.print((int) dest.length());
 
 			return 0;
 		}
@@ -283,6 +343,22 @@ class Build
 		}
 		finally
 		{
+			if (published && !complete)
+			{
+				if (saved == null)
+				{
+					if (!header.delete())
+						System.out.println("Could not remove unpublished header " + header.getPath());
+				}
+				else if (!Host.replace(saved, header))
+					System.out.println("Previous header saved at " + saved.getPath());
+			}
+			else if (saved != null && saved.isFile())
+				saved.delete();
+
+			if (staged != null && staged.isFile())
+				staged.delete();
+
 			if (kernel != null && kernel.isFile())
 				kernel.delete();
 			if(binary.isFile())

@@ -94,6 +94,7 @@ public abstract class ExAbsCall extends Expr
 	protected Unit outerAccessStart; //used for access of outer units
 	protected boolean implContextSwitch;
 	private boolean callViaIntf;
+	private boolean expanded;
 	
 	protected ExAbsCall(int fid, int il, int ic)
 	{
@@ -124,7 +125,7 @@ public abstract class ExAbsCall extends Expr
 			}
 		}
 
-		boolean allowExtension = inUnit == unitContext || partOfSuper;
+		boolean allowExtension = partOfSuper || inUnit == unitContext || !asConstr && unitContext.isParent(inUnit, ctx);
 
 		if (asConstr && inUnit.explConstr && inUnit instanceof Clss && ((Clss) inUnit).anonymous && name.equals(inUnit.name))
 		{
@@ -202,6 +203,9 @@ public abstract class ExAbsCall extends Expr
 
 			callViaIntf = (dest.owner.modifier & Modifier.M_INDIR) != 0;
 
+			if (expanded && !packArguments(unitContext, mthdContext, resolveFlags, ctx))
+				return false;
+
 			if (!checkImplicitConverts(unitContext, mthdContext, ctx))
 				return false;
 		}
@@ -223,6 +227,9 @@ public abstract class ExAbsCall extends Expr
 			return false;
 
 		dest.modifier |= accessLevel | Modifier.MA_ACCSSD;
+
+		if ((resolveFlags & RF_DEAD_CODE) == 0)
+			mthdContext.addCall(dest);
 
 		omthd = dest.ovldMthd;
 		while (omthd != null)
@@ -291,15 +298,29 @@ public abstract class ExAbsCall extends Expr
 
 	private TypeRef argumentType(Unit inUnit, boolean asConstr, String name, int count, int index, Unit caller, boolean allowExtension, Context ctx)
 	{
-		Mthd match = null;
+		Mthd match = null, variable = null;
+		boolean ambiguous = false;
 
 		for (Unit unit = inUnit; unit != null; unit = methodParent(unit, ctx))
 		{
 			for (Mthd method = unit.mthds; method != null; method = method.nextMthd)
 			{
-				if (method.parCnt != count || !candidate(inUnit, method, asConstr, name, ctx) ||
+				if (!candidate(inUnit, method, asConstr, name, ctx) ||
 						methodAccess(caller, null, method, allowExtension, ctx) == Modifier.M_ERROR)
 					continue;
+
+				if (method.parCnt != count)
+				{
+					if (CallSignature.variableArity(method, count) && !Generics.genericSignature(method))
+					{
+						if (variable == null)
+							variable = method;
+						else if (!method.isOverloadedBy(variable))
+							ambiguous = true;
+					}
+
+					continue;
+				}
 
 				if (match != null && !method.isOverloadedBy(match))
 					return null;
@@ -312,11 +333,14 @@ public abstract class ExAbsCall extends Expr
 				break;
 		}
 
+		if (match == null && !ambiguous)
+			match = variable;
+
 		if (match == null || match.typeParams != null && (typeArgs == null || typeArgs.length != match.typeParams.length))
 			return null;
 
 		Param param = match.param;
-		for (int i = 0; i < index; i++)
+		for (int i = 0; i < index && !param.varargs; i++)
 			param = param.nextParam;
 
 		TypeRef type = param.type;
@@ -332,6 +356,12 @@ public abstract class ExAbsCall extends Expr
 
 		if (match.typeParams != null)
 			type = Generics.substitute(type, match.typeParams, typeArgs, ctx);
+
+		if (param.varargs && match.parCnt != count)
+		{
+			type = type.copy();
+			type.arrDim--;
+		}
 
 		return type;
 	}
@@ -361,7 +391,7 @@ public abstract class ExAbsCall extends Expr
 
 				foundName = true;
 
-				if (method.parCnt != count)
+				if (method.parCnt != count && !CallSignature.variableArity(method, count))
 					continue;
 
 				if (methodAccess(caller, null, method, allowExtension, ctx) == Modifier.M_ERROR)
@@ -372,15 +402,22 @@ public abstract class ExAbsCall extends Expr
 
 				CallSignature candidate = new CallSignature(method, lastInner, curLevel);
 
-				if (!candidate.check(this, allowBaseTypeConv, false, ctx))
+				if (method.parCnt == count && candidate.check(this, allowBaseTypeConv, false, ctx))
 				{
-					if (rejected == null || candidate.generic && !rejected.generic)
-						rejected = candidate;
-
+					best = candidate.select(best, ctx);
 					continue;
 				}
 
-				best = candidate.select(best, ctx);
+				if (rejected == null || candidate.generic && !rejected.generic)
+					rejected = candidate;
+
+				if ((best == null || best.expanded) && CallSignature.variableArity(method, count))
+				{
+					candidate = new CallSignature(method, lastInner, curLevel);
+
+					if (candidate.expand(this, count, allowBaseTypeConv, ctx))
+						best = candidate.select(best, ctx);
+				}
 			}
 
 			if (asConstr)
@@ -417,6 +454,7 @@ public abstract class ExAbsCall extends Expr
 				receiver.args = best.diamond;
 
 			resultType = best.result;
+			expanded = best.expanded;
 
 			if (ctx.reified != null && best.method.typeParams != null)
 				invocation = ctx.reified.invoke(this, caller, best.method, best.arguments);
@@ -475,7 +513,7 @@ public abstract class ExAbsCall extends Expr
 			invocation.genArgument(ctx);
 
 		pa = par;
-		if ((dest.modifier & Modifier.M_NAT) != 0)
+		if ((dest.modifier & Modifier.M_NAT) != 0 && !(ctx.imgOut instanceof sjc.backend.wasm.WasmModule))
 		{ //special case: C-style parameter order
 			ctx.arch.genReserveNativeStack(dest.parSize); //allocate space for parameters
 			off = 0; //start at stack pointer offset +0
@@ -560,12 +598,38 @@ public abstract class ExAbsCall extends Expr
 		}
 	}
 	
+	private boolean inheritedByFinalClass()
+	{
+		if (receiver == null || receiver.baseType != T_QID || receiver.arrDim != 0 || receiver.param != null ||
+				receiver.qid == null || (dest.modifier & Modifier.M_ABSTR) != 0)
+			return false;
+
+		Unit unit = receiver.qid.unitDest;
+		if (unit == null || (unit.modifier & (Modifier.M_FIN | Modifier.M_INDIR)) != Modifier.M_FIN)
+			return false;
+
+		// A sibling may override the method. Keep dispatch if an intervening class declares a possible override or bridge.
+		while (unit != dest.owner)
+		{
+			for (Mthd method = unit.mthds; method != null; method = method.nextMthd)
+				if (dest.name.equals(method.name))
+					return false;
+
+			if (unit.extsID == null || unit.extsID.unitDest == null)
+				return false;
+
+			unit = unit.extsID.unitDest;
+		}
+
+		return true;
+	}
+
 	protected void genOutputCall(int reg, int obj, Context ctx)
 	{ //called from ExDeref and ExCall.genOutputVal (latter not for intf)
 		int type;
 		boolean forceInline;
 		
-		if ((dest.modifier & Modifier.M_NAT) != 0)
+		if ((dest.modifier & Modifier.M_NAT) != 0 && !(ctx.imgOut instanceof sjc.backend.wasm.WasmModule))
 		{ //call native method
 			ctx.arch.genCallNative(!ctx.embedded ? dest.nativeAddress.owner.outputLocation : ctx.ramLoc,
 					dest.nativeAddress.relOff, ctx.dynaMem, dest.parSize, (dest.marker & Marks.K_NWIN) != 0,
@@ -598,7 +662,9 @@ public abstract class ExAbsCall extends Expr
 					ctx.err = true;
 					return;
 				}
-				if (!ctx.dynaMem && ((dest.modifier & (Modifier.M_STAT | Modifier.M_FIN | Modifier.M_PRIV)) != 0 || (dest.modifier & Modifier.M_OVERLD) == 0))
+
+				if (!ctx.dynaMem && ((dest.modifier & (Modifier.M_STAT | Modifier.M_FIN | Modifier.M_PRIV)) != 0 ||
+						(dest.modifier & Modifier.M_OVERLD) == 0 || inheritedByFinalClass()))
 					ctx.arch.genCallConst(dest, dest.parSize);
 				else
 					ctx.arch.genCall(dest.relOff, ctx.arch.regClss, dest.parSize);
@@ -614,7 +680,7 @@ public abstract class ExAbsCall extends Expr
 		//else: no desired register existing => void method or result not interesting
 	}
 	
-	private void loadOuterInstance(Context ctx)
+	protected void loadOuterInstance(Context ctx)
 	{
 		int level = 0, reg;
 		Vrbl outer;
@@ -642,6 +708,37 @@ public abstract class ExAbsCall extends Expr
 		} while (++level < outerLevel);
 	}
 	
+	private boolean packArguments(Unit unitContext, Mthd mthdContext, int resolveFlags, Context ctx)
+	{
+		FilledParam last = null, values = par;
+		Param param = dest.param;
+		while (!param.varargs)
+		{
+			last = values;
+			values = values.nextParam;
+			param = param.nextParam;
+		}
+
+		for (FilledParam item = values; item != null; item = item.nextParam)
+			item.expr = new Boxing.Operand(item.expr);
+
+		ExArrayInit init = new ExArrayInit(fileID, line, col);
+		init.par = values;
+		ExArrayValues array = new ExArrayValues(init, param.type.copy());
+
+		if (!array.resolve(unitContext, mthdContext, resolveFlags, null, ctx))
+			return false;
+
+		FilledParam argument = new FilledParam(array, fileID, line, col);
+
+		if (last == null)
+			par = argument;
+		else
+			last.nextParam = argument;
+
+		return true;
+	}
+
 	private boolean checkImplicitConverts(Unit unitContext, Mthd mthdContext, Context ctx)
 	{ //dest and par are valid at this time
 		FilledParam fp = par;

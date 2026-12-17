@@ -19,8 +19,12 @@
 package sjc.frontend.sjava;
 
 import sjc.backend.Instruction;
+import sjc.backend.x86.AMD64;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
+import sjc.frontend.ExVal;
+import sjc.output.ExportSignature;
+import sjc.output.SharedLibrary;
 
 /**
  * JMthd: java-specific behaviour of methods
@@ -111,6 +115,7 @@ public class JMthd extends Mthd
 	protected TryCaFiContainer curTryFrame, freeTryFrames;
 	protected boolean needsConcatSlot;
 	protected int dimensionSize;
+	int bufferOffset;
 	private JMthd delegatedConstructor;
 	boolean resolvingConstructorCall;
 	private boolean tryProfiling, tryStackExtreme;
@@ -121,6 +126,21 @@ public class JMthd extends Mthd
 	protected JMthd(String ii, int im, int fid, int il, int ic)
 	{
 		super(ii, im, fid, il, ic);
+	}
+
+	public String constantStringResult(Context ctx)
+	{
+		if (block == null || !(block.stmts instanceof StReturn))
+			return null;
+
+		StReturn result = (StReturn) block.stmts;
+
+		// The parser appends a missing-return check to every non-void method.
+		if (result.retVal == null || !(result.nextStmt instanceof StRetMissing) || result.nextStmt.nextStmt != null)
+			return null;
+
+		ExStr value = ExStr.getConstant(result.retVal, ctx);
+		return value == null ? null : value.value;
 	}
 
 	@Override
@@ -161,13 +181,21 @@ public class JMthd extends Mthd
 		if (typeParams != null && !Generics.resolveParams(typeParams, inUnit, this, ctx))
 			return false;
 
-		//check abstract method in abstract class and non-final modifier
+		//check abstract method modifiers
 		if ((modifier & (Modifier.M_ABSTR | Modifier.M_FIN)) == (Modifier.M_ABSTR | Modifier.M_FIN))
 		{
 			printPos(ctx, "abstract method can not be final ");
 			printNamePar(ctx.out);
 			return false;
 		}
+
+		if ((modifier & Modifier.M_ABSTR) != 0 && (modifier & (Modifier.M_PRIV | Modifier.M_STAT | Modifier.M_SYNC)) != 0)
+		{
+			printPos(ctx, "abstract method can not be private, static or synchronized ");
+			printNamePar(ctx.out);
+			return false;
+		}
+
 		if ((modifier & Modifier.M_ABSTR) != 0 && (owner.modifier & Modifier.M_ABSTR) == 0)
 		{
 			printPos(ctx, "abstract method needs abstract class ");
@@ -234,6 +262,14 @@ public class JMthd extends Mthd
 				printNamePar(ctx.out);
 				return false;
 			}
+
+			if (retType.baseType == StdTypes.T_VOID && retType.arrDim > 0)
+			{
+				printPos(ctx, "void array is not a valid return-type in method ");
+				printNamePar(ctx.out);
+				return false;
+			}
+
 			if (!retType.resolveType(inUnit, this, ctx))
 				return false;
 		}
@@ -242,7 +278,7 @@ public class JMthd extends Mthd
 		par = param;
 		while (par != null)
 		{
-			if (!par.type.resolveType(inUnit, this, ctx) || !param.checkNameAgainstParam(param, ctx) || !par.enterSize(Param.L_PARAM, ctx))
+			if (!par.type.resolveType(inUnit, this, ctx) || !par.checkNameAgainstParam(param, ctx) || !par.enterSize(Param.L_PARAM, ctx))
 			{
 				ctx.out.print(" in method ");
 				printNamePar(ctx.out);
@@ -311,6 +347,11 @@ public class JMthd extends Mthd
 
 			if (!curThrows.qid.resolveAsUnit(inUnit, ctx) || !curThrows.qid.unitDest.resolveInterface(ctx))
 				return false;
+
+			Unit exception = curThrows.qid.unitDest;
+			if (inUnit.minimumAccessLevel(curThrows.qid, exception.name, exception, exception.modifier, true, ctx) == Modifier.M_ERROR)
+				return false;
+
 			if (!ctx.excThrowable.isParent(curThrows.qid.unitDest, ctx))
 			{
 				curThrows.qid.printPos(ctx, "throws only allowed for throwable types");
@@ -383,7 +424,7 @@ public class JMthd extends Mthd
 			a = a.nextAnno;
 		}
 		//for native methods: check if corresponding variable exists and check param types
-		if ((modifier & Modifier.M_NAT) != 0)
+		if ((modifier & Modifier.M_NAT) != 0 && !(ctx.imgOut instanceof sjc.backend.wasm.WasmModule))
 		{
 			if ((modifier & Modifier.M_SYNC) != 0)
 			{
@@ -441,6 +482,8 @@ public class JMthd extends Mthd
 		//for constructors: check if call to super is there
 		if (isConstructor)
 		{
+			addCall(owner.initDyna);
+
 			//reset MF_WRITTEN flag for non-static final variables in unit and enter unwrittenVars
 			setWriteCheckState(false);
 		}
@@ -459,6 +502,14 @@ public class JMthd extends Mthd
 			block = sb;
 			ctx.syncUsed = true;
 		}
+
+		// Invalid native buffer accesses share a scratch byte in this invocation.
+		if (ctx.imgOut instanceof SharedLibrary && ExportSignature.borrowed(this))
+		{
+			varSize = (varSize + 1 + ctx.arch.stackClearBits) & ~ctx.arch.stackClearBits;
+			bufferOffset = -varSize;
+		}
+
 		//resolve block (also sets varSize and MF_WRITTEN-flag)
 		if (block != null)
 		{
@@ -552,7 +603,8 @@ public class JMthd extends Mthd
 		}
 		else
 		{ //check if inlining is possible and wanted
-			if (stmtCnt <= ctx.maxStmtAutoInline && (modifier & (Modifier.M_ABSTR | Modifier.M_OVERLD | Modifier.M_HSCALL)) == 0 && (marker & Marks.K_NINL) == 0 && (owner.modifier & Modifier.M_INDIR) == 0)
+			if ((stmtCnt <= ctx.maxStmtAutoInline || inlineGetter(ctx)) && (modifier & (Modifier.M_ABSTR | Modifier.M_OVERLD | Modifier.M_HSCALL)) == 0 &&
+					(marker & Marks.K_NINL) == 0 && (owner.modifier & Modifier.M_INDIR) == 0)
 			{
 				if (ctx.verbose)
 				{
@@ -597,6 +649,58 @@ public class JMthd extends Mthd
 		return true;
 	}
 	
+	AccVar inlineField(Context ctx)
+	{
+		if ((marker & Marks.K_FINL) == 0 || (modifier & Modifier.M_OVERLD) != 0 || !inlineGetter(ctx))
+			return null;
+
+		Expr value = ((StReturn) block.stmts).retVal;
+		if (!(value instanceof ExVar))
+			return null;
+
+		AccVar field = ((ExVar) value).dest;
+		if (field.type.baseType != retType.baseType || field.type.arrDim != 0)
+			return null;
+
+		return field;
+	}
+
+	private boolean inlineGetter(Context ctx)
+	{
+		if (stmtCnt != 1 || param != null || varSize != 0 || ctx.explicitAutoInline || !(ctx.arch instanceof AMD64))
+			return false;
+
+		if (ctx.dynaMem || ctx.embedded || ctx.noInlineMthdObj || ctx.globalProfiling || ctx.globalStackExtreme || ctx.imgOut instanceof SharedLibrary)
+			return false;
+
+		if ((marker & (Marks.K_NOPT | Marks.K_INTR | Marks.K_NTCB | Marks.K_EXPORT | Marks.K_PROF | Marks.K_SEPC)) != 0 ||
+				(modifier & (Modifier.M_NAT | Modifier.M_SYNC | Modifier.MA_INTFMD)) != 0)
+			return false;
+
+		if ((modifier & (Modifier.M_STAT | Modifier.M_FIN | Modifier.M_PRIV)) == 0 && (owner.modifier & Modifier.M_FIN) == 0)
+			return false;
+
+		if (retType == null || retType.arrDim != 0 || retType.baseType != StdTypes.T_INT && retType.baseType != StdTypes.T_BOOL)
+			return false;
+
+		if (block == null || !(block.stmts instanceof StReturn))
+			return false;
+
+		StReturn result = (StReturn) block.stmts;
+		if (!(result.nextStmt instanceof StRetMissing) || result.nextStmt.nextStmt != null)
+			return false;
+
+		if (result.retVal instanceof ExVal)
+			return (modifier & Modifier.M_STAT) == 0 || owner.initGuard == null;
+
+		if (!(result.retVal instanceof ExVar) || (modifier & Modifier.M_STAT) != 0)
+			return false;
+
+		ExVar field = (ExVar) result.retVal;
+		return field.outerLevel == 0 && field.dest != null && field.dest.owner == owner &&
+				field.dest.location == AccVar.L_INSTSCL && (field.dest.modifier & Modifier.M_VOLAT) == 0;
+	}
+
 	public void printCode(CodePrinter prnt)
 	{
 		if (block != null)

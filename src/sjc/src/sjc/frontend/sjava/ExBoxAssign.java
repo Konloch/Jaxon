@@ -4,7 +4,7 @@ import sjc.compbase.*;
 
 class ExBoxAssign extends Expr
 {
-	final ExBin operation;
+	private final ExBin operation;
 	private final Expr target;
 	private Expr value;
 	private int address;
@@ -70,6 +70,31 @@ class ExBoxAssign extends Expr
 		// The left operand is consumed before the right side can reuse the assignment slot.
 		((JMthd) mthdContext).needsConcatSlot = true;
 		return true;
+	}
+
+	Expr result(boolean unaryUpdate, Unit unitContext, Mthd mthdContext, Context ctx)
+	{
+		if (!unaryUpdate)
+			return operation;
+
+		int primitive = Boxing.primitive(target, ctx);
+		Expr result = operation;
+
+		if (primitive != operation.baseType)
+			result = ExEnc.getConvertedResolvedExpr(operation, Boxing.primitiveType(target, primitive), unitContext, ctx);
+
+		if (result == null || target.param == null)
+			return result;
+
+		// Box to the wrapper bound before restoring the variable's type for ++ and --.
+		TypeRef wrapper = target.copy();
+		wrapper.param = null;
+		result = Boxing.convert(result, wrapper, unitContext, mthdContext, ctx);
+
+		if (result != null)
+			result.getTypeOf(target);
+
+		return result;
 	}
 
 	@Override

@@ -13,18 +13,18 @@ class ProjectBuild
 {
 	static final String DEFAULT_MAIN = "app.Main";
 	private static final String[] PROJECT_FIELDS = {"name", "main", "version", "symbols", "sources", "targets", "dependencies"};
-	private static final String[] TARGET_FIELDS = {"version", "arch", "console", "format", "profile", "backend", "runtime", "bootloader", "output", "native"};
+	private static final String[] TARGET_FIELDS = {"version", "arch", "console", "format", "profile", "backend", "runtime", "bootloader", "output", "native", "bindings"};
 	String id, name, version;
 	private String profile, qualified, mainClass, projectVersion;
-	private File output, map, bootloader;
+	private File output, map, bootloader, header;
 	private NativeDependencies libraries;
-	private boolean symbols, library;
+	private boolean symbols, library, analyze;
 	private String[] sourceRoots;
 	String backend;
 	private String runtime;
 	private SourcePaths inputs = new SourcePaths();
 
-	static int run(String selection, String[] arguments)
+	static int run(String selection, String[] arguments, boolean analyze)
 	{
 		try
 		{
@@ -40,6 +40,9 @@ class ProjectBuild
 				Yaml manifest = manifest(source);
 				ProjectBuild[] builds = targets(manifest);
 				selected = select(builds, selection, arguments == null ? null : Host.target());
+
+				for (ProjectBuild build : builds)
+					build.analyze = analyze;
 
 				int code = build(source, manifest, builds, selected);
 				if (code != 0 || arguments == null)
@@ -62,6 +65,61 @@ class ProjectBuild
 		}
 
 		return 1;
+	}
+
+	static int single(String path, String target, String[] arguments, boolean analyze)
+	{
+		try
+		{
+			File source = new File(path);
+			if (!source.isFile())
+				throw new IOException("Missing Java source file: " + path);
+
+			String file = source.getName();
+			String name = file.substring(0, file.length() - 5);
+
+			if (name.indexOf('.') >= 0 || !validMain(name))
+				throw new IOException("Expected a Java class name before .java: " + file);
+
+			if (target == null)
+				target = Host.target();
+
+			if (!desktop(target))
+				throw new IOException("Expected a desktop target, for example windows-amd64. Got " + target);
+
+			ProjectBuild build = new ProjectBuild();
+			build.analyze = analyze;
+			build.configure(target, null);
+			build.output = projectPath(null, defaultOutput(build.id, name), "Target output");
+			build.map = new File(build.output.getPath() + ".sym.txt");
+			build.mainClass = new HostIO().singleMain(source, name);
+
+			Closeable handle = Host.lockProject();
+
+			try
+			{
+				Deploy packages = Deploy.sdk(build.name, build.id);
+				build.sources(packages, null, null, source);
+
+				int code = compile(new ProjectBuild[]{build}, packages);
+				if (code != 0 || arguments == null)
+					return code;
+			}
+			finally
+			{
+				handle.close();
+			}
+
+			return Host.run(build.output, arguments);
+		}
+		catch (IOException e)
+		{
+			return Jaxon.error(e.getMessage());
+		}
+		catch (IllegalArgumentException e)
+		{
+			return Jaxon.error(e.getMessage());
+		}
 	}
 
 	private static ProjectBuild select(ProjectBuild[] builds, String selection, String host) throws IOException
@@ -151,24 +209,38 @@ class ProjectBuild
 		Deploy packages = Deploy.restore(source, selected == null ? null : selected.id);
 		String[] excluded = backends.array();
 		for(ProjectBuild build : builds)
-			build.sources(packages, deps, excluded);
+			build.sources(packages, deps, excluded, null);
 
+		return compile(builds, packages);
+	}
+
+	private static int compile(ProjectBuild[] builds, Deploy packages) throws IOException
+	{
 		for(ProjectBuild build : builds)
 		{
 			System.out.println("Building " + build.id);
 
-			File sdk = packages.root(build.id);
+			File sdk = wasm(build.name) ? null : packages.root(build.id);
 			HostIO host = new HostIO();
 			host.projectVersion = build.projectVersion;
 
-			if (build.mainClass != null || (build.backend == null && desktop(build.name)))
+			if (build.analyze)
+				host.analysis = new BinaryAnalysis();
+
+			if (wasm(build.name))
+			{
+				host.mainClass = build.mainClass;
+				host.bindings = build.header;
+				host.wasi = build.profile.equals("wasi");
+			}
+			else if (build.mainClass != null || (build.backend == null && desktop(build.name)))
 			{
 				File root = build.backend == null ? new File(sdk, "src") : projectPath(build.backend);
 				File kernel = new File(root, "kernel/Kernel.java");
 
-				if (build.amd64Runtime())
+				if (build.runtimeArch() != null)
 				{
-					File variant = new File(sdk, "arch/amd64/src/kernel/Kernel.java");
+					File variant = new File(sdk, "arch/" + build.runtimeArch() + "/src/kernel/Kernel.java");
 					if (variant.isFile())
 						kernel = variant;
 				}
@@ -187,6 +259,9 @@ class ProjectBuild
 				build.libraries.publish();
 
 			System.out.println("Built " + build.output.getPath());
+
+			if (host.analysis != null)
+				host.analysis.print((int) build.output.length());
 		}
 
 		return 0;
@@ -250,8 +325,11 @@ class ProjectBuild
 			else
 				build.configure(target.key(), target);
 
-			if (desktop(build.name))
+			if (desktop(build.name) || wasm(build.name))
 				build.mainClass = mainClass;
+
+			if (build.profile.equals("wasi") && mainClass == null)
+				throw new IOException("The wasi profile requires a main class");
 
 			if (!names.add(build.qualified))
 				throw new IOException("Duplicate target: " + build.qualified);
@@ -262,8 +340,7 @@ class ProjectBuild
 				if (build.profile.equals(other.profile))
 					throw new IOException("Duplicate target: " + build.qualified);
 
-				if (overlap(build.output, other.output) || overlap(build.map, other.map) ||
-						overlap(build.output, other.map) || overlap(build.map, other.output))
+				if (build.overlaps(other.output) || build.overlaps(other.map) || other.header != null && build.overlaps(other.header))
 					throw new IOException("Overlapping target outputs: " + other.id + " and " + build.id);
 			}
 
@@ -277,11 +354,11 @@ class ProjectBuild
 
 			for (ProjectBuild build : builds)
 			{
-				if (image.bootloader != null && (overlap(build.output, image.bootloader) || overlap(build.map, image.bootloader)))
+				if (image.bootloader != null && build.overlaps(image.bootloader))
 					throw new IOException("Target output would replace bootloader: " + image.bootloader.getPath());
 
 				if (image.libraries != null)
-					image.libraries.checkOutputs(build.output, build.map, build.bootloader, build.libraries);
+					image.libraries.checkOutputs(build.output, build.map, build.bootloader, build.header, build.libraries);
 			}
 		}
 
@@ -301,7 +378,7 @@ class ProjectBuild
 	static String targetName(String key)
 	{
 		String value = Jaxon.lower(key);
-		if (value.equals("windows-x86-gui") || value.equals("windows-amd64-gui"))
+		if (value.equals("windows-x86-gui") || value.equals("windows-amd64-gui") || value.equals("windows-arm64-gui"))
 			return value;
 
 		String name = platform(value);
@@ -320,6 +397,9 @@ class ProjectBuild
 
 	static String platform(String key)
 	{
+		if (wasm(key))
+			return key;
+
 		int dash = key.indexOf('-');
 		String name = dash < 0 ? key : key.substring(0, dash);
 		if(name.equals("windows") || name.equals("linux") || name.equals("macos") || name.equals("baremetal") || name.equals("atmega"))
@@ -331,6 +411,11 @@ class ProjectBuild
 			return "baremetal";
 
 		return null;
+	}
+
+	static boolean wasm(String name)
+	{
+		return name.equals("wasm32") || name.equals("wasm64");
 	}
 
 	static boolean desktop(String key)
@@ -350,7 +435,7 @@ class ProjectBuild
 
 	private static String architecture(String name, String arch)
 	{
-		if (name == null)
+		if (name == null || wasm(name))
 			return null;
 
 		if (name.equals("atmega"))
@@ -364,7 +449,7 @@ class ProjectBuild
 			arch = "arm64";
 
 		if ((arch.equals("x86") && !name.equals("macos")) || arch.equals("amd64") ||
-				(arch.equals("arm64") && name.equals("macos")))
+				(arch.equals("arm64") && !name.equals("baremetal")))
 			return arch;
 
 		return null;
@@ -398,6 +483,14 @@ class ProjectBuild
 			throw new IOException("main must name a class in jaxon.yaml, for example app.Main");
 
 		String value = field.stringValue();
+		if (!validMain(value))
+			throw new IOException("Invalid main class in jaxon.yaml: " + value);
+
+		return value;
+	}
+
+	private static boolean validMain(String value)
+	{
 		int start = 0;
 		for (int i = 0; i < value.length(); i++)
 		{
@@ -411,13 +504,10 @@ class ProjectBuild
 			boolean letter = c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z';
 			boolean digit = i > start && c >= '0' && c <= '9';
 			if (!letter && !digit && c != '_' && c != '$')
-				throw new IOException("Invalid main class in jaxon.yaml: " + value);
+				return false;
 		}
 
-		if (start == value.length())
-			throw new IOException("Invalid main class in jaxon.yaml: " + value);
-
-		return value;
+		return start != value.length();
 	}
 
 	private static String option(Yaml map, String key) throws IOException
@@ -467,16 +557,23 @@ class ProjectBuild
 
 		String arch = option(options, "arch"), format = option(options, "format");
 		String selected = option(options, "profile");
+		String bindings = option(options, "bindings");
 		String loader = option(options, "bootloader");
 		backend = option(options, "backend");
 		runtime = option(options, "runtime");
 		Yaml console = options == null ? null : options.get("console");
 		Yaml libs = options == null ? null : options.get("native");
 
+		if (name.equals("wasm64") && selected != null && selected.equals("wasi"))
+			throw new IOException("The wasi profile requires wasm32");
+
+		if (bindings != null && (!wasm(name) || !bindings.equals("javascript") || selected != null && selected.equals("wasi")))
+			throw new IOException("Only wasm32 and wasm64 support bindings: javascript with the default profile");
+
 		if (libs != null && (!desktop(name) || libs.type() != Yaml.SEQUENCE))
 			throw new IOException("native must be a list of libraries for a desktop target");
 
-		if (backend != null && name.equals("macos"))
+		if (backend != null && (name.equals("macos") || wasm(name)))
 			throw new IOException("backend is only supported by windows, linux, atmega and baremetal");
 
 		if (runtime != null && !name.equals("atmega") && !name.equals("baremetal"))
@@ -502,18 +599,23 @@ class ProjectBuild
 
 			arch = suffix;
 		}
+		else if (wasm(name))
+			arch = name;
 		else if (arch == null && name.equals("atmega"))
 			arch = "avr";
 		else if (arch == null)
 			arch = name.equals("macos") || name.equals("baremetal") ? "amd64" : "x86";
 
-		qualified = dash >= 0 ? id : name + '-' + arch;
+		qualified = dash >= 0 || wasm(name) ? id : name + '-' + arch;
 		String required = "pe";
 		library = format != null && (name.equals("windows") && format.equals("dll") ||
 				name.equals("linux") && format.equals("so") || name.equals("macos") && format.equals("dylib"));
 
 		if (library)
 		{
+			if (arch.equals("arm64") && !name.equals("macos"))
+				throw new IOException("ARM64 shared library output is only supported on macOS");
+
 			if (gui || console != null || backend != null || libs != null)
 				throw new IOException("Shared library targets do not support gui, console, backend or native");
 
@@ -532,22 +634,30 @@ class ProjectBuild
 			if (gui && executable)
 				throw new IOException("Conflicting console setting for " + id);
 
-			if (arch.equals("amd64"))
+			if (arch.equals("arm64"))
+				profile = executable ? "win-exe-arm64" : "win-app-arm64";
+			else if (arch.equals("amd64"))
 				profile = executable ? "win-exe64" : "win-app64";
 			else
 				profile = executable ? "win-exe" : "win-app";
+		}
+		else if (wasm(name))
+		{
+			required = "wasm";
+			profile = selected != null && selected.equals("wasi") ? selected : name;
 		}
 		else if(name.equals("linux"))
 		{
 			required = "elf";
 
 			boolean amd64 = arch.equals("amd64");
-			String dynamic = amd64 ? "llb64" : "llb";
+			boolean arm64 = arch.equals("arm64");
+			String dynamic = arm64 ? "llb-arm64" : amd64 ? "llb64" : "llb";
 
 			if (libs != null && libs.size() > 0 || selected != null && selected.equals(dynamic))
 				profile = dynamic;
 			else
-				profile = amd64 ? "lin64" : "lin";
+				profile = arm64 ? "lin-arm64" : amd64 ? "lin64" : "lin";
 		}
 		else if(name.equals("macos"))
 		{
@@ -622,6 +732,18 @@ class ProjectBuild
 			throw new IOException("Target output must name a file");
 
 		output = projectPath(null, path, "Target output");
+
+		if (library)
+			header = new File(output.getPath() + ".h");
+		else if (bindings != null)
+		{
+			String file = output.getName();
+			if (file.endsWith(".wasm"))
+				file = file.substring(0, file.length() - 5);
+
+			header = new File(output.getParentFile(), file + ".mjs");
+		}
+
 		String relative = Jaxon.lower(output.getPath().replace('\\', '/'));
 		if (metadata(relative))
 			throw new IOException("Target output would replace project metadata");
@@ -654,8 +776,15 @@ class ProjectBuild
 			file += ".img";
 		else if (name.equals("atmega"))
 			file += ".hex";
+		else if (wasm(name))
+			file += ".wasm";
 
 		return "build/" + folder + '/' + file;
+	}
+
+	private boolean overlaps(File file)
+	{
+		return overlap(output, file) || overlap(map, file) || header != null && overlap(header, file);
 	}
 
 	static boolean overlap(File first, File second)
@@ -664,13 +793,18 @@ class ProjectBuild
 		return a.equals(b) || a.startsWith(b + Host.separator()) || b.startsWith(a + Host.separator());
 	}
 
-	private boolean amd64Runtime()
+	private String runtimeArch()
 	{
-		return backend == null && (profile.equals("win-exe64") || profile.equals("win-app64") ||
-				profile.equals("win-dll64") || profile.equals("lin-so64") || Build.linux64(profile));
+		if (backend != null || !name.equals("windows") && !name.equals("linux"))
+			return null;
+
+		if (profile.endsWith("-arm64"))
+			return "arm64";
+
+		return profile.endsWith("64") ? "amd64" : null;
 	}
 
-	private void sources(Deploy packages, Yaml deps, String[] excluded) throws IOException
+	private void sources(Deploy packages, Yaml deps, String[] excluded, File source) throws IOException
 	{
 		if (bootloader != null && !bootloader.isFile())
 			throw new IOException("Missing bootloader: " + bootloader.getPath());
@@ -679,7 +813,11 @@ class ProjectBuild
 		boolean atmega = name.equals("atmega");
 		boolean firmware = atmega || name.equals("baremetal");
 		SourcePaths sdk = runtime == null && bootloader == null && (backend == null || firmware) ? inputs : new SourcePaths();
-		packages.addSources(id, name, sdk, selected, amd64Runtime());
+
+		if (wasm(name))
+			WasmRuntime.sources(inputs, profile.equals("wasi"), name.equals("wasm64"));
+		else
+			packages.addSources(id, name, sdk, selected, runtimeArch());
 
 		if (runtime != null && !atmega)
 			addSourceDirectory(runtime, "Firmware runtime");
@@ -690,7 +828,9 @@ class ProjectBuild
 		if (runtime != null && atmega)
 			addSourceDirectory(runtime, "Firmware runtime");
 
-		if (!firmware)
+		if (source != null)
+			inputs.append(source.toPath().toRealPath().toString());
+		else if (!firmware)
 		{
 			if (sourceRoots == null)
 				projectSources(new File("src"), excluded);
@@ -712,7 +852,7 @@ class ProjectBuild
 				if(targetName(dep) != null || dep.equals("shared"))
 					throw new IOException("Reserved SDK dependency: " + dep);
 
-				packages.addSources(dep, name, inputs, selected, false);
+				packages.addSources(dep, name, inputs, selected, null);
 			}
 
 		if(name.equals("macos"))

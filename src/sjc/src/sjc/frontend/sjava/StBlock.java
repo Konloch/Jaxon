@@ -136,6 +136,13 @@ public class StBlock extends StBreakable
 			if ((flowCode = stmt.resolve(flowCode, unitContext, mthdContext, ctx)) == FA_ERROR)
 				return flowCode; //break on error
 
+			if (mthdContext == unitContext.initStat && this == ((JMthd) mthdContext).block && (flowCode & FA_NEXT_IS_UNREACHABLE) != 0)
+			{
+				stmt.printPos(ctx, "initializer block must be able to complete normally");
+				ctx.out.println();
+				return FA_ERROR;
+			}
+
 			stmt = stmt.nextStmt;
 		}
 

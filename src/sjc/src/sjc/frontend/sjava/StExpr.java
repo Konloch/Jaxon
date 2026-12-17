@@ -68,13 +68,21 @@ public class StExpr extends Stmt
 	
 	protected int innerResolve(int flowCode, Unit unitContext, Mthd mthdContext, Context ctx)
 	{
+		if (ex instanceof ExNew && ((ExNew) ex).asArray)
+		{
+			printPos(ctx, "array creation is not a statement");
+			return FA_ERROR;
+		}
+
 		if (!ex.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(flowCode), null, ctx))
 			return FA_ERROR;
+
 		if (ex.effectType == Expr.EF_NONE)
 		{
 			printPos(ctx, "expression without effect");
 			return FA_ERROR;
 		}
+
 		return flowCode;
 	}
 	

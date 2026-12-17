@@ -130,7 +130,7 @@ public class StSwitch extends StBreakable
 
 		boolean boxed = Boxing.compatible(cond, ctx.intType, ctx);
 
-		if (cond.baseType == StdTypes.T_QID && cond.qid.unitDest instanceof EnumClass)
+		if (cond.baseType == StdTypes.T_QID && cond.param == null && cond.qid.unitDest instanceof EnumClass)
 		{
 			if (!resolveEnum((EnumClass) cond.qid.unitDest, flowCode, unitContext, mthdContext, ctx))
 				return FA_ERROR;

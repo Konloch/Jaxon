@@ -13,6 +13,7 @@ class CallSignature
 	Mthd method;
 	int level;
 	boolean generic;
+	boolean expanded;
 	TypeRef result;
 	TypeRef[] diamond, arguments;
 	CallSignature next;
@@ -187,6 +188,63 @@ class CallSignature
 		return true;
 	}
 
+	static boolean variableArity(Mthd method, int count)
+	{
+		if (method.param == null || count < method.parCnt - 1)
+			return false;
+
+		Param last = method.param;
+		while (last.nextParam != null)
+			last = last.nextParam;
+
+		return last.varargs;
+	}
+
+	boolean expand(ExAbsCall call, int count, boolean allowBaseTypeConv, Context ctx)
+	{
+		if (Generics.genericSignature(method))
+			return false;
+
+		if (method.owner != unit)
+		{
+			Mthd visible = unit.searchMethod(method, ctx);
+
+			if (visible != null && visible != method && !variableArity(visible, count))
+				return false;
+		}
+
+		boolean baseConv = allowBaseTypeConv && (method.marker & Marks.K_EXPC) == 0;
+		expanded = true;
+		result = method.retType;
+
+		// Compare the component types even when both variable argument lists are empty.
+		params = new TypeRef[count + 1];
+		Param param = method.param;
+		int index = 0;
+		while (!param.varargs)
+		{
+			params[index++] = param.type;
+			param = param.nextParam;
+		}
+
+		TypeRef component = param.type.copy();
+		component.arrDim--;
+		while (index < params.length)
+			params[index++] = component;
+
+		index = 0;
+		for (FilledParam filled = call.par; filled != null; filled = filled.nextParam)
+		{
+			TypeRef type = params[index++];
+			int comparison = filled.expr.compareType(type, true, ctx);
+			if (comparison != TypeRef.C_EQ && comparison != TypeRef.C_OT && (!baseConv ||
+					filled.expr.getBaseTypeConvertionType(type, false) == null && !Boxing.compatible(filled.expr, type, ctx)))
+				return false;
+		}
+
+		return true;
+	}
+
 	void warn(ExAbsCall call, Context ctx)
 	{
 		if (unchecked == null)
@@ -194,7 +252,7 @@ class CallSignature
 			if (params != null)
 			{
 				FilledParam filled = call.par;
-				for (int i = 0; i < params.length; i++)
+				for (int i = 0; filled != null; i++)
 				{
 					SJava.checkUnchecked(params[i], filled.expr, ctx);
 					filled = filled.nextParam;
@@ -218,6 +276,9 @@ class CallSignature
 	{
 		if (best == null)
 			return this;
+
+		if (expanded != best.expanded)
+			return expanded ? best : this;
 
 		// Widening precedes boxing. Within a phase compare the complete signatures.
 		if (boxing != best.boxing)
@@ -251,22 +312,39 @@ class CallSignature
 
 		boolean narrower = false;
 		Param left = method.param, right = other.method.param;
-		for (int i = 0; i < method.parCnt; i++)
+		int count = expanded ? params.length : method.parCnt;
+		for (int i = 0; i < count; i++)
 		{
-			TypeRef a = specificityType(left.type, i);
-			TypeRef b = other.specificityType(right.type, i);
-			int comparison = a.compareType(b, true, ctx);
+			TypeRef a = expanded ? params[i] : specificityType(left.type, i, ctx);
+			TypeRef b = expanded ? other.params[i] : other.specificityType(right.type, i, ctx);
 
-			if (comparison != TypeRef.C_EQ)
+			if (a.param != null && a.param.mthd == method && a.param.additional != null ||
+					b.param != null && b.param.mthd == other.method && b.param.additional != null)
 			{
-				if (comparison != TypeRef.C_OT && a.getBaseTypeConvertionType(b, false) == null)
+				if (!other.acceptsBounds(b, a, ctx))
 					return false;
 
-				narrower = true;
+				if (!acceptsBounds(a, b, ctx))
+					narrower = true;
+			}
+			else
+			{
+				int comparison = a.compareType(b, true, ctx);
+
+				if (comparison != TypeRef.C_EQ)
+				{
+					if (comparison != TypeRef.C_OT && a.getBaseTypeConvertionType(b, false) == null)
+						return false;
+
+					narrower = true;
+				}
 			}
 
-			left = left.nextParam;
-			right = right.nextParam;
+			if (!expanded)
+			{
+				left = left.nextParam;
+				right = right.nextParam;
+			}
 		}
 
 		// Two bounds may declare the same method with covariant returns.
@@ -278,8 +356,42 @@ class CallSignature
 		return narrower || method.typeParams == null && other.method.typeParams != null;
 	}
 
-	private TypeRef specificityType(TypeRef type, int index)
+	private boolean acceptsBounds(TypeRef expected, TypeRef actual, Context ctx)
 	{
+		if (expected.param == null || expected.param.mthd != method || expected.param.additional == null)
+			return Generics.assignable(expected, actual, ctx);
+
+		for (int i = 0; i < expected.param.boundCount(); i++)
+			if (!Generics.assignable(Generics.bound(expected, expected.param.getBound(i)), actual, ctx))
+				return false;
+
+		return true;
+	}
+
+	private TypeRef specificityBound(TypeRef bound, Context ctx)
+	{
+		if (receiver != null && (method.modifier & Modifier.M_STAT) == 0)
+			bound = Generics.member(receiver, method.sourceOwner(), bound, ctx);
+
+		return arguments == null ? bound : Generics.substitute(bound, method.typeParams, arguments, ctx);
+	}
+
+	private TypeRef specificityType(TypeRef type, int index, Context ctx)
+	{
+		if (type.param != null && type.param.mthd == method && type.param.additional != null)
+		{
+			// Compare the declared intersection with its type arguments resolved for this call.
+			TypeParameter param = new TypeParameter(type.param.name, specificityBound(type.param.bound, ctx), type.fileID, type.line, type.col);
+			param.mthd = method;
+			param.additional = new TypeRef[type.param.additional.length];
+			for (int i = 0; i < param.additional.length; i++)
+				param.additional[i] = specificityBound(type.param.additional[i], ctx);
+
+			TypeRef result = Generics.variable(param);
+			result.arrDim += type.arrDim - type.param.bound.arrDim;
+			return result;
+		}
+
 		// A plain method bound determines specificity even when the call supplies a narrower argument.
 		if (type.param != null && type.param.mthd == method && type.param.bound.param == null && type.param.bound.args == null && type.param.additional == null)
 			return Generics.erase(type);

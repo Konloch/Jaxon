@@ -68,10 +68,13 @@ class EnumClass extends Clss
 	{
 		for (Mthd method = mthds; method != null; method = method.nextMthd)
 		{
+			if (method.isConstructor)
+				continue;
+
 			String id = method.name;
 			Param param = method.param;
 
-			if (param == null && (id.equals("name") || id.equals("ordinal") || id.equals("hashCode")) ||
+			if (param == null && (id.equals("name") || id.equals("ordinal") || id.equals("hashCode") || id.equals("clone")) ||
 					id.equals("equals") && param != null && param.nextParam == null && param.type.compareType(ctx.objectType, false, ctx) == TypeRef.C_EQ)
 			{
 				method.printPos(ctx, "can not override final enum method ");

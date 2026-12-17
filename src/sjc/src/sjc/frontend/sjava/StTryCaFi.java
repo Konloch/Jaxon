@@ -237,8 +237,8 @@ public class StTryCaFi extends StBlock
 				globalRes |= FA_NEXT_IS_UNREACHABLE;
 			}
 
-			if (pendingExits != null)
-				resolveExits(mthdContext, ctx);
+			if (pendingExits != null && !resolveExits(mthdContext, ctx))
+				globalRes |= FA_ERROR;
 
 			ctx.setVrblStateSure(mthdContext.vars, mthdContext.checkInitVars, exitState);
 		}
@@ -275,12 +275,12 @@ public class StTryCaFi extends StBlock
 
 	private static class PendingExit
 	{
-		StEndLoop jump;
+		Stmt jump;
 		VrblStateList state;
 		PendingExit next;
 	}
 
-	boolean deferExit(StEndLoop jump, Mthd mthdContext, Context ctx)
+	boolean deferExit(Stmt jump, Mthd mthdContext, Context ctx)
 	{
 		if (!deferExits)
 			return false;
@@ -293,8 +293,9 @@ public class StTryCaFi extends StBlock
 		return true;
 	}
 
-	private void resolveExits(Mthd mthdContext, Context ctx)
+	private boolean resolveExits(Mthd mthdContext, Context ctx)
 	{
+		boolean valid = true;
 		VrblStateList after = abruptFinally ? null : ctx.copyVrblListState(breakVars, mthdContext.checkInitVars);
 
 		while (pendingExits != null)
@@ -310,7 +311,13 @@ public class StTryCaFi extends StBlock
 				for (VrblStateList state = after; state != null; state = state.next)
 					state.vrbl.modifier = VrblStateList.append(state.vrbl.modifier, state.modCopy);
 
-				exit.jump.saveExit(outer, mthdContext, ctx);
+				if (exit.jump instanceof StReturn)
+				{
+					if (!((StReturn) exit.jump).checkReturn(outer, mthdContext, ctx))
+						valid = false;
+				}
+				else
+					((StEndLoop) exit.jump).saveExit(outer, mthdContext, ctx);
 			}
 
 			ctx.recycleVrblStatelist(exit.state);
@@ -321,6 +328,8 @@ public class StTryCaFi extends StBlock
 			ctx.setVrblListState(breakVars, mthdContext.checkInitVars, after);
 			ctx.recycleVrblStatelist(after);
 		}
+
+		return valid;
 	}
 
 	// Merge paths that fall through the try or a catch.
@@ -432,7 +441,7 @@ public class StTryCaFi extends StBlock
 			if (entry.source instanceof StThrow)
 			{
 				Expr value = ((StThrow) entry.source).throwVal;
-				while (value instanceof ExEnc && ((ExEnc) value).convertTo == null)
+				while (value instanceof ExEnc && ((ExEnc) value).convertTo == null && !((ExEnc) value).identityCast)
 					value = ((ExEnc) value).ex;
 
 				if (value.getDestVar() instanceof CatchBlock.Parameter)
@@ -490,6 +499,7 @@ public class StTryCaFi extends StBlock
 	
 	private boolean handlesThrowable(Unit thrown, Context ctx)
 	{
+		boolean handled = false;
 		for (CatchBlock curCatch = catchBlocks; curCatch != null; curCatch = curCatch.nextCatchDecl)
 		{
 			Unit caught = curCatch.catchVar.type.qid.unitDest;
@@ -500,14 +510,17 @@ public class StTryCaFi extends StBlock
 
 			curCatch.isValid = true;
 
+			// Later supertypes are legal, but only the first matching catch receives this exception.
+			if (handled)
+				continue;
+
 			if (curCatch.catchVar instanceof CatchBlock.Parameter)
 				((CatchBlock.Parameter) curCatch.catchVar).add(handles ? thrown : caught);
 
-			if (handles)
-				return true;
+			handled = handles;
 		}
 
-		return false;
+		return handled;
 	}
 	
 	protected void genOutput(Context ctx)

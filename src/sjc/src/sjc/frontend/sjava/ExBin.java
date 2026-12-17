@@ -21,6 +21,7 @@ package sjc.frontend.sjava;
 import sjc.backend.Instruction;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
+import sjc.output.SharedLibrary;
 
 /**
  * ExBin: binary expression
@@ -96,7 +97,7 @@ public class ExBin extends ExCheckType
 	private final static String ARINOTOBJ = "arithmetic operators are not supported for object types";
 	protected Expr le, ri;
 	protected int op, rank;
-	protected int narrowUpdate;
+	protected boolean unaryUpdate;
 	private Expr concat;
 	private Expr remainder;
 	private Expr assignTarget;
@@ -135,8 +136,7 @@ public class ExBin extends ExCheckType
 		}
 
 		if (!le.resolve(unitContext, mthdContext, ((opType != Ops.S_ASN || opPar != 0) ? resolveFlags : (resolveFlags & ~RF_CHECKREAD)), null, ctx)
-				|| !ri.resolve(unitContext, mthdContext, resolveFlags, (opType == Ops.S_ASN
-				|| opType == Ops.S_CMP) ? le : null, ctx))
+				|| !ri.resolve(unitContext, mthdContext, resolveFlags, opType == Ops.S_ASN ? le : null, ctx))
 			return false;
 
 		return resolveOperands(unitContext, mthdContext, resolveFlags, ctx);
@@ -160,15 +160,10 @@ public class ExBin extends ExCheckType
 					if (!update.resolve(unitContext, mthdContext, resolveFlags, null, ctx))
 						return false;
 
-					ri = update.operation;
+					ri = update.result(unaryUpdate, unitContext, mthdContext, ctx);
 
-					if (narrowUpdate != 0)
-					{
-						ri = ExEnc.getConvertedResolvedExpr(ri, Boxing.primitiveType(le, narrowUpdate), unitContext, ctx);
-
-						if (ri == null)
-							return false;
-					}
+					if (ri == null)
+						return false;
 
 					opType = Ops.S_ASN;
 				}
@@ -200,6 +195,12 @@ public class ExBin extends ExCheckType
 				if (!le.canGenAddr(unitContext, false, resolveFlags, ctx))
 				{
 					printPos(ctx, "left side not valid as destination");
+					return false;
+				}
+
+				if (opType != Ops.S_ASN && le.arrDim != 0)
+				{
+					printPos(ctx, ARINOTOBJ);
 					return false;
 				}
 
@@ -367,6 +368,8 @@ public class ExBin extends ExCheckType
 							ctx.out.println();
 							ri.baseType = le.baseType = T_NNPT;
 						}
+						else if (!le.isConstZero())
+							le = ExEnc.adapt(le, ri, unitContext, ctx);
 						else
 						{
 							//replace left and right side to have the "null" on the right one
@@ -478,7 +481,8 @@ public class ExBin extends ExCheckType
 						noImplicitConvert(ctx);
 						return false;
 				}
-				if (baseType < 0)
+
+				if (baseType < 0 || arrDim != 0)
 				{
 					printPos(ctx, ARINOTOBJ);
 					return false;
@@ -1235,7 +1239,7 @@ public class ExBin extends ExCheckType
 				else
 				{
 					if (riConstType == T_INT)
-						ctx.arch.genBinOpConstRi(reg, reg1, ri.getConstIntValue(ctx), (Ops.S_BSH << 16) | opPar, baseType);
+						ctx.arch.genBinOpConstRi(reg, reg1, shiftDistance(ctx), (Ops.S_BSH << 16) | opPar, baseType);
 					else
 						compErr(ctx, "bitshift with constant right but not int type");
 				}
@@ -1260,6 +1264,39 @@ public class ExBin extends ExCheckType
 				if (chkAriErr(ctx))
 					return;
 
+				if (!genAriCall && (baseType == T_FLT || baseType == T_DBL) && le instanceof ExVar && ri instanceof ExVar)
+				{
+					ExVar left = (ExVar) le, right = (ExVar) ri;
+					if (left.isFrameOperand(baseType) && right.isFrameOperand(baseType) &&
+							ctx.arch.genFloatingFrameOp(reg, left.dest.relOff, right.dest.relOff, opPar, baseType))
+						return;
+				}
+
+				if (baseType == T_INT && riConstType == T_INT || baseType == T_LONG && riConstType == T_LONG)
+				{
+					long value = baseType == T_INT ? ri.getConstIntValue(ctx) : ri.getConstLongValue(ctx);
+					if (value == 0 && (opPar == Ops.A_PLUS || opPar == Ops.A_MINUS || opPar == Ops.A_OR || opPar == Ops.A_XOR) ||
+							value == 1 && (opPar == Ops.A_MUL || opPar == Ops.A_DIV) || value == -1 && opPar == Ops.A_AND)
+					{
+						le.genOutputVal(reg, ctx);
+						return;
+					}
+
+					if (value == 0 && (opPar == Ops.A_MUL || opPar == Ops.A_AND) || value == -1 && opPar == Ops.A_OR ||
+							(value == 1 || value == -1) && opPar == Ops.A_MOD)
+					{
+						// The left operand can still throw or have side effects.
+						le.genOutputVal(reg, ctx);
+
+						if (baseType == T_INT)
+							ctx.arch.genLoadConstVal(reg, opPar == Ops.A_OR ? -1 : 0, T_INT);
+						else
+							ctx.arch.genLoadConstDoubleOrLongVal(reg, opPar == Ops.A_OR ? -1L : 0L, false);
+
+						return;
+					}
+				}
+
 				restore1 = ctx.arch.prepareFreeReg(0, 0, reg, baseType);
 				reg1 = ctx.arch.allocReg();
 				le.genOutputVal(reg1, ctx);
@@ -1267,6 +1304,12 @@ public class ExBin extends ExCheckType
 				ctx.arch.deallocRestoreReg(reg1, reg, restore1);
 				return;
 			case Ops.S_BSH: //no type-check, already done by exSubResolve
+				if (riConstType == T_INT && shiftDistance(ctx) == 0)
+				{
+					le.genOutputVal(reg, ctx);
+					return;
+				}
+
 				restore1 = ctx.arch.prepareFreeReg(0, 0, reg, baseType);
 				reg1 = ctx.arch.allocReg();
 				le.genOutputVal(reg1, ctx);
@@ -1279,7 +1322,7 @@ public class ExBin extends ExCheckType
 					ctx.arch.deallocRestoreReg(reg2, 0, restore2);
 				}
 				else
-					ctx.arch.genBinOpConstRi(reg, reg1, ri.getConstIntValue(ctx), op, baseType);
+					ctx.arch.genBinOpConstRi(reg, reg1, shiftDistance(ctx), op, baseType);
 				ctx.arch.deallocRestoreReg(reg1, reg, restore1);
 				return;
 		}
@@ -1303,6 +1346,11 @@ public class ExBin extends ExCheckType
 		compErr(ctx, "missing code-generation for operator in ExBin.genOutputVal");
 	}
 	
+	private int shiftDistance(Context ctx)
+	{
+		return ri.getConstIntValue(ctx) & (baseType == T_LONG ? 63 : 31);
+	}
+
 	private void genArithmetic(int reg, int reg1, int opPar, int riConstType, Context ctx)
 	{
 		Mthd exception = ctx.rteArithmeticExceptionMd;
@@ -1315,6 +1363,23 @@ public class ExBin extends ExCheckType
 				ctx.arch.genCallConst(exception, exception.parSize);
 
 			return;
+		}
+
+		if (opPar == Ops.A_MUL && (baseType == T_INT && riConstType == T_INT || baseType == T_LONG && riConstType == T_LONG))
+		{
+			long factor = baseType == T_INT ? ri.getConstIntValue(ctx) & 0xFFFFFFFFL : ri.getConstLongValue(ctx);
+			if (factor != 0 && (factor & (factor - 1)) == 0)
+			{
+				int distance = 0;
+				while ((factor & 1) == 0)
+				{
+					factor >>>= 1;
+					distance++;
+				}
+
+				ctx.arch.genBinOpConstRi(reg, reg1, distance, (Ops.S_BSH << 16) | Ops.B_SHL, baseType);
+				return;
+			}
 		}
 
 		int operation = (Ops.S_ARI << 16) | opPar;
@@ -1335,7 +1400,10 @@ public class ExBin extends ExCheckType
 		ri.genOutputVal(reg2, ctx);
 		ctx.arch.genRestFloating(baseType, true);
 
-		if (exception != null && baseType != T_FLT && baseType != T_DBL && (opPar == Ops.A_DIV || opPar == Ops.A_MOD))
+		boolean library = ctx.imgOut instanceof SharedLibrary;
+		Instruction after = null;
+
+		if ((library || exception != null) && baseType != T_FLT && baseType != T_DBL && (opPar == Ops.A_DIV || opPar == Ops.A_MOD))
 		{
 			Instruction done = ctx.arch.getUnlinkedInstruction();
 			int cond;
@@ -1346,7 +1414,22 @@ public class ExBin extends ExCheckType
 				cond = ctx.arch.genCompValToConstVal(reg2, 0, baseType, Ops.C_NE);
 
 			ctx.arch.genCondJmp(done, cond);
-			ctx.arch.genCallConst(exception, exception.parSize);
+
+			if (library)
+			{
+				// Native callers have no Java exception frame. Never execute a hardware divide by zero.
+				after = ctx.arch.getUnlinkedInstruction();
+
+				if (baseType == T_LONG)
+					ctx.arch.genLoadConstDoubleOrLongVal(reg, 0L, false);
+				else
+					ctx.arch.genLoadConstVal(reg, 0, baseType);
+
+				ctx.arch.genJmp(after);
+			}
+			else
+				ctx.arch.genCallConst(exception, exception.parSize);
+
 			ctx.arch.appendInstruction(done);
 		}
 
@@ -1354,6 +1437,9 @@ public class ExBin extends ExCheckType
 			genOutAriCall(reg, reg1, reg2, ctx);
 		else
 			ctx.arch.genBinOp(reg, reg1, reg2, operation, baseType);
+
+		if (after != null)
+			ctx.arch.appendInstruction(after);
 
 		ctx.arch.deallocRestoreReg(reg2, 0, restore);
 	}
@@ -1439,7 +1525,7 @@ public class ExBin extends ExCheckType
 			}
 			else
 			{
-				if (ri.baseType != StdTypes.T_NNPT && ri.baseType != StdTypes.T_NDPT)
+				if (!ri.isNullType() || !ri.isConstZero())
 				{
 					restore2 = ctx.arch.prepareFreeReg(addr1, 0, 0, ri.getRegType(ctx));
 					addr2 = ctx.arch.allocReg();

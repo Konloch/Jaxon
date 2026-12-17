@@ -1043,7 +1043,7 @@ public class Generics
 		return result;
 	}
 
-	private static TypeRef bound(TypeRef type, TypeRef bound)
+	public static TypeRef bound(TypeRef type, TypeRef bound)
 	{
 		int extra = type.arrDim - type.param.bound.arrDim;
 		if (extra == 0 || bound == null)
@@ -1229,8 +1229,7 @@ public class Generics
 			return expected.param.lower != null && assignable(bound(expected, expected.param.lower), actual, ctx);
 
 		if (expected.arrDim != actual.arrDim)
-			return expected.arrDim < actual.arrDim && expected.baseType == TypeRef.T_QID &&
-					(expected.qid.unitDest == ctx.langRoot || expected.qid.unitDest == ctx.rteSArray);
+			return expected.arrDim < actual.arrDim && expected.acceptsArray(ctx);
 
 		if (expected.baseType != TypeRef.T_QID || actual.baseType != TypeRef.T_QID)
 			return false;
@@ -1263,6 +1262,11 @@ public class Generics
 
 		for (int i = 0; i < expected.args.length; i++)
 		{
+			// The upper bound of ? and ? super T comes from the declaration.
+			if (expected.args[i].wildcard == TypeRef.EXTENDS &&
+					(projected.args[i].wildcard == TypeRef.WILDCARD || projected.args[i].wildcard == TypeRef.SUPER))
+				projected = capture(projected, ctx);
+
 			if (!contains(expected.args[i], projected.args[i], ctx))
 				return false;
 		}

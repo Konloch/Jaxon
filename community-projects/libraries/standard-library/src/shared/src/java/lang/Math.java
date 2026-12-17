@@ -109,6 +109,74 @@ public class Math
 		return (a >= b) ? a : b;
 	}
 	
+	public static int round(float nr)
+	{
+		long value = round((double) nr);
+
+		if (value > Integer.MAX_VALUE)
+			return Integer.MAX_VALUE;
+
+		if (value < Integer.MIN_VALUE)
+			return Integer.MIN_VALUE;
+
+		return (int) value;
+	}
+
+	public static long round(double nr)
+	{
+		long bits = Double.doubleToRawLongBits(nr);
+		long magnitude = bits & Long.MAX_VALUE;
+
+		if (magnitude > INFINITY_BITS)
+			return 0L;
+
+		if (magnitude >= 0x43E0000000000000L)
+			return bits < 0 ? Long.MIN_VALUE : Long.MAX_VALUE;
+
+		// Adding 0.5 first can round the predecessor of 0.5 up to 1.0.
+		long value = (long) nr;
+		double fraction = nr - (double) value;
+
+		if (fraction >= 0.5)
+			return value + 1;
+
+		return fraction < -0.5 ? value - 1 : value;
+	}
+
+	public static double floor(double nr)
+	{
+		long magnitude = Double.doubleToRawLongBits(nr) & Long.MAX_VALUE;
+
+		if (magnitude == 0 || magnitude >= 0x4330000000000000L)
+			return nr;
+
+		double value = (double) (long) nr;
+		return nr < value ? value - 1.0 : value;
+	}
+
+	public static double ceil(double nr)
+	{
+		return -floor(-nr);
+	}
+
+	public static double rint(double nr)
+	{
+		long bits = Double.doubleToRawLongBits(nr);
+		long magnitude = bits & Long.MAX_VALUE;
+
+		if (magnitude >= 0x4330000000000000L)
+			return nr;
+
+		double value = Double.longBitsToDouble(magnitude);
+		long whole = (long) value;
+		double fraction = value - (double) whole;
+
+		if (fraction > 0.5 || fraction == 0.5 && (whole & 1) != 0)
+			whole++;
+
+		return bits < 0 ? -(double) whole : (double) whole;
+	}
+
 	public static double tan(double nr)
 	{
 		return NativeMath.tan(nr);
@@ -132,6 +200,11 @@ public class Math
 	public static double ln(double nr)
 	{
 		return NativeMath.ln(nr);
+	}
+
+	public static double log(double nr)
+	{
+		return ln(nr);
 	}
 	
 	public static double pow(double nr, double exp)
@@ -170,7 +243,22 @@ public class Math
 				return power < 0 ? 1.0 / nr : nr;
 			}
 
-			return integerPower(nr, power);
+			if (power == 2)
+				return nr * nr;
+
+			// Repeated squaring magnifies the error in the first square at large exponents.
+			// Keep the sign separate so negative bases also use the scaled calculation.
+			if (power > -64 && power < 64)
+			{
+				double value = integerPower(nr, power);
+
+				// Near underflow the partial products of the rounding correction lose precision.
+				if (power == 1 || power == -1 || (Double.doubleToRawLongBits(value) & Long.MAX_VALUE) >= 0x0030000000000000L)
+					return value;
+			}
+
+			double result = scaledPower(abs(nr), exp);
+			return nr < 0.0 && (power & 1) != 0 ? -result : result;
 		}
 
 		if (magnitude == 0 || magnitude == INFINITY_BITS)
@@ -185,10 +273,10 @@ public class Math
 		if (exp == 0.5)
 			return sqrt(nr);
 
-		return fractionalPower(nr, exp);
+		return scaledPower(nr, exp);
 	}
 
-	private static double fractionalPower(double nr, double exponent)
+	private static double scaledPower(double nr, double exponent)
 	{
 		// Normalize to [1/sqrt(2), sqrt(2)] so |(nr - 1) / (nr + 1)| stays below 0.172.
 		long bits = Double.doubleToRawLongBits(nr);
@@ -247,7 +335,7 @@ public class Math
 		scale = (int) (product / LN2 + (product < 0.0 ? -0.5 : 0.5));
 		double multiple = scale * LN2;
 		error -= productError(scale, LN2, multiple) + scale * LN2_ERROR;
-		double result = exp((product - multiple) + error);
+		double result = reducedExp(product - multiple, error);
 
 		if (scale > 1023)
 			return result * 2.0 * Double.longBitsToDouble(0x7FE0000000000000L);
@@ -261,6 +349,26 @@ public class Math
 		return result * Double.longBitsToDouble((long) (scale + 1023) << 52);
 	}
 	
+	static double reducedExp(double high, double low)
+	{
+		// The argument is within half of ln(2). Keep its low part through the
+		// expansion 1 + x * (1 + x/2 * (1 + x/3 * ...)) until the final rounding.
+		double value = 1.0, error = 0.0;
+		for (int i = 18; i > 0; i--)
+		{
+			double product = value * high;
+			double quotient = product / i;
+			double scaled = quotient * i;
+			double remainder = product - scaled - productError(quotient, i, scaled);
+			error = (remainder + productError(value, high, product) + value * low + error * high) / i;
+
+			value = 1.0 + quotient;
+			error += (1.0 - value) + quotient;
+		}
+
+		return value + error;
+	}
+
 	private static double integerPower(double nr, long power)
 	{
 		if (power == 1)
@@ -320,7 +428,7 @@ public class Math
 		return result;
 	}
 
-	private static double productError(double a, double b, double product)
+	static double productError(double a, double b, double product)
 	{
 		// The high parts have 26 significant bits each, so their product is exact.
 		double highA = Double.longBitsToDouble(Double.doubleToRawLongBits(a) & ~0x7FFFFFFL);

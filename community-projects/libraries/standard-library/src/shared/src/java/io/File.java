@@ -87,26 +87,38 @@ public class File
 
 		char[] value = new char[path.length()];
 		int count = 0, start = 0;
+
 		if (separator == '\\')
 		{
 			while (start < path.length() && (path.charAt(start) == '\\' || path.charAt(start) == '/'))
 				start++;
+
 			if (start + 1 >= path.length() || !isDriveLetter(path.charAt(start)) || path.charAt(start + 1) != ':')
 				start = 0;
 		}
+
 		for (int i = start; i < path.length(); i++)
 		{
 			char c = path.charAt(i);
+
 			if (separator == '\\' && c == '/')
 				c = separator;
+
 			if (c == separator && count > 0 && value[count - 1] == separator
 					&& !(separator == '\\' && i == 1))
 				continue;
+
 			value[count++] = c;
 		}
+
 		String result = new String(value, count);
+
+		if (separator == '\\' && count == 3 && value[1] == ':' && value[2] == separator)
+			return result;
+
 		if (count > prefixLength(result) && value[count - 1] == separator)
 			return new String(value, count - 1);
+
 		return result;
 	}
 

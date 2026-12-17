@@ -22,8 +22,12 @@ public class HostIO extends OsIO
 	public boolean failed;
 	public File environment;
 	public File output;
+	public BinaryAnalysis analysis;
 	String mainClass, projectVersion, libraryName;
 	SharedLibrary libraryOutput;
+	sjc.backend.wasm.WASM wasm;
+	File bindings;
+	boolean wasi;
 	private String kernelPath;
 	private byte[] kernelSource;
 
@@ -34,18 +38,44 @@ public class HostIO extends OsIO
 		kernelSource = "package kernel; public class Kernel { public static void main() { MAGIC.doStaticInit(); } }".getBytes(StandardCharsets.UTF_8);
 	}
 
-	void entrypoint(File kernel, String mainClass) throws IOException
+	private SScanner scanner(File input, byte[] source, boolean javaSource)
 	{
-		byte[] source = Files.readAllBytes(kernel.toPath());
 		TextReader reader = new TextReader();
-		reader.initData(source);
+		reader.initData(source, javaSource);
 		Context context = new Context(this);
 		context.arch = ArchFactory.getArchitecture(null, null, context.out);
 		context.arch.real = new EmulReal();
-		StringList file = new StringList(kernel.getPath());
+		StringList file = new StringList(input.getPath());
 		context.addFile(file);
+
 		SScanner scanner = new SScanner();
 		scanner.init(reader, file.tablePos, context);
+		return scanner;
+	}
+
+	String singleMain(File source, String name) throws IOException
+	{
+		SScanner scanner = scanner(source, Files.readAllBytes(source.toPath()), true);
+		if (scanner.nxtSym.type != SScanner.S_OKE || scanner.nxtSym.par != SScanner.O_PACK)
+			return name;
+
+		StringBuilder pack = new StringBuilder();
+		while (scanner.next() && scanner.nxtSym.type == SScanner.S_ID)
+		{
+			pack.append(scanner.nxtSym.strBuf).append('.');
+			scanner.next();
+
+			if (scanner.nxtSym.type != SScanner.S_DEL || scanner.nxtSym.par != SScanner.D_DOT)
+				break;
+		}
+
+		return pack.append(name).toString();
+	}
+
+	void entrypoint(File kernel, String mainClass) throws IOException
+	{
+		byte[] source = Files.readAllBytes(kernel.toPath());
+		SScanner scanner = scanner(kernel, source, false);
 
 		String target = mainClass == null ? "app.AppEntry.start" : mainClass + ".main";
 		String error = "Cannot bind " + target + " in " + kernel.getPath()
@@ -155,6 +185,9 @@ public class HostIO extends OsIO
 
 	public byte[] readFile(String name)
 	{
+		if (wasm != null && name.startsWith(WasmRuntime.PREFIX))
+			return WasmRuntime.read(name, mainClass, wasi);
+
 		File file = new File(name);
 		if (file.getPath().equals(kernelPath))
 			return kernelSource;

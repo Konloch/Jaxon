@@ -6,4 +6,10 @@ package kernel.windows;
  */
 public class Win32 extends Win64
 {
+	static final String ARCH = "amd64";
+
+	static long callback()
+	{
+		return rte.X86Callback.windows();
+	}
 }

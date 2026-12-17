@@ -22,7 +22,9 @@ import sjc.backend.Instruction;
 import sjc.compbase.*;
 import sjc.memory.MemoryImage;
 import sjc.osio.TextPrinter;
+import sjc.output.ELF64;
 import sjc.output.SharedLibrary;
+import sjc.output.Win64;
 
 /**
  * AMD64: architecture implementation for 64 bit long mode AMD64/EM64T processors
@@ -146,6 +148,7 @@ public class AMD64 extends X86Base
 	protected final static int R_15B = 0x171, R_15W = 0x173, R_15D = 0x177, RM_15 = 0x170;
 	protected final static int NRG = 0x100; //new registers R8..R15
 	protected final static int REX = 0x200; //extend operand size from 32 to 64 bit
+	private final static int I_IMULregimm = I_IMUL | I_reg0 | I_imm1;
 	
 	//offsets of parameters
 	protected final static int VAROFF_PARAM_INL = 8;
@@ -154,6 +157,7 @@ public class AMD64 extends X86Base
 	
 	//configuration
 	protected boolean noStackOptimization; //initialized to false
+	private final int[] frameOffsets = new int[(RM_15 >> 4) + 1];
 	
 	//initialization
 	public AMD64()
@@ -785,6 +789,7 @@ public class AMD64 extends X86Base
 					ins(I_PUSHreg, dst | RS_E);
 					ins(I_FISTTPmem, REX | R_ESP, 0, 0, 0, 0l, FPU32);
 					ins(I_POPreg, dst | RS_E);
+					ins(I_MOVregreg, dst | RS_E, dst | RS_E);
 					finishFloatingCast(dst, 0, toType, false);
 					return;
 				case StdTypes.T_LONG:
@@ -865,7 +870,8 @@ public class AMD64 extends X86Base
 						ins(I_MOVZXregreg, dst, src);
 						return;
 					case StdTypes.T_INT:
-						if (dst != src)
+						// A 32-bit write clears the high half before the register can index an array.
+						if (dst != src || fromType == StdTypes.T_LONG)
 							ins(I_MOVregreg, dst, src);
 
 						return;
@@ -1106,10 +1112,57 @@ public class AMD64 extends X86Base
 		genStoreVarConstVal(objReg, loc, off, (int) val, StdTypes.T_INT);
 	}
 	
+	@Override
+	public boolean genFloatingFrameOp(int dst, int left, int right, int op, int type)
+	{
+		if (dst != curFPUReg || ctx.embedded || !(ctx.imgOut instanceof Win64 || ctx.imgOut instanceof ELF64))
+			return false;
+
+		int opcode;
+		switch (op)
+		{
+			case Ops.A_PLUS:
+				opcode = 0x58;
+				break;
+			case Ops.A_MINUS:
+				opcode = 0x5C;
+				break;
+			case Ops.A_MUL:
+				opcode = 0x59;
+				break;
+			case Ops.A_DIV:
+				opcode = 0x5E;
+				break;
+			default:
+				return false;
+		}
+
+		// Compute at the Java width in XMM0. The surrounding expression still expects ST(0).
+		int prefix = type == StdTypes.T_DBL ? 0xF2 : 0xF3;
+		scalarMemory(prefix, 0x10, R_EBP, left < 0 ? left : left + curVarOffParam);
+		scalarMemory(prefix, opcode, R_EBP, right < 0 ? right : right + curVarOffParam);
+		ins(I_PUSHreg, R_EAX);
+		scalarMemory(prefix, 0x11, R_ESP, 0);
+		genPop(dst, type);
+		dupFPUIns = null;
+		return true;
+	}
+
+	private void scalarMemory(int prefix, int opcode, int base, int offset)
+	{
+		Instruction i = getUnlinkedInstruction();
+		appendInstruction(i);
+		i.type = I_MAGC;
+		i.putByte(prefix);
+		i.putByte(0x0F);
+		i.putByte(opcode);
+		putMem(i, 0, base, offset);
+	}
+
 	public void genBinOp(int dstR, int src1, int src2, int op, int type)
 	{ //may destroy src1/2
 		int opType = op >>> 16, opPar = op & 0xFFFF, dst;
-		int usedMask, saveRegs, tmp;
+		int usedMask, tmp;
 		boolean xchg;
 		
 		if (dstR != src1 || dstR == src2)
@@ -1157,25 +1210,7 @@ public class AMD64 extends X86Base
 								ins(I_SUBregreg, dst, src2);
 								break;
 							case Ops.A_MUL:
-								if (dst != R_EAX && src2 != R_EAX)
-									saveRegs = RegA;
-								else
-									saveRegs = 0;
-								if (dst != R_EDX && src2 != R_EDX)
-									saveRegs |= RegD;
-								usedMask = storeReg(saveRegs);
-								if (dst != R_EAX)
-								{
-									if (src2 != R_EAX)
-										ins(I_MOVregreg, R_EAX, dst);
-									else
-										src2 = dst; //we don't need the original src2 anymore
-								}
-								//else: dstsrc1R==RegA && src2R!=RegA, nothing needed
-								ins(I_IMULreg, src2);
-								if (dst != R_EAX)
-									ins(I_MOVregreg, dst, R_EAX);
-								restoreReg(usedMask);
+								ins(I_IMULregreg, dst, src2);
 								break;
 							case Ops.A_DIV:
 							case Ops.A_MOD:
@@ -1186,8 +1221,8 @@ public class AMD64 extends X86Base
 										if (dst == R_EDX)
 										{ //dstsrc1==R_EDX && src2==R_EAX
 											usedMask = storeReg(RegB);
-											ins(I_MOVregreg, R_EAX, dst);
 											ins(I_MOVregreg, R_EBX, src2);
+											ins(I_MOVregreg, R_EAX, dst);
 											src2 = R_EBX;
 										}
 										else
@@ -1334,25 +1369,7 @@ public class AMD64 extends X86Base
 								ins(I_SUBregreg, dst, src2);
 								return;
 							case Ops.A_MUL:
-								if (dst != (REX | R_EAX) && src2 != (REX | R_EAX))
-									saveRegs = RegA;
-								else
-									saveRegs = 0;
-								if (dst != (REX | R_EDX) && src2 != (REX | R_EDX))
-									saveRegs |= RegD;
-								usedMask = storeReg(saveRegs);
-								if (dst != (REX | R_EAX))
-								{
-									if (src2 != (REX | R_EAX))
-										ins(I_MOVregreg, REX | R_EAX, dst);
-									else
-										src2 = dst; //we don't need the original src2 anymore
-								}
-								//else: dstsrc1==REX|R_EAX && src2!=REX|R_EAX, nothing needed
-								ins(I_IMULreg, src2);
-								if (dst != (REX | R_EAX))
-									ins(I_MOVregreg, dst, REX | R_EAX);
-								restoreReg(usedMask);
+								ins(I_IMULregreg, dst, src2);
 								return;
 							case Ops.A_DIV:
 							case Ops.A_MOD:
@@ -1515,6 +1532,9 @@ public class AMD64 extends X86Base
 								break;
 							case Ops.A_MINUS:
 								ins(I_SUBregimm, dst, 0, 0, val);
+								break;
+							case Ops.A_MUL:
+								ins(I_IMULregimm, dst, 0, 0, val);
 								break;
 							default:
 								super.genBinOpConstRi(dstR, src1R, val, op, type);
@@ -1797,36 +1817,25 @@ public class AMD64 extends X86Base
 	
 	public void genLoadDerefAddr(int destReg, int objReg, int ind, int baseOffset, int entrySize)
 	{
-		int tmp, tmpRst, indReg;
+		int indReg;
 		if ((destReg = getReg(1, destReg, StdTypes.T_PTR, true)) == 0 || (objReg = getReg(1, objReg, StdTypes.T_PTR, false)) == 0 || (indReg = getReg(1, ind, StdTypes.T_INT, false)) == 0)
 			return;
+
+		indReg |= REX;
+
 		if (entrySize < 0)
 		{
-			ins(I_NEGreg, REX | indReg);
+			ins(I_NEGreg, indReg);
 			entrySize = -entrySize;
 		}
-		switch (entrySize)
+
+		if (entrySize != 1 && entrySize != 2 && entrySize != 4 && entrySize != 8)
 		{
-			case 1:
-			case 2:
-			case 4:
-			case 8:
-				if (destReg != objReg)
-					ins(I_MOVregreg, destReg, objReg);
-				ins(I_LEAarray, destReg, indReg, baseOffset, 0, 0l, entrySize);
-				break;
-			default:
-				tmpRst = prepareFreeReg(ind, 0, 0, StdTypes.T_INT);
-				tmp = allocReg();
-				genLoadConstVal(tmp, entrySize, StdTypes.T_INT);
-				genBinOp(ind, ind, tmp, (Ops.S_ARI << 16) | Ops.A_MUL, StdTypes.T_INT);
-				deallocRestoreReg(tmp, 0, tmpRst);
-				if (destReg != objReg)
-					ins(I_MOVregreg, destReg, objReg);
-				if (baseOffset != 0)
-					ins(I_ADDregimm, destReg, 0, 0, baseOffset, 0l, 0);
-				ins(I_ADDregreg, destReg, indReg, 0, 0, 0l, 0);
+			ins(I_IMULregimm, indReg, 0, 0, entrySize);
+			entrySize = 1;
 		}
+
+		ins(I_LEAarray, destReg, indReg, baseOffset, objReg, 0l, entrySize);
 	}
 	
 	public void genMoveToPrimary(int srcR, int type)
@@ -2187,6 +2196,405 @@ public class AMD64 extends X86Base
 		return super.getRegName(reg);
 	}
 	
+	@Override
+	public void finalizeInstructions(Instruction first)
+	{
+		Instruction addr = null;
+		int value = 0;
+		for (Instruction i = first; i != null; i = i.next)
+		{
+			if (i.isDest)
+				addr = null;
+
+			if (i.type == I_NONE && i.size == 0)
+				continue;
+
+			if (i.type == I_LEAregmem && i.reg1 == rBase && i.reg0 != rBase)
+			{
+				if (addr != null && addr.reg0 == i.reg0 && addr.iPar1 == i.iPar1)
+					kill(i);
+				else
+				{
+					addr = i;
+					value = 0;
+				}
+
+				continue;
+			}
+
+			if (addr == null)
+				continue;
+
+			// Only forward consecutive accesses to the same frame slot.
+			if (i.type == I_MOVmemreg && i.reg0 == addr.reg0 && i.iPar1 == 0 && (i.reg1 & (REX | 0x0F)) == RS_E)
+			{
+				value = i.reg1;
+				continue;
+			}
+
+			if ((i.reg0 | REX | RS_E) == addr.reg0 || (i.reg0 | REX | RS_E) == rBase)
+			{
+				addr = null;
+				continue;
+			}
+
+			if (i.type == I_MOVregmem && (i.reg0 & (REX | 0x0F)) == RS_E && ((i.reg1 == addr.reg0 && i.iPar1 == 0) || (i.reg1 == rBase && i.iPar1 == addr.iPar1)))
+			{
+				if (value != 0)
+				{
+					i.type = I_MOVregreg;
+					i.reg1 = value;
+					i.iPar1 = i.size = 0;
+					putPrefix(i, false, false, (i.reg0 & NRG) != 0, (value & NRG) != 0);
+					i.putByte(0x8B);
+					putRegReg(i, i.reg0 & ~NRG, value & ~NRG);
+				}
+
+				value = i.reg0;
+				continue;
+			}
+
+			value = 0;
+			switch (i.type)
+			{
+				case I_SHLregimm:
+				case I_SHRregimm:
+				case I_SARregimm:
+				case I_ADDregreg:
+				case I_SUBregreg:
+				case I_ANDregreg:
+				case I_ORregreg:
+				case I_XORregreg:
+					break;
+				default:
+					addr = null;
+			}
+		}
+
+		boolean changed = false;
+		for (Instruction i = first; i != null; i = i.next)
+			if (i.type == I_JUMP && i.iPar1 == 0 && i.jDest != null && i.jDest.instrNr > i.instrNr && i != first && !i.isDest)
+				changed |= keepLoopLocals(first, i);
+
+		if (changed)
+			enumerateInstructions();
+
+		foldFrameUpdates(first);
+		reuseFrameLoads(first);
+		super.finalizeInstructions(first);
+	}
+
+	private void foldFrameUpdates(Instruction first)
+	{
+		for (Instruction addr = first; addr != null; addr = addr.next)
+		{
+			if (addr.type != I_LEAregmem || addr.reg1 != rBase || addr.reg0 == rBase || addr.isDest)
+				continue;
+
+			Instruction update = addr.next;
+			if (update == null || update.isDest || update.type != I_INCmem && update.type != I_DECmem ||
+					update.reg0 != addr.reg0 || update.iPar1 != 0 || update.iPar3 != 4)
+				continue;
+
+			// The next load must overwrite the address without using it.
+			Instruction load = loopInstruction(update.next);
+			if (load == null || (load.reg0 | REX) != addr.reg0 ||
+					(load.type != I_MOVregmem || load.reg1 != rBase) && load.type != I_MOVregimm)
+				continue;
+
+			update.size = 0;
+			update.reg0 = rBase;
+			update.iPar1 = addr.iPar1;
+			update.putByte(0xFF);
+			putMem(update, update.type == I_INCmem ? 0 : 0x10, R_EBP, addr.iPar1);
+			kill(addr);
+		}
+	}
+
+	private void reuseFrameLoads(Instruction first)
+	{
+		int valid = 0, wide = 0;
+		for (Instruction i = first; i != null; i = i.next)
+		{
+			if (i.isDest)
+				valid = 0;
+
+			if (i.type == I_NONE && i.size == 0)
+				continue;
+
+			// Stores, calls and implicit general register writes end the range.
+			switch (i.type)
+			{
+				case I_CMPregreg:
+				case I_CMPregimm:
+				case I_CMPregmem:
+				case I_CMPmemreg:
+				case I_CMPmemimm:
+				case I_FLDmem:
+				case I_FILDmem:
+				case I_FCHS:
+				case I_FADDP:
+				case I_FSUBP:
+				case I_FMULP:
+				case I_FDIVP:
+				case I_FDUP:
+				case I_FXCH:
+				case I_FFREE:
+				case I_FINCSTP:
+				case I_FCOMIP:
+					continue;
+				case I_MOVregmem:
+				case I_MOVregreg:
+				case I_MOVregimm:
+				case I_MOVregimmL:
+				case I_MOVSXregreg:
+				case I_MOVSXregmem:
+				case I_MOVZXregreg:
+				case I_MOVZXregmem:
+				case I_MOVSXDregreg:
+				case I_MOVSXDregmem:
+				case I_MOVarray:
+				case I_MOVindexed:
+				case I_LEAregmem:
+				case I_LEAarray:
+				case I_ADDregreg:
+				case I_ADDregimm:
+				case I_ADDregmem:
+				case I_SUBregreg:
+				case I_SUBregimm:
+				case I_SUBregmem:
+				case I_IMULregreg:
+				case I_IMULregimm:
+				case I_INCreg:
+				case I_DECreg:
+				case I_NEGreg:
+				case I_NOTreg:
+				case I_ANDregreg:
+				case I_ANDregimm:
+				case I_ANDregmem:
+				case I_ORregreg:
+				case I_ORregimm:
+				case I_ORregmem:
+				case I_XORregreg:
+				case I_XORregimm:
+				case I_XORregmem:
+				case I_SHLregreg:
+				case I_SHRregreg:
+				case I_SARregreg:
+				case I_SHLregimm:
+				case I_SHRregimm:
+				case I_SARregimm:
+					break;
+				default:
+					valid = 0;
+					continue;
+			}
+
+			if ((i.reg0 & 0x0F) != RS_E || (i.reg0 | REX) == rBase)
+			{
+				valid = 0;
+				continue;
+			}
+
+			int dst = (i.reg0 & ~REX) >> 4;
+			int bit = 1 << dst;
+			boolean large = (i.reg0 & REX) != 0;
+			int matches = valid & (large ? wide : ~wide);
+
+			if (i.type == I_MOVregreg)
+			{
+				int src = (i.reg1 & ~REX) >> 4;
+
+				if ((matches & (1 << src)) != 0)
+				{
+					frameOffsets[dst] = frameOffsets[src];
+					valid |= bit;
+					wide = large ? wide | bit : wide & ~bit;
+				}
+				else
+					valid &= ~bit;
+
+				continue;
+			}
+
+			if (i.type != I_MOVregmem || i.reg1 != rBase)
+			{
+				valid &= ~bit;
+				continue;
+			}
+
+			int offset = i.iPar1;
+			if ((matches & bit) != 0 && frameOffsets[dst] == offset)
+			{
+				kill(i);
+				continue;
+			}
+
+			for (int src = 0; matches != 0; src++, matches >>>= 1)
+			{
+				if ((matches & 1) == 0 || frameOffsets[src] != offset)
+					continue;
+
+				i.type = I_MOVregreg;
+				i.reg1 = (src << 4) | RS_E | (large ? REX : 0);
+				i.iPar1 = i.size = 0;
+				putPrefix(i, false, large, (i.reg0 & NRG) != 0, (i.reg1 & NRG) != 0);
+				i.putByte(0x8B);
+				putRegReg(i, i.reg0 & ~(NRG | REX), i.reg1 & ~(NRG | REX));
+				break;
+			}
+
+			frameOffsets[dst] = offset;
+			valid |= bit;
+			wide = large ? wide | bit : wide & ~bit;
+		}
+	}
+
+	private Instruction loopInstruction(Instruction i)
+	{
+		while (i != null && i.type == I_NONE && i.size == 0 && i.asmText == null && i.refMthd == null)
+			i = i.next;
+
+		return i;
+	}
+
+	private boolean keepLoopLocals(Instruction first, Instruction entry)
+	{
+		// The condition reloads the counter and limit into EAX and EDX on every path.
+		Instruction count = loopInstruction(entry.jDest);
+
+		if (count == null || count.type != I_MOVregmem || count.reg0 != R_EAX || count.reg1 != rBase)
+			return false;
+
+		Instruction limit = loopInstruction(count.next);
+
+		if (limit == null || limit.type != I_MOVregmem || limit.reg0 != R_EDX || limit.reg1 != rBase)
+			return false;
+
+		Instruction compare = loopInstruction(limit.next);
+
+		if (compare == null || compare.type != I_CMPregreg || compare.reg0 != R_EAX || compare.reg1 != R_EDX)
+			return false;
+
+		Instruction jump = loopInstruction(compare.next);
+
+		if (jump == null || jump.type != I_JUMP || jump.iPar1 == 0 || jump.next == null || jump.jDest == null ||
+				jump.jDest.instrNr <= entry.instrNr || jump.jDest.instrNr >= entry.jDest.instrNr)
+			return false;
+
+		Instruction address = loopInstruction(entry.next);
+
+		if (address != loopInstruction(jump.jDest) || address.type != I_LEAregmem || address.reg0 != (REX | R_EAX) || address.reg1 != rBase)
+			return false;
+
+		int slot = address.iPar1;
+		int counter = count.iPar1;
+		int bound = limit.iPar1;
+
+		if (slot >= 0 || counter >= 0 || ((slot | counter | bound) & 3) != 0 || slot == counter || slot == bound || counter == bound)
+			return false;
+
+		Instruction load = loopInstruction(address.next);
+
+		if (load == null || load.type != I_MOVregmem || load.reg0 != R_EDX || load.reg1 != address.reg0 || load.iPar1 != 0)
+			return false;
+
+		// Only accept straight-line operations with no reads or writes through other addresses.
+		Instruction step = loopInstruction(load.next);
+		Instruction last = null;
+		while (step != null && step.type != I_LEAregmem)
+		{
+			switch (step.type)
+			{
+				case I_MOVmemreg:
+					if (step.reg0 != address.reg0 || step.reg1 != R_EDX || step.iPar1 != 0)
+						return false;
+					break;
+				case I_MOVregreg:
+				case I_ADDregreg:
+				case I_SUBregreg:
+				case I_ANDregreg:
+				case I_ORregreg:
+				case I_XORregreg:
+					if (step.reg1 != R_EDX && step.reg1 != R_EBX)
+						return false;
+					if (step.reg0 != R_EDX && step.reg0 != R_EBX)
+						return false;
+					break;
+				case I_SHLregimm:
+				case I_SHRregimm:
+				case I_SARregimm:
+					if (step.reg0 != R_EDX && step.reg0 != R_EBX)
+						return false;
+					break;
+				default:
+					return false;
+			}
+
+			last = step;
+			step = loopInstruction(step.next);
+		}
+
+		if (last == null || last.type != I_MOVmemreg || step == null || step.reg0 != address.reg0 || step.reg1 != rBase || step.iPar1 != counter)
+			return false;
+
+		Instruction update = loopInstruction(step.next);
+
+		if (update == null || (update.type != I_INCmem && update.type != I_DECmem) || update.reg0 != address.reg0 ||
+				update.iPar1 != 0 || update.iPar3 != 4 || loopInstruction(update.next) != count || entry.jDest.instrNr <= update.instrNr)
+			return false;
+
+		for (Instruction i = first; i != null; i = i.next)
+			if (i != entry && i != jump && i.jDest != null && i.jDest.instrNr > entry.instrNr && i.jDest.instrNr <= jump.instrNr)
+				return false;
+
+		// EAX holds the counter, EDX the running value. Restore the original exit registers.
+		loopMove(entry, R_EAX, counter, true);
+		loopMove(entry, R_EDX, slot, true);
+		loopMove(jump.next, R_EDX, bound, true);
+		loopMove(jump.next, R_EDX, slot, false);
+		loopMove(jump.next, R_EAX, counter, false);
+
+		kill(address);
+		kill(load);
+
+		for (Instruction i = load.next; i != step; i = i.next)
+			if (i.type == I_MOVmemreg || i.type == I_MOVregreg && i.reg0 == R_EDX && i.reg1 == R_EDX)
+				kill(i);
+
+		kill(step);
+		kill(count);
+		kill(limit);
+
+		update.size = 0;
+		update.type = update.type == I_INCmem ? I_INCreg : I_DECreg;
+		update.reg0 = R_EAX;
+		update.putByte(0xFF);
+		update.putByte(update.type == I_INCreg ? 0xC0 : 0xC8);
+
+		compare.size = 0;
+		compare.type = I_CMPregmem;
+		compare.reg1 = rBase;
+		compare.iPar1 = bound;
+		compare.putByte(0x3B);
+		putMem(compare, R_EAX, R_EBP, bound);
+		return true;
+	}
+
+	private void loopMove(Instruction before, int reg, int offset, boolean load)
+	{
+		Instruction i = getUnlinkedInstruction();
+		i.prev = before.prev;
+		i.next = before;
+		i.prev.next = before.prev = i;
+		i.type = load ? I_MOVregmem : I_MOVmemreg;
+		i.reg0 = load ? reg : rBase;
+		i.reg1 = load ? rBase : reg;
+		i.iPar1 = offset;
+		i.putByte(load ? 0x8B : 0x89);
+		putMem(i, reg, R_EBP, offset);
+	}
+
 	//here the internal coding of the instructions takes place
 	protected Instruction ins(int type, int reg0, int reg1, int disp, int imm)
 	{
@@ -2229,6 +2637,25 @@ public class AMD64 extends X86Base
 		i.iPar2 = imm;
 		i.lPar = immL;
 		i.iPar3 = par;
+
+		// A load replacing its own address can use the base and index directly.
+		Instruction addr = i.prev;
+		if (addr != null && addr.type == I_LEAarray && addr.reg0 == reg1 && (reg0 | REX) == reg1 && disp == 0 &&
+				(type == I_MOVregmem || type == I_MOVSXregmem || type == I_MOVZXregmem) &&
+				!addr.isDest && addr.asmText == null && addr.refMthd == null)
+		{
+			i.type = I_MOVarray;
+			i.reg1 = addr.reg1;
+			i.reg2 = addr.reg2;
+			i.iPar1 = addr.iPar1;
+			i.iPar2 = type;
+			i.iPar3 = addr.iPar3;
+			i.lPar = par;
+			kill(addr);
+			putArray(i);
+			return i;
+		}
+
 		//check rex => 64 bit instead of 32 bit
 		rex0 = (reg0 & REX) != 0;
 		rex1 = (reg1 & REX) != 0;
@@ -2364,7 +2791,7 @@ public class AMD64 extends X86Base
 				i.putByte(0xD0 | (reg0 >>> 4));
 				break;
 			case I_CALLmem:
-				putPrefix(i, false, false, nrg0, false);
+				putPrefix(i, false, false, false, nrg0);
 				i.putByte(0xFF);
 				putMem(i, 0x20, reg0, disp);
 				break;
@@ -2492,10 +2919,26 @@ public class AMD64 extends X86Base
 				i.putByte(0x0A | wordflag);
 				putMem(i, reg0, reg1, disp);
 				break;
-			case I_IMULreg:
-				putPrefix(i, sizeprefix, rex0, false, nrg0);
-				i.putByte(0xF6 | wordflag);
-				i.putByte(0xE8 | (reg0 >>> 4));
+			case I_IMULregreg:
+				putPrefix(i, sizeprefix, rex0, nrg0, nrg1);
+				i.putByte(0x0F);
+				i.putByte(0xAF);
+				putRegReg(i, reg0, reg1);
+				break;
+			case I_IMULregimm:
+				putPrefix(i, sizeprefix, rex0, nrg0, nrg0);
+				if (imm >= -128 && imm < 128)
+				{
+					i.putByte(0x6B);
+					putRegReg(i, reg0, reg0);
+					i.putByte(imm);
+				}
+				else
+				{
+					i.putByte(0x69);
+					putRegReg(i, reg0, reg0);
+					i.putInt(imm);
+				}
 				break;
 			case I_IDIVreg:
 				putPrefix(i, sizeprefix, rex0, false, nrg0);
@@ -2721,10 +3164,12 @@ public class AMD64 extends X86Base
 				break;
 			//floating point instructions
 			case I_FLDmem:
+				putPrefix(i, false, false, false, nrg0);
 				i.putByte(0xD8 | par);
 				putMem(i, 0x00, reg0, disp);
 				break;
 			case I_FSTPmem:
+				putPrefix(i, false, false, false, nrg0);
 				i.putByte(0xD8 | par);
 				putMem(i, 0x30, reg0, disp);
 				break;
@@ -2797,15 +3242,9 @@ public class AMD64 extends X86Base
 				putMem(i, reg0, reg1, disp);
 				break;
 			//special instructions
-			case I_LEAarray: //will result in lea reg0,[reg0+reg1*par+disp] (only for pointers!)
-				prefix = 0x48;
-				if (nrg0)
-					prefix |= 0x45;
-				if (nrg1)
-					prefix |= 0x42;
-				i.putByte(prefix);
-				i.putByte(0x8D);
-				putRegMemInx(i, reg0, reg0, reg1, par, disp);
+			case I_LEAarray:
+				i.reg2 = imm;
+				putArray(i);
 				break;
 			case I_MOVindexed: //will result in mov reg0,[reg0+reg1] (only for pointers!)
 				prefix = 0x48;
@@ -2981,6 +3420,36 @@ public class AMD64 extends X86Base
 		}
 	}
 	
+	private void putArray(Instruction i)
+	{
+		int prefix = 0;
+		if ((i.reg0 & REX) != 0)
+			prefix |= 0x48;
+		if ((i.reg0 & NRG) != 0)
+			prefix |= 0x44;
+		if ((i.reg1 & NRG) != 0)
+			prefix |= 0x42;
+		if ((i.reg2 & NRG) != 0)
+			prefix |= 0x41;
+		if (prefix != 0)
+			i.putByte(prefix);
+
+		if (i.type == I_LEAarray)
+			i.putByte(0x8D);
+		else if (i.iPar2 == I_MOVregmem)
+			i.putByte(0x8B);
+		else
+		{
+			i.putByte(0x0F);
+			if (i.iPar2 == I_MOVSXregmem)
+				i.putByte(i.lPar == 2 ? 0xBF : 0xBE);
+			else
+				i.putByte(i.lPar == 2 ? 0xB7 : 0xB6);
+		}
+
+		putRegMemInx(i, i.reg0 & ~(NRG | REX), i.reg2 & ~(NRG | REX), i.reg1 & ~(NRG | REX), i.iPar3, i.iPar1);
+	}
+
 	private void putRegMemInx(Instruction i, int reg0, int reg1, int reg2, int scale, int disp)
 	{
 		int scaleBits = 0, reg1ex;

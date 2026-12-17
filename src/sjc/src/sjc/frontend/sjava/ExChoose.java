@@ -93,7 +93,8 @@ public class ExChoose extends ExBin
 
 		condition.swap();
 
-		if (branchType == null && (!implicit || ce.getBaseTypeConvertible() == 0))
+		// A standalone conditional does not give its first branch's type to a nested conditional.
+		if (branchType == null && !implicit)
 			branchType = ce;
 
 		if (result == null ? !ri.resolve(unitContext, mthdContext, resolveFlags, branchType, ctx)
@@ -140,6 +141,13 @@ public class ExChoose extends ExBin
 
 			if (ce == null || ri == null)
 				return false;
+		}
+
+		if (ce.isNullType() && ri.isNullType())
+		{
+			// Keep the null type for overload selection. The caller chooses the pointer width.
+			baseType = T_NULL;
+			return true;
 		}
 
 		if (ce.baseType == StdTypes.T_NULL)
@@ -218,15 +226,43 @@ public class ExChoose extends ExBin
 	
 	private TypeRef commonType(Context ctx)
 	{
-		if (ce.arrDim == 0 && ce.baseType == T_QID)
+		if (ce.arrDim == ri.arrDim && ce.baseType == T_QID && ri.baseType == T_QID)
 		{
-			for (Unit unit = ce.qid.unitDest; unit.extsID != null; unit = unit.extsID.unitDest)
+			TypeRef bound = ce;
+			while (bound.param != null)
 			{
-				TypeRef parent = Generics.view(ce, unit.extsID.unitDest, ctx);
+				bound = Generics.bound(bound, bound.param.bound);
 
-				if (parent != null && Generics.assignable(parent, ri, ctx))
+				if (Generics.assignable(bound, ri, ctx))
+					return bound;
+			}
+
+			TypeRef element = ce.copy();
+			element.arrDim = 0;
+
+			for (Unit unit = element.qid.unitDest; unit.extsID != null; unit = unit.extsID.unitDest)
+			{
+				TypeRef parent = Generics.view(element, unit.extsID.unitDest, ctx);
+
+				if (parent == null)
+					continue;
+
+				parent = parent.copy();
+				parent.arrDim = ce.arrDim;
+
+				if (Generics.assignable(parent, ri, ctx))
 					return parent;
 			}
+		}
+
+		if (ce.arrDim > 0 && ri.arrDim > 0)
+		{
+			// A primitive array is an Object, but its elements are not references.
+			int middle = ce.baseType == T_QID ? ce.arrDim : ce.arrDim - 1;
+			int right = ri.baseType == T_QID ? ri.arrDim : ri.arrDim - 1;
+			TypeRef type = ctx.objectType.copy();
+			type.arrDim = middle < right ? middle : right;
+			return type;
 		}
 
 		return ctx.objectType;
@@ -295,7 +331,10 @@ public class ExChoose extends ExBin
 	{
 		int constType, id;
 		Instruction ceIns, riIns, afterwards;
-		
+
+		if (isNullType())
+			ce.baseType = ri.baseType = baseType;
+
 		if ((constType = calcConstantType(ctx)) > 0)
 		{
 			switch (constType)

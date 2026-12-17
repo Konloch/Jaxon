@@ -34,7 +34,8 @@ class ExStrConcat extends ExDeRef
 			instance.obj = new TypeRef(pos.fileID, pos.line, pos.col);
 			instance.obj.baseType = T_QID;
 			instance.obj.qid = new QualID(StringList.buildStringList("java.lang.StringBuilder"), QualID.Q_UNIT, pos.fileID, pos.line, pos.col);
-			builder = append(instance, left, pos, ctx);
+
+			builder = left == null ? instance : append(instance, left, pos, ctx);
 		}
 
 		builder = append(builder, right, pos, ctx);
@@ -44,14 +45,14 @@ class ExStrConcat extends ExDeRef
 	private static Expr append(Expr builder, Expr value, Token pos, Context ctx)
 	{
 		Expr argument;
-		if (value.baseType == T_NULL)
+		if (value.baseType == T_NULL && value.isConstZero())
 			argument = new ExStr("null", value.fileID, value.line, value.col);
 		else
 		{
 			TypeRef type = null;
 			if (value.arrDim == 0 && (value.baseType == T_BYTE || value.baseType == T_SHRT))
 				type = ctx.intType;
-			else if ((value.baseType == T_QID || value.arrDim > 0) && !isString(value, ctx))
+			else if ((value.baseType == T_QID || value.arrDim > 0 || value.isNullType()) && !isString(value, ctx))
 				type = ctx.objectType;
 
 			argument = new ResolvedOperand(value, type);
@@ -96,6 +97,11 @@ class ExStrConcat extends ExDeRef
 		@Override
 		public boolean resolve(Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
 		{
+			if (convertTo != null && ex.isNullType())
+				ex = ExEnc.adapt(ex, convertTo, unitContext, ctx);
+			else if (convertTo == ctx.objectType)
+				ex = ExRead.asObject(ex, ctx);
+
 			if (convertTo == null || convertTo.baseType != T_QID || ex.isIntfType())
 				return implConvResolve(unitContext, ctx);
 

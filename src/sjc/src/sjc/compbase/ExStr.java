@@ -83,7 +83,7 @@ public class ExStr extends ExConstInitObj
 		return obj instanceof ExStr ? (ExStr) obj : null;
 	}
 
-	private static String getConstantString(Expr expr, Context ctx)
+	public static String getConstantString(Expr expr, Context ctx)
 	{
 		if (expr.arrDim != 0)
 			return null;

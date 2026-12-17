@@ -21,6 +21,7 @@ package sjc.frontend.sjava;
 import sjc.backend.Instruction;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
+import sjc.output.SharedLibrary;
 
 /**
  * ExDeRef: dereferenzation inside an expression
@@ -96,10 +97,11 @@ public class ExDeRef extends Expr
 	
 	protected Expr le, ri;
 	private UnitList leImportedClassIndexed;
-	private boolean isSuper, noGenLeftSide, leftStatic, thisReceiver;
+	private boolean isSuper, qualifiedSuper, noGenLeftSide, leftStatic, thisReceiver;
 	private UnitList runtimeClass; //used for exception-call if not native
 	private Magic magic;
 	private ExRead read;
+	private Param bufferLength;
 	
 	protected ExDeRef(int fid, int il, int ic)
 	{
@@ -136,6 +138,10 @@ public class ExDeRef extends Expr
 		if (le instanceof ExVar)
 		{ //this is the left-out-identifier, only this one has full search-space
 			asVar = (ExVar) le;
+
+			if (ctx.imgOut instanceof SharedLibrary && mthdContext != null && (mthdContext.marker & Marks.K_EXPORT) != 0 && ri instanceof ExVar)
+				asVar.bufferAccess = ((ExVar) ri).id.equals("length");
+
 			if (asVar.id.equals(SJava.KEY_MAGIC))
 			{
 				if (!ctx.isCrossCompilation() && !ctx.osio.checkMagicAccess())
@@ -155,7 +161,7 @@ public class ExDeRef extends Expr
 			}
 			else if (asVar.id.equals(SJava.KEY_SUPER))
 			{
-				if (!asVar.varResolveSuper(unitContext, mthdContext, ctx))
+				if (!asVar.varResolveSuper(unitContext, unitContext, mthdContext, ctx))
 				{
 					ctx.out.print(" in super-deref");
 					return false;
@@ -172,16 +178,42 @@ public class ExDeRef extends Expr
 				if (ctx.dynaMem)
 					leImportedClassIndexed = asVar.importedClass;
 			}
+			else if (qualifiedSuper || ri instanceof ExVar && ((ExVar) ri).id.equals(SJava.KEY_THIS))
+			{
+				Unit qualifier = unitContext.searchUnitInView(new StringList(asVar.id), false);
+
+				if (qualifier == null)
+				{
+					asVar.printPos(ctx, "unknown class " + asVar.id);
+					return false;
+				}
+
+				asVar.qid = qualifier.getQIDTo();
+				asVar.baseType = StdTypes.T_DESC;
+			}
 			else if (!asVar.varResolve(null, unitContext, mthdContext, unitContext, mthdContext, resolveFlags | RF_CHECKREAD, false, false, null, ctx))
 				return false;
+
+			bufferLength = asVar.bufferLength;
 		}
 		else
 		{ //resolve normally
+			if (le instanceof ExDeRef && (ri instanceof ExCall || ri instanceof ExVar))
+			{
+				ExDeRef qualifier = (ExDeRef) le;
+
+				if (qualifier.ri instanceof ExVar && ((ExVar) qualifier.ri).id.equals(SJava.KEY_SUPER))
+					qualifier.qualifiedSuper = isSuper = true;
+			}
+
 			if (!le.resolve(unitContext, mthdContext, resolveFlags | RF_CHECKREAD, null, ctx))
 			{
 				ctx.out.print(ERREXT);
 				return false;
 			}
+
+			if (isSuper && ctx.dynaMem)
+				leImportedClassIndexed = ((ExVar) le.getRightMostExpr()).importedClass;
 		}
 		//left operand resolved, try to resolve right identifier in context of left "expression"
 		if (le.arrDim > 0)
@@ -305,6 +337,13 @@ public class ExDeRef extends Expr
 				leftStatic = true;
 			}
 
+			if (isSuper && !leftStatic && le instanceof ExDeRef)
+			{
+				asVar = (ExVar) le.getRightMostExpr();
+				asCall.outerLevel = asVar.outerLevel;
+				asCall.outerAccessStart = asVar.outerAccessStart;
+			}
+
 			if (isSuper && (asCall.dest.modifier & Modifier.M_ABSTR) != 0)
 			{
 				printPos(ctx, "can not call abstract method of super class");
@@ -314,20 +353,21 @@ public class ExDeRef extends Expr
 		else if (ri instanceof ExVar)
 		{
 			asVar = (ExVar) ri;
-			if (asVar.id.equals(SJava.KEY_THIS))
+			if (qualifiedSuper || asVar.id.equals(SJava.KEY_THIS))
 			{ //special case for (inner) class referencing (outer) instance
 				if (le.baseType != StdTypes.T_DESC)
 				{
-					printPos(ctx, "this in deref must have unit name on the left");
-					return false;
-				}
-				if ((mthdContext.modifier & Modifier.M_STAT) != 0)
-				{
-					printPos(ctx, "can not access this in static method");
+					printPos(ctx, asVar.id + " in deref must have unit name on the left");
 					return false;
 				}
 
-				if (inUnit == unitContext && !JMthd.checkInstance(mthdContext, asVar, ctx))
+				if ((mthdContext.modifier & Modifier.M_STAT) != 0)
+				{
+					printPos(ctx, "can not access " + asVar.id + " in static method");
+					return false;
+				}
+
+				if (!qualifiedSuper && inUnit == unitContext && !JMthd.checkInstance(mthdContext, asVar, ctx))
 					return false;
 
 				//search referenced outer class
@@ -344,12 +384,21 @@ public class ExDeRef extends Expr
 					asVar.outerLevel++;
 					search = search.outerUnit;
 				}
+
 				if (search == null)
 				{
-					printPos(ctx, "invalid class for this");
+					printPos(ctx, "invalid class for " + asVar.id);
 					return false;
 				}
-				asVar.getTypeOf(Generics.self(inUnit, ctx));
+
+				if (qualifiedSuper)
+				{
+					if (!asVar.varResolveSuper(inUnit, unitContext, mthdContext, ctx))
+						return false;
+				}
+				else
+					asVar.getTypeOf(Generics.self(inUnit, ctx));
+
 				asVar.isThis = true;
 			}
 			else
@@ -388,11 +437,11 @@ public class ExDeRef extends Expr
 					noGenLeftSide = asVar.ensureClassContext || hasStaticQualifier();
 				}
 
-				if (isSuper)
+				if (isSuper && (leftStatic || le instanceof ExVar))
 					noGenLeftSide = true;
 
 				// Only the current instance shares the constructor's blank final assignment state.
-				if ((thisReceiver || leftStatic) && !asVar.checkRead(resolveFlags, ctx))
+				if (thisReceiver && !asVar.checkRead(resolveFlags, ctx))
 				{
 					ctx.out.print(ERREXT);
 					return false;
@@ -464,7 +513,7 @@ public class ExDeRef extends Expr
 		return true;
 	}
 	
-	private boolean searchBound(Unit unit, Unit owner, ExVar field, Context ctx)
+	static boolean searchBound(Unit unit, Unit owner, ExVar field, Context ctx)
 	{
 		for (Vrbl var = unit.vars; var != null; var = var.nextVrbl)
 		{
@@ -504,7 +553,7 @@ public class ExDeRef extends Expr
 
 	public int calcConstantType(Context ctx)
 	{
-		return hasStaticQualifier() ? 0 : ri.calcConstantType(ctx);
+		return isSuper || hasStaticQualifier() ? 0 : ri.calcConstantType(ctx);
 	}
 	
 	public int getConstIntValue(Context ctx)
@@ -616,7 +665,7 @@ public class ExDeRef extends Expr
 				restore2 = ctx.arch.prepareFreeReg(0, 0, reg, le.getRegType(ctx));
 				extReg = ctx.arch.allocReg();
 				le.genOutputVal(extReg, ctx);
-				genNullCheck(extReg, runtimeClass, ctx);
+				genFieldNullCheck(extReg, ctx);
 				asVar.genOutputAddr(reg, extReg, ctx);
 				ctx.arch.deallocRestoreReg(extReg, reg, restore2);
 			}
@@ -627,7 +676,20 @@ public class ExDeRef extends Expr
 	
 	public boolean canGenAddr(Unit unitContext, boolean allowSpecialWriteAccess, int resolveFlags, Context ctx)
 	{
+		if (bufferLength != null)
+		{
+			printPos(ctx, "Borrowed buffer length is read-only");
+			return false;
+		}
+
 		AccVar field = ri.getDestVar();
+
+		if (!allowSpecialWriteAccess && le.arrDim > 0 && field != null && field.name.equals("length"))
+		{
+			printPos(ctx, "Array length is read-only");
+			ctx.out.println();
+			return false;
+		}
 
 		if (!allowSpecialWriteAccess && field != null && (field.modifier & Modifier.M_FIN) != 0 &&
 				(!thisReceiver || leftStatic || field.owner != unitContext))
@@ -647,6 +709,25 @@ public class ExDeRef extends Expr
 	@Override
 	public void genOutputRaw(int reg, Context ctx)
 	{
+		if (bufferLength != null)
+		{
+			Instruction empty = ctx.arch.getUnlinkedInstruction();
+			Instruction done = ctx.arch.getUnlinkedInstruction();
+			int restore = ctx.arch.prepareFreeReg(reg, 0, 0, StdTypes.T_PTR);
+			int pointer = ctx.arch.allocReg();
+			le.genOutputVal(pointer, ctx);
+			ctx.arch.genCondJmp(empty, ctx.arch.genCompPtrToNull(pointer, Ops.C_EQ));
+
+			ctx.arch.genLoadVarVal(reg, ctx.arch.regBase, null, bufferLength.relOff, StdTypes.T_INT);
+			ctx.arch.genCondJmp(done, ctx.arch.genCompValToConstVal(reg, 0, StdTypes.T_INT, Ops.C_GE));
+
+			ctx.arch.appendInstruction(empty);
+			ctx.arch.genLoadConstVal(reg, 0, StdTypes.T_INT);
+			ctx.arch.appendInstruction(done);
+			ctx.arch.deallocRestoreReg(pointer, 0, restore);
+			return;
+		}
+
 		ExCall asCall;
 		ExVar asVar;
 		ExNew asNew;
@@ -663,24 +744,54 @@ public class ExDeRef extends Expr
 			if (ri instanceof ExCall)
 			{
 				asCall = (ExCall) ri;
+				if (reg != 0 && !leftStatic && !isSuper && !ctx.indirScalars && le.getRegType(ctx) == StdTypes.T_PTR &&
+						asCall.par == null && asCall.forwardTarget == null && asCall.dest instanceof JMthd && !asCall.dest.inGenOutput)
+				{
+					AccVar field = ((JMthd) asCall.dest).inlineField(ctx);
+					if (field != null && ctx.arch.mayInline())
+					{
+						restore2 = ctx.arch.prepareFreeReg(0, 0, reg, StdTypes.T_PTR);
+						extReg = ctx.arch.allocReg();
+						le.genOutputVal(extReg, ctx);
+						genNullCheck(extReg, runtimeClass, ctx);
+						ctx.arch.genLoadVarVal(reg, extReg, null, field.relOff, field.type.baseType);
+						ctx.arch.deallocRestoreReg(extReg, reg, restore2);
+						return;
+					}
+				}
+
 				restore = ctx.arch.ensureFreeRegs(reg, 0, 0, 0);
 				if (isSuper)
 				{
-					asVar = (ExVar) le;
+					if (asCall.outerLevel > 0)
+						ctx.arch.genSaveInstContext();
+
 					if (ctx.dynaMem)
 					{
 						restore2 = ctx.arch.prepareFreeReg(0, 0, reg, StdTypes.T_PTR);
 						extReg = ctx.arch.allocReg();
 						asCall.genOutputPar(ctx);
 						ctx.arch.genLoadUnitContext(extReg, leImportedClassIndexed.relOff);
+
+						if (asCall.outerLevel > 0)
+							asCall.loadOuterInstance(ctx);
+
 						ctx.arch.genCall(asCall.dest.relOff, extReg, asCall.dest.parSize);
 						ctx.arch.deallocRestoreReg(extReg, reg, restore2);
 					}
 					else
 					{
 						asCall.genOutputPar(ctx);
+
+						if (asCall.outerLevel > 0)
+							asCall.loadOuterInstance(ctx);
+
 						ctx.arch.genCallConst(asCall.dest, asCall.dest.parSize);
 					}
+
+					if (asCall.outerLevel > 0)
+						ctx.arch.genRestInstContext();
+
 					if (reg != 0)
 					{
 						if ((type = asCall.dest.retRegType) != 0)
@@ -746,7 +857,7 @@ public class ExDeRef extends Expr
 					{ //left side is something that returns an object
 						le.genOutputVal(extReg, ctx);
 						asVar.useResu = true;
-						genNullCheck(extReg, runtimeClass, ctx);
+						genFieldNullCheck(extReg, ctx);
 					}
 					asVar.genOutputVal(reg, extReg, ctx);
 					ctx.arch.deallocRestoreReg(extReg, reg, restore2);
@@ -769,6 +880,15 @@ public class ExDeRef extends Expr
 		}
 	}
 	
+	private void genFieldNullCheck(int reg, Context ctx)
+	{
+		// Native struct pointers are borrowed from C and have no Java exception runtime.
+		if (ctx.imgOut instanceof SharedLibrary && le.isStructType())
+			return;
+
+		genNullCheck(reg, runtimeClass, ctx);
+	}
+
 	private boolean checkFieldReceiver(Context ctx)
 	{
 		return ctx.runtimeNull && !leftStatic && !isSuper && le.baseType == T_QID && !le.isStructType() && ri instanceof ExVar;
@@ -840,7 +960,7 @@ public class ExDeRef extends Expr
 				{ //left side is something that returns an object
 					le.genOutputVal(extReg, ctx);
 					asVar.useResu = true;
-					genNullCheck(extReg, runtimeClass, ctx);
+					genFieldNullCheck(extReg, ctx);
 				}
 				asVar.genOutputAssignTo(extReg, newValueReg, newValue, ctx);
 				ctx.arch.deallocRestoreReg(extReg, 0, restore2);

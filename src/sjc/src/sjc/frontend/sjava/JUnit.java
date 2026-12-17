@@ -350,7 +350,7 @@ public abstract class JUnit extends Unit
 			{ //search only in packages
 				if (list.qid.type == QualID.Q_IMPORTPACK)
 				{ //import package
-					if ((res = list.qid.packDest.searchUnit(what)) != null)
+					if ((res = list.qid.packDest.searchUnit(what)) != null && ((res.modifier & Modifier.M_PUB) != 0 || res.outerUnit != null))
 						return res;
 				}
 			}
@@ -432,6 +432,25 @@ public abstract class JUnit extends Unit
 				qidList.qid.packDest = ctx.root.searchSubPackage(qidList.qid.name, false);
 			else
 				qidList.qid.unitDest = ctx.root.searchUnit(qidList.qid.name);
+
+			if (qidList.qid.type == QualID.Q_IMPORTUNIT && qidList.qid.unitDest != null)
+			{
+				Unit imported = qidList.qid.unitDest;
+
+				for (QualIDList list = impt; list != qidList; list = list.nextQualID)
+				{
+					Unit other = list.qid.unitDest;
+
+					if (list.qid.type == QualID.Q_IMPORTUNIT && other != null && other != imported && other.name.equals(imported.name))
+					{
+						qidList.qid.printPos(ctx, "conflicting imports for ");
+						ctx.out.println(imported.name);
+						error = true;
+						break;
+					}
+				}
+			}
+
 			if (qidList.qid.packDest == null && qidList.qid.unitDest == null)
 			{
 				qidList.qid.printPos(ctx, "could not resolve import-statement ");
@@ -547,6 +566,15 @@ public abstract class JUnit extends Unit
 				intfResolveState = R_ERROR;
 				return false;
 			}
+
+			if (var.location == Vrbl.L_CONSTDC && var.init == null && this instanceof Clss)
+			{
+				var.location = var.minSize < 0 ? Vrbl.L_CLSSREL : Vrbl.L_CLSSSCL;
+				vrblList = new VrblList(var);
+				vrblList.next = initStat.checkInitVars;
+				initStat.checkInitVars = vrblList;
+			}
+
 			//do specials if variable is final and non-static and not initialized
 			if (var.init == null && (var.modifier & (Modifier.M_FIN | Modifier.M_STAT)) == Modifier.M_FIN)
 			{
@@ -613,7 +641,7 @@ public abstract class JUnit extends Unit
 
 		VrblStateList previous = null;
 
-		if (firstBlock != null)
+		if (firstBlock != null || writeCheckFinalVars != null)
 		{
 			initDyna.checkInitVars = writeCheckFinalVars;
 			previous = ctx.copyVrblListState(null, writeCheckFinalVars);
@@ -666,7 +694,7 @@ public abstract class JUnit extends Unit
 			var = var.nextVrbl;
 		}
 
-		if (firstBlock != null)
+		if (firstBlock != null || writeCheckFinalVars != null)
 		{
 			initializerState = ctx.copyVrblListState(null, writeCheckFinalVars);
 			ctx.setVrblListState(null, writeCheckFinalVars, previous);
@@ -686,12 +714,30 @@ public abstract class JUnit extends Unit
 			}
 			mthd = mthd.nextMthd;
 		}
+
+		if (initStat != null && initStat.checkInitVars != null)
+			ctx.setVrblListState(null, initStat.checkInitVars, null);
+
 		if (initStat != null && (initStat.modifier & Modifier.M_NDCODE) != 0 && !initStat.resolve(ctx))
 		{
 			ctx.out.print(" in static init of unit ");
 			ctx.out.println(name);
 			success = false;
 		}
+
+		if (initStat != null)
+		{
+			for (VrblList field = initStat.checkInitVars; field != null; field = field.next)
+			{
+				if ((field.vrbl.modifier & Modifier.MF_ISWRITTEN) == 0)
+				{
+					field.vrbl.printPos(ctx, "missing initialization for static final variable ");
+					ctx.out.println(field.vrbl.name);
+					success = false;
+				}
+			}
+		}
+
 		//done, success will be true if everything was resolved
 		if (success)
 		{
@@ -717,6 +763,9 @@ public abstract class JUnit extends Unit
 				|| (qid.unitDest = ctx.defUnits.searchUnit(qid.name)) != null //search in default units
 				|| (qid.unitDest = ctx.root.searchUnit(qid.name)) != null)
 		{//search in root package
+			if (!checkImports(qid, qid.name.str, qid.unitDest, ctx))
+				return false;
+
 			if (qid.unitDest == this)
 			{
 				qid.printPos(ctx, "cannot extend/implement itself");

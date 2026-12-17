@@ -13,7 +13,7 @@ class EnumMethods
 			compareTo(unit, ctx);
 
 		if (canCheckNull(ctx) && ctx.defUnits.searchUnit("IllegalArgumentException") != null)
-			valueOf(unit);
+			valueOf(unit, ctx);
 	}
 
 	static boolean canCheckNull(Context ctx)
@@ -180,7 +180,7 @@ class EnumMethods
 		return check;
 	}
 
-	private static void valueOf(EnumClass unit)
+	private static void valueOf(EnumClass unit, Context ctx)
 	{
 		JMthd method = method(unit, "valueOf");
 		method.stmtCnt = unit.enumCount * 2 + 3;
@@ -213,7 +213,24 @@ class EnumMethods
 			constant = constant.nextVrbl;
 		}
 
-		last.nextStmt = exception(unit, "java.lang.IllegalArgumentException", new ExVar(method.param.name, unit.fileID, unit.line, unit.col));
+		Expr message = new ExVar(method.param.name, unit.fileID, unit.line, unit.col);
+
+		if (ctx.defUnits.searchUnit("StringBuilder") != null)
+		{
+			String name = unit.name;
+			for (Unit outer = unit.outerUnit; outer != null; outer = outer.outerUnit)
+				name = outer.name + "." + name;
+
+			for (Pack pack = unit.pack.packDest; pack != null && pack.name != null; pack = pack.outer)
+				name = pack.name + "." + name;
+
+			ExBin concat = new ExBin(Ops.S_ARI << 16 | Ops.A_PLUS, 11, unit.fileID, unit.line, unit.col);
+			concat.le = new ExStr("No enum constant " + name + ".", unit.fileID, unit.line, unit.col);
+			concat.ri = message;
+			message = concat;
+		}
+
+		last.nextStmt = exception(unit, "java.lang.IllegalArgumentException", message);
 	}
 
 	private static ExVal number(Token pos, int value)

@@ -74,16 +74,18 @@ public class StReturn extends Stmt
 		
 		if (retVal != null)
 		{ //the programmer wants us to return something, check type
-			if (mthdContext.retType.baseType == TypeRef.T_VOID)
-			{
-				printPos(ctx, "can not return anything in void method");
-				return FA_ERROR;
-			}
 			if (mthdContext.isConstructor)
 			{
 				printPos(ctx, "can not return anything in constructor");
 				return FA_ERROR;
 			}
+
+			if (mthdContext.retType.baseType == TypeRef.T_VOID)
+			{
+				printPos(ctx, "can not return anything in void method");
+				return FA_ERROR;
+			}
+
 			if (!retVal.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(flowCode) | Expr.RF_CHECKREAD, mthdContext.retType, ctx))
 				return FA_ERROR;
 
@@ -151,11 +153,9 @@ public class StReturn extends Stmt
 				return FA_ERROR;
 			}
 		}
-		if (mthdContext.checkInitVars != null && !mthdContext.checkVarWriteState(this, ctx))
-		{
-			ctx.out.print(" before return");
+
+		if (mthdContext.checkInitVars != null && !checkReturn(outer, mthdContext, ctx))
 			return FA_ERROR;
-		}
 
 		returnOffset = 0;
 		outest = outer;
@@ -168,6 +168,20 @@ public class StReturn extends Stmt
 		}
 
 		return flowCode | FA_NEXT_IS_UNREACHABLE;
+	}
+
+	boolean checkReturn(StBreakable start, Mthd mthdContext, Context ctx)
+	{
+		// A constructor can finish assigning its blank finals in an enclosing finally.
+		for (StBreakable o = start; o != null; o = o.outer)
+			if (o instanceof StTryCaFi && ((StTryCaFi) o).deferExit(this, mthdContext, ctx))
+				return true;
+
+		if (mthdContext.checkVarWriteState(this, ctx))
+			return true;
+
+		ctx.out.print(" before return");
+		return false;
 	}
 	
 	protected void innerGenOutput(Context ctx)

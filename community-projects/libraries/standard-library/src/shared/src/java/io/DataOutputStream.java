@@ -110,19 +110,24 @@ public class DataOutputStream extends FilterOutputStream implements DataOutput
 	{
 		if (s == null)
 			throw new NullPointerException("String is null");
+
 		for (int i = 0; i < s.length();)
 		{
 			int n = Math.min(buffer.length, s.length() - i);
 			for (int j = 0; j < n; j++)
 				buffer[j] = (byte) s.charAt(i++);
-			writeBuffer(n);
+
+			out.write(buffer, 0, n);
 		}
+
+		count(s.length());
 	}
 
 	public final void writeChars(String s) throws IOException
 	{
 		if (s == null)
 			throw new NullPointerException("String is null");
+
 		for (int i = 0; i < s.length();)
 		{
 			int n = Math.min(buffer.length / 2, s.length() - i);
@@ -132,8 +137,13 @@ public class DataOutputStream extends FilterOutputStream implements DataOutput
 				buffer[j++] = (byte) (c >>> 8);
 				buffer[j++] = (byte) c;
 			}
-			writeBuffer(n * 2);
+
+			out.write(buffer, 0, n * 2);
 		}
+
+		// Count each byte separately to avoid overflowing the doubled length.
+		count(s.length());
+		count(s.length());
 	}
 
 	public final void writeUTF(String s) throws IOException

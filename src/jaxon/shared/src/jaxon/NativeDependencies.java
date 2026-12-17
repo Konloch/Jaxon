@@ -91,16 +91,16 @@ class NativeDependencies
 				"123456789¹²³".indexOf(base.charAt(3)) >= 0);
 	}
 
-	void checkOutputs(File output, File map, File bootloader, NativeDependencies other) throws IOException
+	void checkOutputs(File output, File map, File bootloader, File header, NativeDependencies other) throws IOException
 	{
 		for (int i = 0; i < count; i++)
 		{
 			File source = sources[i], target = targets[i];
-			if (ProjectBuild.overlap(output, source) || ProjectBuild.overlap(map, source))
+			if (ProjectBuild.overlap(output, source) || ProjectBuild.overlap(map, source) || header != null && ProjectBuild.overlap(header, source))
 				throw new IOException("Target output would replace native library: " + source.getPath());
 
 			if (ProjectBuild.overlap(output, target) || ProjectBuild.overlap(map, target) ||
-					bootloader != null && ProjectBuild.overlap(bootloader, target))
+					bootloader != null && ProjectBuild.overlap(bootloader, target) || header != null && ProjectBuild.overlap(header, target))
 				throw new IOException("Conflicting native library output: " + target.getPath());
 
 			if (other != null)

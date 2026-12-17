@@ -125,6 +125,9 @@ public class JParser extends ScannerTokens
 	private int mod_modifier; //Java modifiers delivered by getModifier
 	private int mod_marker; //SJC special modifiers delivered by getModifier
 	private FilledAnno mod_anno; //SJC special annotation modifier delivered by getModifier
+	private String mod_import;
+	private String mod_embed;
+	private boolean mod_compileTime;
 	
 	protected boolean tokenize(SScanner is, int fileID, Context ic)
 	{
@@ -218,14 +221,16 @@ public class JParser extends ScannerTokens
 			//class, enum, interface or annotation
 			if (accept(S_OKE, O_CLSS))
 			{
-				if ((mod & ~(Modifier.M_PUB | Modifier.M_PROT | Modifier.M_ABSTR | Modifier.M_FIN)) != 0)
+				if ((mod & ~(M_PUB | M_ABSTR | M_FIN)) != 0)
 				{
 					parserError("invalid modifier for class");
 					return false;
 				}
+
 				mod |= Modifier.M_STAT; //all top-level classes are static
-				if ((mod & (Modifier.M_PUB | Modifier.M_PROT)) == 0)
+				if ((mod & M_PUB) == 0)
 					mod |= Modifier.M_PACP; //default: package private
+
 				if ((c = clssDecl(pack, impt, mod, mark, syl, syc)) == null)
 					return false;
 			}
@@ -245,23 +250,29 @@ public class JParser extends ScannerTokens
 			}
 			else if (accept(S_OKE, O_INTF))
 			{
-				if ((mod & ~(M_PUB | M_PROT | M_FIN)) != 0)
+				if ((mod & ~(M_PUB | M_ABSTR)) != 0)
 				{
 					parserError("invalid modifier for interface");
 					return false;
 				}
-				if ((mod & (M_PUB | M_PROT)) == 0)
+
+				if ((mod & M_PUB) == 0)
 					mod |= Modifier.M_PACP; //default: package private
+
 				if ((c = intfDecl(pack, impt, mod, syl, syc)) == null)
 					return false;
 			}
 			else if (accept(S_OKE, O_ANDC))
 			{
-				if ((mod & ~(M_PUB | M_PROT | M_FIN)) != 0)
+				if ((mod & ~(M_PUB | M_ABSTR)) != 0)
 				{
 					parserError("invalid modifier for annotation");
 					return false;
 				}
+
+				if ((mod & M_PUB) == 0)
+					mod |= Modifier.M_PACP;
+
 				if ((c = annoDecl(pack, impt, mod, syl, syc)) == null)
 					return false;
 			}
@@ -326,6 +337,10 @@ public class JParser extends ScannerTokens
 		
 		mod_marker = mod_modifier = 0;
 		mod_anno = null;
+		mod_import = null;
+		mod_embed = null;
+		mod_compileTime = false;
+
 		//get modifier
 		while (has(S_MOD))
 		{
@@ -336,7 +351,51 @@ public class JParser extends ScannerTokens
 				if (type == null)
 					return false;
 
-				if (type.name.str.equals("Export") && type.name.next == null && ctx.imgOut instanceof SharedLibrary)
+				if (!allowAllModifiers && type.name.str.equals("java") && type.name.next != null && type.name.next.str.equals("lang")
+						&& type.name.next.next != null && type.name.next.next.str.equals("Override") && type.name.next.next.next == null)
+				{
+					parserError("@Override requires a method");
+					return false;
+				}
+
+				if (type.name.next == null && (type.name.str.equals("CompileTime") || type.name.str.equals("Embed")))
+				{
+					if (curClass == null || !allowAllModifiers || mod_compileTime || mod_embed != null)
+					{
+						parserError("expected one @CompileTime or @Embed on a static field");
+						return false;
+					}
+
+					if (type.name.str.equals("Embed"))
+					{
+						if (!accept(S_ENC, E_RO) || !has(S_SCT))
+						{
+							parserError("expected @Embed(\"path\")");
+							return false;
+						}
+
+						mod_embed = s.nxtSym.strBuf;
+						accept();
+
+						if (mod_embed.length() == 0 || !accept(S_ENC, E_RC))
+						{
+							parserError("expected a single nonempty path in @Embed");
+							return false;
+						}
+					}
+					else
+					{
+						if (has(S_ENC, E_RO))
+						{
+							parserError("@CompileTime takes no arguments");
+							return false;
+						}
+
+						mod_compileTime = true;
+					}
+				}
+				else if (type.name.str.equals("Export") && type.name.next == null &&
+						(ctx.imgOut instanceof SharedLibrary || ctx.imgOut instanceof sjc.backend.wasm.WasmModule))
 				{
 					if (curClass == null || !allowAllModifiers)
 					{
@@ -351,6 +410,23 @@ public class JParser extends ScannerTokens
 					}
 
 					mod_marker |= Marks.K_EXPORT;
+				}
+				else if (type.name.str.equals("Import") && type.name.next == null && ctx.imgOut instanceof sjc.backend.wasm.WasmModule)
+				{
+					if (curClass == null || !allowAllModifiers || mod_import != null || !accept(S_ENC, E_RO) || !has(S_SCT))
+					{
+						parserError("expected a single @Import(\"module\") on a static native method");
+						return false;
+					}
+
+					mod_import = s.nxtSym.strBuf;
+					accept();
+
+					if (mod_import.length() == 0 || !accept(S_ENC, E_RC))
+					{
+						parserError("expected a nonempty module name in @Import");
+						return false;
+					}
 				}
 				else if (type.name.str.equals("SJC"))
 				{ //SJC-annotation
@@ -1083,6 +1159,8 @@ public class JParser extends ScannerTokens
 		
 		oldCurClass = curClass;
 		curClass = c;
+		CompileTime constants = null;
+
 		while (!has(S_ENC, E_BC))
 		{
 			while (accept(S_DEL, D_SEM)) /* discard empty fields */
@@ -1094,6 +1172,22 @@ public class JParser extends ScannerTokens
 			mod = mod_modifier;
 			mark = mod_marker;
 			anno = mod_anno;
+			String importModule = mod_import;
+			String embed = mod_embed;
+			boolean evaluate = mod_compileTime;
+
+			if ((evaluate || embed != null) && ((mod & M_STAT) == 0 || has(S_ENC, E_BO) || has(S_OKE, O_CLSS) ||
+					has(S_OKE, O_ENUM) || has(S_OKE, O_INTF) || has(S_OKE, O_ANDC) || lookAhead(S_ENC, E_RO)))
+			{
+				parserError("@CompileTime and @Embed require a static field");
+				return false;
+			}
+
+			if (importModule != null && (mod & (M_STAT | M_NAT)) != (M_STAT | M_NAT))
+			{
+				parserError("@Import requires a static native method");
+				return false;
+			}
 
 			if ((mark & Marks.K_EXPORT) != 0 && (has(S_ENC, E_BO) || has(S_OKE, O_CLSS) || has(S_OKE, O_ENUM) || has(S_OKE, O_INTF) || has(S_OKE, O_ANDC)))
 			{
@@ -1186,6 +1280,12 @@ public class JParser extends ScannerTokens
 
 					if (lookAhead(S_ENC, E_RO))
 					{ //methoddecl
+						if (evaluate || embed != null)
+						{
+							parserError("@CompileTime and @Embed require a static field");
+							return false;
+						}
+
 						if ((mod & (M_PUB | M_PROT | Modifier.M_PACP | M_PRIV | M_FIN | M_STAT | M_ABSTR | M_NAT | M_SYNC | Modifier.M_NDCODE)) != mod)
 						{
 							parserError("invalid modifier for method");
@@ -1199,6 +1299,9 @@ public class JParser extends ScannerTokens
 
 						if ((nm = methodDecl(mod, anno, trf, params, false, syl, syc)) == null)
 							return false;
+
+						if (importModule != null)
+							((sjc.backend.wasm.WasmModule) ctx.imgOut).imports.declare(nm, importModule);
 
 						nm.marker = mark;
 						if (lm != null)
@@ -1226,11 +1329,26 @@ public class JParser extends ScannerTokens
 							parserError("invalid modifier for variable");
 							return false;
 						}
+
+						if ((mod & M_FIN) != 0 && (mod & M_VOLAT) != 0)
+						{
+							parserError("field cannot be both final and volatile");
+							return false;
+						}
+
 						mod |= Modifier.MF_ISWRITTEN; //all global variables are treated as already written (special handling of final variables is done later)
 						if ((nv = varDecl(c, mod, mod_anno, trf)) == null)
 							return false;
 
-						if ((mod & M_STAT) != 0)
+						if (evaluate || embed != null)
+						{
+							if (constants == null)
+								constants = new CompileTime(c, ctx);
+
+							if (!constants.add(nv, embed))
+								return false;
+						}
+						else if ((mod & M_STAT) != 0)
 							Clss.initStaticObjects(c, nv, ctx);
 
 						if (!accept(S_DEL, D_SEM))
@@ -1250,7 +1368,7 @@ public class JParser extends ScannerTokens
 			}
 		}
 		curClass = oldCurClass;
-		return true;
+		return constants == null || constants.evaluate();
 	}
 	
 	private boolean innerUnit(JUnit outer, int mod, int mark, int declSym, int syl, int syc)
@@ -1279,7 +1397,7 @@ public class JParser extends ScannerTokens
 					return false;
 				break;
 			case O_INTF: //inner interface
-				if ((mod & (M_PUB | M_PROT | Modifier.M_PACP | M_PRIV | M_FIN | M_STAT)) != mod)
+				if ((mod & (M_PUB | M_PROT | Modifier.M_PACP | M_PRIV | M_ABSTR | M_STAT)) != mod)
 				{
 					parserError("invalid modifier for interface");
 					return false;
@@ -1289,12 +1407,13 @@ public class JParser extends ScannerTokens
 					return false;
 				break;
 			case O_ANDC: //inner annotation
-				if ((mod & (M_PUB | M_PROT | Modifier.M_PACP | M_PRIV | M_FIN)) != mod)
+				if ((mod & (M_PUB | M_PROT | Modifier.M_PACP | M_PRIV | M_ABSTR | M_STAT)) != mod)
 				{
 					parserError("invalid modifier for annotation");
 					return false;
 				}
-				if ((inner = annoDecl(outer.pack, outer.impt, mod, syl, syc)) == null)
+
+				if ((inner = annoDecl(outer.pack, outer.impt, mod | M_STAT, syl, syc)) == null)
 					return false;
 				break;
 			default:
@@ -1339,6 +1458,9 @@ public class JParser extends ScannerTokens
 		}
 		if ((t = typeRef(false, true)) == null)
 			return null;
+
+		p.varargs = accept(S_DEL, D_ELLIPSIS);
+
 		if (!has(S_ID))
 		{
 			parserError("missing identifier");
@@ -1348,7 +1470,20 @@ public class JParser extends ScannerTokens
 		accept();
 		p.name = id;
 		p.type = t;
-		p.type.arrDim += getArrDim();
+
+		if (p.varargs)
+		{
+			if (!has(S_ENC, E_RC))
+			{
+				parserError("variable arity parameter must be last");
+				return null;
+			}
+
+			p.type.arrDim++;
+		}
+		else
+			p.type.arrDim += getArrDim();
+
 		return p;
 	}
 	
@@ -1453,6 +1588,10 @@ public class JParser extends ScannerTokens
 		int syl, syc;
 		
 		init = new ExArrayInit(curFID, s.nxtSym.syline, s.nxtSym.sycol);
+
+		if (has(S_DEL, D_COM) && lookAhead(S_ENC, E_BC))
+			accept(S_DEL, D_COM);
+
 		do
 		{
 			if (has(S_ENC, E_BC))
@@ -1483,7 +1622,7 @@ public class JParser extends ScannerTokens
 	{
 		String id;
 		Vrbl first = null, lf = null, now;
-		boolean resetCurMthd = false;
+		Mthd oldCurMthd = curMthd;
 		int origArrDim = varType.arrDim;
 		ExArrayInit ai;
 		
@@ -1523,11 +1662,8 @@ public class JParser extends ScannerTokens
 			now.type.arrDim += getArrDim();
 			if (accept(S_ASN, RES))
 			{
-				if (curMthd == null)
-				{
-					resetCurMthd = true;
+				if (owner != null)
 					curMthd = (now.modifier & Modifier.M_STAT) != 0 ? owner.initStat : owner.initDyna;
-				}
 
 				if (accept(S_ENC, E_BO))
 				{ //array init
@@ -1545,8 +1681,7 @@ public class JParser extends ScannerTokens
 				else if ((now.init = expr()) == null)
 					return null;
 
-				if (resetCurMthd)
-					curMthd = null;
+				curMthd = oldCurMthd;
 			}
 
 			now.srcStart = start;
@@ -1654,9 +1789,21 @@ public class JParser extends ScannerTokens
 			if (!getModifier(true, true))
 				return false; //modifiers
 
+			if (mod_compileTime || mod_embed != null)
+			{
+				parserError("@CompileTime and @Embed require a static class field");
+				return false;
+			}
+
 			if ((mod_marker & Marks.K_EXPORT) != 0)
 			{
 				parserError("@Export requires a class method");
+				return false;
+			}
+
+			if (mod_import != null)
+			{
+				parserError("@Import requires a class method");
 				return false;
 			}
 
@@ -1886,10 +2033,20 @@ public class JParser extends ScannerTokens
 						parserError("missing \"(\" in for-statement");
 						return null;
 					}
-					if (!accept(S_DEL, D_SEM) && (init = exprVarDecl(true)) == null)
+
+					if (!has(S_DEL, D_SEM) && (init = exprVarDecl(true)) == null)
 						return null;
-					if (init != null && accept(S_DEL, D_COL))
-					{ //enhanced for of jdk 1.5, declaration is checked in exprVarDecl already
+
+					if (init instanceof StVrbl && accept(S_DEL, D_COL))
+					{ //enhanced for
+						Vrbl var = ((StVrbl) init).varList;
+
+						if (var.nextVrbl != null || var.init != null)
+						{
+							parserError("invalid declaration in enhanced for loop");
+							return null;
+						}
+
 						sl = sfe = new StForEnh(outer, labels, curFID, syl, syc);
 						sfe.srcStart = syp;
 						sfe.var = (StVrbl) init;
@@ -1898,6 +2055,12 @@ public class JParser extends ScannerTokens
 					}
 					else
 					{ //classic for
+						if (!accept(S_DEL, D_SEM))
+						{
+							parserError("missing \";\" after initializer in for-statement");
+							return null;
+						}
+
 						sl = sf = new StFor(outer, labels, curFID, syl, syc);
 						sf.srcStart = syp;
 						sf.init = init;
@@ -2340,15 +2503,8 @@ public class JParser extends ScannerTokens
 			sv = new StVrbl(nv, loopLevel != 0);
 			sv.srcStart = syp;
 			sv.srcLength = s.endOfLastSymbol - syp;
-			if (allowSpecialsOfForLoop && has(S_DEL, D_COL))
-			{ //enhanced for loop
-				if (nv.nextVrbl != null || nv.init != null)
-				{
-					parserError("invalid declaration in enhanced for loop");
-					return null;
-				}
-			}
-			else if (!accept(S_DEL, D_SEM))
+
+			if (!allowSpecialsOfForLoop && !accept(S_DEL, D_SEM))
 			{ //normal variable declaration
 				parserError(MISSING_SEM_AFTER_VRBL);
 				return null;
@@ -2366,7 +2522,8 @@ public class JParser extends ScannerTokens
 				return null;
 			sv = new StVrbl(nv, loopLevel != 0);
 			sv.srcStart = syp;
-			if (!accept(S_DEL, D_SEM) && !(allowSpecialsOfForLoop && has(S_DEL, D_COL)))
+
+			if (!allowSpecialsOfForLoop && !accept(S_DEL, D_SEM))
 			{
 				parserError(MISSING_SEM_AFTER_VRBL);
 				return null;
@@ -2379,7 +2536,8 @@ public class JParser extends ScannerTokens
 		sse.srcStart = syp;
 		if (allowSpecialsOfForLoop && accept(S_DEL, D_COM) && (sse.nextStmt = exprList()) == null)
 			return null;
-		if (!accept(S_DEL, D_SEM))
+
+		if (!allowSpecialsOfForLoop && !accept(S_DEL, D_SEM))
 		{
 			parserError("missing \";\" after expression-statement");
 			return null;

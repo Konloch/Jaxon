@@ -6,6 +6,11 @@ package kernel.linux;
  */
 class Native
 {
+	static long callback()
+	{
+		return rte.X86Callback.systemV();
+	}
+
 	static long slot(int index)
 	{
 		return MAGIC.rMem64(MAGIC.imageBase - index * 8L);

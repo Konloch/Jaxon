@@ -66,6 +66,7 @@ public class StFor extends StLoop
 	protected Stmt init, lupd;
 	protected Expr cond;
 	private Stmt[] furtherInit, furtherLupd;
+	private boolean reachesUpdate;
 	
 	protected StFor(StBreakable io, StringList ila, int fid, int il, int ic)
 	{
@@ -90,8 +91,9 @@ public class StFor extends StLoop
 		jel = init;
 		while (jel != null)
 		{
-			if ((jel.resolve(0, unitContext, mthdContext, ctx) & FA_ERROR) != 0)
+			if ((jel.resolve(flowCode, unitContext, mthdContext, ctx) & FA_ERROR) != 0)
 				return FA_ERROR; //init-stmts may not change flow
+
 			jel = jel.nextStmt;
 		}
 
@@ -130,13 +132,15 @@ public class StFor extends StLoop
 		if ((flowCode & FA_ERROR) != 0)
 			return FA_ERROR;
 
-		if ((flowCode & FA_NEXT_IS_UNREACHABLE) != 0 && lupd != null)
-			lupd.flowWarn(ctx, ERR_UNREACHABLE_CODE);
-		
+		reachesUpdate = (flowCode & FA_NEXT_IS_UNREACHABLE) == 0;
+
+		if (!reachesUpdate && lupd != null)
+			Condition.markImpossible(preState, false);
+
 		jel = lupd;
 		while (jel != null)
 		{
-			if ((jel.resolve(0, unitContext, mthdContext, ctx) & FA_ERROR) != 0)
+			if ((jel.resolve(reachesUpdate ? flowCode : FA_DEAD_CODE, unitContext, mthdContext, ctx) & FA_ERROR) != 0)
 				return FA_ERROR; //update-stmts may not change flow
 
 			jel = jel.nextStmt;
@@ -149,40 +153,69 @@ public class StFor extends StLoop
 	
 	protected void innerGenOutput(Context ctx)
 	{
-		Stmt jel;
-		Instruction loopDest, condDest;
-		int id;
-		
-		loopDest = ctx.arch.getUnlinkedInstruction();
-		condDest = ctx.arch.getUnlinkedInstruction();
-		contDest = ctx.arch.getUnlinkedInstruction();
+		boolean check = cond != null && cond.calcConstantType(ctx) != StdTypes.T_INT;
+		Instruction loopDest = ctx.arch.getUnlinkedInstruction();
+		Instruction condDest = null;
 		breakDest = ctx.arch.getUnlinkedInstruction();
-		id = ctx.arch.insertFlowHint(Architecture.F_BLOCKSTART, 0);
-		jel = init;
+		int id = ctx.arch.insertFlowHint(Architecture.F_BLOCKSTART, 0);
+
+		if (!reachesUpdate)
+			contDest = breakDest;
+		else if (lupd == null && !check)
+			contDest = loopDest;
+		else
+			contDest = ctx.arch.getUnlinkedInstruction();
+
+		Stmt jel = init;
 		while (jel != null)
 		{
 			jel.genOutput(ctx);
 			jel = jel.nextStmt;
 		}
-		ctx.arch.insertFlowHint(Architecture.F_LOOPSTART, id);
-		ctx.arch.insertFlowHint(Architecture.F_CONDSTART, id);
-		ctx.arch.appendInstruction(condDest);
-		if (cond != null)
+
+		if (reachesUpdate && check)
 		{
+			condDest = ctx.arch.getUnlinkedInstruction();
+			ctx.arch.genJmp(condDest);
+		}
+
+		ctx.arch.insertFlowHint(Architecture.F_LOOPSTART, id);
+
+		if (!reachesUpdate && check)
+		{
+			ctx.arch.insertFlowHint(Architecture.F_CONDSTART, id);
 			ctx.arch.insertSourceHint(cond);
 			cond.genOutputCondJmp(breakDest, false, loopDest, ctx);
+			ctx.arch.insertFlowHint(Architecture.F_CONDEND, id);
 		}
-		ctx.arch.insertFlowHint(Architecture.F_CONDEND, id);
+
 		ctx.arch.appendInstruction(loopDest);
 		loStmt.genOutput(ctx);
-		ctx.arch.appendInstruction(contDest);
-		jel = lupd;
-		while (jel != null)
+
+		if (reachesUpdate)
 		{
-			jel.genOutput(ctx);
-			jel = jel.nextStmt;
+			if (contDest != loopDest)
+				ctx.arch.appendInstruction(contDest);
+
+			jel = lupd;
+			while (jel != null)
+			{
+				jel.genOutput(ctx);
+				jel = jel.nextStmt;
+			}
 		}
-		ctx.arch.genJmp(condDest);
+
+		if (condDest != null)
+		{
+			ctx.arch.insertFlowHint(Architecture.F_CONDSTART, id);
+			ctx.arch.appendInstruction(condDest);
+			ctx.arch.insertSourceHint(cond);
+			cond.genOutputCondJmp(loopDest, true, breakDest, ctx);
+			ctx.arch.insertFlowHint(Architecture.F_CONDEND, id);
+		}
+		else if (reachesUpdate)
+			ctx.arch.genJmp(loopDest);
+
 		ctx.arch.insertFlowHint(Architecture.F_LOOPEND, id);
 		ctx.arch.appendInstruction(breakDest);
 		ctx.arch.insertFlowHint(Architecture.F_BLOCKEND, id);

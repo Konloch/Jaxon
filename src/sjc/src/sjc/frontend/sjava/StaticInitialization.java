@@ -62,6 +62,9 @@ public class StaticInitialization
 		method.marker = (method.marker & ~Marks.K_FINL) | Marks.K_NINL;
 		method.modifier |= Modifier.MA_ACCSSD | Modifier.M_NDCODE;
 
+		if (parent != null && parent.initGuard != null)
+			method.addCall(parent.initStat);
+
 		if (!guardInitializer(method, guard, parent, ctx))
 			return false;
 

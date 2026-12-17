@@ -180,11 +180,11 @@ public class EmulReal extends Real
 		//equalize exponents, result in exp1
 		if ((expDiff = exp1 - exp2) < 0)
 		{ //exp1<exp2
-			mant1 = shiftRounded32(mant1, -expDiff);
+			mant1 = (int) shiftSticky(mant1, -expDiff);
 			exp1 = exp2;
 		}
 		else if (expDiff > 0)
-			mant2 = shiftRounded32(mant2, expDiff); //exp1>exp2
+			mant2 = (int) shiftSticky(mant2, expDiff); //exp1>exp2
 		
 		//get resulting sign in neg1, if signs different negate smaller mantissa
 		if (neg1 ^ neg2)
@@ -208,7 +208,7 @@ public class EmulReal extends Real
 	public int mulFloat(int op1, int op2)
 	{
 		boolean neg;
-		int exp, bits;
+		int exp;
 		long mant;
 		
 		//check special cases NaN and infinite
@@ -225,9 +225,8 @@ public class EmulReal extends Real
 		//do the real mul operation and set up the new value by multiplying to 24*24=48<64 bit
 		exp = getExponentFloat(op1) + getExponentFloat(op2);
 		mant = (long) getMantissaFloat(op1) * (long) getMantissaFloat(op2);
-		if ((bits = bitsUsed(mant) - 31) > 0)
-			return buildFloat(neg, (int) (mant >>> bits), exp + bits);
-		return buildFloat(neg, (int) mant, exp);
+		int result = (int) buildBinary(mant, exp, FLT_EXP_SHIFT, FLT_EXP_BIAS);
+		return neg ? result | FLT_SIGN_BIT : result;
 	}
 	
 	public int divFloat(int op1, int op2)
@@ -261,11 +260,16 @@ public class EmulReal extends Real
 		//shift dividend to the left to increase precision
 		mant = getMantissaFloat(op1);
 		bits = 63 - bitsUsed(mant); //bits to shift op1 left
-		mant = (mant << bits) / ((long) getMantissaFloat(op2));
+		long dividend = mant << bits;
+		int divisor = getMantissaFloat(op2);
+		mant = dividend / divisor;
+
+		if (dividend % divisor != 0)
+			mant |= 1L;
+
 		exp = getExponentFloat(op1) - bits - getExponentFloat(op2);
-		if ((bits = bitsUsed(mant) - 31) > 0)
-			return buildFloat(neg, (int) (mant >>> bits), exp + bits);
-		return buildFloat(neg, (int) mant, exp);
+		int result = (int) buildBinary(mant, exp, FLT_EXP_SHIFT, FLT_EXP_BIAS);
+		return neg ? result | FLT_SIGN_BIT : result;
 	}
 	
 	protected int modFloat(int op1, int op2)
@@ -472,11 +476,11 @@ public class EmulReal extends Real
 		//equalize exponents, result in exp1
 		if ((expDiff = exp1 - exp2) < 0)
 		{ //exp1<exp2
-			mant1 = shiftRounded64(mant1, -expDiff);
+			mant1 = shiftSticky(mant1, -expDiff);
 			exp1 = exp2;
 		}
 		else if (expDiff > 0)
-			mant2 = shiftRounded64(mant2, expDiff); //exp1>exp2
+			mant2 = shiftSticky(mant2, expDiff); //exp1>exp2
 		
 		//get resulting sign in neg1, if signs different negate smaller mantissa
 		if (neg1 ^ neg2)
@@ -530,7 +534,10 @@ public class EmulReal extends Real
 		tmp3 += (tmp2 >>> 29) + (tmp1 >>> 58); //add lower part of tmp2 to tmp3, respect carry of tmp1/2-add
 		if (tmp3 == 0l)
 			return buildDouble(neg, tmp1, exp); //upper bits stored in tmp3 all zero
-		return buildDouble(neg, ((tmp1 & 0x03FFFFFFFFFFFFFFl) >>> (bits = bitsUsed(tmp3))) | (tmp3 << (58 - bits)), exp + bits); //shift tmp1 after masking carry to the right in a way that tmp3 has enough space
+
+		bits = bitsUsed(tmp3);
+		long mant = shiftSticky(tmp1 & 0x03FFFFFFFFFFFFFFL, bits) | (tmp3 << (58 - bits));
+		return buildDouble(neg, mant, exp + bits);
 	}
 	
 	public long divDouble(long op1, long op2)
@@ -579,6 +586,10 @@ public class EmulReal extends Real
 			mant |= mant1 / mant2;
 			mant1 %= mant2;
 		}
+
+		if (mant1 != 0L)
+			mant |= 1L;
+
 		return buildDouble(neg, mant, exp);
 	}
 	
@@ -796,8 +807,13 @@ public class EmulReal extends Real
 		return result;
 	}
 
-	private static int shiftRounded32(int number, int shift)
+	private static long shiftSticky(long number, int shift)
 	{
-		return (int) shiftRounded64((long) number & 0xFFFFFFFFL, shift);
+		// Keep discarded bits in the low bit until buildBinary rounds the final result.
+		if (shift >= 64)
+			return number == 0L ? 0L : 1L;
+
+		long result = number >>> shift;
+		return (result << shift) == number ? result : result | 1L;
 	}
 }

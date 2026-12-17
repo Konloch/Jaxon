@@ -88,7 +88,7 @@ class TypeInference
 		for (int i = 0; i < params.length; i++)
 		{
 			TypeRef actual = exact[i] == null ? lower[i] : exact[i];
-			if (actual == null || params[i].additional == null)
+			if (actual == null)
 				continue;
 
 			for (int j = 0; j < params[i].boundCount(); j++)
@@ -303,7 +303,17 @@ class TypeInference
 	private TypeRef commonType(TypeRef left, TypeRef right, Context ctx)
 	{
 		if (left.baseType != TypeRef.T_QID || right.baseType != TypeRef.T_QID || left.arrDim != right.arrDim)
-			return null;
+		{
+			int first = left.baseType == TypeRef.T_QID ? left.arrDim : left.arrDim - 1;
+			int second = right.baseType == TypeRef.T_QID ? right.arrDim : right.arrDim - 1;
+
+			if (first < 0 || second < 0)
+				return null;
+
+			TypeRef common = ctx.objectType.copy();
+			common.arrDim = first < second ? first : second;
+			return common;
+		}
 
 		TypeRef element = left.copy();
 		element.arrDim = 0;

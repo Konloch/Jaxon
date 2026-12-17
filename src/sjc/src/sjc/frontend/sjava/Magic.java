@@ -23,6 +23,8 @@ import sjc.backend.Instruction;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
 import sjc.frontend.ExVal;
+import sjc.output.SharedLibrary;
+import sjc.output.WinDLL;
 
 /**
  * Magic: all the magic functionality used for system programming
@@ -161,6 +163,7 @@ public class Magic extends CtxBasedConfig
 	private final static int M_IGNORE = 46;
 	private final static int M_STOPCODE = 47;
 	private final static int M_ASSIGN = 48;
+	private final static int M_CALLINTCALLBACK = 49;
 	
 	private final static String ID_ASSIGNCALL = "assignCall";
 	private final static String ID_ASSIGNHEAPCALL = "assignHeapCall";
@@ -540,6 +543,13 @@ public class Magic extends CtxBasedConfig
 					return null;
 				call.magicType = M_RIOS8;
 			}
+			else if (name.equals("callIntCallback"))
+			{
+				if (!resolveIntCallback(call, unitContext, mthdContext, resolveFlags, ctx))
+					return null;
+
+				call.magicType = M_CALLINTCALLBACK;
+			}
 			else if (name.equals("cast2Ref"))
 			{
 				if (!resolveCast2Ref(call, unitContext, mthdContext, resolveFlags, ctx))
@@ -816,6 +826,9 @@ public class Magic extends CtxBasedConfig
 					return;
 				case M_RIOS8:
 					genOutputRMem(true, reg, StdTypes.T_BYTE, call, ctx);
+					return;
+				case M_CALLINTCALLBACK:
+					genOutputIntCallback(reg, call, ctx);
 					return;
 				case M_CST2REF:
 					genOutputCast2Ref(reg, call, ctx);
@@ -1132,6 +1145,41 @@ public class Magic extends CtxBasedConfig
 		return true;
 	}
 	
+	private boolean resolveIntCallback(ExCall call, Unit unitContext, Mthd mthdContext, int resolveFlags, Context ctx)
+	{
+		if (!(ctx.imgOut instanceof SharedLibrary))
+		{
+			call.printPos(ctx, "MAGIC.callIntCallback requires a shared library");
+			return false;
+		}
+
+		FilledParam first = call.par;
+
+		if (first == null || first.nextParam == null || first.nextParam.nextParam == null || first.nextParam.nextParam.nextParam != null)
+		{
+			call.printPos(ctx, "MAGIC.callIntCallback needs an IntCallback and two int arguments");
+			return false;
+		}
+
+		for (FilledParam pa = first; pa != null; pa = pa.nextParam)
+		{
+			Expr value = pa.expr;
+
+			if (!value.resolve(unitContext, mthdContext, resolveFlags | Expr.RF_CHECKREAD, null, ctx))
+				return false;
+
+			if (pa == first ? !SharedLibrary.isIntCallback(value) : value.baseType != StdTypes.T_INT || value.arrDim != 0)
+			{
+				value.printPos(ctx, "MAGIC.callIntCallback needs an IntCallback and two int arguments");
+				return false;
+			}
+		}
+
+		call.baseType = StdTypes.T_INT;
+		call.effectType = Expr.EF_NORM;
+		return true;
+	}
+
 	private boolean resolveCast2Ref(ExCall call, Unit unitContext, Mthd mthdContext, int resolveFlags, Context ctx)
 	{
 		FilledParam pa;
@@ -2014,6 +2062,23 @@ public class Magic extends CtxBasedConfig
 		ctx.arch.deallocRestoreReg(addr, reg, restore);
 	}
 	
+	private void genOutputIntCallback(int reg, ExCall call, Context ctx)
+	{
+		int restore = ctx.arch.ensureFreeRegs(reg, 0, 0, 0);
+		ctx.arch.genSaveInstContext();
+
+		for (FilledParam pa = call.par; pa != null; pa = pa.nextParam)
+			ExAbsCall.genOutputSinglePar(pa.expr, ctx);
+
+		ctx.arch.genCallIntCallback(ctx.imgOut instanceof WinDLL);
+		ctx.arch.genRestInstContext();
+
+		if (reg != 0)
+			ctx.arch.genMoveFromPrimary(reg, StdTypes.T_INT);
+
+		ctx.arch.deallocRestoreReg(0, reg, restore);
+	}
+
 	private void genOutputCast2Ref(int reg, ExCall call, Context ctx)
 	{
 		FilledParam pa;

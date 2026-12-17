@@ -16,7 +16,7 @@ public class Jaxon
 		if(args.length > 0)
 			args[0] = lower(args[0]);
 
-		if(args.length > 1 && args[0].equals("build"))
+		if(args.length > 1 && args[0].equals("build") && !args[1].endsWith(".java"))
 			args[1] = lower(args[1]);
 
 		System.exit(run(args));
@@ -42,17 +42,50 @@ public class Jaxon
 			return 0;
 		}
 
-		if(args[0].equals("new") || args[0].equals("add") || args[0].equals("remove"))
+		if(args[0].equals("new") || args[0].equals("add") || args[0].equals("remove") || args[0].equals("outdated"))
 			return Deploy.run(args);
+
+		if(args[0].equals("search") || args[0].equals("info") || args[0].equals("publish"))
+			return Packages.run(args);
 
 		if(args[0].equals("install") || args[0].equals("uninstall") || args[0].equals("upgrade"))
 			return Installer.run(args);
 
-		if (args.length <= 2 && args[0].equals("build"))
-			return ProjectBuild.run(args.length == 2 ? args[1] : null, null);
+		if (args[0].equals("build"))
+		{
+			boolean analyze = false;
+			for (int i = args.length - 1; i > 0; i--)
+			{
+				if (!args[i].equals("--analyze"))
+					continue;
 
-		if(args.length >= 3 && args[0].equals("build"))
-			return Build.run(args);
+				if (analyze)
+					return error("Duplicate --analyze option");
+
+				analyze = true;
+				String[] options = new String[args.length - 1];
+				for (int j = 0; j < options.length; j++)
+					options[j] = args[j < i ? j : j + 1];
+
+				args = options;
+			}
+
+			if (args.length > 1 && args[1].endsWith(".java"))
+			{
+				if (args.length == 2)
+					return ProjectBuild.single(args[1], null, null, analyze);
+
+				if (args.length == 4 && args[2].equals("--target"))
+					return ProjectBuild.single(args[1], args[3], null, analyze);
+
+				return error("Usage: jaxon build <file.java> [--target <target>] [--analyze]");
+			}
+
+			if (args.length <= 2)
+				return ProjectBuild.run(args.length == 2 ? args[1] : null, null, analyze);
+
+			return Build.run(args, analyze);
+		}
 
 		if (args[0].equals("run"))
 		{
@@ -62,7 +95,7 @@ public class Jaxon
 			if (start < args.length)
 			{
 				if (!args[start].equals("--"))
-					return error("Usage: jaxon run [target] [-- arguments...]");
+					return error("Usage: jaxon run [target|file.java] [-- arguments...]");
 
 				start++;
 			}
@@ -71,7 +104,10 @@ public class Jaxon
 			for (int i = 0; i < arguments.length; i++)
 				arguments[i] = args[start + i];
 
-			return ProjectBuild.run(target, arguments);
+			if (target != null && target.endsWith(".java"))
+				return ProjectBuild.single(target, null, arguments, false);
+
+			return ProjectBuild.run(target, arguments, false);
 		}
 
 		String command = args[0];
@@ -119,6 +155,9 @@ public class Jaxon
 	{
 		Context ctx = new DesktopContext(host);
 		int result = ctx.compile(options, "Jaxon");
+
+		if (result == 0 && host.analysis != null)
+			host.analysis.measure(ctx, host);
 
 		if(result == 0 && symbols)
 			ctx.writeSymInfo();

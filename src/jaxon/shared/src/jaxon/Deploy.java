@@ -35,7 +35,7 @@ class Deploy
 				throw new IOException("The project manifest changed during build. Retry with the current manifest.");
 
 			Deploy resolver = new Deploy(null);
-			resolver.install(new String[0], files, null, false, target);
+			resolver.install(new String[0], files, null, "build", target);
 
 			return resolver;
 		}
@@ -50,6 +50,7 @@ class Deploy
 		try
 		{
 			boolean create = args[0].equals("new");
+			boolean outdated = args[0].equals("outdated");
 			String name = null;
 
 			if(create)
@@ -69,6 +70,11 @@ class Deploy
 				if(new File(name).exists())
 					throw new IOException("Project folder already exists: " + name);
 			}
+			else if(outdated)
+			{
+				if(args.length > 2 || args.length == 2 && !args[1].equals("-y") && !args[1].equals("--yes"))
+					throw new IOException("Usage: jaxon outdated [-y]");
+			}
 			else
 			{
 				if(args.length != 2)
@@ -77,19 +83,45 @@ class Deploy
 				SourceCatalog.checkName(args[1]);
 				if(ProjectBuild.targetName(args[1]) != null || args[1].equals("shared"))
 					throw new IOException("Expected a library, got SDK: " + args[1]);
-
-				if(!new File("jaxon.yaml").isFile())
-					throw new IOException("Missing jaxon.yaml. Run this command inside a Jaxon project.");
 			}
 
-			boolean remove = args[0].equals("remove");
-			String[] selections = selections(args, create ? 2 : 1);
+			if(!create && !new File("jaxon.yaml").isFile())
+				throw new IOException("Missing jaxon.yaml. Run this command inside a Jaxon project.");
 
-			for (String selection : selections)
-				if (selection.equals("shared"))
+			boolean remove = args[0].equals("remove");
+			String original = null;
+			String[] selections;
+			SourceCatalog catalog = null;
+
+			if(outdated)
+			{
+				original = ProjectBuild.read("jaxon.yaml");
+				catalog = new SourceCatalog(true);
+				selections = Packages.outdated(catalog, original, args.length == 2);
+
+				if(selections == null)
+					return 0;
+			}
+			else
+				selections = selections(args, create ? 2 : 1);
+
+			boolean wasm = true;
+			for (int i = 0; i < selections.length; i++)
+			{
+				if (selections[i].equals("shared"))
 					throw new IOException("The target SDK selects shared. Use jaxon new MyApp windows to select Windows.");
 
-			SourceCatalog catalog = remove ? null : new SourceCatalog(true);
+				String target = Jaxon.lower(selections[i]);
+
+				if (ProjectBuild.wasm(target))
+					selections[i] = target;
+				else
+					wasm = false;
+			}
+
+			if(!remove && !wasm && catalog == null)
+				catalog = new SourceCatalog(true);
+
 			File stage = null;
 
 			if(create)
@@ -109,7 +141,10 @@ class Deploy
 
 					try
 					{
-						new Deploy(catalog).install(selections, files, name, remove, null);
+						if(outdated && !original.equals(files.originalYaml))
+							throw new IOException("jaxon.yaml changed. Run jaxon outdated again.");
+
+						new Deploy(catalog).install(selections, files, name, args[0], null);
 					}
 					finally
 					{
@@ -129,6 +164,8 @@ class Deploy
 
 					System.out.println("Created " + name);
 				}
+				else if(outdated)
+					System.out.println("Updated jaxon.yaml");
 				else
 					System.out.println((remove ? "Removed " : "Added ") + args[1]);
 			}
@@ -158,7 +195,7 @@ class Deploy
 
 		if(args.length == first)
 		{
-			System.out.print("Select targets (windows-x86, windows-amd64, linux-x86, linux-amd64, macos-amd64, macos-arm64, baremetal-x86, baremetal-amd64, atmega) and optional libraries: ");
+			System.out.print("Select targets (windows-x86, windows-amd64, windows-arm64, windows-arm64-gui, linux-x86, linux-amd64, linux-arm64, macos-amd64, macos-arm64, wasm32, wasm64, baremetal-x86, baremetal-amd64, atmega) and optional libraries: ");
 
 			String line = Host.readLine();
 			int start = 0;
@@ -181,9 +218,10 @@ class Deploy
 		return items.array();
 	}
 
-	private void install(String[] selections, DeployFiles files, String projectName, boolean remove, String selectedTarget) throws IOException
+	private void install(String[] selections, DeployFiles files, String projectName, String command, String selectedTarget) throws IOException
 	{
 		projectCatalog = catalog == null ? SourceCatalog.project(files.root) : catalog;
+		boolean outdated = command.equals("outdated");
 
 		String original = files.originalYaml;
 
@@ -201,27 +239,47 @@ class Deploy
 				original = header.toString();
 			}
 
+			boolean desktop = false, wasm32 = false, wasm64 = false;
 			for (String selection : selections)
 			{
-				if (ProjectBuild.desktop(selection))
-				{
-					original += "\nmain: " + ProjectBuild.DEFAULT_MAIN;
-					break;
-				}
+				if (selection.equals("wasm32"))
+					wasm32 = true;
+				else if (selection.equals("wasm64"))
+					wasm64 = true;
+				else if (ProjectBuild.desktop(selection))
+					desktop = true;
 			}
 
-			original += "\nversion: 1.0.0\nsymbols: false\n\nsources:\n  - src\n\ntargets: {}\n\ndependencies: {}\n";
+			if (desktop)
+				original += "\nmain: " + (wasm32 || wasm64 ? "app.Calculator" : ProjectBuild.DEFAULT_MAIN);
+
+			String targets = " {}";
+
+			if (wasm32 || wasm64)
+			{
+				WasmRuntime.starter(files.root, desktop);
+
+				if (wasm32 && wasm64)
+					targets = "\n  wasm32:\n    output: build/app32.wasm\n  wasm64:\n    output: build/app64.wasm";
+				else
+					targets = "\n  " + (wasm64 ? "wasm64" : "wasm32") + ":\n    output: build/app.wasm";
+			}
+
+			original += "\nversion: 1.0.0\nsymbols: false\n\nsources:\n  - src\n\ntargets:" + targets + "\n\ndependencies: {}\n";
 		}
 
 		ManifestPins manifest = new ManifestPins(original, files.originalYaml == null);
 
 		for (String selection : selections)
 		{
-			if (remove)
+			if (command.equals("remove"))
 			{
 				manifest.remove(selection);
 				continue;
 			}
+
+			if (ProjectBuild.wasm(selection))
+				continue;
 
 			String target = ProjectBuild.targetName(selection);
 			String packageName = target == null ? selection : ProjectBuild.platform(target);
@@ -241,6 +299,14 @@ class Deploy
 			if(selectedTarget != null && !target.id.equals(selectedTarget))
 				continue;
 
+			if (ProjectBuild.wasm(target.name))
+			{
+				if (target.version != null)
+					throw new IOException(target.name + " uses the built-in runtime and has no SDK version");
+
+				continue;
+			}
+
 			if(target.version == null)
 			{
 				Release local = projectCatalog == null ? null : projectCatalog.lookup(target.name, null);
@@ -248,7 +314,8 @@ class Deploy
 				if(target.version == null)
 					target.version = catalog().find(target.name, null).version;
 
-				manifest.select(target.id, target.version, true);
+				if(!outdated)
+					manifest.select(target.id, target.version, true);
 			}
 
 			resolve(target.name, target.version, target.id);
@@ -304,7 +371,7 @@ class Deploy
 
 		files.save(manifest.source);
 
-		if(selections.length > 0)
+		if(selections.length > 0 && !outdated)
 			for(int i = order.size() - 1; i >= 0; i--)
 			{
 				Release release = order.get(i);
@@ -312,7 +379,7 @@ class Deploy
 			}
 	}
 
-	void addSources(String name, String target, SourcePaths paths, Set<String> selected, boolean amd64) throws IOException
+	void addSources(String name, String target, SourcePaths paths, Set<String> selected, String arch) throws IOException
 	{
 		String sdk = ProjectBuild.targetName(name);
 		if ((sdk != null && !ProjectBuild.platform(sdk).equals(target)) ||
@@ -331,10 +398,10 @@ class Deploy
 
 		File src = new File(release.root, "src");
 
-		if (amd64)
-			addAMD64Sources(src, target, paths);
+		if (arch != null)
+			addArchSources(src, target, arch, paths);
 		else if (release.name.equals("shared") && new File(src, "app").isDirectory())
-			addRuntimeSources(src, null, "app", paths);
+			addRuntimeSources(src, null, null, "app", paths);
 		else if (release.name.equals("atmega"))
 		{
 			paths.add(new File(src, "atmega/src/rte").getPath());
@@ -350,26 +417,34 @@ class Deploy
 			paths.add(src.isDirectory() ? src.getPath() : release.root.getPath());
 
 		for(Pin dep : release.dependencies)
-			addSources(dependencyKey(dep), target, paths, selected, false);
+			addSources(dependencyKey(dep), target, paths, selected, null);
 	}
 
-	static void addAMD64Sources(File src, String target, SourcePaths paths) throws IOException
+	static void addArchSources(File src, String target, String name, SourcePaths paths) throws IOException
 	{
-		File arch = new File(src.getParentFile(), "arch/amd64/src");
+		File arch = new File(src.getParentFile(), "arch/" + name + "/src");
 
 		if (!arch.isDirectory())
 		{
 			String platform = target.equals("linux") ? "Linux" : "Windows";
-			throw new IOException("The pinned " + platform + " SDK has no amd64 runtime. Select a " + platform + " SDK that includes arch/amd64/src.");
+			throw new IOException("The pinned " + platform + " SDK has no " + name + " runtime. Select a " + platform + " SDK that includes arch/" + name + "/src.");
 		}
 
 		paths.add(arch.getPath());
+		File windows = null;
+
+		if (name.equals("arm64") && target.equals("windows"))
+		{
+			//Both 64-bit Windows targets share the Win32 API declarations and file layout.
+			windows = new File(src.getParentFile(), "arch/amd64/src");
+			addRuntimeSources(windows, arch, null, null, paths);
+		}
 
 		if (src.isDirectory())
-			addRuntimeSources(src, arch, null, paths);
+			addRuntimeSources(src, arch, windows, null, paths);
 	}
 
-	private static void addRuntimeSources(File src, File arch, String excluded, SourcePaths paths) throws IOException
+	private static void addRuntimeSources(File src, File arch, File common, String excluded, SourcePaths paths) throws IOException
 	{
 		File[] files = src.listFiles();
 		if (files == null)
@@ -382,11 +457,12 @@ class Deploy
 				continue;
 
 			File variant = arch == null ? null : new File(arch, name);
+			File shared = common == null ? null : new File(common, name);
 
-			if (variant != null && variant.exists())
+			if (variant != null && variant.exists() || shared != null && shared.exists())
 			{
-				if (file.isDirectory() && variant.isDirectory())
-					addRuntimeSources(file, variant, null, paths);
+				if (file.isDirectory())
+					addRuntimeSources(file, variant, shared, null, paths);
 			}
 			else if (file.isDirectory() || name.endsWith(".java") || name.endsWith(".pob") || name.endsWith(".clt") ||
 					name.endsWith(".bib") || name.endsWith(".bim"))
@@ -401,15 +477,21 @@ class Deploy
 
 	static File profilePackage(String name) throws IOException
 	{
+		return sdk(name, name).root(name);
+	}
+
+	static Deploy sdk(String name, String key) throws IOException
+	{
 		Deploy resolver = new Deploy(null);
 		resolver.projectCatalog = SourceCatalog.project(null);
 		Release local = resolver.projectCatalog == null ? null : resolver.projectCatalog.lookup(name, null);
 		String version = local == null ? resolver.repository.latest(name) : local.version;
+
 		if(version == null)
 			version = resolver.catalog().find(name, null).version;
 
-		resolver.resolve(name, version, name);
-		return resolver.root(name);
+		resolver.resolve(name, version, key);
+		return resolver;
 	}
 
 	private static String dependencyKey(Pin dependency)

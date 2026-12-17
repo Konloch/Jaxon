@@ -65,6 +65,6 @@ public class WinLibraries implements NativeLibraries
 
 	public long callback()
 	{
-		return MAGIC.ptrSize == 4 ? rte.X86Callback.cdecl() : rte.X86Callback.windows();
+		return Win32.callback();
 	}
 }

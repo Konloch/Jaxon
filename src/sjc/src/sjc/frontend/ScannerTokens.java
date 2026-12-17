@@ -105,6 +105,7 @@ public abstract class ScannerTokens
 	public final static int D_COL = 2; //":"
 	public final static int D_COM = 3; //","
 	public final static int D_DOT = 4; //"."
+	public final static int D_ELLIPSIS = 5; //"..."
 	//types for set CMP
 	public final static int C_LW = Ops.C_LW; //"<"
 	public final static int C_LE = Ops.C_LE; //"<="

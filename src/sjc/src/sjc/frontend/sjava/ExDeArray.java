@@ -73,8 +73,11 @@ import sjc.debug.CodePrinter;
 public class ExDeArray extends Expr
 {
 	protected Expr le, ind;
+	boolean initializerElement;
 	private UnitList runtimeClass;
 	private ExCheckType intfConv;
+	private Param bufferLength;
+	private int bufferOffset;
 	
 	protected ExDeArray(int fid, int il, int ic)
 	{
@@ -90,14 +93,24 @@ public class ExDeArray extends Expr
 	{
 		TypeRef preferredObjType = null;
 		
-		if (preferredElemType != null)
+		if (ind == null && preferredElemType != null)
 		{
 			preferredObjType = new TypeRef(fileID, line, col);
 			preferredObjType.getTypeOf(preferredElemType);
 			preferredObjType.arrDim++;
 		}
+
+		if (le instanceof ExVar && ind != null)
+			((ExVar) le).bufferAccess = true;
+
 		if (!le.resolve(unitContext, mthdContext, resolveFlags | RF_CHECKREAD, preferredObjType, ctx))
 			return false;
+
+		if (le instanceof ExVar && ((ExVar) le).bufferLength != null)
+		{
+			bufferLength = ((ExVar) le).bufferLength;
+			bufferOffset = ((JMthd) mthdContext).bufferOffset;
+		}
 
 		return resolveElement(unitContext, mthdContext, resolveFlags, preferredElemType, ctx);
 	}
@@ -112,7 +125,7 @@ public class ExDeArray extends Expr
 
 		if (ind != null)
 		{ //ind==null only for internally inserted ExDeArrays
-			if (!ind.resolve(unitContext, mthdContext, resolveFlags | RF_CHECKREAD, ctx.intType, ctx))
+			if (!ind.resolve(unitContext, mthdContext, resolveFlags | RF_CHECKREAD, null, ctx))
 			{
 				ctx.out.print(" in array-deref");
 				return false;
@@ -246,11 +259,18 @@ public class ExDeArray extends Expr
 					ctx.arch.genSaveFloating(newValue.getRegType(ctx));
 				}
 
+				if (bufferLength != null)
+				{
+					genBufferAddress(addrReg, obj, index, ctx);
+					ctx.arch.deallocRestoreReg(index, 0, restore);
+					break;
+				}
+
 				ExDeRef.genNullCheck(obj, runtimeClass, ctx);
 
 				if (elem0Reg == 0)
 				{ //normal de-array
-					if (ctx.doBoundCheck)
+					if (ctx.doBoundCheck && !initializerElement && !indexInBounds(ctx))
 					{
 						excCheckDone = ctx.arch.getUnlinkedInstruction();
 						if (le.typeSpecial == TypeRef.S_FLASHINLARR || le.typeSpecial == TypeRef.S_FLASHREF)
@@ -283,7 +303,7 @@ public class ExDeArray extends Expr
 					{
 						ctx.arch.genRestFloating(newValue.getRegType(ctx), false);
 
-						if (ctx.doArrayStoreCheck && (newValue.isObjType() || newValue.isIntfType()))
+						if (needsStoreCheck(newValue, ctx))
 							genCheckArrayStore(obj, newValueReg, ctx);
 					}
 				}
@@ -305,16 +325,23 @@ public class ExDeArray extends Expr
 				}
 				else
 					pos = -(container.instRelocTableEntries + 1) * ctx.arch.relocBytes; //relocs
-				ctx.arch.genLoadDerefAddr(addrReg, obj, index, pos, size);
+
+				genElementAddress(addrReg, obj, index, pos, size, ctx);
+
 				if (indirBaseObj != 0)
-				{ //clean up indir
-					ctx.arch.deallocRestoreReg(indirBaseObj, addrReg, indirRestore);
+				{
+					ctx.arch.deallocRestoreReg(obj, addrReg, indirRestore);
 					obj = indirBaseObj;
 				}
+
 				if (elem0Reg != 0)
 				{ //also get address of first element
 					if (ctx.indirScalars && size > 0)
+					{
 						ctx.arch.genLoadVarVal(elem0Reg, obj, null, ctx.indirScalarAddrOff, StdTypes.T_PTR);
+						if (pos != 0)
+							ctx.arch.genLoadVarAddr(elem0Reg, elem0Reg, null, pos);
+					}
 					else
 						ctx.arch.genLoadVarAddr(elem0Reg, obj, null, pos);
 				}
@@ -406,6 +433,75 @@ public class ExDeArray extends Expr
 			ctx.arch.deallocRestoreReg(obj, addrReg, objRestore);
 	}
 	
+	private boolean indexInBounds(Context ctx)
+	{
+		Expr array = le;
+		while (array instanceof ExEnc && ((ExEnc) array).convertTo == null)
+			array = ((ExEnc) array).ex;
+
+		if (!(array instanceof ExNew) || !((ExNew) array).asArray)
+			return false;
+
+		// Only the first dimension describes the newly allocated array itself.
+		Expr length = ((ExNew) array).par.expr;
+		if (length.calcConstantType(ctx) != StdTypes.T_INT)
+			return false;
+
+		Expr limit = ind;
+		if (ind instanceof ExBin && ((ExBin) ind).op == (Ops.S_ARI << 16 | Ops.A_AND))
+		{
+			ExBin mask = (ExBin) ind;
+			limit = mask.ri.calcConstantType(ctx) == StdTypes.T_INT ? mask.ri : mask.le;
+		}
+
+		if (limit.calcConstantType(ctx) != StdTypes.T_INT)
+			return false;
+
+		int value = limit.getConstIntValue(ctx);
+		return value >= 0 && value < length.getConstIntValue(ctx);
+	}
+
+	private void genElementAddress(int addr, int obj, int index, int pos, int size, Context ctx)
+	{
+		// Keep the original index for the bounds check. ARM7 needs a byte-sized displacement magnitude.
+		if (ind != null && ind.calcConstantType(ctx) == StdTypes.T_INT)
+		{
+			int value = ind.getConstIntValue(ctx);
+			long offset = pos + (long) value * size;
+			if (value >= 0 && offset >= -255 && offset <= 255)
+			{
+				ctx.arch.genLoadVarAddr(addr, obj, null, (int) offset);
+				return;
+			}
+		}
+
+
+		ctx.arch.genLoadDerefAddr(addr, obj, index, pos, size);
+	}
+
+	private void genBufferAddress(int addr, int obj, int index, Context ctx)
+	{
+		Instruction invalid = ctx.arch.getUnlinkedInstruction();
+		Instruction done = ctx.arch.getUnlinkedInstruction();
+		int restore = ctx.arch.prepareFreeReg(obj, index, 0, StdTypes.T_INT);
+		int length = ctx.arch.allocReg();
+
+		ctx.arch.genCondJmp(invalid, ctx.arch.genCompPtrToNull(obj, Ops.C_EQ));
+		ctx.arch.genCondJmp(invalid, ctx.arch.genCompValToConstVal(index, 0, StdTypes.T_INT, Ops.C_LW));
+		ctx.arch.genLoadVarVal(length, ctx.arch.regBase, null, bufferLength.relOff, StdTypes.T_INT);
+		ctx.arch.genCondJmp(invalid, ctx.arch.genComp(index, length, StdTypes.T_INT, Ops.C_GE));
+		ctx.arch.genLoadDerefAddr(addr, obj, index, 0, 1);
+		ctx.arch.genJmp(done);
+
+		// Never read a Jaxon array header from a caller's byte pointer.
+		ctx.arch.appendInstruction(invalid);
+		ctx.arch.genLoadVarAddr(addr, ctx.arch.regBase, null, bufferOffset);
+		ctx.arch.genLoadConstVal(length, 0, StdTypes.T_BYTE);
+		ctx.arch.genAssign(addr, length, StdTypes.T_BYTE);
+		ctx.arch.appendInstruction(done);
+		ctx.arch.deallocRestoreReg(length, 0, restore);
+	}
+
 	public void genOutputPrepareAssignTo(int destReg, int newValueReg, Expr newValueEx, Context ctx)
 	{
 		// Compound assignments need the checked element address to read the old value.
@@ -415,7 +511,7 @@ public class ExDeArray extends Expr
 			return;
 		}
 
-		if (!ctx.doArrayStoreCheck || !newValueEx.isObjType() && !newValueEx.isIntfType())
+		if (!needsStoreCheck(newValueEx, ctx))
 		{
 			super.genOutputPrepareAssignTo(destReg, newValueReg, newValueEx, ctx);
 			return;
@@ -427,6 +523,11 @@ public class ExDeArray extends Expr
 		newValueEx.genOutputVal(newValueReg, ctx);
 		genCheckArrayStore(lePtr, newValueReg, ctx);
 		ctx.arch.deallocRestoreReg(lePtr, 0, restore);
+	}
+
+	private boolean needsStoreCheck(Expr value, Context ctx)
+	{
+		return ctx.doArrayStoreCheck && (value.isObjType() || value.isIntfType()) && !value.isConstZero();
 	}
 
 	private void genCheckArrayStore(int lePtr, int newValueReg, Context ctx)

@@ -70,12 +70,12 @@ import sjc.frontend.ExVal;
 public class ExEnc extends ExCheckType
 {
 	private final static String EXCRANGE = "value exceeds range";
-	private final static String RANGEUNCH = "range in conversion unchecked";
 	private final static String WARNONLY = " (warning)";
 	private final static String INSCONV = "inserted implicit conversion";
 	
 	protected Expr ex;
 	protected TypeRef convertTo;
+	boolean identityCast;
 	
 	private int calcConstType; //filled in implConvResolve
 	private int constInt; //filled by getIntOfEnc and getFloatOfEnc
@@ -133,6 +133,16 @@ public class ExEnc extends ExCheckType
 		return enc;
 	}
 	
+	private static Expr asObject(Expr value, Context ctx)
+	{
+		Expr operand = value;
+		while (operand instanceof ExEnc && ((ExEnc) operand).convertTo == null && !((ExEnc) operand).identityCast)
+			operand = ((ExEnc) operand).ex;
+
+		Expr result = ExRead.asObject(operand, ctx);
+		return result == operand ? value : result;
+	}
+
 	// Source compatibility has already been checked. Pass the width of the declaration.
 	static Expr adapt(Expr value, TypeRef physical, Unit unitContext, Context ctx)
 	{
@@ -146,7 +156,7 @@ public class ExEnc extends ExCheckType
 		}
 
 		if (physical.baseType == T_QID && physical.arrDim == 0 && physical.qid.unitDest == ctx.langRoot)
-			value = ExRead.asObject(value, ctx);
+			value = asObject(value, ctx);
 
 		if (value.isIntfType() != physical.isIntfType() ||
 				physical.isIntfType() && value.qid.unitDest != physical.qid.unitDest)
@@ -187,7 +197,7 @@ public class ExEnc extends ExCheckType
 		}
 
 		if (convertTo != null && convertTo.baseType == T_QID && convertTo.arrDim == 0 && convertTo.qid.unitDest == ctx.langRoot)
-			ex = ExRead.asObject(ex, ctx);
+			ex = asObject(ex, ctx);
 
 		if (convertTo != null && (convertTo.baseType == T_QID || convertTo.arrDim > 0) && !convertTo.isStructType() &&
 				(ex.baseType == T_QID || ex.arrDim > 0) && convertTo.compareType(ex, true, ctx) == C_NP &&
@@ -278,6 +288,8 @@ public class ExEnc extends ExCheckType
 					printPos(ctx, "conversion not neccessary");
 					ctx.out.println();
 				}
+
+				identityCast = true;
 				convertTo = null; //remove conversion as it is not required
 			}
 			else if (ex.baseType == T_BOOL && ex.arrDim == 0 || convertTo.baseType == T_BOOL && convertTo.arrDim == 0)
@@ -407,13 +419,17 @@ public class ExEnc extends ExCheckType
 
 	public boolean canGenAddr(Unit unitContext, boolean allowSpecialWriteAccess, int resolveFlags, Context ctx)
 	{
-		return convertTo == null && ex.canGenAddr(unitContext, allowSpecialWriteAccess, resolveFlags, ctx);
+		return convertTo == null && !identityCast && ex.canGenAddr(unitContext, allowSpecialWriteAccess, resolveFlags, ctx);
 	}
 	
 	public void genOutputVal(int reg, Context ctx)
 	{
 		int oreg, restore;
-		
+
+		// Parentheses must pass the selected null pointer width to their operand.
+		if (isNullType())
+			ex.baseType = baseType;
+
 		switch (calcConstantType(ctx))
 		{
 			case T_INT:
@@ -502,13 +518,9 @@ public class ExEnc extends ExCheckType
 				return false;
 			case T_FLT:
 				constLong = ctx.arch.real.getLongOfFloat(i);
-				printPos(ctx, RANGEUNCH);
-				ctx.out.println(WARNONLY);
 				return false;
 			case T_DBL:
 				constLong = ctx.arch.real.getLongOfDouble(l);
-				printPos(ctx, RANGEUNCH);
-				ctx.out.println(WARNONLY);
 				return false;
 		}
 		compErr(ctx, "ExEnc.getLongOfEnc failed");

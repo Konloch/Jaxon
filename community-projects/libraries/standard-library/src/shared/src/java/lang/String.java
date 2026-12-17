@@ -69,28 +69,48 @@ public class String implements Comparable<String>
 	
 	public boolean startsWith(String prefix)
 	{
-		if (prefix.count > this.count)
+		return startsWith(prefix, 0);
+	}
+
+	public boolean startsWith(String prefix, int offset)
+	{
+		if (offset < 0)
 			return false;
-		
-		for (int i = 0; i < prefix.count; i++)
-			if (this.value[i] != prefix.value[i])
+
+		if (prefix == null)
+			throw new NullPointerException();
+
+		int length = prefix.count;
+
+		if (offset > count - length)
+			return false;
+
+		char[] source = value;
+		char[] target = prefix.value;
+		for (int i = 0; i < length; i++)
+			if (source[offset + i] != target[i])
 				return false;
-		
+
 		return true;
 	}
 	
 	public boolean endsWith(String suffix)
 	{
-		if (suffix.count > this.count)
-			return false;
-		
-		for (int i = 0; i < suffix.count; i++)
-			if (this.value[this.count - suffix.count + i] != suffix.value[i])
-				return false;
-		
-		return true;
+		if (suffix == null)
+			throw new NullPointerException();
+
+		return startsWith(suffix, count - suffix.count);
 	}
 	
+	private static String fromOwnedChars(char[] chars)
+	{
+		String result = new String();
+		result.value = chars;
+		result.count = chars.length;
+
+		return result;
+	}
+
 	public String concat(String str)
 	{
 		if (str == null)
@@ -102,18 +122,20 @@ public class String implements Comparable<String>
 		char[] newValue = new char[this.count + str.count];
 		Arrays.copy(this.value, 0, newValue, 0, this.count);
 		Arrays.copy(str.value, 0, newValue, this.count, str.count);
-		
-		return new String(newValue);
+
+		return fromOwnedChars(newValue);
 	}
 
 	public String replace(char oldChar, char newChar)
 	{
 		if (oldChar == newChar || indexOf(oldChar) < 0)
 			return this;
+
 		char[] result = new char[count];
 		for (int i = 0; i < count; i++)
 			result[i] = value[i] == oldChar ? newChar : value[i];
-		return new String(result);
+
+		return fromOwnedChars(result);
 	}
 	
 	public char charAt(int index)
@@ -126,27 +148,96 @@ public class String implements Comparable<String>
 	
 	public int indexOf(String str)
 	{
-		if (str.count > this.count)
+		return indexOf(str, 0);
+	}
+
+	public int indexOf(String str, int fromIndex)
+	{
+		if (str == null)
+			throw new NullPointerException();
+
+		if (fromIndex < 0)
+			fromIndex = 0;
+
+		int length = str.count;
+
+		if (length == 0)
+			return Math.min(fromIndex, count);
+
+		int limit = count - length;
+
+		if (fromIndex > limit)
 			return -1;
-		
-		for (int i = 0; i <= this.count - str.count; i++)
+
+		char[] source = value;
+		char[] target = str.value;
+
+		if (length == 1)
+			return indexOf(target[0], fromIndex);
+
+		// An overlapping match must align this window's last character with an earlier one.
+		int last = length - 1;
+		int mask = 0;
+		for (int i = 0; i < last; i++)
+			mask |= 1 << (target[i] & 31);
+
+		char end = target[last];
+		int i = fromIndex;
+		while (i <= limit)
 		{
-			int j;
-			for (j = 0; j < str.count; j++)
-				if (this.value[i + j] != str.value[j])
-					break;
-			
-			if (j == str.count)
-				return i;
+			char ch = source[i + last];
+
+			if (ch == end)
+			{
+				int j = 0;
+				while (j < last && source[i + j] == target[j])
+					j++;
+
+				if (j == last)
+					return i;
+			}
+
+			i += (mask & (1 << (ch & 31))) == 0 ? length : 1;
 		}
-		
+
 		return -1;
 	}
 	
 	public int indexOf(char ch)
 	{
-		for (int i = 0; i < this.count; i++)
-			if (this.value[i] == ch)
+		return indexOf(ch, 0);
+	}
+
+	public int indexOf(int ch)
+	{
+		return indexOf(ch, 0);
+	}
+
+	public int indexOf(int ch, int fromIndex)
+	{
+		if (ch < 0 || ch > 0x10FFFF)
+			return -1;
+
+		if (fromIndex < 0)
+			fromIndex = 0;
+
+		char[] source = value;
+		int limit = count;
+
+		if (ch < 0x10000)
+		{
+			for (int i = fromIndex; i < limit; i++)
+				if (source[i] == ch)
+					return i;
+
+			return -1;
+		}
+
+		char high = (char) (0xD800 + ((ch - 0x10000) >> 10));
+		char low = (char) (0xDC00 + (ch & 0x3FF));
+		limit--;
+		for (int i = fromIndex; i < limit; i++)
+			if (source[i] == high && source[i + 1] == low)
 				return i;
 		
 		return -1;
@@ -154,27 +245,90 @@ public class String implements Comparable<String>
 	
 	public int lastIndexOf(String str)
 	{
-		if (str.count > this.count)
+		return lastIndexOf(str, count);
+	}
+
+	public int lastIndexOf(String str, int fromIndex)
+	{
+		if (str == null)
+			throw new NullPointerException();
+
+		int length = str.count;
+		int start = Math.min(fromIndex, count - length);
+
+		if (start < 0)
 			return -1;
-		
-		for (int i = this.count - str.count; i >= 0; i--)
+
+		if (length == 0)
+			return start;
+
+		char[] source = value;
+		char[] target = str.value;
+
+		if (length == 1)
+			return lastIndexOf(target[0], start);
+
+		// In reverse, only later characters can overlap the start of this window.
+		int mask = -1;
+		if (start >= length)
 		{
-			int j;
-			for (j = 0; j < str.count; j++)
-				if (this.value[i + j] != str.value[j])
-					break;
-			
-			if (j == str.count)
-				return i;
+			mask = 0;
+			for (int i = 1; i < length; i++)
+				mask |= 1 << (target[i] & 31);
 		}
-		
+
+		char first = target[0];
+		int i = start;
+		while (i >= 0)
+		{
+			char ch = source[i];
+
+			if (ch == first)
+			{
+				int j = length - 1;
+				while (j > 0 && source[i + j] == target[j])
+					j--;
+
+				if (j == 0)
+					return i;
+			}
+
+			i -= (mask & (1 << (ch & 31))) == 0 ? length : 1;
+		}
+
 		return -1;
 	}
 	
 	public int lastIndexOf(char ch)
 	{
-		for (int i = this.count - 1; i >= 0; i--)
-			if (this.value[i] == ch)
+		return lastIndexOf(ch, this.count - 1);
+	}
+
+	public int lastIndexOf(int ch)
+	{
+		return lastIndexOf(ch, this.count - 1);
+	}
+
+	public int lastIndexOf(int ch, int fromIndex)
+	{
+		if (ch < 0 || ch > 0x10FFFF)
+			return -1;
+
+		char[] source = value;
+
+		if (ch < 0x10000)
+		{
+			for (int i = Math.min(fromIndex, this.count - 1); i >= 0; i--)
+				if (source[i] == ch)
+					return i;
+
+			return -1;
+		}
+
+		char high = (char) (0xD800 + ((ch - 0x10000) >> 10));
+		char low = (char) (0xDC00 + (ch & 0x3FF));
+		for (int i = Math.min(fromIndex, this.count - 2); i >= 0; i--)
+			if (source[i] == high && source[i + 1] == low)
 				return i;
 		
 		return -1;

@@ -253,6 +253,20 @@ public class TypeRef extends Token
 		if (param == null && inUnit.minimumAccessLevel(qid, qid.unitDest.name, qid.unitDest, qid.unitDest.modifier, true, ctx) == Modifier.M_ERROR)
 			return false;
 
+		if (param == null && qid.unitDest.outerUnit != null && qid.name != null && qid.name.next != null)
+		{
+			for (TypeRef qualifier = Generics.qualifier(qid, inUnit, ctx); qualifier != null; qualifier = Generics.qualifier(qualifier.qid, inUnit, ctx))
+			{
+				Unit owner = qualifier.qid.unitDest;
+
+				if (inUnit.minimumAccessLevel(qualifier.qid, owner.name, owner, owner.modifier, true, ctx) == Modifier.M_ERROR)
+					return false;
+
+				if (owner.outerUnit == null)
+					break;
+			}
+		}
+
 		if (param == null && Generics.genericOwner(qid.unitDest))
 		{
 			if (receiver == null && qid.name != null && qid.name.next != null)
@@ -327,10 +341,10 @@ public class TypeRef extends Token
 			//ok, deeper check
 			if (arrDim != cmp.arrDim)
 			{
-				if (arrDim > cmp.arrDim && cmp.baseType == T_QID && (cmp.qid.unitDest == ctx.langRoot || cmp.qid.unitDest == ctx.rteSArray))
+				if (arrDim > cmp.arrDim && cmp.acceptsArray(ctx))
 					return C_OT;
 
-				if (cmp.arrDim > arrDim && baseType == T_QID && (qid.unitDest == ctx.langRoot || qid.unitDest == ctx.rteSArray))
+				if (cmp.arrDim > arrDim && acceptsArray(ctx))
 					return C_TT;
 
 				return C_NP;
@@ -368,6 +382,11 @@ public class TypeRef extends Token
 		return C_NP;
 	}
 	
+	boolean acceptsArray(Context ctx)
+	{
+		return baseType == T_QID && (qid.unitDest == ctx.langRoot || qid.unitDest.isParent(ctx.rteSArray, ctx));
+	}
+
 	public TypeRef getBaseTypeConvertionType(TypeRef dest, boolean viceversa)
 	{
 		if (dest == null)

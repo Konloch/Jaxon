@@ -758,6 +758,13 @@ public class ARM7 extends Architecture
 			case StdTypes.T_INT:
 				if ((dst = getReg(1, dst, true)) == -1 || (src1 = getReg(1, src1, false)) == -1 || (src2 = getReg(1, src2, false)) == -1)
 					return;
+
+				if ((op >>> 16) == Ops.S_BSH)
+				{
+					insDataImm(IC_AL, IOD_AND, RegHLP, src2, 31, 0);
+					src2 = RegHLP;
+				}
+
 				switch (op)
 				{
 					case (Ops.S_ARI << 16) | Ops.A_PLUS:
@@ -819,6 +826,13 @@ public class ARM7 extends Architecture
 					return;
 				if ((src2 = getReg(1, src2, false)) == -1)
 					return;
+
+				if ((op >>> 16) == Ops.S_BSH)
+				{
+					insDataImm(IC_AL, IOD_AND, RegLR, src2, 63, 0);
+					src2 = RegLR;
+				}
+
 				switch (op)
 				{
 					case (Ops.S_ARI << 16) | Ops.A_PLUS:
@@ -896,7 +910,7 @@ public class ARM7 extends Architecture
 						t2 = getUnlinkedInstruction();
 						insDataImm(IC_AL, IOD_CMPupd, 0, src2, 32, 0);
 						insDataReg(IC_CS, IOD_MOV, dst, 0, src1Hi);
-						insDataImm(IC_CS, IOD_MOV, dstHi, 0, 0, 0);
+						insDataReg(IC_CS, IOD_MOV, dstHi, 0, dst, 31, IOD_M_ASRimm);
 						insBranch(IC_EQ, t2);
 						insBranch(IC_HI, t1);
 						//less than 32 bits to shift, nothing done so far
@@ -906,11 +920,10 @@ public class ARM7 extends Architecture
 						insDataImm(IC_AL, IOD_RSB, src2, src2, 32, 0);
 						insDataReg(IC_AL, IOD_OR, dst, dst, RegHLP, src2, IOD_M_LSLreg);
 						insBranch(IC_AL, t2);
-						//more than 32 bits to shift, upper 32 bits already cleared
+						//more than 32 bits to shift, upper 32 bits already sign-extended
 						appendInstruction(t1);
 						insDataImm(IC_AL, IOD_SUB, src2, src2, 32, 0);
-						insDataReg(IC_AL, IOD_MOV | IOD_M_updFlags, dst, 0, dst, src2, IOD_M_ASRreg);
-						insDataImm(IC_MI, IOD_SUB, dstHi, dstHi, 1, 0);
+						insDataReg(IC_AL, IOD_MOV, dst, 0, dst, src2, IOD_M_ASRreg);
 						//done
 						appendInstruction(t2);
 						break;

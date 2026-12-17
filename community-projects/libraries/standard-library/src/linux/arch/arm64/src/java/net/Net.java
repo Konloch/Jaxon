@@ -1,0 +1,137 @@
+package java.net;
+
+import kernel.linux.LinClock;
+import kernel.linux.Linux;
+
+/**
+ * @author Konloch
+ * @since 12/11/2026
+ */
+class Net extends SocketHandle
+{
+	static final int AF_INET = 2, AF_INET6 = 10;
+	private static final int READ = 63, CLOSE = 57, IOCTL = 29;
+	private static final int SOCKET = 198, CONNECT = 203, SENDTO = 206, SHUTDOWN = 210, BIND = 200;
+	private static final int LISTEN = 201, GETSOCKNAME = 204, SETSOCKOPT = 208, ACCEPT4 = 242;
+	private static final int SOCK_STREAM = 1, SOCK_CLOEXEC = 0x80000, MSG_NOSIGNAL = 0x4000;
+	private static final int IPPROTO_IPV6 = 41, IPV6_V6ONLY = 26, FIONREAD = 0x541B;
+	private static final int CLOCK_MONOTONIC = 1, EINTR = -4, EISCONN = -106;
+	private final LinClock clock = new LinClock();
+
+	private static int call(int number, long a, long b, long c, long d, long e)
+	{
+		int result;
+		do
+		{
+			result = (int) Linux.syscall(number, a, b, c, d, e, 0);
+		} while (result == EINTR);
+
+		return result;
+	}
+
+	@Override
+	protected int family(boolean ipv6)
+	{
+		return ipv6 ? AF_INET6 : AF_INET;
+	}
+
+	@Override
+	protected int create(boolean ipv6)
+	{
+		int result = (int) Linux.call(SOCKET, family(ipv6), SOCK_STREAM | SOCK_CLOEXEC, 0);
+		return result < 0 ? -1 : result;
+	}
+
+	@Override
+	protected int dualStack(int fd)
+	{
+		int off = 0;
+		return call(SETSOCKOPT, fd, IPPROTO_IPV6, IPV6_V6ONLY, MAGIC.addr(off), 4);
+	}
+
+	@Override
+	protected int bindSocket(int fd, byte[] address, int size)
+	{
+		return (int) Linux.call(BIND, fd, MAGIC.addr(address[0]), size);
+	}
+
+	@Override
+	protected int connectSocket(int fd, byte[] address, int size)
+	{
+		int result = (int) Linux.call(CONNECT, fd, MAGIC.addr(address[0]), size);
+		return result == EISCONN ? 0 : result;
+	}
+
+	@Override
+	protected int listenSocket(int fd, int backlog)
+	{
+		return (int) Linux.call(LISTEN, fd, backlog, 0);
+	}
+
+	@Override
+	protected int acceptSocket(int fd, byte[] address)
+	{
+		int length = address.length;
+		int result = call(ACCEPT4, fd, MAGIC.addr(address[0]), MAGIC.addr(length), SOCK_CLOEXEC, 0);
+		return result < 0 ? -1 : result;
+	}
+
+	@Override
+	protected int localAddress(int fd, byte[] address)
+	{
+		int length = address.length;
+		return (int) Linux.call(GETSOCKNAME, fd, MAGIC.addr(address[0]), MAGIC.addr(length));
+	}
+
+	@Override
+	protected int receive(int fd, byte[] b, int off, int len)
+	{
+		return (int) Linux.call(READ, fd, MAGIC.addr(b[off]), len);
+	}
+
+	@Override
+	protected int sendBytes(int fd, byte[] b, int off, int len)
+	{
+		return call(SENDTO, fd, MAGIC.addr(b[off]), len, MSG_NOSIGNAL, 0);
+	}
+
+	@Override
+	protected int pending(int fd)
+	{
+		int count = 0;
+		return Linux.call(IOCTL, fd, FIONREAD, MAGIC.addr(count)) < 0 ? -1 : count;
+	}
+
+	@Override
+	protected int pollInput(int fd, int timeout)
+	{
+		long pollfd = (fd & 0xFFFFFFFFL) | (1L << 32);
+		long deadline = clock.millis(CLOCK_MONOTONIC) + timeout;
+
+		for (;;)
+		{
+			int result = (int) Linux.poll(MAGIC.addr(pollfd), 1, timeout);
+			if (result != EINTR)
+				return result;
+
+			long left = deadline - clock.millis(CLOCK_MONOTONIC);
+			if (left <= 0)
+				return 0;
+
+			timeout = (int) left;
+		}
+	}
+
+	@Override
+	protected int shutdownWrite(int fd)
+	{
+		return (int) Linux.call(SHUTDOWN, fd, 1, 0);
+	}
+
+	@Override
+	protected int closeSocket(int fd)
+	{
+		int result = (int) Linux.call(CLOSE, fd, 0, 0);
+		return result == EINTR ? 0 : result;
+	}
+}

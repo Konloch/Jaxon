@@ -30,12 +30,28 @@ public abstract class AbstractCollection<E> implements Collection<E>
 
 	public Object[] toArray()
 	{
+		// The collection can change between the size estimate and iteration.
 		Object[] values = new Object[size()];
+		int count = 0;
 		Iterator<E> iterator = iterator();
-		for (int i = 0; i < values.length; i++)
-			values[i] = iterator.next();
+		while (iterator.hasNext())
+		{
+			if (count == values.length)
+			{
+				int limit = 0x7FFFFFFF / MAGIC.ptrSize - 8;
 
-		return values;
+				if (count >= limit)
+					throw new OutOfMemoryError("Collection too large");
+
+				Object[] copy = new Object[Math.min(limit, count + count / 2 + 1)];
+				java.lang.Arrays.copy(values, 0, copy, 0, count);
+				values = copy;
+			}
+
+			values[count++] = iterator.next();
+		}
+
+		return count == values.length ? values : java.lang.Arrays.clone(values, 0, 0, count);
 	}
 
 	public boolean add(E value)
@@ -127,11 +143,15 @@ public abstract class AbstractCollection<E> implements Collection<E>
 
 	public String toString()
 	{
+		Iterator<E> iterator = iterator();
+
+		if (!iterator.hasNext())
+			return "[]";
+
 		StringBuilder result = new StringBuilder();
 		result.append('[');
 
-		Iterator<E> iterator = iterator();
-		while (iterator.hasNext())
+		while (true)
 		{
 			E value = iterator.next();
 
@@ -140,10 +160,10 @@ public abstract class AbstractCollection<E> implements Collection<E>
 			else
 				result.append(value);
 
-			if (iterator.hasNext())
-				result.append(", ");
-		}
+			if (!iterator.hasNext())
+				return result.append(']').toString();
 
-		return result.append(']').toString();
+			result.append(", ");
+		}
 	}
 }

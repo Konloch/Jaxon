@@ -62,12 +62,20 @@ public class ArrayList<E> extends AbstractCollection<E> implements List<E>
 	{
 		if (size < elements.length)
 			resize(size);
+		else
+			changes++;
 	}
 
 	@Override
 	public int size()
 	{
 		return size;
+	}
+
+	@Override
+	public Object[] toArray()
+	{
+		return java.lang.Arrays.clone(elements, 0, 0, size);
 	}
 
 	private void checkIndex(int index, int limit)
@@ -111,8 +119,8 @@ public class ArrayList<E> extends AbstractCollection<E> implements List<E>
 
 		ensureCapacity(length);
 
-		for (int i = size - 1; i >= index; i--)
-			elements[i + count] = elements[i];
+		if (index < size)
+			java.lang.Arrays.copy(elements, index, elements, index + count, size - index);
 
 		size = length;
 		changes++;
@@ -149,8 +157,12 @@ public class ArrayList<E> extends AbstractCollection<E> implements List<E>
 
 		// Snapshot before moving elements so the source can be this list.
 		Object[] copy = values.toArray();
+
 		if (copy.length == 0)
+		{
+			changes++;
 			return false;
+		}
 
 		insert(index, copy.length);
 		java.lang.Arrays.copy(copy, 0, elements, index, copy.length);
@@ -162,8 +174,8 @@ public class ArrayList<E> extends AbstractCollection<E> implements List<E>
 	{
 		E previous = get(index);
 
-		for (int i = index + 1; i < size; i++)
-			elements[i - 1] = elements[i];
+		if (index < size - 1)
+			java.lang.Arrays.copy(elements, index + 1, elements, index, size - index - 1);
 
 		elements[--size] = null;
 		changes++;
@@ -243,7 +255,7 @@ public class ArrayList<E> extends AbstractCollection<E> implements List<E>
 		@Override
 		public boolean hasNext()
 		{
-			return index < list.size;
+			return index != list.size;
 		}
 
 		@Override

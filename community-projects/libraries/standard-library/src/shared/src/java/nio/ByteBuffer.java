@@ -77,6 +77,9 @@ public final class ByteBuffer
 
 	public ByteBuffer put(byte[] value, int offset, int length)
 	{
+		if (value == null)
+			throw new NullPointerException("Missing buffer array");
+
 		if (offset < 0 || length < 0 || offset > value.length - length)
 			throw new IndexOutOfBoundsException("Invalid buffer range");
 

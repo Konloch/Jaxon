@@ -44,6 +44,7 @@ public class StForEnh extends StLoop
 	private ExDeArray iterDeArray;
 	private Expr iterator, hasNext, next;
 	private int valOffset, iterPtrOffset, stopPtrOffset;
+	private boolean reachesUpdate;
 	
 	protected StForEnh(StBreakable io, StringList ila, int fid, int il, int ic)
 	{
@@ -69,14 +70,13 @@ public class StForEnh extends StLoop
 
 		// The loop variable comes into scope in the body, after evaluating the source.
 		mthdContext.vars = oldVarState;
-		TypeRef type = var.varList.type;
-		TypeRef preferred = type.copy();
-		preferred.arrDim++;
 
-		if (!iter.resolve(unitContext, mthdContext, flags, preferred, ctx))
+		if (!iter.resolve(unitContext, mthdContext, flags, null, ctx))
 			return FA_ERROR;
 
+		TypeRef type = var.varList.type;
 		Expr element;
+
 		if (iter.arrDim > 0)
 		{
 			iterDeArray = new ArrayElement(iter, iterPtrOffset);
@@ -139,6 +139,7 @@ public class StForEnh extends StLoop
 		if ((flowCode & FA_ERROR) != 0)
 			return FA_ERROR;
 
+		reachesUpdate = (flowCode & FA_NEXT_IS_UNREACHABLE) == 0;
 		return finishLoop(flowCode, preState, mthdContext, ctx);
 	}
 
@@ -249,9 +250,8 @@ public class StForEnh extends StLoop
 		}
 	}
 
-	private void store(Expr value, int offset, Context ctx)
+	private void store(Expr value, int offset, int type, Context ctx)
 	{
-		int type = value.getRegType(ctx);
 		int restore = ctx.arch.prepareFreeReg(0, 0, 0, type);
 		int reg = ctx.arch.allocReg();
 		value.genOutputVal(reg, ctx);
@@ -266,12 +266,12 @@ public class StForEnh extends StLoop
 		breakDest = ctx.arch.getUnlinkedInstruction();
 
 		int idFlow = ctx.arch.insertFlowHint(Architecture.F_BLOCKSTART, 0);
-		store(iterator, iterPtrOffset, ctx);
+		store(iterator, iterPtrOffset, iterator.getRegType(ctx), ctx);
 		ctx.arch.genJmp(contDest);
 
 		ctx.arch.insertFlowHint(Architecture.F_LOOPSTART, idFlow);
 		ctx.arch.appendInstruction(loopDest);
-		store(next, valOffset, ctx);
+		store(next, valOffset, next.getRegType(ctx), ctx);
 		loStmt.genOutput(ctx);
 
 		ctx.arch.insertFlowHint(Architecture.F_CONDSTART, idFlow);
@@ -287,80 +287,58 @@ public class StForEnh extends StLoop
 	
 	protected void innerGenOutput(Context ctx)
 	{
-		Instruction loopDest, condDest;
-		int idFlow, idCond, elemSize;
-		int restore1, addr1, restore2, addr2, valRegType, restoreVal, valReg;
-		
 		if (iter.arrDim == 0)
 		{
 			genIterator(ctx);
 			return;
 		}
 
-		elemSize = iterDeArray.getElemSize(ctx);
-		valRegType = var.varList.type.getRegType(ctx);
-		
-		loopDest = ctx.arch.getUnlinkedInstruction();
-		condDest = ctx.arch.getUnlinkedInstruction();
-		contDest = ctx.arch.getUnlinkedInstruction();
+		Instruction loopDest = ctx.arch.getUnlinkedInstruction();
 		breakDest = ctx.arch.getUnlinkedInstruction();
-		idFlow = ctx.arch.insertFlowHint(Architecture.F_BLOCKSTART, 0);
-		
-		restore1 = ctx.arch.prepareFreeReg(0, 0, 0, StdTypes.T_PTR);
-		addr1 = ctx.arch.allocReg();
-		restore2 = ctx.arch.prepareFreeReg(addr1, 0, 0, StdTypes.T_PTR);
-		addr2 = ctx.arch.allocReg();
+		contDest = reachesUpdate ? ctx.arch.getUnlinkedInstruction() : breakDest;
+		int idFlow = ctx.arch.insertFlowHint(Architecture.F_BLOCKSTART, 0);
+
+		int restore1 = ctx.arch.prepareFreeReg(0, 0, 0, StdTypes.T_PTR);
+		int addr1 = ctx.arch.allocReg();
+		int restore2 = ctx.arch.prepareFreeReg(addr1, 0, 0, StdTypes.T_PTR);
+		int addr2 = ctx.arch.allocReg();
 		iterDeArray.genOutputAddrFirstStopElem(addr1, addr2, ctx);
 		ctx.arch.genStoreVarVal(ctx.arch.regBase, null, iterPtrOffset, addr1, StdTypes.T_PTR);
-		ctx.arch.genStoreVarVal(ctx.arch.regBase, null, stopPtrOffset, addr2, StdTypes.T_PTR);
+
+		if (reachesUpdate)
+			ctx.arch.genStoreVarVal(ctx.arch.regBase, null, stopPtrOffset, addr2, StdTypes.T_PTR);
+
+		int idCond = ctx.arch.genComp(addr1, addr2, StdTypes.T_PTR, Ops.C_EQ);
 		ctx.arch.deallocRestoreReg(addr2, 0, restore2);
 		ctx.arch.deallocRestoreReg(addr1, 0, restore1);
-		ctx.arch.genJmp(condDest);
-		
-		ctx.arch.insertFlowHint(Architecture.F_LOOPSTART, idFlow);
-		ctx.arch.appendInstruction(loopDest);
-		loStmt.genOutput(ctx);
-		
-		ctx.arch.appendInstruction(contDest);
-		restore1 = ctx.arch.prepareFreeReg(0, 0, 0, StdTypes.T_PTR);
-		addr1 = ctx.arch.allocReg();
-		ctx.arch.genLoadVarVal(addr1, ctx.arch.regBase, null, iterPtrOffset, StdTypes.T_PTR);
-		restore2 = ctx.arch.prepareFreeReg(0, 0, addr1, StdTypes.T_PTR);
-		addr2 = ctx.arch.allocReg();
-		ctx.arch.genLoadVarAddr(addr2, addr1, null, elemSize);
-		ctx.arch.genStoreVarVal(ctx.arch.regBase, null, iterPtrOffset, addr2, StdTypes.T_PTR);
-		ctx.arch.deallocRestoreReg(addr2, addr1, restore2);
-		ctx.arch.deallocRestoreReg(addr1, 0, restore1);
-		
-		ctx.arch.insertFlowHint(Architecture.F_CONDSTART, idFlow);
-		ctx.arch.appendInstruction(condDest);
-		ctx.arch.insertSourceHint(this);
-		restoreVal = ctx.arch.prepareFreeReg(0, 0, 0, valRegType);
-		valReg = ctx.arch.allocReg();
-		restore1 = ctx.arch.prepareFreeReg(0, 0, valReg, StdTypes.T_PTR);
-		addr1 = ctx.arch.allocReg();
-		ctx.arch.genLoadVarVal(addr1, ctx.arch.regBase, null, iterPtrOffset, StdTypes.T_PTR);
-		restore2 = ctx.arch.prepareFreeReg(addr1, 0, 0, StdTypes.T_PTR);
-		addr2 = ctx.arch.allocReg();
-		ctx.arch.genLoadVarVal(addr2, ctx.arch.regBase, null, stopPtrOffset, StdTypes.T_PTR);
-		idCond = ctx.arch.genComp(addr1, addr2, StdTypes.T_PTR, Ops.C_EQ);
-		ctx.arch.deallocRestoreReg(addr2, 0, restore2);
-		ctx.arch.insertKillHint(addr1);
-		ctx.arch.insertKillHint(valReg);
 		ctx.arch.genCondJmp(breakDest, idCond);
 
-		if (next == null)
-			iterDeArray.genOutputValOfElemAddr(valReg, addr1, ctx);
+		ctx.arch.insertFlowHint(Architecture.F_LOOPSTART, idFlow);
+		ctx.arch.appendInstruction(loopDest);
+		store(next == null ? iterDeArray : next, valOffset, var.varList.type.getRegType(ctx), ctx);
+		loStmt.genOutput(ctx);
 
-		ctx.arch.deallocRestoreReg(addr1, valReg, restore1);
+		if (reachesUpdate)
+		{
+			ctx.arch.insertFlowHint(Architecture.F_CONDSTART, idFlow);
+			ctx.arch.appendInstruction(contDest);
+			ctx.arch.insertSourceHint(this);
+			restore1 = ctx.arch.prepareFreeReg(0, 0, 0, StdTypes.T_PTR);
+			addr1 = ctx.arch.allocReg();
+			ctx.arch.genLoadVarVal(addr1, ctx.arch.regBase, null, iterPtrOffset, StdTypes.T_PTR);
+			ctx.arch.genLoadVarAddr(addr1, addr1, null, iterDeArray.getElemSize(ctx));
+			ctx.arch.genStoreVarVal(ctx.arch.regBase, null, iterPtrOffset, addr1, StdTypes.T_PTR);
 
-		if (next != null)
-			next.genOutputVal(valReg, ctx);
+			restore2 = ctx.arch.prepareFreeReg(addr1, 0, 0, StdTypes.T_PTR);
+			addr2 = ctx.arch.allocReg();
+			ctx.arch.genLoadVarVal(addr2, ctx.arch.regBase, null, stopPtrOffset, StdTypes.T_PTR);
+			idCond = ctx.arch.genComp(addr1, addr2, StdTypes.T_PTR, Ops.C_NE);
+			ctx.arch.deallocRestoreReg(addr2, 0, restore2);
+			ctx.arch.deallocRestoreReg(addr1, 0, restore1);
+			ctx.arch.genCondJmp(loopDest, idCond);
+			ctx.arch.insertFlowHint(Architecture.F_CONDEND, idFlow);
+		}
 
-		ctx.arch.genStoreVarVal(ctx.arch.regBase, null, valOffset, valReg, valRegType);
-		ctx.arch.deallocRestoreReg(valReg, 0, restoreVal);
-		ctx.arch.genJmp(loopDest);
-		
 		ctx.arch.insertFlowHint(Architecture.F_LOOPEND, idFlow);
 		ctx.arch.appendInstruction(breakDest);
 		ctx.arch.insertFlowHint(Architecture.F_BLOCKEND, idFlow);

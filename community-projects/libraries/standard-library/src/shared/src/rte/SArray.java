@@ -4,7 +4,7 @@ package rte;
  * @author S. Frenz
  * @since 7/18/2024
  */
-public class SArray
+public class SArray implements Cloneable
 {
 	public int length, _r_dim, _r_stdType;
 	public Object _r_unitType;
@@ -71,7 +71,8 @@ public class SArray
 
 		//A deeper array contains arrays at the requested dimension.
 		if (o._r_dim > arrDim)
-			return unitType == MAGIC.clssDesc("Object") || unitType == MAGIC.clssDesc("SArray");
+			return unitType == MAGIC.clssDesc("Object") || unitType == MAGIC.clssDesc("SArray") ||
+					unitType != null && unitType._r_type == MAGIC.clssDesc("SIntfDesc") && SIntfMap.find(o, (SIntfDesc) unitType, false) != null;
 
 		if (unitType == null)
 			return o._r_unitType == null && o._r_stdType == stdType;

@@ -321,6 +321,8 @@ public abstract class X86Base extends Architecture
 	protected final static int I_PUSHip = 0xFFF8;
 	protected final static int I_STEXreg = 0xFFF9;
 	protected final static int I_POPdummy = 0xFFFA; //POPdummy is used only in IA32 and equals "POP ECX"
+	protected final static int I_INTCALL = 0xFFFB;
+	protected final static int I_MOVarray = 0xFFFC;
 	
 	//helper for the register coding
 	protected final static int RS_L = 0x1; //AL, BL, ...
@@ -637,7 +639,9 @@ public abstract class X86Base extends Architecture
 			int offset = 0;
 			for (Instruction i = first; i != null; i = i.next)
 			{
-				if (i.type == I_CALLimm && i.refMthd != null)
+				if (i.type == I_INTCALL)
+					i.type = I_CALLreg;
+				else if (i.type == I_CALLimm && i.refMthd != null)
 					library.call(mthdContainer, i.refMthd, offset + 1);
 				else if (i.type == I_CALLreg || i.type == I_CALLmem || i.type == I_MAGC)
 					library.requiresRuntime(mthdContainer);
@@ -689,6 +693,38 @@ public abstract class X86Base extends Architecture
 		ins(I_POPreg, rInst);
 	}
 	
+	@Override
+	public void genCallIntCallback(boolean windows)
+	{
+		Instruction done = getUnlinkedInstruction();
+		int target = mPtr | R_AX, saved = mPtr | R_BX, stack = mPtr | R_SP;
+		boolean systemV = relocBytes == 8 && !windows;
+
+		// Arguments were evaluated left to right. A null callback returns zero.
+		ins(I_POPreg, mPtr | (systemV ? R_SI : R_DX));
+		ins(I_POPreg, mPtr | (systemV ? R_DI : R_CX));
+		ins(I_POPreg, target);
+		ins(I_ORregreg, target, target);
+		insJump(done, Ops.C_EQ);
+
+		// BX is callee-saved on all three ABIs.
+		ins(I_MOVregreg, saved, stack);
+		ins(I_ANDregimm, stack, 0, 0, -16);
+
+		if (relocBytes == 4)
+		{
+			ins(I_SUBregimm, stack, 0, 0, 8);
+			ins(I_PUSHreg, R_EDX);
+			ins(I_PUSHreg, R_ECX);
+		}
+		else if (windows)
+			ins(I_SUBregimm, stack, 0, 0, 32);
+
+		ins(I_CALLreg, target).type = I_INTCALL;
+		ins(I_MOVregreg, stack, saved);
+		appendInstruction(done);
+	}
+
 	protected void genSignedDivision(int dividend, int divisor, int extend)
 	{
 		Instruction divide = getUnlinkedInstruction();
@@ -1414,6 +1450,7 @@ public abstract class X86Base extends Architecture
 				case I_CALLimm:
 				case I_CALLmem:
 				case I_CALLreg:
+				case I_INTCALL:
 					calls = 1;
 			}
 			if (curStackUsage > maxStackUsage)
@@ -1703,11 +1740,24 @@ public abstract class X86Base extends Architecture
 					i.refMthd.printNamePar(v);
 				}
 				break;
-			case I_LEAarray: //will result in lea reg0,[reg0+reg1*par+disp] (only for pointers!)
-				v.print("LEA ");
+			case I_LEAarray:
+			case I_MOVarray:
+				if (i.type == I_LEAarray)
+					v.print("LEA ");
+				else if (i.iPar2 == I_MOVregmem)
+					v.print("MOV ");
+				else if (i.iPar2 == I_MOVSXregmem)
+					v.print("MOVSX ");
+				else
+					v.print("MOVZX ");
+
 				printReg(v, i.reg0);
-				v.print(",[");
-				printReg(v, i.reg0);
+				v.print(',');
+				if (i.type == I_MOVarray && i.iPar2 != I_MOVregmem)
+					printSize(v, (int) i.lPar);
+
+				v.print('[');
+				printReg(v, i.reg2 == 0 ? i.reg0 : i.reg2);
 				v.print('+');
 				v.print(getRegName(i.reg1));
 				if (i.iPar3 != 0)

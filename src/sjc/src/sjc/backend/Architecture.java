@@ -228,6 +228,11 @@ public abstract class Architecture
 	public void genRestFloating(int type, boolean belowResult)
 	{
 	}
+
+	public boolean genFloatingFrameOp(int dst, int left, int right, int op, int type)
+	{
+		return false;
+	}
 	
 	public abstract void genAssign(int dst, int src, int type);
 	
@@ -381,6 +386,11 @@ public abstract class Architecture
 	}
 	
 	//special call for native methods (not implemented by all architectures)
+	public void genCallIntCallback(boolean windows)
+	{
+		fatalError("genCallIntCallback not supported");
+	}
+
 	public void genCallNative(Object loc, int off, boolean relative, int parSize, boolean windows, int resultType)
 	{
 		genCallNative(loc, off, relative, parSize, windows);

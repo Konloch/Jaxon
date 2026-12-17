@@ -27,16 +27,17 @@ public class ByteArrayOutputStream extends OutputStream
 	}
 	
 	@Override
-	public void write(int b) throws IOException
+	public void write(int b)
 	{
 		ensureCapacity(position + 1);
 		buffer[position++] = (byte) b;
 	}
 	
 	@Override
-	public void write(byte[] b, int off, int len) throws IOException
+	public void write(byte[] b, int off, int len)
 	{
 		InputStream.checkRange(b, off, len);
+
 		ensureCapacity(position + len);
 		Arrays.copy(b, off, buffer, position, len);
 		position += len;
@@ -54,6 +55,9 @@ public class ByteArrayOutputStream extends OutputStream
 	
 	private void ensureCapacity(int capacity)
 	{
+		if (capacity < 0)
+			throw new OutOfMemoryError("Buffer size exceeds integer range");
+
 		if (buffer.length < capacity)
 		{
 			byte[] newBuffer = new byte[Math.max(capacity, buffer.length * 2)];

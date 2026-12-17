@@ -59,6 +59,7 @@ public class StSync extends StBreakable
 	
 	protected Expr syncObj;
 	protected StBlock syncBlock;
+	private StTryCaFi attempt;
 	private UnitList runtimeClass;
 	private Unit mthdOwnerClass;
 	private final int syncType;
@@ -111,10 +112,25 @@ public class StSync extends StBreakable
 				return FA_ERROR;
 		}
 
-		if (!ctx.noSyncCalls && ctx.dynaMem)
+		if (ctx.noSyncCalls)
+			return syncBlock.resolve(flowCode, unitContext, mthdContext, ctx);
+
+		if (ctx.dynaMem)
 			runtimeClass = unitContext.getRefUnit(ctx.rteDynamicRuntime, true);
 
-		return syncBlock.resolve(flowCode, unitContext, mthdContext, ctx);
+		if (!ctx.throwUsed || ctx.noThrowFrames)
+		{
+			syncBlock.outer = this;
+			return syncBlock.resolve(flowCode, unitContext, mthdContext, ctx);
+		}
+
+		// Route jumps through the same finally as exceptions so each exit releases the monitor once.
+		attempt = new StTryCaFi(outer, null, fileID, line, col);
+		attempt.tryBlock = syncBlock;
+		attempt.finallyBlock = new Leave(this);
+		syncBlock.outer = attempt;
+
+		return attempt.resolve(flowCode, unitContext, mthdContext, ctx);
 	}
 	
 	protected boolean isBreakContDest(boolean named, boolean contNotBreak)
@@ -174,8 +190,30 @@ public class StSync extends StBreakable
 				break;
 		}
 
-		syncBlock.genOutput(ctx);
-		innerGenOutputCleanup(ctx);
+		if (attempt != null)
+			attempt.genOutput(ctx);
+		else
+		{
+			syncBlock.genOutput(ctx);
+			innerGenOutputCleanup(ctx);
+		}
+	}
+
+	private static class Leave extends StEmpty
+	{
+		private final StSync sync;
+
+		Leave(StSync sync)
+		{
+			super(sync.fileID, sync.line, sync.col);
+			this.sync = sync;
+		}
+
+		@Override
+		protected void genOutput(Context ctx)
+		{
+			sync.innerGenOutputCleanup(ctx);
+		}
 	}
 	
 	protected void innerGenOutputCleanup(Context ctx)

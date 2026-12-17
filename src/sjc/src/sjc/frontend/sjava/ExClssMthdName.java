@@ -118,6 +118,7 @@ public class ExClssMthdName extends Expr
 				while (mthd != null)
 				{
 					mthd.modifier |= Modifier.MA_ACCSSD | Modifier.M_NDDESC;
+					mthdContext.addCall(mthd);
 					mthd = mthd.ovldMthd;
 				}
 			}

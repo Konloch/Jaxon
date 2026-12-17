@@ -106,6 +106,13 @@ public class FrontAdmin
 	private final Language[] langs;
 	private TextPrinter filelister;
 	private Unit runtimeChecks;
+	private RuntimeMethod runtimeMethods;
+
+	private static class RuntimeMethod
+	{
+		private Mthd method;
+		private RuntimeMethod next;
+	}
 	
 	public static void printKnownLanguages(TextPrinter v)
 	{
@@ -350,10 +357,17 @@ public class FrontAdmin
 	{
 		boolean error = false;
 		Unit root;
-		Pack kernelPck;
-		StringList strTmp, strPck;
 		Vrbl varTmp;
-		String strUnit, strMthd;
+
+		for (RuntimeMethod entry = runtimeMethods; entry != null; entry = entry.next)
+		{
+			if (entry.method.relOff == Mthd.INV_RELOFF)
+			{
+				ctx.out.print("invalid");
+				printMthdUnit(entry.method.owner, entry.method.name);
+				return false;
+			}
+		}
 		
 		root = ctx.langRoot;
 		error |= !checkVrbl(root, "_r_type", Vrbl.L_INSTREL, -ctx.arch.relocBytes, true);
@@ -435,6 +449,24 @@ public class FrontAdmin
 		error |= (ctx.rteSArrayDim = checkVrbl(ctx.rteSArray, "_r_dim", true)) == AccVar.INV_RELOFF;
 		error |= (ctx.rteSArrayStd = checkVrbl(ctx.rteSArray, "_r_stdType", true)) == AccVar.INV_RELOFF;
 		error |= (ctx.rteSArrayExt = checkVrbl(ctx.rteSArray, "_r_unitType", true)) == AccVar.INV_RELOFF;
+
+		if (ctx.stackExtremeUsed)
+			error |= (ctx.rteStackExtreme = checkVrbl(ctx.rteDynamicRuntime, "stackExtreme", true)) == AccVar.INV_RELOFF;
+
+		if (ctx.throwUsed)
+			error |= (ctx.rteThrowFrame = checkVrbl(ctx.rteDynamicRuntime, "currentThrowFrame", true)) == AccVar.INV_RELOFF;
+
+		ctx.codeStart = ctx.rteSMthdBlock.instScalarTableSize;
+		return !error;
+	}
+
+	public boolean checkRuntimeMethods()
+	{
+		boolean error = false;
+		Pack kernelPck;
+		StringList strTmp, strPck;
+		String strUnit, strMthd;
+
 		error |= (ctx.rteDRNewInstMd = checkMthd(ctx.rteDynamicRuntime, "newInstance", ctx.alternateObjNew ? parSize(StdTypes.T_PTR) //type
 				: parSize(StdTypes.T_INT) + (ctx.indirScalars ? parSize(StdTypes.T_INT) : 0) + parSize(StdTypes.T_INT) + parSize(StdTypes.T_PTR))) == null; //scalarSize, (indirScalarSize), relocEntries, type
 		error |= (ctx.rteDRNewArrayMd = checkMthd(ctx.rteDynamicRuntime, "newArray", //length, dimension, entrySize, basicType, extType
@@ -489,7 +521,6 @@ public class FrontAdmin
 				error = true;
 			else
 				ctx.rteDRStackExtremeErrMd.marker |= Marks.K_NSPC;
-			error |= (ctx.rteStackExtreme = checkVrbl(ctx.rteDynamicRuntime, "stackExtreme", true)) == AccVar.INV_RELOFF;
 		}
 		if (ctx.arch.binAriCall[StdTypes.T_CHAR] < 0 || ctx.arch.binAriCall[StdTypes.T_BOOL] < 0)
 		{
@@ -507,19 +538,20 @@ public class FrontAdmin
 		if (ctx.arch.binAriCall[StdTypes.T_FLT] < 0)
 			error |= (ctx.rteDABinAriCallMds[StdTypes.T_FLT] = checkMthd(ctx.rteDynamicAri, "binFloat", parSize(StdTypes.T_FLT) + parSize(StdTypes.T_FLT) + parSize(StdTypes.T_BYTE))) == null;
 		if (ctx.arch.binAriCall[StdTypes.T_DBL] < 0)
-			error |= (ctx.rteDABinAriCallMds[StdTypes.T_DBL] = checkMthd(ctx.rteDynamicAri, "binDouble", parSize(StdTypes.T_BYTE) + parSize(StdTypes.T_BYTE) + parSize(StdTypes.T_BYTE))) == null;
+			error |= (ctx.rteDABinAriCallMds[StdTypes.T_DBL] = checkMthd(ctx.rteDynamicAri, "binDouble", parSize(StdTypes.T_DBL) + parSize(StdTypes.T_DBL) + parSize(StdTypes.T_BYTE))) == null;
+
 		if (ctx.arch.unaAriCall[StdTypes.T_BYTE] < 0)
-			error |= (ctx.rteDAUnaAriCallMds[StdTypes.T_BYTE] = checkMthd(ctx.rteDynamicAri, "unaByte", parSize(StdTypes.T_BYTE) + parSize(StdTypes.T_BYTE) + parSize(StdTypes.T_BYTE))) == null;
+			error |= (ctx.rteDAUnaAriCallMds[StdTypes.T_BYTE] = checkMthd(ctx.rteDynamicAri, "unaByte", parSize(StdTypes.T_BYTE) + parSize(StdTypes.T_BYTE))) == null;
 		if (ctx.arch.unaAriCall[StdTypes.T_SHRT] < 0)
-			error |= (ctx.rteDAUnaAriCallMds[StdTypes.T_SHRT] = checkMthd(ctx.rteDynamicAri, "unaShort", parSize(StdTypes.T_SHRT) + parSize(StdTypes.T_SHRT) + parSize(StdTypes.T_BYTE))) == null;
+			error |= (ctx.rteDAUnaAriCallMds[StdTypes.T_SHRT] = checkMthd(ctx.rteDynamicAri, "unaShort", parSize(StdTypes.T_SHRT) + parSize(StdTypes.T_BYTE))) == null;
 		if (ctx.arch.unaAriCall[StdTypes.T_INT] < 0)
-			error |= (ctx.rteDAUnaAriCallMds[StdTypes.T_INT] = checkMthd(ctx.rteDynamicAri, "unaInt", parSize(StdTypes.T_INT) + parSize(StdTypes.T_INT) + parSize(StdTypes.T_BYTE))) == null;
+			error |= (ctx.rteDAUnaAriCallMds[StdTypes.T_INT] = checkMthd(ctx.rteDynamicAri, "unaInt", parSize(StdTypes.T_INT) + parSize(StdTypes.T_BYTE))) == null;
 		if (ctx.arch.unaAriCall[StdTypes.T_LONG] < 0)
-			error |= (ctx.rteDAUnaAriCallMds[StdTypes.T_LONG] = checkMthd(ctx.rteDynamicAri, "unaLong", parSize(StdTypes.T_LONG) + parSize(StdTypes.T_LONG) + parSize(StdTypes.T_BYTE))) == null;
+			error |= (ctx.rteDAUnaAriCallMds[StdTypes.T_LONG] = checkMthd(ctx.rteDynamicAri, "unaLong", parSize(StdTypes.T_LONG) + parSize(StdTypes.T_BYTE))) == null;
 		if (ctx.arch.unaAriCall[StdTypes.T_FLT] < 0)
-			error |= (ctx.rteDAUnaAriCallMds[StdTypes.T_FLT] = checkMthd(ctx.rteDynamicAri, "unaFloat", parSize(StdTypes.T_FLT) + parSize(StdTypes.T_FLT) + parSize(StdTypes.T_BYTE))) == null;
+			error |= (ctx.rteDAUnaAriCallMds[StdTypes.T_FLT] = checkMthd(ctx.rteDynamicAri, "unaFloat", parSize(StdTypes.T_FLT) + parSize(StdTypes.T_BYTE))) == null;
 		if (ctx.arch.unaAriCall[StdTypes.T_DBL] < 0)
-			error |= (ctx.rteDAUnaAriCallMds[StdTypes.T_DBL] = checkMthd(ctx.rteDynamicAri, "unaDouble", parSize(StdTypes.T_BYTE) + parSize(StdTypes.T_BYTE) + parSize(StdTypes.T_BYTE))) == null;
+			error |= (ctx.rteDAUnaAriCallMds[StdTypes.T_DBL] = checkMthd(ctx.rteDynamicAri, "unaDouble", parSize(StdTypes.T_DBL) + parSize(StdTypes.T_BYTE))) == null;
 		if (ctx.throwUsed)
 		{
 			if ((ctx.rteDoThrowMd = checkMthd(ctx.rteDynamicRuntime, "doThrow", //object
@@ -527,7 +559,6 @@ public class FrontAdmin
 				error = true;
 			else
 				ctx.rteDoThrowMd.marker |= Marks.K_THRW;
-			error |= (ctx.rteThrowFrame = checkVrbl(ctx.rteDynamicRuntime, "currentThrowFrame", true)) == AccVar.INV_RELOFF;
 		}
 		if (ctx.syncUsed && !ctx.noSyncCalls)
 		{
@@ -552,7 +583,6 @@ public class FrontAdmin
 			ctx.out.println("...environment is not satisfactory");
 			return false;
 		}
-		ctx.codeStart = ctx.rteSMthdBlock.instScalarTableSize;
 		if (ctx.throwUsed)
 		{
 			if (!ctx.excThrowable.isParent(ctx.excChecked, ctx))
@@ -745,12 +775,10 @@ public class FrontAdmin
 
 	private Mthd checkMthd(Unit inUnit, Mthd foundMthd, int reqParSize)
 	{
-		if (foundMthd.relOff == Mthd.INV_RELOFF)
-		{
-			ctx.out.print("invalid");
-			printMthdUnit(inUnit, foundMthd.name);
-			return null;
-		}
+		RuntimeMethod entry = new RuntimeMethod();
+		entry.method = foundMthd;
+		entry.next = runtimeMethods;
+		runtimeMethods = entry;
 
 		if (reqParSize != -1 && foundMthd.parSize != reqParSize)
 		{

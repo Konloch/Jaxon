@@ -79,13 +79,29 @@ public class StAssert extends Stmt
 
 		if (msg != null)
 		{
-			if (!msg.resolve(unitContext, mthdContext, getExprFromStmtFlowCode(myFlow) | Expr.RF_CHECKREAD, null, ctx))
+			int resolveFlags = getExprFromStmtFlowCode(myFlow) | Expr.RF_CHECKREAD;
+
+			if (!msg.resolve(unitContext, mthdContext, resolveFlags, null, ctx))
 				return FA_ERROR;
 
-			if (msg.compareType(ctx.stringType, false, ctx) != TypeRef.C_EQ)
+			if (msg.baseType == StdTypes.T_VOID)
 			{
-				printPos(ctx, "need string type in assert-message");
+				msg.printPos(ctx, "void expression in assert-message");
 				return FA_ERROR;
+			}
+
+			if (msg.baseType == StdTypes.T_DESC || msg.baseType == StdTypes.T_PACK)
+			{
+				msg.printPos(ctx, "need value in assert-message");
+				return FA_ERROR;
+			}
+
+			if (!skipEncode && !ExStrConcat.isString(msg, ctx))
+			{
+				msg = ExStrConcat.create(null, null, msg, msg, ctx);
+
+				if (!msg.resolve(unitContext, mthdContext, resolveFlags, null, ctx))
+					return FA_ERROR;
 			}
 		}
 

@@ -1,0 +1,7808 @@
+MIT License
+
+Copyright (c) 2009 Stefan Frenz / 2024 Konloch
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+// @file java/io/IOException.java
+package java.io;
+
+/**
+ * @author Konloch
+ * @since 7/20/2024
+ */
+public class IOException extends Exception
+{
+	public IOException(String detailMessage)
+	{
+		super(detailMessage);
+	}
+
+	public IOException(StringBuilder detailMessage)
+	{
+		this(detailMessage.toString());
+	}
+}
+
+// @file java/lang/Arrays.java
+package java.lang;
+
+import rte.SArray;
+
+/**
+ * @author Konloch
+ * @since 7/18/2024
+ */
+public class Arrays
+{
+	public static boolean[] clone(boolean[] src)
+	{
+		return clone(src, 0, 0, src.length);
+	}
+
+	public static boolean[] clone(boolean[] src, int srcPos, int destPos, int length)
+	{
+		boolean[] newValue = new boolean[length];
+		copy(src, srcPos, newValue, destPos, length);
+		return newValue;
+	}
+
+	public static byte[] clone(byte[] src)
+	{
+		return clone(src, 0, 0, src.length);
+	}
+
+	public static byte[] clone(byte[] src, int srcPos, int destPos, int length)
+	{
+		byte[] newValue = new byte[length];
+		copy(src, srcPos, newValue, destPos, length);
+		return newValue;
+	}
+
+	public static short[] clone(short[] src)
+	{
+		return clone(src, 0, 0, src.length);
+	}
+
+	public static short[] clone(short[] src, int srcPos, int destPos, int length)
+	{
+		short[] newValue = new short[length];
+		copy(src, srcPos, newValue, destPos, length);
+		return newValue;
+	}
+
+	public static char[] clone(char[] src)
+	{
+		return clone(src, 0, 0, src.length);
+	}
+
+	public static char[] clone(char[] src, int srcPos, int destPos, int length)
+	{
+		char[] newValue = new char[length];
+		copy(src, srcPos, newValue, destPos, length);
+		return newValue;
+	}
+
+	public static int[] clone(int[] src)
+	{
+		return clone(src, 0, 0, src.length);
+	}
+
+	public static int[] clone(int[] src, int srcPos, int destPos, int length)
+	{
+		int[] newValue = new int[length];
+		copy(src, srcPos, newValue, destPos, length);
+		return newValue;
+	}
+
+	public static long[] clone(long[] src)
+	{
+		return clone(src, 0, 0, src.length);
+	}
+
+	public static long[] clone(long[] src, int srcPos, int destPos, int length)
+	{
+		long[] newValue = new long[length];
+		copy(src, srcPos, newValue, destPos, length);
+		return newValue;
+	}
+
+	public static double[] clone(double[] src)
+	{
+		return clone(src, 0, 0, src.length);
+	}
+
+	public static double[] clone(double[] src, int srcPos, int destPos, int length)
+	{
+		double[] newValue = new double[length];
+		copy(src, srcPos, newValue, destPos, length);
+		return newValue;
+	}
+
+	public static float[] clone(float[] src)
+	{
+		return clone(src, 0, 0, src.length);
+	}
+
+	public static float[] clone(float[] src, int srcPos, int destPos, int length)
+	{
+		float[] newValue = new float[length];
+		copy(src, srcPos, newValue, destPos, length);
+		return newValue;
+	}
+
+	public static Object[] clone(Object[] src)
+	{
+		return clone(src, 0, 0, src.length);
+	}
+
+	public static Object[] clone(Object[] src, int srcPos, int destPos, int length)
+	{
+		Object[] newValue = new Object[length];
+		copy(src, srcPos, newValue, destPos, length);
+		return newValue;
+	}
+
+	public static boolean[] merge(boolean[] partA, boolean[] partB)
+	{
+		boolean[] array = new boolean[partA.length + partB.length];
+
+		int index = 0;
+		for (boolean arg : partA)
+			array[index++] = arg;
+
+		for (boolean dir : partB)
+			array[index++] = dir;
+
+		return array;
+	}
+
+	public static byte[] merge(byte[] partA, byte[] partB)
+	{
+		byte[] array = new byte[partA.length + partB.length];
+
+		int index = 0;
+		for (byte arg : partA)
+			array[index++] = arg;
+
+		for (byte dir : partB)
+			array[index++] = dir;
+
+		return array;
+	}
+
+	public static short[] merge(short[] partA, short[] partB)
+	{
+		short[] array = new short[partA.length + partB.length];
+
+		int index = 0;
+		for (short arg : partA)
+			array[index++] = arg;
+
+		for (short dir : partB)
+			array[index++] = dir;
+
+		return array;
+	}
+
+	public static char[] merge(char[] partA, char[] partB)
+	{
+		char[] array = new char[partA.length + partB.length];
+
+		int index = 0;
+		for (char arg : partA)
+			array[index++] = arg;
+
+		for (char dir : partB)
+			array[index++] = dir;
+
+		return array;
+	}
+
+	public static int[] merge(int[] partA, int[] partB)
+	{
+		int[] array = new int[partA.length + partB.length];
+
+		int index = 0;
+		for (int arg : partA)
+			array[index++] = arg;
+
+		for (int dir : partB)
+			array[index++] = dir;
+
+		return array;
+	}
+
+	public static long[] merge(long[] partA, long[] partB)
+	{
+		long[] array = new long[partA.length + partB.length];
+
+		int index = 0;
+		for (long arg : partA)
+			array[index++] = arg;
+
+		for (long dir : partB)
+			array[index++] = dir;
+
+		return array;
+	}
+
+	public static double[] merge(double[] partA, double[] partB)
+	{
+		double[] array = new double[partA.length + partB.length];
+
+		int index = 0;
+		for (double arg : partA)
+			array[index++] = arg;
+
+		for (double dir : partB)
+			array[index++] = dir;
+
+		return array;
+	}
+
+	public static float[] merge(float[] partA, float[] partB)
+	{
+		float[] array = new float[partA.length + partB.length];
+
+		int index = 0;
+		for (float arg : partA)
+			array[index++] = arg;
+
+		for (float dir : partB)
+			array[index++] = dir;
+
+		return array;
+	}
+
+	public static Object[] merge(Object[] partA, Object[] partB)
+	{
+		Object[] array = new Object[partA.length + partB.length];
+
+		int index = 0;
+		for (Object arg : partA)
+			array[index++] = arg;
+
+		for (Object dir : partB)
+			array[index++] = dir;
+
+		return array;
+	}
+
+	public static void copy(boolean[] src, int srcPos, boolean[] dest, int destPos, int length)
+	{
+		if (src == null || dest == null)
+			throw new NullPointerException("Source or destination array is null");
+
+		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos > src.length - length || destPos > dest.length - length)
+			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcPos + ", end=" + destPos);
+
+		if (src == dest && destPos > srcPos && destPos - srcPos < length)
+		{
+			for (int i = length - 1; i >= 0; i--)
+				dest[destPos + i] = src[srcPos + i];
+		}
+		else
+		{
+			for (int i = 0; i < length; i++)
+				dest[destPos + i] = src[srcPos + i];
+		}
+	}
+
+	public static void copy(byte[] src, int srcPos, byte[] dest, int destPos, int length)
+	{
+		if (src == null || dest == null)
+			throw new NullPointerException("Source or destination array is null");
+
+		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos > src.length - length || destPos > dest.length - length)
+			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcPos + ", end=" + destPos);
+
+		if (src == dest && destPos > srcPos && destPos - srcPos < length)
+		{
+			for (int i = length - 1; i >= 0; i--)
+				dest[destPos + i] = src[srcPos + i];
+		}
+		else
+		{
+			for (int i = 0; i < length; i++)
+				dest[destPos + i] = src[srcPos + i];
+		}
+	}
+
+	public static void copy(short[] src, int srcPos, short[] dest, int destPos, int length)
+	{
+		if (src == null || dest == null)
+			throw new NullPointerException("Source or destination array is null");
+
+		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos > src.length - length || destPos > dest.length - length)
+			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcPos + ", end=" + destPos);
+
+		if (src == dest && destPos > srcPos && destPos - srcPos < length)
+		{
+			for (int i = length - 1; i >= 0; i--)
+				dest[destPos + i] = src[srcPos + i];
+		}
+		else
+		{
+			for (int i = 0; i < length; i++)
+				dest[destPos + i] = src[srcPos + i];
+		}
+	}
+
+	public static void copy(char[] src, int srcPos, char[] dest, int destPos, int length)
+	{
+		if (src == null || dest == null)
+			throw new NullPointerException("Source or destination array is null");
+
+		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos > src.length - length || destPos > dest.length - length)
+			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcPos + ", end=" + destPos);
+
+		if (src == dest && destPos > srcPos && destPos - srcPos < length)
+		{
+			for (int i = length - 1; i >= 0; i--)
+				dest[destPos + i] = src[srcPos + i];
+		}
+		else
+		{
+			for (int i = 0; i < length; i++)
+				dest[destPos + i] = src[srcPos + i];
+		}
+	}
+
+	public static void copy(int[] src, int srcPos, int[] dest, int destPos, int length)
+	{
+		if (src == null || dest == null)
+			throw new NullPointerException("Source or destination array is null");
+
+		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos > src.length - length || destPos > dest.length - length)
+			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcPos + ", end=" + destPos);
+
+		if (src == dest && destPos > srcPos && destPos - srcPos < length)
+		{
+			for (int i = length - 1; i >= 0; i--)
+				dest[destPos + i] = src[srcPos + i];
+		}
+		else
+		{
+			for (int i = 0; i < length; i++)
+				dest[destPos + i] = src[srcPos + i];
+		}
+	}
+
+	public static void copy(long[] src, int srcPos, long[] dest, int destPos, int length)
+	{
+		if (src == null || dest == null)
+			throw new NullPointerException("Source or destination array is null");
+
+		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos > src.length - length || destPos > dest.length - length)
+			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcPos + ", end=" + destPos);
+
+		if (src == dest && destPos > srcPos && destPos - srcPos < length)
+		{
+			for (int i = length - 1; i >= 0; i--)
+				dest[destPos + i] = src[srcPos + i];
+		}
+		else
+		{
+			for (int i = 0; i < length; i++)
+				dest[destPos + i] = src[srcPos + i];
+		}
+	}
+
+	public static void copy(double[] src, int srcPos, double[] dest, int destPos, int length)
+	{
+		if (src == null || dest == null)
+			throw new NullPointerException("Source or destination array is null");
+
+		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos > src.length - length || destPos > dest.length - length)
+			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcPos + ", end=" + destPos);
+
+		if (src == dest && destPos > srcPos && destPos - srcPos < length)
+		{
+			for (int i = length - 1; i >= 0; i--)
+				dest[destPos + i] = src[srcPos + i];
+		}
+		else
+		{
+			for (int i = 0; i < length; i++)
+				dest[destPos + i] = src[srcPos + i];
+		}
+	}
+
+	public static void copy(float[] src, int srcPos, float[] dest, int destPos, int length)
+	{
+		if (src == null || dest == null)
+			throw new NullPointerException("Source or destination array is null");
+
+		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos > src.length - length || destPos > dest.length - length)
+			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcPos + ", end=" + destPos);
+
+		if (src == dest && destPos > srcPos && destPos - srcPos < length)
+		{
+			for (int i = length - 1; i >= 0; i--)
+				dest[destPos + i] = src[srcPos + i];
+		}
+		else
+		{
+			for (int i = 0; i < length; i++)
+				dest[destPos + i] = src[srcPos + i];
+		}
+	}
+
+	public static void copy(Object[] src, int srcPos, Object[] dest, int destPos, int length)
+	{
+		if (src == null || dest == null)
+			throw new NullPointerException("Source or destination array is null");
+
+		if (srcPos < 0 || destPos < 0 || length < 0 || srcPos > src.length - length || destPos > dest.length - length)
+			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcPos + ", end=" + destPos);
+
+		if (length == 0 || src == dest && srcPos == destPos)
+			return;
+
+		// Within one array every reference already satisfies the component type.
+		if (!MAGIC.movable && !MAGIC.assignCall && !MAGIC.assignHeapCall && (MAGIC.ptrSize == 4 || MAGIC.ptrSize == 8) &&
+				src == dest && src.length <= 0x7FFFFFFF / MAGIC.ptrSize - MAGIC.getInstRelocEntries("SArray"))
+		{
+			// Reference slots run backwards from the array header.
+			int step = -MAGIC.ptrSize;
+
+			if (destPos > srcPos)
+			{
+				srcPos += length - 1;
+				destPos += length - 1;
+				step = MAGIC.ptrSize;
+			}
+
+			int offset = -(MAGIC.getInstRelocEntries("SArray") + 1 + srcPos) * MAGIC.ptrSize;
+			int distance = (srcPos - destPos) * MAGIC.ptrSize;
+			int end = offset + step * length;
+
+			if (MAGIC.ptrSize == 8 && length >= 4)
+			{
+				// Keep the same copy order even when the ranges overlap by one slot.
+				int second = step + step;
+				int third = second + step;
+				int stride = third + step;
+				int limit = end - step * (length & 3);
+				for (; offset != limit; offset += stride)
+				{
+					int target = offset + distance;
+					MAGIC.wMem64(MAGIC.cast2Ref(src) + target, MAGIC.rMem64(MAGIC.cast2Ref(src) + offset));
+					MAGIC.wMem64(MAGIC.cast2Ref(src) + (target + step), MAGIC.rMem64(MAGIC.cast2Ref(src) + (offset + step)));
+					MAGIC.wMem64(MAGIC.cast2Ref(src) + (target + second), MAGIC.rMem64(MAGIC.cast2Ref(src) + (offset + second)));
+					MAGIC.wMem64(MAGIC.cast2Ref(src) + (target + third), MAGIC.rMem64(MAGIC.cast2Ref(src) + (offset + third)));
+				}
+			}
+
+			for (; offset != end; offset += step)
+			{
+				if (MAGIC.ptrSize == 8)
+					MAGIC.wMem64(MAGIC.cast2Ref(src) + (offset + distance), MAGIC.rMem64(MAGIC.cast2Ref(src) + offset));
+				else
+					MAGIC.wMem32(MAGIC.cast2Ref(src) + (offset + distance), MAGIC.rMem32(MAGIC.cast2Ref(src) + offset));
+			}
+
+			return;
+		}
+
+		if (src == dest && destPos > srcPos && destPos - srcPos < length)
+		{
+			for (int i = length - 1; i >= 0; i--)
+				dest[destPos + i] = src[srcPos + i];
+		}
+		else
+		{
+			for (int i = 0; i < length; i++)
+				dest[destPos + i] = src[srcPos + i];
+		}
+	}
+}
+
+// @file java/lang/Boolean.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public final class Boolean implements Comparable<Boolean>
+{
+	public static final Boolean TRUE = new Boolean(true);
+	public static final Boolean FALSE = new Boolean(false);
+	private final boolean value;
+
+	public Boolean(boolean value)
+	{
+		this.value = value;
+	}
+
+	public Boolean(String value)
+	{
+		this.value = parseBoolean(value);
+	}
+
+	public boolean booleanValue()
+	{
+		return value;
+	}
+
+	public static Boolean valueOf(boolean value)
+	{
+		return value ? TRUE : FALSE;
+	}
+
+	public static Boolean valueOf(String value)
+	{
+		return valueOf(parseBoolean(value));
+	}
+
+	public static boolean parseBoolean(String value)
+	{
+		if (value == null || value.length() != 4)
+			return false;
+
+		return (value.charAt(0) | 0x20) == 't' && (value.charAt(1) | 0x20) == 'r'
+				&& (value.charAt(2) | 0x20) == 'u' && (value.charAt(3) | 0x20) == 'e';
+	}
+
+	public static int compare(boolean a, boolean b)
+	{
+		return a == b ? 0 : a ? 1 : -1;
+	}
+
+	@Override
+	public int compareTo(Boolean other)
+	{
+		if (other == null)
+			throw new NullPointerException("Missing Boolean");
+
+		return compare(value, other.value);
+	}
+
+	@Override
+	public boolean equals(Object other)
+	{
+		return other instanceof Boolean && value == ((Boolean) other).value;
+	}
+
+	public static int hashCode(boolean value)
+	{
+		return value ? 1231 : 1237;
+	}
+
+	@Override
+	public int hashCode()
+	{
+		return hashCode(value);
+	}
+
+	public static String toString(boolean value)
+	{
+		return String.valueOf(value);
+	}
+
+	@Override
+	public String toString()
+	{
+		return toString(value);
+	}
+}
+
+// @file java/lang/BufferOverflowException.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 7/21/2024
+ */
+public class BufferOverflowException extends RuntimeException
+{
+	public BufferOverflowException(String detailMessage)
+	{
+		super(detailMessage);
+	}
+
+	public BufferOverflowException(StringBuilder detailMessage)
+	{
+		this(detailMessage.toString());
+	}
+}
+
+// @file java/lang/Byte.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public final class Byte extends Number implements Comparable<Byte>
+{
+	public static final byte MIN_VALUE = -128;
+	public static final byte MAX_VALUE = 127;
+	public static final int SIZE = 8;
+	public static final int BYTES = 1;
+	private static Byte[] cache;
+	private final byte value;
+
+	public Byte(byte value)
+	{
+		this.value = value;
+	}
+
+	public Byte(String value)
+	{
+		this.value = parseByte(value);
+	}
+
+	@Override
+	public byte byteValue()
+	{
+		return value;
+	}
+
+	@Override
+	public short shortValue()
+	{
+		return (short) value;
+	}
+
+	@Override
+	public int intValue()
+	{
+		return (int) value;
+	}
+
+	@Override
+	public long longValue()
+	{
+		return (long) value;
+	}
+
+	@Override
+	public float floatValue()
+	{
+		return (float) value;
+	}
+
+	@Override
+	public double doubleValue()
+	{
+		return (double) value;
+	}
+
+	public static Byte valueOf(byte value)
+	{
+		if (cache == null)
+			cache = new Byte[256];
+
+		int index = value + 128;
+
+		if (cache[index] == null)
+			cache[index] = new Byte(value);
+
+		return cache[index];
+	}
+
+	public static Byte valueOf(String value)
+	{
+		return valueOf(parseByte(value));
+	}
+
+	public static Byte valueOf(String value, int radix)
+	{
+		return valueOf(parseByte(value, radix));
+	}
+
+	public static byte parseByte(String value)
+	{
+		return parseByte(value, 10);
+	}
+
+	public static byte parseByte(String value, int radix)
+	{
+		int result = Integer.parseInt(value, radix);
+
+		if (result < MIN_VALUE || result > MAX_VALUE)
+			throw new NumberFormatException(value);
+
+		return (byte) result;
+	}
+
+	public static int compare(byte a, byte b)
+	{
+		return a - b;
+	}
+
+	@Override
+	public int compareTo(Byte other)
+	{
+		if (other == null)
+			throw new NullPointerException("Missing Byte");
+
+		return compare(value, other.value);
+	}
+
+	@Override
+	public boolean equals(Object other)
+	{
+		return other instanceof Byte && value == ((Byte) other).value;
+	}
+
+	public static int hashCode(byte value)
+	{
+		return value;
+	}
+
+	@Override
+	public int hashCode()
+	{
+		return value;
+	}
+
+	public static String toString(byte value)
+	{
+		return String.valueOf(value);
+	}
+
+	@Override
+	public String toString()
+	{
+		return toString(value);
+	}
+}
+
+// @file java/lang/Character.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public final class Character implements Comparable<Character>
+{
+	public static final char MIN_VALUE = 0;
+	public static final char MAX_VALUE = 65535;
+	public static final int SIZE = 16;
+	public static final int BYTES = 2;
+	private static Character[] cache;
+	private final char value;
+
+	public Character(char value)
+	{
+		this.value = value;
+	}
+
+	public char charValue()
+	{
+		return value;
+	}
+
+	public static Character valueOf(char value)
+	{
+		if (value > 127)
+			return new Character(value);
+
+		if (cache == null)
+			cache = new Character[128];
+
+		if (cache[value] == null)
+			cache[value] = new Character(value);
+
+		return cache[value];
+	}
+
+	public static int compare(char a, char b)
+	{
+		return a - b;
+	}
+
+	@Override
+	public int compareTo(Character other)
+	{
+		if (other == null)
+			throw new NullPointerException("Missing Character");
+
+		return compare(value, other.value);
+	}
+
+	@Override
+	public boolean equals(Object other)
+	{
+		return other instanceof Character && value == ((Character) other).value;
+	}
+
+	public static int hashCode(char value)
+	{
+		return value;
+	}
+
+	@Override
+	public int hashCode()
+	{
+		return hashCode(value);
+	}
+
+	public static String toString(char value)
+	{
+		return String.valueOf(value);
+	}
+
+	@Override
+	public String toString()
+	{
+		return toString(value);
+	}
+}
+
+// @file java/lang/Cloneable.java
+package java.lang;
+
+public interface Cloneable
+{
+}
+
+// @file java/lang/Comparable.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public interface Comparable<T>
+{
+	int compareTo(T other);
+}
+
+// @file java/lang/Double.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/10/2026
+ */
+public final class Double extends Number implements Comparable<Double>
+{
+	private final double value;
+
+	public Double(double value)
+	{
+		this.value = value;
+	}
+
+	@Override
+	public int intValue()
+	{
+		return (int) value;
+	}
+
+	@Override
+	public long longValue()
+	{
+		return (long) value;
+	}
+
+	@Override
+	public float floatValue()
+	{
+		return (float) value;
+	}
+
+	@Override
+	public double doubleValue()
+	{
+		return value;
+	}
+
+	public static Double valueOf(double value)
+	{
+		return new Double(value);
+	}
+
+	@Override
+	public int compareTo(Double other)
+	{
+		if (other == null)
+			throw new NullPointerException("Missing Double");
+
+		return compare(value, other.value);
+	}
+
+	@Override
+	public boolean equals(Object other)
+	{
+		return other instanceof Double && doubleToLongBits(value) == doubleToLongBits(((Double) other).value);
+	}
+
+	public static int hashCode(double value)
+	{
+		return Long.hashCode(doubleToLongBits(value));
+	}
+
+	@Override
+	public int hashCode()
+	{
+		return hashCode(value);
+	}
+
+	@Override
+	public String toString()
+	{
+		return toString(value);
+	}
+
+	public static String toString(double value)
+	{
+		return FloatingDecimal.toString(value);
+	}
+
+	public static int compare(double a, double b)
+	{
+		if (a < b)
+			return -1;
+
+		if (a > b)
+			return 1;
+
+		return Long.compare(doubleToLongBits(a), doubleToLongBits(b));
+	}
+
+	public static long doubleToLongBits(double value)
+	{
+		long bits = doubleToRawLongBits(value);
+		return (bits & Long.MAX_VALUE) > 0x7FF0000000000000L ? 0x7FF8000000000000L : bits;
+	}
+
+	public static long doubleToRawLongBits(double value)
+	{
+		return MAGIC.rMem64(MAGIC.addr(value));
+	}
+
+	public static double longBitsToDouble(long bits)
+	{
+		double value = 0;
+		MAGIC.wMem64(MAGIC.addr(value), bits);
+
+		return value;
+	}
+}
+
+// @file java/lang/Float.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/10/2026
+ */
+public final class Float extends Number implements Comparable<Float>
+{
+	private final float value;
+
+	public Float(float value)
+	{
+		this.value = value;
+	}
+
+	public Float(double value)
+	{
+		this.value = (float) value;
+	}
+
+	@Override
+	public int intValue()
+	{
+		return (int) value;
+	}
+
+	@Override
+	public long longValue()
+	{
+		return (long) value;
+	}
+
+	@Override
+	public float floatValue()
+	{
+		return value;
+	}
+
+	@Override
+	public double doubleValue()
+	{
+		return (double) value;
+	}
+
+	public static Float valueOf(float value)
+	{
+		return new Float(value);
+	}
+
+	@Override
+	public int compareTo(Float other)
+	{
+		if (other == null)
+			throw new NullPointerException("Missing Float");
+
+		return compare(value, other.value);
+	}
+
+	@Override
+	public boolean equals(Object other)
+	{
+		return other instanceof Float && floatToIntBits(value) == floatToIntBits(((Float) other).value);
+	}
+
+	public static int hashCode(float value)
+	{
+		return floatToIntBits(value);
+	}
+
+	@Override
+	public int hashCode()
+	{
+		return hashCode(value);
+	}
+
+	@Override
+	public String toString()
+	{
+		return toString(value);
+	}
+
+	public static String toString(float value)
+	{
+		return FloatingDecimal.toString(value);
+	}
+
+	public static int compare(float a, float b)
+	{
+		if (a < b)
+			return -1;
+
+		if (a > b)
+			return 1;
+
+		return Integer.compare(floatToIntBits(a), floatToIntBits(b));
+	}
+
+	public static int floatToIntBits(float value)
+	{
+		int bits = floatToRawIntBits(value);
+		return (bits & Integer.MAX_VALUE) > 0x7F800000 ? 0x7FC00000 : bits;
+	}
+
+	public static int floatToRawIntBits(float value)
+	{
+		return MAGIC.rMem32(MAGIC.addr(value));
+	}
+
+	public static float intBitsToFloat(int bits)
+	{
+		float value = 0;
+		MAGIC.wMem32(MAGIC.addr(value), bits);
+
+		return value;
+	}
+}
+
+// @file java/lang/FloatingDecimal.java
+package java.lang;
+
+final class FloatingDecimal
+{
+	private static final int BASE = 1000000000;
+
+	static String toString(float value)
+	{
+		int bits = Float.floatToRawIntBits(value);
+		return convert(bits < 0, bits >>> 23 & 255, bits & 0x7FFFFF, 23, 255);
+	}
+
+	static String toString(double value)
+	{
+		long bits = Double.doubleToRawLongBits(value);
+		return convert(bits < 0, (int) (bits >>> 52) & 2047, bits & 0xFFFFFFFFFFFFFL, 52, 2047);
+	}
+
+	private static String convert(boolean negative, int encoded, long fraction, int fractionBits, int maxExponent)
+	{
+		if (encoded == maxExponent)
+		{
+			if (fraction != 0)
+				return "NaN";
+
+			return negative ? "-Infinity" : "Infinity";
+		}
+
+		if (encoded == 0 && fraction == 0)
+			return negative ? "-0.0" : "0.0";
+
+		long significand = encoded == 0 ? fraction : fraction | 1L << fractionBits;
+		int exponent = (encoded == 0 ? 1 : encoded) - (maxExponent >> 1) - fractionBits;
+
+		if (exponent <= 0 && exponent >= -fractionBits && (significand & (1L << -exponent) - 1) == 0)
+			return format(negative, significand >> -exponent, 0);
+
+		// In quarter ulps the two rounding boundaries are integers. At a normal
+		// power of two above the smallest normal, the lower spacing is halved.
+		long center = significand << 2;
+		long lower = center - (fraction == 0 && encoded > 1 ? 1 : 2);
+		boolean inclusive = (significand & 1) == 0;
+		exponent -= 2;
+
+		// For a negative binary exponent, multiply by 5^(-exponent) and move
+		// the decimal point. The value and its boundaries share this scale.
+		int[] power = new int[2 + (exponent < 0 ? -exponent / 12 : exponent / 29)];
+		int length = scale(power, exponent);
+		int[] words = new int[length + 2];
+		int used = product(power, length, center, words);
+		int digits = (used - 1) * 9;
+		for (int top = words[used - 1]; top != 0; top /= 10)
+			digits++;
+
+		// Keep 18 leading positions and a sticky bit. This preserves every
+		// halfway and endpoint decision through the required 17 digits.
+		int cut = digits - 18;
+		long middle = prefix(words, used, cut);
+		used = product(power, length, lower, words);
+		long min = prefix(words, used, cut);
+		used = product(power, length, center + 2, words);
+		long max = prefix(words, used, cut);
+
+		// Java considers one- and two-digit decimals together. At each finer
+		// precision, choose the nearest decimal inside the rounding interval.
+		int decimalExponent = digits - 2 + (exponent < 0 ? exponent : 0);
+		for (long step = 20000000000000000L; ; step /= 10)
+		{
+			long first = min / step;
+			if (min % step != 0 || !inclusive)
+				first++;
+
+			long last = max / step;
+			if (max % step == 0 && !inclusive)
+				last--;
+
+			if (first <= last)
+			{
+				long nearest = middle / step;
+				long remainder = middle % step;
+				if (remainder > step / 2 || remainder == step / 2 && (nearest & 1) != 0)
+					nearest++;
+
+				if (nearest < first)
+					nearest = first;
+				else if (nearest > last)
+					nearest = last;
+
+				return format(negative, nearest, decimalExponent);
+			}
+
+			decimalExponent--;
+		}
+	}
+
+	private static int scale(int[] power, int exponent)
+	{
+		power[0] = 1;
+		int length = 1;
+		while (exponent != 0)
+		{
+			int factor = 1;
+			if (exponent <= -12)
+			{
+				factor = 244140625;
+				exponent += 12;
+			}
+			else if (exponent < 0)
+			{
+				while (exponent < 0)
+				{
+					factor *= 5;
+					exponent++;
+				}
+			}
+			else
+			{
+				int bits = exponent > 29 ? 29 : exponent;
+				factor <<= bits;
+				exponent -= bits;
+			}
+
+			long carry = 0;
+			for (int i = 0; i < length; i++)
+			{
+				long value = (long) power[i] * factor + carry;
+				carry = value / BASE;
+				power[i] = (int) (value - carry * BASE);
+			}
+
+			if (carry != 0)
+				power[length++] = (int) carry;
+		}
+
+		return length;
+	}
+
+	private static int product(int[] power, int length, long multiplier, int[] words)
+	{
+		long low = multiplier % BASE;
+		long high = multiplier / BASE;
+		long carry = 0;
+		for (int i = 0; i <= length; i++)
+		{
+			if (i < length)
+				carry += low * power[i];
+			if (i > 0)
+				carry += high * power[i - 1];
+
+			long next = carry / BASE;
+			words[i] = (int) (carry - next * BASE);
+			carry = next;
+		}
+
+		if (carry != 0)
+		{
+			words[length + 1] = (int) carry;
+			return length + 2;
+		}
+
+		return words[length] == 0 ? length : length + 1;
+	}
+
+	private static long prefix(int[] words, int used, int cut)
+	{
+		int skip = cut > 0 ? cut / 9 : 0;
+		int divisor = 1;
+		for (int i = 0; i < cut % 9; i++)
+			divisor *= 10;
+
+		long value = 0;
+		for (int i = used - 1; i > skip; i--)
+			value = value * BASE + words[i];
+
+		value = value * (BASE / divisor) + words[skip] / divisor;
+		for (int i = cut; i < 0; i++)
+			value *= 10;
+
+		boolean sticky = words[skip] % divisor != 0;
+		for (int i = 0; i < skip && !sticky; i++)
+			sticky = words[i] != 0;
+
+		return (value << 1) + (sticky ? 1 : 0);
+	}
+
+	private static String format(boolean negative, long significand, int scale)
+	{
+		String digits = String.valueOf(significand);
+		int length = digits.length();
+		int exponent = length - 1 + scale;
+		while (length > 1 && digits.charAt(length - 1) == '0')
+			length--;
+
+		boolean scientific = exponent < -3 || exponent >= 7;
+		int point = scientific ? 1 : exponent + 1;
+		char[] result = new char[25];
+		int pos = 0;
+		if (negative)
+			result[pos++] = '-';
+
+		if (point <= 0)
+		{
+			result[pos++] = '0';
+			result[pos++] = '.';
+			for (int i = point; i < 0; i++)
+				result[pos++] = '0';
+		}
+
+		for (int i = 0; i < length; i++)
+		{
+			if (point > 0 && i == point)
+				result[pos++] = '.';
+
+			result[pos++] = digits.charAt(i);
+		}
+
+		if (point >= length)
+		{
+			for (int i = length; i < point; i++)
+				result[pos++] = '0';
+
+			result[pos++] = '.';
+			result[pos++] = '0';
+		}
+
+		if (scientific)
+		{
+			result[pos++] = 'E';
+			String exp = String.valueOf(exponent);
+			exp.getChars(0, exp.length(), result, pos);
+			pos += exp.length();
+		}
+
+		return new String(result, 0, pos);
+	}
+}
+
+// @file java/lang/Integer.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public final class Integer extends Number implements Comparable<Integer>
+{
+	public static final int MIN_VALUE = 0x80000000;
+	public static final int MAX_VALUE = 0x7FFFFFFF;
+	public static final int SIZE = 32;
+	public static final int BYTES = 4;
+	private static Integer[] cache;
+	private final int value;
+
+	public Integer(int value)
+	{
+		this.value = value;
+	}
+
+	public Integer(String value)
+	{
+		this.value = parseInt(value);
+	}
+
+	@Override
+	public int intValue()
+	{
+		return value;
+	}
+
+	@Override
+	public long longValue()
+	{
+		return (long) value;
+	}
+
+	@Override
+	public float floatValue()
+	{
+		return (float) value;
+	}
+
+	@Override
+	public double doubleValue()
+	{
+		return (double) value;
+	}
+
+	public static Integer valueOf(int value)
+	{
+		if (value < -128 || value > 127)
+			return new Integer(value);
+
+		if (cache == null)
+			cache = new Integer[256];
+
+		int index = value + 128;
+		if (cache[index] == null)
+			cache[index] = new Integer(value);
+
+		return cache[index];
+	}
+
+	public static Integer valueOf(String value)
+	{
+		return valueOf(parseInt(value));
+	}
+
+	public static Integer valueOf(String value, int radix)
+	{
+		return valueOf(parseInt(value, radix));
+	}
+
+	public static int parseInt(String value)
+	{
+		return parseInt(value, 10);
+	}
+
+	public static int parseInt(String value, int radix)
+	{
+		long result = Long.parseLong(value, radix);
+
+		if (result < MIN_VALUE || result > MAX_VALUE)
+			throw new NumberFormatException(value);
+
+		return (int) result;
+	}
+
+	public static int compare(int a, int b)
+	{
+		return a < b ? -1 : a == b ? 0 : 1;
+	}
+
+	@Override
+	public int compareTo(Integer other)
+	{
+		if (other == null)
+			throw new NullPointerException("Missing Integer");
+
+		return compare(value, other.value);
+	}
+
+	@Override
+	public boolean equals(Object other)
+	{
+		return other instanceof Integer && value == ((Integer) other).value;
+	}
+
+	public static int hashCode(int value)
+	{
+		return value;
+	}
+
+	@Override
+	public int hashCode()
+	{
+		return value;
+	}
+
+	public static String toString(int value)
+	{
+		return String.valueOf(value);
+	}
+
+	public static String toString(int value, int radix)
+	{
+		return Long.toString(value, radix);
+	}
+
+	public static String toHexString(int value)
+	{
+		return Long.toHexString(value & 0xFFFFFFFFL);
+	}
+
+	public static String toOctalString(int value)
+	{
+		return Long.toOctalString(value & 0xFFFFFFFFL);
+	}
+
+	public static String toBinaryString(int value)
+	{
+		return Long.toBinaryString(value & 0xFFFFFFFFL);
+	}
+
+	@Override
+	public String toString()
+	{
+		return toString(value);
+	}
+}
+
+// @file java/lang/Long.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public final class Long extends Number implements Comparable<Long>
+{
+	public static final long MIN_VALUE = 0x8000000000000000L;
+	public static final long MAX_VALUE = 0x7FFFFFFFFFFFFFFFL;
+	public static final int SIZE = 64;
+	public static final int BYTES = 8;
+	private static final String DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
+
+	// Each Unicode decimal block has ten consecutive digits. ASCII and fullwidth digits are handled directly.
+	private static final int[] DECIMAL_ZEROS = {
+			0x0660, 0x06F0, 0x07C0, 0x0966, 0x09E6, 0x0A66, 0x0AE6, 0x0B66, 0x0BE6,
+			0x0C66, 0x0CE6, 0x0D66, 0x0DE6, 0x0E50, 0x0ED0, 0x0F20, 0x1040, 0x1090,
+			0x17E0, 0x1810, 0x1946, 0x19D0, 0x1A80, 0x1A90, 0x1B50, 0x1BB0, 0x1C40,
+			0x1C50, 0xA620, 0xA8D0, 0xA900, 0xA9D0, 0xA9F0, 0xAA50, 0xABF0
+	};
+
+	private static Long[] cache;
+	private final long value;
+
+	public Long(long value)
+	{
+		this.value = value;
+	}
+
+	public Long(String value)
+	{
+		this.value = parseLong(value);
+	}
+
+	@Override
+	public int intValue()
+	{
+		return (int) value;
+	}
+
+	@Override
+	public long longValue()
+	{
+		return value;
+	}
+
+	@Override
+	public float floatValue()
+	{
+		return (float) value;
+	}
+
+	@Override
+	public double doubleValue()
+	{
+		return (double) value;
+	}
+
+	public static Long valueOf(long value)
+	{
+		if (value < -128 || value > 127)
+			return new Long(value);
+
+		if (cache == null)
+			cache = new Long[256];
+
+		int index = (int) value + 128;
+		if (cache[index] == null)
+			cache[index] = new Long(value);
+
+		return cache[index];
+	}
+
+	public static Long valueOf(String value)
+	{
+		return valueOf(parseLong(value));
+	}
+
+	public static Long valueOf(String value, int radix)
+	{
+		return valueOf(parseLong(value, radix));
+	}
+
+	public static long parseLong(String value)
+	{
+		return parseLong(value, 10);
+	}
+
+	public static long parseLong(String value, int radix)
+	{
+		if (value == null || value.length() == 0 || radix < 2 || radix > 36)
+			throw new NumberFormatException(value);
+
+		char first = value.charAt(0);
+		boolean negative = first == '-';
+		int start = negative || first == '+' ? 1 : 0;
+
+		if (start == value.length())
+			throw new NumberFormatException(value);
+
+		// Accumulate negative values so MIN_VALUE stays in range.
+		long limit = negative ? MIN_VALUE : -MAX_VALUE;
+		long threshold = limit / radix;
+		long result = 0;
+		for (int i = start; i < value.length(); i++)
+		{
+			int digit = parseDigit(value.charAt(i));
+
+			if (digit < 0 || digit >= radix || result < threshold)
+				throw new NumberFormatException(value);
+
+			result *= radix;
+
+			if (result < limit + digit)
+				throw new NumberFormatException(value);
+
+			result -= digit;
+		}
+
+		return negative ? result : -result;
+	}
+
+	private static int parseDigit(int c)
+	{
+		if (c >= 0xFF10 && c <= 0xFF5A)
+			c -= 0xFEE0;
+
+		if (c >= '0' && c <= '9')
+			return c - '0';
+
+		if (c >= 'a' && c <= 'z')
+			return c - 'a' + 10;
+
+		if (c >= 'A' && c <= 'Z')
+			return c - 'A' + 10;
+
+		int start = 0, end = DECIMAL_ZEROS.length;
+		while (start < end)
+		{
+			int middle = (start + end) >>> 1;
+			int digit = c - DECIMAL_ZEROS[middle];
+
+			if (digit < 0)
+				end = middle;
+			else if (digit > 9)
+				start = middle + 1;
+			else
+				return digit;
+		}
+
+		return -1;
+	}
+
+	public static int compare(long a, long b)
+	{
+		return a < b ? -1 : a == b ? 0 : 1;
+	}
+
+	@Override
+	public int compareTo(Long other)
+	{
+		if (other == null)
+			throw new NullPointerException("Missing Long");
+
+		return compare(value, other.value);
+	}
+
+	@Override
+	public boolean equals(Object other)
+	{
+		return other instanceof Long && value == ((Long) other).value;
+	}
+
+	public static int hashCode(long value)
+	{
+		return (int) (value ^ value >>> 32);
+	}
+
+	@Override
+	public int hashCode()
+	{
+		return hashCode(value);
+	}
+
+	public static String toString(long value)
+	{
+		return String.valueOf(value);
+	}
+
+	public static String toString(long value, int radix)
+	{
+		if (radix < 2 || radix > 36 || radix == 10)
+			return toString(value);
+
+		boolean negative = value < 0;
+
+		if (!negative)
+			value = -value;
+
+		char[] digits = new char[65];
+		int start = digits.length;
+		do
+		{
+			digits[--start] = DIGITS.charAt((int) -(value % radix));
+			value /= radix;
+		}
+		while (value != 0);
+
+		if (negative)
+			digits[--start] = '-';
+
+		return new String(digits, start, digits.length - start);
+	}
+
+	public static String toUnsignedString(long value)
+	{
+		return toUnsignedString(value, 10);
+	}
+
+	public static String toUnsignedString(long value, int radix)
+	{
+		if (radix < 2 || radix > 36)
+			radix = 10;
+
+		if (radix == 2)
+			return toBinaryString(value);
+
+		if (radix == 8)
+			return toOctalString(value);
+
+		if (radix == 16)
+			return toHexString(value);
+
+		if (value >= 0)
+			return toString(value, radix);
+
+		// Divide half the unsigned value so the dividend fits in a signed long.
+		long half = value >>> 1;
+		long quotient = (half / radix) << 1;
+		int remainder = ((int) (half % radix) << 1) | ((int) value & 1);
+
+		if (remainder >= radix)
+		{
+			quotient++;
+			remainder -= radix;
+		}
+
+		return toString(quotient, radix) + DIGITS.charAt(remainder);
+	}
+
+	private static String toUnsignedStringShift(long value, int shift)
+	{
+		char[] digits = new char[64];
+		int mask = (1 << shift) - 1;
+		int start = digits.length;
+		do
+		{
+			digits[--start] = DIGITS.charAt((int) value & mask);
+			value >>>= shift;
+		}
+		while (value != 0);
+
+		return new String(digits, start, digits.length - start);
+	}
+
+	public static String toHexString(long value)
+	{
+		return toUnsignedStringShift(value, 4);
+	}
+
+	public static String toOctalString(long value)
+	{
+		return toUnsignedStringShift(value, 3);
+	}
+
+	public static String toBinaryString(long value)
+	{
+		return toUnsignedStringShift(value, 1);
+	}
+
+	@Override
+	public String toString()
+	{
+		return toString(value);
+	}
+}
+
+// @file java/lang/Math.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @author S. Frenz
+ * @since 7/21/2024
+ */
+public class Math
+{
+	public final static double PI = 3.141592653589793238;
+	private static final long INFINITY_BITS = 0x7FF0000000000000L;
+	private static final int FLOAT_INFINITY_BITS = 0x7F800000;
+	private static final double LN2 = 0.6931471805599453;
+	private static final double LN2_ERROR = 2.3190468138462996e-17;
+
+	public static byte min(byte a, byte b)
+	{
+		return (a <= b) ? a : b;
+	}
+
+	public static short min(short a, short b)
+	{
+		return (a <= b) ? a : b;
+	}
+
+	public static int min(int a, int b)
+	{
+		return (a <= b) ? a : b;
+	}
+
+	public static long min(long a, long b)
+	{
+		return (a <= b) ? a : b;
+	}
+
+	public static double min(double a, double b)
+	{
+		long first = Double.doubleToRawLongBits(a);
+		long second = Double.doubleToRawLongBits(b);
+
+		if ((first & Long.MAX_VALUE) > INFINITY_BITS || (second & Long.MAX_VALUE) > INFINITY_BITS)
+			return a + b;
+
+		if (first == 0 && second == Long.MIN_VALUE)
+			return b;
+
+		return (a <= b) ? a : b;
+	}
+
+	public static float min(float a, float b)
+	{
+		int first = Float.floatToRawIntBits(a);
+		int second = Float.floatToRawIntBits(b);
+
+		if ((first & Integer.MAX_VALUE) > FLOAT_INFINITY_BITS || (second & Integer.MAX_VALUE) > FLOAT_INFINITY_BITS)
+			return a + b;
+
+		if (first == 0 && second == Integer.MIN_VALUE)
+			return b;
+
+		return (a <= b) ? a : b;
+	}
+
+	public static byte max(byte a, byte b)
+	{
+		return (a >= b) ? a : b;
+	}
+
+	public static short max(short a, short b)
+	{
+		return (a >= b) ? a : b;
+	}
+
+	public static int max(int a, int b)
+	{
+		return (a >= b) ? a : b;
+	}
+
+	public static long max(long a, long b)
+	{
+		return (a >= b) ? a : b;
+	}
+
+	public static double max(double a, double b)
+	{
+		long first = Double.doubleToRawLongBits(a);
+		long second = Double.doubleToRawLongBits(b);
+
+		if ((first & Long.MAX_VALUE) > INFINITY_BITS || (second & Long.MAX_VALUE) > INFINITY_BITS)
+			return a + b;
+
+		if (first == Long.MIN_VALUE && second == 0)
+			return b;
+
+		return (a >= b) ? a : b;
+	}
+
+	public static float max(float a, float b)
+	{
+		int first = Float.floatToRawIntBits(a);
+		int second = Float.floatToRawIntBits(b);
+
+		if ((first & Integer.MAX_VALUE) > FLOAT_INFINITY_BITS || (second & Integer.MAX_VALUE) > FLOAT_INFINITY_BITS)
+			return a + b;
+
+		if (first == Integer.MIN_VALUE && second == 0)
+			return b;
+
+		return (a >= b) ? a : b;
+	}
+
+	public static int round(float nr)
+	{
+		long value = round((double) nr);
+
+		if (value > Integer.MAX_VALUE)
+			return Integer.MAX_VALUE;
+
+		if (value < Integer.MIN_VALUE)
+			return Integer.MIN_VALUE;
+
+		return (int) value;
+	}
+
+	public static long round(double nr)
+	{
+		long bits = Double.doubleToRawLongBits(nr);
+		long magnitude = bits & Long.MAX_VALUE;
+
+		if (magnitude > INFINITY_BITS)
+			return 0L;
+
+		if (magnitude >= 0x43E0000000000000L)
+			return bits < 0 ? Long.MIN_VALUE : Long.MAX_VALUE;
+
+		// Adding 0.5 first can round the predecessor of 0.5 up to 1.0.
+		long value = (long) nr;
+		double fraction = nr - (double) value;
+
+		if (fraction >= 0.5)
+			return value + 1;
+
+		return fraction < -0.5 ? value - 1 : value;
+	}
+
+	public static double floor(double nr)
+	{
+		long magnitude = Double.doubleToRawLongBits(nr) & Long.MAX_VALUE;
+
+		if (magnitude == 0 || magnitude >= 0x4330000000000000L)
+			return nr;
+
+		double value = (double) (long) nr;
+		return nr < value ? value - 1.0 : value;
+	}
+
+	public static double ceil(double nr)
+	{
+		return -floor(-nr);
+	}
+
+	public static double rint(double nr)
+	{
+		long bits = Double.doubleToRawLongBits(nr);
+		long magnitude = bits & Long.MAX_VALUE;
+
+		if (magnitude >= 0x4330000000000000L)
+			return nr;
+
+		double value = Double.longBitsToDouble(magnitude);
+		long whole = (long) value;
+		double fraction = value - (double) whole;
+
+		if (fraction > 0.5 || fraction == 0.5 && (whole & 1) != 0)
+			whole++;
+
+		return bits < 0 ? -(double) whole : (double) whole;
+	}
+
+	public static double tan(double nr)
+	{
+		return NativeMath.tan(nr);
+	}
+
+	public static double sqrt(double nr)
+	{
+		return NativeMath.sqrt(nr);
+	}
+
+	public static double exp(double nr)
+	{
+		long bits = Double.doubleToRawLongBits(nr);
+
+		if ((bits & Long.MAX_VALUE) >= INFINITY_BITS)
+			return bits == 0xFFF0000000000000L ? 0.0 : nr;
+
+		return NativeMath.exp(nr);
+	}
+
+	public static double ln(double nr)
+	{
+		return NativeMath.ln(nr);
+	}
+
+	public static double log(double nr)
+	{
+		return ln(nr);
+	}
+
+	public static double pow(double nr, double exp)
+	{
+		long exponent = Double.doubleToRawLongBits(exp) & Long.MAX_VALUE;
+
+		if (exponent == 0)
+			return 1.0;
+
+		long magnitude = Double.doubleToRawLongBits(nr) & Long.MAX_VALUE;
+
+		if (magnitude > INFINITY_BITS || exponent > INFINITY_BITS)
+			return nr + exp;
+
+		// At 2^63 and above every finite exponent is even and every magnitude
+		// other than one overflows or underflows.
+		if (exponent >= 0x43E0000000000000L)
+		{
+			nr = abs(nr);
+
+			if (nr == 1.0)
+				return exponent == INFINITY_BITS ? Double.longBitsToDouble(0x7FF8000000000000L) : 1.0;
+
+			return (nr > 1.0) == (exp > 0.0) ? Double.longBitsToDouble(INFINITY_BITS) : 0.0;
+		}
+
+		long power = (long) exp;
+
+		if (exp == (double) power)
+		{
+			if (magnitude == 0 || magnitude == INFINITY_BITS)
+			{
+				if ((power & 1) == 0)
+					nr = abs(nr);
+
+				return power < 0 ? 1.0 / nr : nr;
+			}
+
+			if (power == 2)
+				return nr * nr;
+
+			// Repeated squaring magnifies the error in the first square at large exponents.
+			// Keep the sign separate so negative bases also use the scaled calculation.
+			if (power > -64 && power < 64)
+			{
+				double value = integerPower(nr, power);
+
+				// Near underflow the partial products of the rounding correction lose precision.
+				if (power == 1 || power == -1 || (Double.doubleToRawLongBits(value) & Long.MAX_VALUE) >= 0x0030000000000000L)
+					return value;
+			}
+
+			double result = scaledPower(abs(nr), exp);
+			return nr < 0.0 && (power & 1) != 0 ? -result : result;
+		}
+
+		if (magnitude == 0 || magnitude == INFINITY_BITS)
+		{
+			nr = abs(nr);
+			return exp < 0.0 ? 1.0 / nr : nr;
+		}
+
+		if (nr < 0.0)
+			return Double.longBitsToDouble(0x7FF8000000000000L);
+
+		if (exp == 0.5)
+			return sqrt(nr);
+
+		return scaledPower(nr, exp);
+	}
+
+	private static double scaledPower(double nr, double exponent)
+	{
+		// Normalize to [1/sqrt(2), sqrt(2)] so |(nr - 1) / (nr + 1)| stays below 0.172.
+		long bits = Double.doubleToRawLongBits(nr);
+		int scale = 0;
+
+		if (bits < 0x0010000000000000L)
+		{
+			bits = Double.doubleToRawLongBits(nr * 18014398509481984.0);
+			scale = -54;
+		}
+
+		scale += (int) (bits >>> 52) - 1023;
+		nr = Double.longBitsToDouble((bits & 0xFFFFFFFFFFFFFL) | 0x3FF0000000000000L);
+
+		if (nr > 1.4142135623730951)
+		{
+			nr *= 0.5;
+			scale++;
+		}
+
+		// Keep the low part of log(nr) until after multiplication by the exponent.
+		double numerator = nr - 1.0, denominator = nr + 1.0;
+		double x = numerator / denominator;
+		double product = x * denominator;
+		double xError = (numerator - product - productError(x, denominator, product) - x * (nr - (denominator - 1.0))) / denominator;
+		double square = x * x;
+		double squareError = productError(x, x, square) + 2.0 * x * xError;
+		double log = scale * LN2;
+		double error = productError(scale, LN2, log) + scale * LN2_ERROR;
+
+		// log(nr) = 2 * (x + x^3/3 + x^5/5 + ...).
+		double power = 2.0 * x, powerError = 2.0 * xError;
+		for (int i = 1; i <= 29; i += 2)
+		{
+			double term = power / i;
+			product = term * i;
+			double sum = log + term;
+			error += (log - sum) + term + (power - product - productError(term, i, product) + powerError) / i;
+			log = sum;
+
+			product = power * square;
+			powerError = productError(power, square, product) + power * squareError + powerError * square;
+			power = product;
+		}
+
+		product = exponent * log;
+
+		if (product > 710.0)
+			return Double.longBitsToDouble(INFINITY_BITS);
+
+		if (product < -746.0)
+			return 0.0;
+
+		// Subtract the nearest multiple of log(2) before rounding the argument to exp.
+		error = productError(exponent, log, product) + exponent * error;
+		scale = (int) (product / LN2 + (product < 0.0 ? -0.5 : 0.5));
+		double multiple = scale * LN2;
+		error -= productError(scale, LN2, multiple) + scale * LN2_ERROR;
+		double result = reducedExp(product - multiple, error);
+
+		if (scale > 1023)
+			return result * 2.0 * Double.longBitsToDouble(0x7FE0000000000000L);
+
+		if (scale < -1022)
+		{
+			result *= Double.longBitsToDouble(0x3C90000000000000L);
+			scale += 54;
+		}
+
+		return result * Double.longBitsToDouble((long) (scale + 1023) << 52);
+	}
+
+	static double reducedExp(double high, double low)
+	{
+		// The argument is within half of ln(2). Keep its low part through the
+		// expansion 1 + x * (1 + x/2 * (1 + x/3 * ...)) until the final rounding.
+		double value = 1.0, error = 0.0;
+		for (int i = 18; i > 0; i--)
+		{
+			double product = value * high;
+			double quotient = product / i;
+			double scaled = quotient * i;
+			double remainder = product - scaled - productError(quotient, i, scaled);
+			error = (remainder + productError(value, high, product) + value * low + error * high) / i;
+
+			value = 1.0 + quotient;
+			error += (1.0 - value) + quotient;
+		}
+
+		return value + error;
+	}
+
+	private static double integerPower(double nr, long power)
+	{
+		if (power == 1)
+			return nr;
+
+		double error = 0.0;
+
+		if (power < 0)
+		{
+			double inverse = 1.0 / nr;
+
+			if (power == -1)
+				return inverse;
+
+			if ((Double.doubleToRawLongBits(inverse) & Long.MAX_VALUE) == INFINITY_BITS)
+				return (power & 1) == 0 ? abs(inverse) : inverse;
+
+			// Carry the rounding error in the reciprocal through the squarings.
+			double product = nr * inverse;
+			error = (1.0 - product - productError(nr, inverse, product)) / nr;
+			nr = inverse;
+			power = -power;
+		}
+
+		double result = 1.0, resultError = 0.0;
+		while (power != 0)
+		{
+			if ((power & 1) != 0)
+			{
+				double product = result * nr;
+				long bits = Double.doubleToRawLongBits(product) & Long.MAX_VALUE;
+
+				if (bits == 0 || bits == INFINITY_BITS)
+					return product;
+
+				double correction = productError(result, nr, product) + result * error + nr * resultError;
+				result = product + correction;
+				resultError = (product - result) + correction;
+			}
+
+			power >>= 1;
+
+			if (power == 0)
+				break;
+
+			double square = nr * nr;
+			long bits = Double.doubleToRawLongBits(square);
+
+			if (bits == 0 || bits == INFINITY_BITS)
+				return result * square;
+
+			double correction = productError(nr, nr, square) + 2.0 * nr * error;
+			nr = square + correction;
+			error = (square - nr) + correction;
+		}
+
+		return result;
+	}
+
+	static double productError(double a, double b, double product)
+	{
+		// The high parts have 26 significant bits each, so their product is exact.
+		double highA = Double.longBitsToDouble(Double.doubleToRawLongBits(a) & ~0x7FFFFFFL);
+		double highB = Double.longBitsToDouble(Double.doubleToRawLongBits(b) & ~0x7FFFFFFL);
+		double lowA = a - highA, lowB = b - highB;
+
+		return (highA * highB - product) + highA * lowB + lowA * highB + lowA * lowB;
+	}
+
+	public static int abs(int nr)
+	{
+		return nr < 0 ? -nr : nr;
+	}
+
+	public static long abs(long nr)
+	{
+		return nr < 0 ? -nr : nr;
+	}
+
+	public static float abs(float nr)
+	{
+		return Float.intBitsToFloat(Float.floatToRawIntBits(nr) & Integer.MAX_VALUE);
+	}
+
+	public static double abs(double nr)
+	{
+		return NativeMath.abs(nr);
+	}
+}
+
+// @file java/lang/Number.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public abstract class Number
+{
+	public byte byteValue()
+	{
+		return (byte) intValue();
+	}
+
+	public short shortValue()
+	{
+		return (short) intValue();
+	}
+
+	public abstract int intValue();
+
+	public abstract long longValue();
+
+	public abstract float floatValue();
+
+	public abstract double doubleValue();
+}
+
+// @file java/lang/Short.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public final class Short extends Number implements Comparable<Short>
+{
+	public static final short MIN_VALUE = -32768;
+	public static final short MAX_VALUE = 32767;
+	public static final int SIZE = 16;
+	public static final int BYTES = 2;
+	private static Short[] cache;
+	private final short value;
+
+	public Short(short value)
+	{
+		this.value = value;
+	}
+
+	public Short(String value)
+	{
+		this.value = parseShort(value);
+	}
+
+	@Override
+	public byte byteValue()
+	{
+		return (byte) value;
+	}
+
+	@Override
+	public short shortValue()
+	{
+		return value;
+	}
+
+	@Override
+	public int intValue()
+	{
+		return (int) value;
+	}
+
+	@Override
+	public long longValue()
+	{
+		return (long) value;
+	}
+
+	@Override
+	public float floatValue()
+	{
+		return (float) value;
+	}
+
+	@Override
+	public double doubleValue()
+	{
+		return (double) value;
+	}
+
+	public static Short valueOf(short value)
+	{
+		if (value < -128 || value > 127)
+			return new Short(value);
+
+		if (cache == null)
+			cache = new Short[256];
+
+		int index = value + 128;
+
+		if (cache[index] == null)
+			cache[index] = new Short(value);
+
+		return cache[index];
+	}
+
+	public static Short valueOf(String value)
+	{
+		return valueOf(parseShort(value));
+	}
+
+	public static Short valueOf(String value, int radix)
+	{
+		return valueOf(parseShort(value, radix));
+	}
+
+	public static short parseShort(String value)
+	{
+		return parseShort(value, 10);
+	}
+
+	public static short parseShort(String value, int radix)
+	{
+		int result = Integer.parseInt(value, radix);
+
+		if (result < MIN_VALUE || result > MAX_VALUE)
+			throw new NumberFormatException(value);
+
+		return (short) result;
+	}
+
+	public static int compare(short a, short b)
+	{
+		return a - b;
+	}
+
+	@Override
+	public int compareTo(Short other)
+	{
+		if (other == null)
+			throw new NullPointerException("Missing Short");
+
+		return compare(value, other.value);
+	}
+
+	@Override
+	public boolean equals(Object other)
+	{
+		return other instanceof Short && value == ((Short) other).value;
+	}
+
+	public static int hashCode(short value)
+	{
+		return value;
+	}
+
+	@Override
+	public int hashCode()
+	{
+		return value;
+	}
+
+	public static String toString(short value)
+	{
+		return String.valueOf(value);
+	}
+
+	@Override
+	public String toString()
+	{
+		return toString(value);
+	}
+}
+
+// @file java/lang/String.java
+package java.lang;
+
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import rte.UTF8;
+
+/**
+ * @author Konloch
+ * @since 7/17/2024
+ */
+public class String implements Comparable<String>
+{
+	public char[] value;
+	public int count;
+
+	public String()
+	{
+		this.value = "".value;
+	}
+
+	public String(String src)
+	{
+		this(src.value, 0, src.count);
+	}
+
+	public String(byte[] src)
+	{
+		this(src, 0, src == null ? 0 : src.length);
+	}
+
+	public String(byte[] src, int srcPos, int length)
+	{
+		if(src == null)
+			throw new NullPointerException("Source array is null");
+
+		if(srcPos < 0 || length < 0 || srcPos > src.length - length)
+			throw new IndexOutOfBoundsException("Invalid string range");
+
+		this.value = new char[length];
+		this.count = UTF8.decode(src, srcPos, srcPos + length, value, true);
+	}
+
+	public String(char[] src)
+	{
+		this(src, 0, src == null ? 0 : src.length);
+	}
+
+	public String(char[] src, int length)
+	{
+		this(src, 0, length);
+	}
+
+	public String(char[] src, int srcPos, int length)
+	{
+		if(src == null)
+			throw new NullPointerException("Source array is null");
+
+		if(srcPos < 0 || length < 0 || srcPos > src.length - length)
+			throw new IndexOutOfBoundsException("Invalid string range");
+
+		this.value = Arrays.clone(src, srcPos, 0, length);
+		this.count = length;
+	}
+
+	public int length()
+	{
+		return count;
+	}
+
+	public boolean startsWith(String prefix)
+	{
+		return startsWith(prefix, 0);
+	}
+
+	public boolean startsWith(String prefix, int offset)
+	{
+		if (offset < 0)
+			return false;
+
+		if (prefix == null)
+			throw new NullPointerException();
+
+		int length = prefix.count;
+
+		if (offset > count - length)
+			return false;
+
+		char[] source = value;
+		char[] target = prefix.value;
+		for (int i = 0; i < length; i++)
+			if (source[offset + i] != target[i])
+				return false;
+
+		return true;
+	}
+
+	public boolean endsWith(String suffix)
+	{
+		if (suffix == null)
+			throw new NullPointerException();
+
+		return startsWith(suffix, count - suffix.count);
+	}
+
+	private static String fromOwnedChars(char[] chars)
+	{
+		String result = new String();
+		result.value = chars;
+		result.count = chars.length;
+
+		return result;
+	}
+
+	public String concat(String str)
+	{
+		if (str == null)
+			throw new NullPointerException();
+
+		if (str.count == 0)
+			return this;
+
+		char[] newValue = new char[this.count + str.count];
+		Arrays.copy(this.value, 0, newValue, 0, this.count);
+		Arrays.copy(str.value, 0, newValue, this.count, str.count);
+
+		return fromOwnedChars(newValue);
+	}
+
+	public String replace(char oldChar, char newChar)
+	{
+		if (oldChar == newChar || indexOf(oldChar) < 0)
+			return this;
+
+		char[] result = new char[count];
+		for (int i = 0; i < count; i++)
+			result[i] = value[i] == oldChar ? newChar : value[i];
+
+		return fromOwnedChars(result);
+	}
+
+	public char charAt(int index)
+	{
+		if (index < 0 || index >= this.count)
+			throw new IndexOutOfBoundsException("Index Out Of Bounds: " + index + ", Length: " + this.count);
+
+		return this.value[index];
+	}
+
+	public int indexOf(String str)
+	{
+		return indexOf(str, 0);
+	}
+
+	public int indexOf(String str, int fromIndex)
+	{
+		if (str == null)
+			throw new NullPointerException();
+
+		if (fromIndex < 0)
+			fromIndex = 0;
+
+		int length = str.count;
+
+		if (length == 0)
+			return Math.min(fromIndex, count);
+
+		int limit = count - length;
+
+		if (fromIndex > limit)
+			return -1;
+
+		char[] source = value;
+		char[] target = str.value;
+
+		if (length == 1)
+			return indexOf(target[0], fromIndex);
+
+		// An overlapping match must align this window's last character with an earlier one.
+		int last = length - 1;
+		int mask = 0;
+		for (int i = 0; i < last; i++)
+			mask |= 1 << (target[i] & 31);
+
+		char end = target[last];
+		int i = fromIndex;
+		while (i <= limit)
+		{
+			char ch = source[i + last];
+
+			if (ch == end)
+			{
+				int j = 0;
+				while (j < last && source[i + j] == target[j])
+					j++;
+
+				if (j == last)
+					return i;
+			}
+
+			i += (mask & (1 << (ch & 31))) == 0 ? length : 1;
+		}
+
+		return -1;
+	}
+
+	public int indexOf(char ch)
+	{
+		return indexOf(ch, 0);
+	}
+
+	public int indexOf(int ch)
+	{
+		return indexOf(ch, 0);
+	}
+
+	public int indexOf(int ch, int fromIndex)
+	{
+		if (ch < 0 || ch > 0x10FFFF)
+			return -1;
+
+		if (fromIndex < 0)
+			fromIndex = 0;
+
+		char[] source = value;
+		int limit = count;
+
+		if (ch < 0x10000)
+		{
+			for (int i = fromIndex; i < limit; i++)
+				if (source[i] == ch)
+					return i;
+
+			return -1;
+		}
+
+		char high = (char) (0xD800 + ((ch - 0x10000) >> 10));
+		char low = (char) (0xDC00 + (ch & 0x3FF));
+		limit--;
+		for (int i = fromIndex; i < limit; i++)
+			if (source[i] == high && source[i + 1] == low)
+				return i;
+
+		return -1;
+	}
+
+	public int lastIndexOf(String str)
+	{
+		return lastIndexOf(str, count);
+	}
+
+	public int lastIndexOf(String str, int fromIndex)
+	{
+		if (str == null)
+			throw new NullPointerException();
+
+		int length = str.count;
+		int start = Math.min(fromIndex, count - length);
+
+		if (start < 0)
+			return -1;
+
+		if (length == 0)
+			return start;
+
+		char[] source = value;
+		char[] target = str.value;
+
+		if (length == 1)
+			return lastIndexOf(target[0], start);
+
+		// In reverse, only later characters can overlap the start of this window.
+		int mask = -1;
+		if (start >= length)
+		{
+			mask = 0;
+			for (int i = 1; i < length; i++)
+				mask |= 1 << (target[i] & 31);
+		}
+
+		char first = target[0];
+		int i = start;
+		while (i >= 0)
+		{
+			char ch = source[i];
+
+			if (ch == first)
+			{
+				int j = length - 1;
+				while (j > 0 && source[i + j] == target[j])
+					j--;
+
+				if (j == 0)
+					return i;
+			}
+
+			i -= (mask & (1 << (ch & 31))) == 0 ? length : 1;
+		}
+
+		return -1;
+	}
+
+	public int lastIndexOf(char ch)
+	{
+		return lastIndexOf(ch, this.count - 1);
+	}
+
+	public int lastIndexOf(int ch)
+	{
+		return lastIndexOf(ch, this.count - 1);
+	}
+
+	public int lastIndexOf(int ch, int fromIndex)
+	{
+		if (ch < 0 || ch > 0x10FFFF)
+			return -1;
+
+		char[] source = value;
+
+		if (ch < 0x10000)
+		{
+			for (int i = Math.min(fromIndex, this.count - 1); i >= 0; i--)
+				if (source[i] == ch)
+					return i;
+
+			return -1;
+		}
+
+		char high = (char) (0xD800 + ((ch - 0x10000) >> 10));
+		char low = (char) (0xDC00 + (ch & 0x3FF));
+		for (int i = Math.min(fromIndex, this.count - 2); i >= 0; i--)
+			if (source[i] == high && source[i + 1] == low)
+				return i;
+
+		return -1;
+	}
+
+	public String substring(int start)
+	{
+		if (start < 0 || start > this.count)
+			throw new IndexOutOfBoundsException("Invalid start index: " + start);
+
+		return new String(this.value, start, this.count - start);
+	}
+
+	public String substring(int start, int end)
+	{
+		if (start < 0 || start > this.count || end < start || end > this.count)
+			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + start + ", end=" + end);
+
+		return new String(this.value, start, end - start);
+	}
+
+	public void getChars(int srcBegin, int srcEnd, char[] dst, int dstBegin)
+	{
+		if (srcBegin < 0 || srcEnd > count || srcBegin > srcEnd)
+			throw new IndexOutOfBoundsException("Index Out Of Bounds: start=" + srcBegin + ", end=" + srcEnd);
+
+		if (dst == null)
+			throw new NullPointerException();
+
+		if (dstBegin < 0 || dstBegin > dst.length - (srcEnd - srcBegin))
+			throw new IndexOutOfBoundsException("Invalid destination range");
+
+		int dstIndex = dstBegin;
+		for (int i = srcBegin; i < srcEnd; i++)
+			dst[dstIndex++] = value[i];
+	}
+
+	public static String valueOf(boolean value)
+	{
+		return value ? "true" : "false";
+	}
+
+	public static String valueOf(byte value)
+	{
+		return valueOf((long) value);
+	}
+
+	public static String valueOf(short value)
+	{
+		return valueOf((long) value);
+	}
+
+	public static String valueOf(char value)
+	{
+		String result = new String();
+		result.value = new char[1];
+		result.value[0] = value;
+		result.count = 1;
+
+		return result;
+	}
+
+	public static String valueOf(int value)
+	{
+		return valueOf((long) value);
+	}
+
+	public static String valueOf(long value)
+	{
+		if (value == 0)
+			return "0";
+		boolean negative = value < 0;
+		if (!negative)
+			value = -value;
+		char[] digits = new char[20];
+		int start = digits.length;
+		while (value != 0)
+		{
+			digits[--start] = (char) ('0' - (value % 10));
+			value /= 10;
+		}
+		if (negative)
+			digits[--start] = '-';
+		return new String(digits, start, digits.length - start);
+	}
+
+	public static String valueOf(float value)
+	{
+		return Float.toString(value);
+	}
+
+	public static String valueOf(double value)
+	{
+		return Double.toString(value);
+	}
+
+	public static String valueOf(char[] value)
+	{
+		return new String(value);
+	}
+
+	public static String valueOf(Object value)
+	{
+		return value == null ? "null" : value.toString();
+	}
+
+	@Override
+	public int compareTo(String other)
+	{
+		if (other == null)
+			throw new NullPointerException("Missing string");
+
+		int length = Math.min(count, other.count);
+		for (int i = 0; i < length; i++)
+			if (value[i] != other.value[i])
+				return value[i] - other.value[i];
+
+		return count - other.count;
+	}
+
+	public boolean equals(Object o)
+	{
+		if (this == o)
+			return true;
+		if (!(o instanceof String))
+			return false;
+
+		String s = (String) o;
+
+		if (count != s.count)
+			return false;
+
+		for (int i = 0; i < count; i++)
+			if (value[i] != s.value[i])
+				return false;
+
+		return true;
+	}
+
+	public int hashCode()
+	{
+		int result = 0;
+		for (int i = 0; i < count; i++)
+			result = 31 * result + value[i];
+
+		return result;
+	}
+
+	public String toString()
+	{
+		return this;
+	}
+
+	/**
+	 * Default as UTF-8
+	 *
+	 * @return The String represented as a UTF-8 byte array
+	 */
+	public byte[] toByteArray()
+	{
+		return getBytes(StandardCharsets.UTF_8);
+	}
+
+	public byte[] getBytes(Charset charset)
+	{
+		if (charset == null)
+			throw new NullPointerException("Charset is null");
+		int size = 0;
+		for (int i = 0; i < count; i++)
+		{
+			int c = value[i];
+			if (c < 0x80)
+				size++;
+			else if (c < 0x800)
+				size += 2;
+			else if (c >= 0xD800 && c <= 0xDBFF && i + 1 < count && value[i + 1] >= 0xDC00 && value[i + 1] <= 0xDFFF)
+			{
+				size += 4;
+				i++;
+			}
+			else
+				size += c >= 0xD800 && c <= 0xDFFF ? 1 : 3;
+		}
+
+		byte[] result = new byte[size];
+		int n = 0;
+		for (int i = 0; i < count; i++)
+		{
+			int c = value[i];
+			if (c >= 0xD800 && c <= 0xDBFF && i + 1 < count && value[i + 1] >= 0xDC00 && value[i + 1] <= 0xDFFF)
+			{
+				c = 0x10000 + ((c - 0xD800) << 10) + value[++i] - 0xDC00;
+				result[n++] = (byte) (0xF0 | (c >> 18));
+				result[n++] = (byte) (0x80 | ((c >> 12) & 63));
+				result[n++] = (byte) (0x80 | ((c >> 6) & 63));
+				result[n++] = (byte) (0x80 | (c & 63));
+			}
+			else if (c >= 0xD800 && c <= 0xDFFF)
+				result[n++] = (byte) '?';
+			else if (c < 0x80)
+				result[n++] = (byte) c;
+			else if (c < 0x800)
+			{
+				result[n++] = (byte) (0xC0 | (c >> 6));
+				result[n++] = (byte) (0x80 | (c & 63));
+			}
+			else
+			{
+				result[n++] = (byte) (0xE0 | (c >> 12));
+				result[n++] = (byte) (0x80 | ((c >> 6) & 63));
+				result[n++] = (byte) (0x80 | (c & 63));
+			}
+		}
+		return result;
+	}
+}
+
+// @file java/lang/StringBuilder.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 7/17/2024
+ */
+public class StringBuilder
+{
+	private char[] value;
+	private int count;
+
+	//constructor initializes with a default capacity
+	public StringBuilder()
+	{
+		this(16);
+	}
+
+	public StringBuilder(Object a)
+	{
+		this();
+		append(a.toString());
+	}
+
+	public StringBuilder(int capacity)
+	{
+		if (capacity < 0)
+			throw new NegativeArraySizeException(String.valueOf(capacity));
+
+		value = new char[capacity];
+		count = 0;
+	}
+
+	public StringBuilder append(boolean b)
+	{
+		append(String.valueOf(b));
+		return this;
+	}
+
+	public StringBuilder append(byte b)
+	{
+		append(String.valueOf(b));
+		return this;
+	}
+
+	public StringBuilder append(short s)
+	{
+		append(String.valueOf(s));
+		return this;
+	}
+
+	//append an int to the end of the builder
+	public StringBuilder append(int i)
+	{
+		append(String.valueOf(i));
+		return this;
+	}
+
+	public StringBuilder append(long l)
+	{
+		append(String.valueOf(l));
+		return this;
+	}
+
+	public StringBuilder append(float f)
+	{
+		append(String.valueOf(f));
+		return this;
+	}
+
+	public StringBuilder append(double d)
+	{
+		append(String.valueOf(d));
+		return this;
+	}
+
+	//append an object to the end of the builder
+	public StringBuilder append(Object o)
+	{
+		append(o == null ? "null" : o.toString());
+		return this;
+	}
+
+	//append a string to the end of the builder
+	public StringBuilder append(String str)
+	{
+		if (str == null)
+			str = "null";
+
+		int len = str.length();
+		ensureCapacity(count + len);
+		str.getChars(0, len, value, count);
+		count += len;
+		return this;
+	}
+
+	//append a character array to the end of the builder
+	public StringBuilder append(char[] str)
+	{
+		if (str == null)
+			throw new NullPointerException("Source array is null");
+
+		int len = str.length;
+		ensureCapacity(count + len);
+		Arrays.copy(str, 0, value, count, len);
+		count += len;
+		return this;
+	}
+
+	//append a single character to the end of the builder
+	public StringBuilder append(char c)
+	{
+		ensureCapacity(count + 1);
+		value[count++] = c;
+		return this;
+	}
+
+	//ensure capacity of the underlying char array
+	public void ensureCapacity(int minCapacity)
+	{
+		if (minCapacity > value.length)
+		{
+			int newCapacity = (value.length + 1) * 2;
+
+			//overflow check
+			if (newCapacity < 0)
+				throw new OutOfMemoryError("Out of memory: " + newCapacity);
+
+			while (newCapacity < minCapacity)
+			{
+				//double the capacity
+				newCapacity = (newCapacity + 1) * 2;
+
+				//overflow check
+				if (newCapacity < 0)
+					throw new OutOfMemoryError("Out of memory: " + newCapacity);
+			}
+
+			//expand the array and clone it
+			char[] newValue = new char[newCapacity];
+			Arrays.copy(value, 0, newValue, 0, count);
+			value = newValue;
+		}
+	}
+
+	//convert builder content to a String
+	public String toString()
+	{
+		return new String(value, 0, count);
+	}
+}
+
+// @file java/lang/Iterable.java
+package java.lang;
+
+import java.util.Iterator;
+
+/**
+ * @author Konloch
+ * @since 12/11/2026
+ */
+public interface Iterable<T>
+{
+	Iterator<T> iterator();
+}
+
+// @file java/lang/ArithmeticException.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public class ArithmeticException extends RuntimeException
+{
+	public ArithmeticException()
+	{
+		this(null);
+	}
+
+	public ArithmeticException(String message)
+	{
+		super(message);
+	}
+}
+
+// @file java/lang/ArrayIndexOutOfBoundsException.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public class ArrayIndexOutOfBoundsException extends IndexOutOfBoundsException
+{
+	public ArrayIndexOutOfBoundsException()
+	{
+		this(null);
+	}
+
+	public ArrayIndexOutOfBoundsException(String message)
+	{
+		super(message);
+	}
+
+	public ArrayIndexOutOfBoundsException(int index)
+	{
+		this("Array index out of range: " + index);
+	}
+}
+
+// @file java/lang/ArrayStoreException.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public class ArrayStoreException extends RuntimeException
+{
+	public ArrayStoreException()
+	{
+		this(null);
+	}
+
+	public ArrayStoreException(String message)
+	{
+		super(message);
+	}
+}
+
+// @file java/lang/ClassCastException.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public class ClassCastException extends RuntimeException
+{
+	public ClassCastException()
+	{
+		this(null);
+	}
+
+	public ClassCastException(String message)
+	{
+		super(message);
+	}
+}
+
+// @file java/lang/ExceptionInInitializerError.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public class ExceptionInInitializerError extends LinkageError
+{
+	private final Throwable cause;
+
+	public ExceptionInInitializerError()
+	{
+		this((Throwable) null);
+	}
+
+	public ExceptionInInitializerError(String message)
+	{
+		super(message);
+		cause = null;
+	}
+
+	public ExceptionInInitializerError(Throwable cause)
+	{
+		this.cause = cause;
+	}
+
+	public Throwable getException()
+	{
+		return cause;
+	}
+
+	public Throwable getCause()
+	{
+		return cause;
+	}
+}
+
+// @file java/lang/IllegalArgumentException.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/8/2026
+ */
+public class IllegalArgumentException extends RuntimeException
+{
+	public IllegalArgumentException()
+	{
+		this(null);
+	}
+
+	public IllegalArgumentException(String message)
+	{
+		super(message);
+	}
+}
+
+// @file java/lang/LinkageError.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public class LinkageError extends Error
+{
+	public LinkageError()
+	{
+		this(null);
+	}
+
+	public LinkageError(String message)
+	{
+		super(message);
+	}
+}
+
+// @file java/lang/NegativeArraySizeException.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public class NegativeArraySizeException extends RuntimeException
+{
+	public NegativeArraySizeException()
+	{
+		this(null);
+	}
+
+	public NegativeArraySizeException(String message)
+	{
+		super(message);
+	}
+}
+
+// @file java/lang/NoClassDefFoundError.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public class NoClassDefFoundError extends LinkageError
+{
+	public NoClassDefFoundError()
+	{
+		this(null);
+	}
+
+	public NoClassDefFoundError(String message)
+	{
+		super(message);
+	}
+}
+
+// @file java/lang/NullPointerException.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 7/21/2024
+ */
+public class NullPointerException extends RuntimeException
+{
+	public NullPointerException()
+	{
+		this((String) null);
+	}
+
+	public NullPointerException(String detailMessage)
+	{
+		super(detailMessage);
+	}
+
+	public NullPointerException(StringBuilder detailMessage)
+	{
+		this(detailMessage.toString());
+	}
+}
+
+// @file java/lang/NumberFormatException.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public class NumberFormatException extends IllegalArgumentException
+{
+	public NumberFormatException()
+	{
+		this(null);
+	}
+
+	public NumberFormatException(String message)
+	{
+		super(message);
+	}
+}
+
+// @file java/nio/BufferOverflowException.java
+package java.nio;
+
+/**
+ * @author Konloch
+ * @since 12/10/2026
+ */
+public class BufferOverflowException extends RuntimeException
+{
+	public BufferOverflowException()
+	{
+		super("Buffer overflow");
+	}
+}
+
+// @file java/nio/ByteBuffer.java
+package java.nio;
+
+/**
+ * @author Konloch
+ * @since 12/10/2026
+ */
+public final class ByteBuffer
+{
+	private final byte[] data;
+	private int pos;
+	private ByteOrder order = ByteOrder.BIG_ENDIAN;
+
+	private ByteBuffer(byte[] data)
+	{
+		if (data == null)
+			throw new NullPointerException("Missing buffer array");
+
+		this.data = data;
+	}
+
+	public static ByteBuffer wrap(byte[] data)
+	{
+		return new ByteBuffer(data);
+	}
+
+	public static ByteBuffer allocate(int capacity)
+	{
+		if (capacity < 0)
+			throw new IllegalArgumentException("Negative capacity");
+
+		return wrap(new byte[capacity]);
+	}
+
+	public ByteBuffer order(ByteOrder order)
+	{
+		this.order = order == ByteOrder.BIG_ENDIAN ? ByteOrder.BIG_ENDIAN : ByteOrder.LITTLE_ENDIAN;
+		return this;
+	}
+
+	public ByteOrder order()
+	{
+		return order;
+	}
+
+	public byte[] array()
+	{
+		return data;
+	}
+
+	public int position()
+	{
+		return pos;
+	}
+
+	public ByteBuffer position(int next)
+	{
+		if (next < 0 || next > data.length)
+			throw new IllegalArgumentException("Invalid buffer position");
+
+		pos = next;
+		return this;
+	}
+
+	public ByteBuffer put(byte value)
+	{
+		if (pos == data.length)
+			throw new BufferOverflowException();
+
+		data[pos++] = value;
+		return this;
+	}
+
+	public ByteBuffer put(byte[] value)
+	{
+		return put(value, 0, value.length);
+	}
+
+	public ByteBuffer put(byte[] value, int offset, int length)
+	{
+		if (value == null)
+			throw new NullPointerException("Missing buffer array");
+
+		if (offset < 0 || length < 0 || offset > value.length - length)
+			throw new IndexOutOfBoundsException("Invalid buffer range");
+
+		if (length > data.length - pos)
+			throw new BufferOverflowException();
+
+		Arrays.copy(value, offset, data, pos, length);
+		pos += length;
+
+		return this;
+	}
+
+	public ByteBuffer putShort(short value)
+	{
+		return number(value, 2);
+	}
+
+	public ByteBuffer putInt(int value)
+	{
+		return number(value, 4);
+	}
+
+	public ByteBuffer putLong(long value)
+	{
+		return number(value, 8);
+	}
+
+	public ByteBuffer putInt(int index, int value)
+	{
+		if (index < 0 || index > data.length - 4)
+			throw new IndexOutOfBoundsException("Invalid buffer index");
+
+		int saved = pos;
+		pos = index;
+		putInt(value);
+		pos = saved;
+		return this;
+	}
+
+	private ByteBuffer number(long value, int size)
+	{
+		if (size > data.length - pos)
+			throw new BufferOverflowException();
+
+		for (int i = 0; i < size; i++)
+		{
+			int offset = order == ByteOrder.LITTLE_ENDIAN ? i : size - 1 - i;
+			data[pos + offset] = (byte) value;
+			value >>>= 8;
+		}
+
+		pos += size;
+		return this;
+	}
+
+	public long getLong(int index)
+	{
+		if (index < 0 || index > data.length - 8)
+			throw new IndexOutOfBoundsException("Invalid buffer index");
+
+		long value = 0;
+		for (int i = 0; i < 8; i++)
+		{
+			int offset = order == ByteOrder.BIG_ENDIAN ? i : 7 - i;
+			value = (value << 8) | (long) (data[index + offset] & 255);
+		}
+
+		return value;
+	}
+
+	@Override
+	public boolean equals(Object other)
+	{
+		if (this == other)
+			return true;
+
+		if (!(other instanceof ByteBuffer))
+			return false;
+
+		ByteBuffer buffer = (ByteBuffer) other;
+		int length = data.length - pos;
+
+		if (length != buffer.data.length - buffer.pos)
+			return false;
+
+		for (int i = 0; i < length; i++)
+			if (data[pos + i] != buffer.data[buffer.pos + i])
+				return false;
+
+		return true;
+	}
+
+	@Override
+	public int hashCode()
+	{
+		int hash = 1;
+		for (int i = data.length - 1; i >= pos; i--)
+			hash = 31 * hash + data[i];
+
+		return hash;
+	}
+}
+
+// @file java/nio/ByteOrder.java
+package java.nio;
+
+/**
+ * @author Konloch
+ * @since 12/10/2026
+ */
+public enum ByteOrder
+{
+	LITTLE_ENDIAN,
+	BIG_ENDIAN
+}
+
+// @file java/nio/CharBuffer.java
+package java.nio;
+
+/**
+ * @author Konloch
+ * @since 12/10/2026
+ */
+public final class CharBuffer
+{
+	private final String value;
+
+	private CharBuffer(String value)
+	{
+		if (value == null)
+			throw new NullPointerException("Missing buffer string");
+
+		this.value = value;
+	}
+
+	public static CharBuffer wrap(String value)
+	{
+		return new CharBuffer(value);
+	}
+
+	@Override
+	public boolean equals(Object other)
+	{
+		return other instanceof CharBuffer && value.equals(((CharBuffer) other).value);
+	}
+
+	@Override
+	public int hashCode()
+	{
+		int hash = 1;
+		for (int i = value.length() - 1; i >= 0; i--)
+			hash = 31 * hash + value.charAt(i);
+
+		return hash;
+	}
+
+	public String toString()
+	{
+		return value;
+	}
+}
+
+// @file java/nio/charset/CharacterCodingException.java
+package java.nio.charset;
+
+import java.io.IOException;
+
+/**
+ * @author Konloch
+ * @since 12/10/2026
+ */
+public class CharacterCodingException extends IOException
+{
+	public CharacterCodingException()
+	{
+		super("Invalid UTF-8");
+	}
+}
+
+// @file java/nio/charset/Charset.java
+package java.nio.charset;
+
+/**
+ * @author Konloch
+ * @since 12/8/2026
+ */
+public enum Charset
+{
+	UTF_8;
+
+	public CharsetDecoder newDecoder()
+	{
+		return new CharsetDecoder();
+	}
+}
+
+// @file java/nio/charset/CharsetDecoder.java
+package java.nio.charset;
+
+import java.nio.*;
+import rte.UTF8;
+
+/**
+ * @author Konloch
+ * @since 12/10/2026
+ */
+public final class CharsetDecoder
+{
+	public CharBuffer decode(ByteBuffer input) throws CharacterCodingException
+	{
+		byte[] data = input.array();
+		char[] output = new char[data.length - input.position()];
+		int size = UTF8.decode(data, input.position(), data.length, output, false);
+
+		if (size < 0)
+		{
+			input.position(-size - 1);
+			throw new CharacterCodingException();
+		}
+
+		input.position(data.length);
+
+		return CharBuffer.wrap(new String(output, 0, size));
+	}
+}
+
+// @file java/nio/charset/StandardCharsets.java
+package java.nio.charset;
+
+/**
+ * @author Konloch
+ * @since 12/8/2026
+ */
+public final class StandardCharsets
+{
+	public static final Charset UTF_8 = Charset.UTF_8;
+
+	private StandardCharsets()
+	{
+	}
+}
+
+// @file rte/RuntimeChecks.java
+package rte;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public class RuntimeChecks
+{
+	public static void nullException()
+	{
+		throw new NullPointerException();
+	}
+
+	public static void boundException(Object array, int index)
+	{
+		throw new ArrayIndexOutOfBoundsException(index);
+	}
+
+	public static void arithmeticException()
+	{
+		throw new ArithmeticException("/ by zero");
+	}
+
+	public static void negativeArraySize()
+	{
+		throw new NegativeArraySizeException();
+	}
+}
+
+// @file rte/SArray.java
+package rte;
+
+/**
+ * @author S. Frenz
+ * @since 7/18/2024
+ */
+public class SArray implements Cloneable
+{
+	public int length, _r_dim, _r_stdType;
+	public Object _r_unitType;
+
+	@Override
+	public String toString()
+	{
+		// Primitive array descriptors follow the compiler's StdTypes order.
+		String types = "BSCIJFDZ";
+
+		if (_r_unitType != null || _r_stdType < 1 || _r_stdType > types.length())
+			return super.toString();
+
+		StringBuilder name = new StringBuilder(_r_dim + 10);
+		for (int i = 0; i < _r_dim; i++)
+			name.append('[');
+
+		name.append(types.charAt(_r_stdType - 1));
+		name.append('@');
+		name.append(Integer.toHexString(hashCode()));
+		return name.toString();
+	}
+
+	static boolean check(SArray o, int stdType, Object unitType, int arrDim, boolean asCast)
+	{
+		if (o == null)
+			return asCast;
+
+		//The compiler passes any object here, including instances that are not arrays.
+		if (o._r_type == MAGIC.clssDesc("SArray") && matches(o, stdType, unitType, arrDim))
+			return true;
+
+		if (asCast)
+			throw new ClassCastException();
+
+		return false;
+	}
+
+	static void checkStore(SArray dest, SArray newEntry)
+	{
+		//The compiler also passes ordinary objects as newEntry.
+		if (newEntry == null)
+			return;
+
+		boolean valid;
+
+		if (dest._r_dim > 1)
+			valid = check(newEntry, dest._r_stdType, dest._r_unitType, dest._r_dim - 1, false);
+		else if (dest._r_unitType == null)
+			valid = false;
+		else if (dest._r_unitType._r_type == MAGIC.clssDesc("SClassDesc"))
+			valid = SClassDesc.check(newEntry, (SClassDesc) dest._r_unitType, false);
+		else
+			valid = SIntfMap.find(newEntry, (SIntfDesc) dest._r_unitType, false) != null;
+
+		if (!valid)
+			throw new ArrayStoreException();
+	}
+
+	private static boolean matches(SArray o, int stdType, Object unitType, int arrDim)
+	{
+		if (o._r_dim < arrDim)
+			return false;
+
+		//A deeper array contains arrays at the requested dimension.
+		if (o._r_dim > arrDim)
+			return unitType == MAGIC.clssDesc("Object") || unitType == MAGIC.clssDesc("SArray") ||
+					unitType != null && unitType._r_type == MAGIC.clssDesc("SIntfDesc") && SIntfMap.find(o, (SIntfDesc) unitType, false) != null;
+
+		if (unitType == null)
+			return o._r_unitType == null && o._r_stdType == stdType;
+
+		//Reference arrays use the component descriptor for both new and constant arrays.
+		if (o._r_unitType == null)
+			return false;
+
+		if (o._r_unitType == unitType || unitType == MAGIC.clssDesc("Object"))
+			return true;
+
+		if (o._r_unitType._r_type == MAGIC.clssDesc("SIntfDesc"))
+		{
+			SIntfDesc[] parents = ((SIntfDesc) o._r_unitType).parents;
+
+			if (parents == null)
+				return false;
+
+			for (int i = 0; i < parents.length; i++)
+				if (parents[i] == unitType)
+					return true;
+
+			return false;
+		}
+
+		SClassDesc clss = (SClassDesc) o._r_unitType;
+		for (SIntfMap map = clss.implementations; map != null; map = map.next)
+			if (map.owner == unitType)
+				return true;
+
+		for (clss = clss.parent; clss != null; clss = clss.parent)
+			if (clss == unitType)
+				return true;
+
+		return false;
+	}
+}
+
+// @file rte/SClassDesc.java
+package rte;
+
+/**
+ * @author S. Frenz
+ * @since 7/18/2024
+ */
+public class SClassDesc
+{
+	public SClassDesc parent;
+	public SIntfMap implementations;
+	public int genericOffset;
+
+	static boolean check(Object o, SClassDesc dest, boolean asCast)
+	{
+		if (o == null)
+			return asCast;
+
+		for (SClassDesc check = o._r_type; check != null; check = check.parent)
+			if (check == dest)
+				return true;
+
+		if (asCast)
+			throw new ClassCastException();
+
+		return false;
+	}
+
+	public static int genericType(Object value)
+	{
+		if (value == null)
+			return 0;
+
+		if (value._r_type == MAGIC.clssDesc("SArray"))
+			return ((SArray) value)._r_stdType;
+
+		int offset = value._r_type.genericOffset;
+
+		if (offset == 0)
+			return 0;
+
+		return MAGIC.rMem32(MAGIC.cast2Ref(value) + offset - 1);
+	}
+
+	public static boolean genericCheck(Object value, Object unit, int baseType, int dim, int[] types, boolean asCast)
+	{
+		if (value == null)
+			return asCast;
+
+		if (types != null)
+		{
+			int type = genericType(value);
+
+			if (type > 0)
+			{
+				for (int i = 0; i < types.length; i++)
+					if (type == types[i])
+						return true;
+			}
+		}
+		else if (dim > 0)
+		{
+			if (value._r_type == MAGIC.clssDesc("SArray"))
+				return DynamicRuntime.isArray((SArray) value, baseType, unit, dim, asCast);
+		}
+		else if (unit._r_type == MAGIC.clssDesc("SClassDesc"))
+			return DynamicRuntime.isInstance(value, (SClassDesc) unit, asCast);
+		else
+			return DynamicRuntime.isImplementation(value, (SIntfDesc) unit, asCast) != null;
+
+		if (asCast)
+			throw new ClassCastException();
+
+		return false;
+	}
+}
+
+// @file rte/SIntfDesc.java
+package rte;
+
+/**
+ * @author S. Frenz
+ * @since 7/18/2024
+ */
+public class SIntfDesc
+{
+	public SIntfDesc[] parents;
+}
+
+// @file rte/SIntfMap.java
+package rte;
+
+/**
+ * @author S. Frenz
+ * @since 7/18/2024
+ */
+public class SIntfMap
+{
+	public SIntfDesc owner;
+	public SIntfMap next;
+
+	static SIntfMap find(Object o, SIntfDesc dest, boolean asCast)
+	{
+		if (o == null)
+			return null;
+
+		for (SIntfMap map = o._r_type.implementations; map != null; map = map.next)
+			if (map.owner == dest)
+				return map;
+
+		if (asCast)
+			throw new ClassCastException();
+
+		return null;
+	}
+}
+
+// @file rte/SMthdBlock.java
+package rte;
+
+/**
+ * @author S. Frenz
+ * @since 7/18/2024
+ */
+public class SMthdBlock
+{
+
+}
+
+// @file rte/UTF8.java
+package rte;
+
+public class UTF8
+{
+	//Return the character count, or -position - 1 at the first malformed sequence in strict mode.
+	public static int decode(byte[] data, int pos, int end, char[] output, boolean replace)
+	{
+		int size = 0;
+		while (pos < end)
+		{
+			int start = pos;
+			int first = data[pos++] & 255;
+
+			if (first < 128)
+			{
+				output[size++] = (char) first;
+				continue;
+			}
+
+			int count = first < 194 || first > 244 ? -1 : first < 224 ? 1 : first < 240 ? 2 : 3;
+			int value = first & (127 >> (count + 1));
+			int read = 0;
+			while (read < count && pos < end)
+			{
+				int next = data[pos] & 255;
+
+				if ((next & 192) != 128)
+					break;
+
+				if (read == 0 && (first == 0xE0 && next < 0xA0 || first == 0xF0 && next < 0x90 || first == 0xF4 && next > 0x8F))
+					break;
+
+				value = (value << 6) | (next & 63);
+				pos++;
+				read++;
+			}
+
+			if (read != count || (value >= 0xD800 && value <= 0xDFFF))
+			{
+				if (!replace)
+					return -start - 1;
+
+				output[size++] = (char) 0xFFFD;
+			}
+			else if (value < 65536)
+				output[size++] = (char) value;
+			else
+			{
+				value -= 65536;
+				output[size++] = (char) (0xD800 + (value >> 10));
+				output[size++] = (char) (0xDC00 + (value & 1023));
+			}
+		}
+
+		return size;
+	}
+}
+
+// @file java/util/AbstractCollection.java
+package java.util;
+
+/**
+ * @author Konloch
+ * @since 12/11/2026
+ */
+public abstract class AbstractCollection<E> implements Collection<E>
+{
+	public abstract Iterator<E> iterator();
+
+	public abstract int size();
+
+	public boolean isEmpty()
+	{
+		return size() == 0;
+	}
+
+	public boolean contains(Object value)
+	{
+		Iterator<E> iterator = iterator();
+		while (iterator.hasNext())
+		{
+			E entry = iterator.next();
+			if (value == null ? entry == null : value.equals(entry))
+				return true;
+		}
+
+		return false;
+	}
+
+	public Object[] toArray()
+	{
+		// The collection can change between the size estimate and iteration.
+		Object[] values = new Object[size()];
+		int count = 0;
+		Iterator<E> iterator = iterator();
+		while (iterator.hasNext())
+		{
+			if (count == values.length)
+			{
+				int limit = 0x7FFFFFFF / MAGIC.ptrSize - 8;
+
+				if (count >= limit)
+					throw new OutOfMemoryError("Collection too large");
+
+				Object[] copy = new Object[Math.min(limit, count + count / 2 + 1)];
+				java.lang.Arrays.copy(values, 0, copy, 0, count);
+				values = copy;
+			}
+
+			values[count++] = iterator.next();
+		}
+
+		return count == values.length ? values : java.lang.Arrays.clone(values, 0, 0, count);
+	}
+
+	public boolean add(E value)
+	{
+		throw new UnsupportedOperationException("Cannot add to this collection");
+	}
+
+	public boolean remove(Object value)
+	{
+		Iterator<E> iterator = iterator();
+		while (iterator.hasNext())
+		{
+			E entry = iterator.next();
+			if (value == null ? entry == null : value.equals(entry))
+			{
+				iterator.remove();
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	public boolean containsAll(Collection<?> values)
+	{
+		if (values == null)
+			throw new NullPointerException("Missing collection");
+
+		Iterator<?> iterator = values.iterator();
+		while (iterator.hasNext())
+			if (!contains(iterator.next()))
+				return false;
+
+		return true;
+	}
+
+	public boolean addAll(Collection<? extends E> values)
+	{
+		if (values == null)
+			throw new NullPointerException("Missing collection");
+
+		boolean changed = false;
+		Iterator<? extends E> iterator = values.iterator();
+		while (iterator.hasNext())
+			if (add(iterator.next()))
+				changed = true;
+
+		return changed;
+	}
+
+	public boolean removeAll(Collection<?> values)
+	{
+		return filter(values, false);
+	}
+
+	public boolean retainAll(Collection<?> values)
+	{
+		return filter(values, true);
+	}
+
+	private boolean filter(Collection<?> values, boolean retain)
+	{
+		if (values == null)
+			throw new NullPointerException("Missing collection");
+
+		boolean changed = false;
+		Iterator<E> iterator = iterator();
+		while (iterator.hasNext())
+		{
+			if (values.contains(iterator.next()) != retain)
+			{
+				iterator.remove();
+				changed = true;
+			}
+		}
+
+		return changed;
+	}
+
+	public void clear()
+	{
+		Iterator<E> iterator = iterator();
+		while (iterator.hasNext())
+		{
+			iterator.next();
+			iterator.remove();
+		}
+	}
+
+	public String toString()
+	{
+		Iterator<E> iterator = iterator();
+
+		if (!iterator.hasNext())
+			return "[]";
+
+		StringBuilder result = new StringBuilder();
+		result.append('[');
+
+		while (true)
+		{
+			E value = iterator.next();
+
+			if (value == this)
+				result.append("(this Collection)");
+			else
+				result.append(value);
+
+			if (!iterator.hasNext())
+				return result.append(']').toString();
+
+			result.append(", ");
+		}
+	}
+}
+
+// @file java/util/AbstractSet.java
+package java.util;
+
+/**
+ * @author Konloch
+ * @since 12/11/2026
+ */
+public abstract class AbstractSet<E> extends AbstractCollection<E> implements Set<E>
+{
+	@Override
+	public boolean equals(Object value)
+	{
+		if (value == this)
+			return true;
+
+		if (!(value instanceof Set<?>))
+			return false;
+
+		Set<?> set = (Set<?>) value;
+
+		if (set.size() != size())
+			return false;
+
+		try
+		{
+			return containsAll(set);
+		}
+		catch (NullPointerException ignored)
+		{
+			return false;
+		}
+		catch (ClassCastException ignored)
+		{
+			return false;
+		}
+	}
+
+	@Override
+	public int hashCode()
+	{
+		int hash = 0;
+		Iterator<E> iterator = iterator();
+		while (iterator.hasNext())
+		{
+			E value = iterator.next();
+			if (value != null)
+				hash += value.hashCode();
+		}
+
+		return hash;
+	}
+}
+
+// @file java/util/ArrayList.java
+package java.util;
+
+/**
+ * @author Konloch
+ * @since 12/11/2026
+ */
+public class ArrayList<E> extends AbstractCollection<E> implements List<E>
+{
+	// Leave space for the array header when the runtime converts references to bytes.
+	private static final int MAX_CAPACITY = 0x7FFFFFFF / MAGIC.ptrSize - 8;
+	private Object[] elements;
+	private int size, changes;
+
+	public ArrayList()
+	{
+		this(10);
+	}
+
+	public ArrayList(int initialCapacity)
+	{
+		if (initialCapacity < 0)
+			throw new IllegalArgumentException("Negative ArrayList capacity");
+
+		elements = allocate(initialCapacity);
+	}
+
+	public ArrayList(Collection<? extends E> values)
+	{
+		if (values == null)
+			throw new NullPointerException("Missing collection");
+
+		elements = values.toArray();
+		size = elements.length;
+	}
+
+	private static Object[] allocate(int capacity)
+	{
+		if (capacity > MAX_CAPACITY)
+			throw new OutOfMemoryError("List capacity too large");
+
+		return new Object[capacity];
+	}
+
+	private void resize(int capacity)
+	{
+		Object[] copy = allocate(capacity);
+		java.lang.Arrays.copy(elements, 0, copy, 0, size);
+		elements = copy;
+		changes++;
+	}
+
+	public void ensureCapacity(int minCapacity)
+	{
+		if (minCapacity > elements.length)
+		{
+			int capacity = Math.min(MAX_CAPACITY, elements.length + elements.length / 2);
+			resize(Math.max(minCapacity, capacity));
+		}
+	}
+
+	public void trimToSize()
+	{
+		if (size < elements.length)
+			resize(size);
+		else
+			changes++;
+	}
+
+	@Override
+	public int size()
+	{
+		return size;
+	}
+
+	@Override
+	public Object[] toArray()
+	{
+		return java.lang.Arrays.clone(elements, 0, 0, size);
+	}
+
+	private void checkIndex(int index, int limit)
+	{
+		if (index < 0 || index >= limit)
+			throw new IndexOutOfBoundsException("Index " + index + ", size " + size);
+	}
+
+	@Override
+	@SuppressWarnings("unchecked")
+	public E get(int index)
+	{
+		checkIndex(index, size);
+		return (E) elements[index];
+	}
+
+	@Override
+	public E set(int index, E value)
+	{
+		E previous = get(index);
+		elements[index] = value;
+		return previous;
+	}
+
+	void sortValues(Comparator<?> comparator)
+	{
+		int expected = changes;
+		Arrays.sortValues(elements, 0, size, comparator);
+
+		if (changes != expected)
+			throw new ConcurrentModificationException("List changed during sort");
+
+		changes++;
+	}
+
+	private void insert(int index, int count)
+	{
+		int length = size + count;
+		if (length < 0)
+			throw new OutOfMemoryError("List capacity too large");
+
+		ensureCapacity(length);
+
+		if (index < size)
+			java.lang.Arrays.copy(elements, index, elements, index + count, size - index);
+
+		size = length;
+		changes++;
+	}
+
+	@Override
+	public boolean add(E value)
+	{
+		add(size, value);
+		return true;
+	}
+
+	@Override
+	public void add(int index, E value)
+	{
+		checkIndex(index, size + 1);
+		insert(index, 1);
+		elements[index] = value;
+	}
+
+	@Override
+	public boolean addAll(Collection<? extends E> values)
+	{
+		return addAll(size, values);
+	}
+
+	@Override
+	public boolean addAll(int index, Collection<? extends E> values)
+	{
+		checkIndex(index, size + 1);
+
+		if (values == null)
+			throw new NullPointerException("Missing collection");
+
+		// Snapshot before moving elements so the source can be this list.
+		Object[] copy = values.toArray();
+
+		if (copy.length == 0)
+		{
+			changes++;
+			return false;
+		}
+
+		insert(index, copy.length);
+		java.lang.Arrays.copy(copy, 0, elements, index, copy.length);
+		return true;
+	}
+
+	@Override
+	public E remove(int index)
+	{
+		E previous = get(index);
+
+		if (index < size - 1)
+			java.lang.Arrays.copy(elements, index + 1, elements, index, size - index - 1);
+
+		elements[--size] = null;
+		changes++;
+		return previous;
+	}
+
+	@Override
+	public boolean remove(Object value)
+	{
+		int index = indexOf(value);
+		if (index < 0)
+			return false;
+
+		remove(index);
+		return true;
+	}
+
+	private static boolean equal(Object value, Object other)
+	{
+		return value == other || value != null && value.equals(other);
+	}
+
+	@Override
+	public int indexOf(Object value)
+	{
+		for (int i = 0; i < size; i++)
+			if (equal(value, elements[i]))
+				return i;
+
+		return -1;
+	}
+
+	@Override
+	public int lastIndexOf(Object value)
+	{
+		for (int i = size - 1; i >= 0; i--)
+			if (equal(value, elements[i]))
+				return i;
+
+		return -1;
+	}
+
+	@Override
+	public void clear()
+	{
+		for (int i = 0; i < size; i++)
+			elements[i] = null;
+
+		size = 0;
+		changes++;
+	}
+
+	@Override
+	public Iterator<E> iterator()
+	{
+		return new Cursor<E>(this);
+	}
+
+	private static class Cursor<E> implements Iterator<E>
+	{
+		private final ArrayList<E> list;
+		private int index, expected;
+		private boolean removable;
+
+		Cursor(ArrayList<E> list)
+		{
+			this.list = list;
+			expected = list.changes;
+		}
+
+		private void checkChanges()
+		{
+			if (list.changes != expected)
+				throw new ConcurrentModificationException("List changed during iteration");
+		}
+
+		@Override
+		public boolean hasNext()
+		{
+			return index != list.size;
+		}
+
+		@Override
+		public E next()
+		{
+			checkChanges();
+
+			if (!hasNext())
+				throw new NoSuchElementException("End of list");
+
+			removable = true;
+			return list.get(index++);
+		}
+
+		@Override
+		public void remove()
+		{
+			if (!removable)
+				throw new IllegalStateException("No current list element");
+
+			checkChanges();
+			list.remove(--index);
+			expected = list.changes;
+			removable = false;
+		}
+	}
+
+	@Override
+	public boolean equals(Object value)
+	{
+		if (value == this)
+			return true;
+
+		if (!(value instanceof List<?>))
+			return false;
+
+		List<?> list = (List<?>) value;
+		Iterator<?> iterator = list.iterator();
+		for (int i = 0; i < size; i++)
+			if (!iterator.hasNext() || !equal(elements[i], iterator.next()))
+				return false;
+
+		return !iterator.hasNext();
+	}
+
+	@Override
+	public int hashCode()
+	{
+		int hash = 1;
+		for (int i = 0; i < size; i++)
+		{
+			Object element = elements[i];
+			hash = 31 * hash + (element == null ? 0 : element.hashCode());
+		}
+
+		return hash;
+	}
+}
+
+// @file java/util/Arrays.java
+package java.util;
+
+import rte.DynamicRuntime;
+import rte.SArray;
+
+/**
+ * @author Konloch
+ * @since 12/10/2026
+ */
+public final class Arrays
+{
+	@SuppressWarnings("unchecked")
+	public static <T> T[] copyOf(T[] source, int length)
+	{
+		checkCopy(source, length);
+
+		SArray array = (SArray) (Object) source;
+		T[] copy = (T[]) (Object) DynamicRuntime.newArray(length, array._r_dim, -1, array._r_stdType, array._r_unitType);
+		java.lang.Arrays.copy(source, 0, copy, 0, Math.min(source.length, length));
+
+		return copy;
+	}
+
+	public static int[] copyOf(int[] source, int length)
+	{
+		checkCopy(source, length);
+
+		int[] copy = new int[length];
+		java.lang.Arrays.copy(source, 0, copy, 0, Math.min(source.length, length));
+
+		return copy;
+	}
+
+	public static byte[] copyOf(byte[] source, int length)
+	{
+		checkCopy(source, length);
+
+		byte[] copy = new byte[length];
+		java.lang.Arrays.copy(source, 0, copy, 0, Math.min(source.length, length));
+
+		return copy;
+	}
+
+	private static void checkCopy(Object source, int length)
+	{
+		if (source == null)
+			throw new NullPointerException("Missing array");
+
+		if (length < 0)
+			throw new NegativeArraySizeException(String.valueOf(length));
+	}
+
+	public static void sort(int[] values)
+	{
+		if (values == null)
+			throw new NullPointerException("Missing array");
+
+		for (int gap = values.length / 2; gap > 0; gap /= 2)
+			for (int i = gap; i < values.length; i++)
+			{
+				int value = values[i], j = i;
+				while (j >= gap && values[j - gap] > value)
+				{
+					values[j] = values[j - gap];
+					j -= gap;
+				}
+
+				values[j] = value;
+			}
+	}
+
+	public static void sort(Object[] values)
+	{
+		sort(values, null);
+	}
+
+	public static void sort(Object[] values, int fromIndex, int toIndex)
+	{
+		sort(values, fromIndex, toIndex, null);
+	}
+
+	public static <T> void sort(T[] values, Comparator<? super T> comparator)
+	{
+		if (values == null)
+			throw new NullPointerException("Missing array");
+
+		sortValues(values, 0, values.length, comparator);
+	}
+
+	public static <T> void sort(T[] values, int fromIndex, int toIndex, Comparator<? super T> comparator)
+	{
+		if (values == null)
+			throw new NullPointerException("Missing array");
+
+		if (fromIndex > toIndex)
+			throw new IllegalArgumentException("Invalid sort range");
+
+		if (fromIndex < 0 || toIndex > values.length)
+			throw new ArrayIndexOutOfBoundsException(fromIndex < 0 ? fromIndex : toIndex);
+
+		sortValues(values, fromIndex, toIndex, comparator);
+	}
+
+	static void sortValues(Object[] values, int start, int end, Comparator<?> comparator)
+	{
+		int length = end - start;
+		if (length > 1)
+			mergeSort(values, start, end, new Object[length / 2], comparator);
+	}
+
+	private static void mergeSort(Object[] values, int start, int end, Object[] copy, Comparator<?> comparator)
+	{
+		if (end - start < 2)
+			return;
+
+		int middle = start + (end - start) / 2;
+		mergeSort(values, start, middle, copy, comparator);
+		mergeSort(values, middle, end, copy, comparator);
+
+		if (compare(values[middle - 1], values[middle], comparator) <= 0)
+			return;
+
+		int length = middle - start;
+		java.lang.Arrays.copy(values, start, copy, 0, length);
+
+		int left = 0, right = middle;
+		for (int i = start; left < length; i++)
+		{
+			if (right == end || compare(copy[left], values[right], comparator) <= 0)
+				values[i] = copy[left++];
+			else
+				values[i] = values[right++];
+		}
+	}
+
+	@SuppressWarnings("unchecked")
+	private static int compare(Object first, Object second, Comparator comparator)
+	{
+		if (comparator != null)
+			return comparator.compare(first, second);
+
+		if (first == null || second == null)
+			throw new NullPointerException("Missing value");
+
+		return ((Comparable) first).compareTo(second);
+	}
+}
+
+// @file java/util/Collection.java
+package java.util;
+
+/**
+ * @author Konloch
+ * @since 12/11/2026
+ */
+public interface Collection<E> extends Iterable<E>
+{
+	int size();
+
+	boolean isEmpty();
+
+	boolean contains(Object value);
+
+	Object[] toArray();
+
+	boolean add(E value);
+
+	boolean remove(Object value);
+
+	boolean containsAll(Collection<?> values);
+
+	boolean addAll(Collection<? extends E> values);
+
+	boolean removeAll(Collection<?> values);
+
+	boolean retainAll(Collection<?> values);
+
+	void clear();
+}
+
+// @file java/util/Collections.java
+package java.util;
+
+/**
+ * @author Konloch
+ * @since 12/11/2026
+ */
+public final class Collections
+{
+	private Collections()
+	{
+	}
+
+	private static void checkCollection(Collection<?> values)
+	{
+		if (values == null)
+			throw new NullPointerException("Missing collection");
+	}
+
+	public static <T extends Comparable<? super T>> void sort(List<T> list)
+	{
+		sort(list, null);
+	}
+
+	@SuppressWarnings("unchecked")
+	public static <T> void sort(List<T> list, Comparator<? super T> comparator)
+	{
+		checkCollection(list);
+
+		if (list instanceof ArrayList<?>)
+		{
+			((ArrayList<?>) list).sortValues(comparator);
+			return;
+		}
+
+		Object[] values = list.toArray();
+		Arrays.sortValues(values, 0, values.length, comparator);
+
+		for (int i = 0; i < values.length; i++)
+			list.set(i, (T) values[i]);
+	}
+
+	public static void reverse(List<?> list)
+	{
+		checkCollection(list);
+
+		int end = list.size() - 1;
+		for (int i = 0; i < end; i++)
+			swapValues(list, i, end--);
+	}
+
+	public static void swap(List<?> list, int i, int j)
+	{
+		checkCollection(list);
+		swapValues(list, i, j);
+	}
+
+	private static <T> void swapValues(List<T> list, int i, int j)
+	{
+		T value = list.get(i);
+		list.set(i, list.set(j, value));
+	}
+
+	public static <T> void fill(List<? super T> list, T value)
+	{
+		checkCollection(list);
+
+		int size = list.size();
+		for (int i = 0; i < size; i++)
+			list.set(i, value);
+	}
+
+	public static <T> void copy(List<? super T> destination, List<? extends T> source)
+	{
+		checkCollection(destination);
+		checkCollection(source);
+
+		int size = source.size();
+		if (size > destination.size())
+			throw new IndexOutOfBoundsException("Source does not fit in destination");
+
+		for (int i = 0; i < size; i++)
+			destination.set(i, source.get(i));
+	}
+
+	public static <T> boolean replaceAll(List<T> list, T oldValue, T newValue)
+	{
+		checkCollection(list);
+
+		boolean changed = false;
+		int size = list.size();
+		for (int i = 0; i < size; i++)
+		{
+			T value = list.get(i);
+			if (oldValue == null ? value == null : oldValue.equals(value))
+			{
+				list.set(i, newValue);
+				changed = true;
+			}
+		}
+
+		return changed;
+	}
+
+	public static int frequency(Collection<?> values, Object value)
+	{
+		checkCollection(values);
+
+		int count = 0;
+		Iterator<?> iterator = values.iterator();
+		while (iterator.hasNext())
+		{
+			Object entry = iterator.next();
+			if (value == null ? entry == null : value.equals(entry))
+				count++;
+		}
+
+		return count;
+	}
+
+	public static boolean disjoint(Collection<?> first, Collection<?> second)
+	{
+		checkCollection(first);
+		checkCollection(second);
+
+		Iterator<?> iterator = first.iterator();
+		while (iterator.hasNext())
+			if (second.contains(iterator.next()))
+				return false;
+
+		return true;
+	}
+}
+
+// @file java/util/Comparator.java
+package java.util;
+
+/**
+ * @author Konloch
+ * @since 12/12/2026
+ */
+public interface Comparator<T>
+{
+	int compare(T first, T second);
+}
+
+// @file java/util/ConcurrentModificationException.java
+package java.util;
+
+/**
+ * @author Konloch
+ * @since 12/11/2026
+ */
+public class ConcurrentModificationException extends RuntimeException
+{
+	public ConcurrentModificationException(String message)
+	{
+		super(message);
+	}
+}
+
+// @file java/util/Enumeration.java
+package java.util;
+
+/**
+ * @author Konloch
+ * @since 12/10/2026
+ */
+public interface Enumeration<E>
+{
+	boolean hasMoreElements();
+
+	E nextElement();
+}
+
+// @file java/util/HashMap.java
+package java.util;
+
+/**
+ * @author Konloch
+ * @since 12/11/2026
+ */
+public class HashMap<K, V> implements Map<K, V>
+{
+	// Keep the power-of-two bucket count and its byte size within the runtime's signed allocation size.
+	private static final int MAX_CAPACITY = 0x40000000 / MAGIC.ptrSize;
+	private float loadFactor;
+	private Node<K, V>[] table;
+	private int size, threshold, changes;
+	private Set<K> keys;
+	private Collection<V> values;
+	private Set<Map.Entry<K, V>> entries;
+
+	public HashMap()
+	{
+		this(16);
+	}
+
+	public HashMap(int initialCapacity)
+	{
+		this(initialCapacity, 0.75f);
+	}
+
+	public HashMap(int initialCapacity, float loadFactor)
+	{
+		if (initialCapacity < 0)
+			throw new IllegalArgumentException("Negative HashMap capacity");
+
+		int bits = Float.floatToRawIntBits(loadFactor);
+		if (bits <= 0 || bits > 0x7F800000)
+			throw new IllegalArgumentException("Invalid HashMap load factor");
+
+		this.loadFactor = loadFactor;
+
+		// Until the first insertion, threshold holds the requested table size.
+		threshold = 1;
+		while (threshold < initialCapacity && threshold < MAX_CAPACITY)
+			threshold <<= 1;
+	}
+
+	public HashMap(Map<? extends K, ? extends V> map)
+	{
+		this(map == null ? 0 : map.size());
+		putAll(map);
+	}
+
+	private static boolean equal(Object a, Object b)
+	{
+		return a == b || a != null && a.equals(b);
+	}
+
+	private static int hash(Object key)
+	{
+		if (key == null)
+			return 0;
+
+		int hash = key.hashCode();
+		return hash ^ hash >>> 16;
+	}
+
+	@SuppressWarnings("unchecked")
+	private void grow()
+	{
+		int capacity = table == null ? threshold : table.length << 1;
+		// Only nodes created by this map are stored in the bucket array.
+		Node<K, V>[] buckets = (Node<K, V>[]) new Node<?, ?>[capacity];
+
+		if (table != null)
+		{
+			for (int i = 0; i < table.length; i++)
+			{
+				Node<K, V> node = table[i];
+				while (node != null)
+				{
+					Node<K, V> next = node.next;
+					int index = node.hash & (capacity - 1);
+					node.next = buckets[index];
+					buckets[index] = node;
+					node = next;
+				}
+			}
+		}
+
+		table = buckets;
+		float limit = capacity * loadFactor;
+		threshold = capacity == MAX_CAPACITY || limit >= 2147483648.0f ? 0x7FFFFFFF : (int) limit;
+	}
+
+	private Node<K, V> find(Object key)
+	{
+		return table == null ? null : find(key, hash(key));
+	}
+
+	private Node<K, V> find(Object key, int hash)
+	{
+		if (table == null)
+			return null;
+
+		for (Node<K, V> node = table[hash & (table.length - 1)]; node != null; node = node.next)
+			if (node.hash == hash && equal(key, node.key))
+				return node;
+
+		return null;
+	}
+
+	@Override
+	public int size()
+	{
+		return size;
+	}
+
+	@Override
+	public boolean isEmpty()
+	{
+		return size == 0;
+	}
+
+	@Override
+	public boolean containsKey(Object key)
+	{
+		return find(key) != null;
+	}
+
+	@Override
+	public boolean containsValue(Object value)
+	{
+		if (size == 0)
+			return false;
+
+		for (int i = 0; i < table.length; i++)
+			for (Node<K, V> node = table[i]; node != null; node = node.next)
+				if (equal(value, node.value))
+					return true;
+
+		return false;
+	}
+
+	@Override
+	public V get(Object key)
+	{
+		Node<K, V> node = find(key);
+		return node == null ? null : node.value;
+	}
+
+	@Override
+	public V getOrDefault(Object key, V defaultValue)
+	{
+		Node<K, V> node = find(key);
+		return node == null ? defaultValue : node.value;
+	}
+
+	@Override
+	public V put(K key, V value)
+	{
+		return put(key, value, false);
+	}
+
+	@Override
+	public V putIfAbsent(K key, V value)
+	{
+		return put(key, value, true);
+	}
+
+	private V put(K key, V value, boolean onlyIfAbsent)
+	{
+		int hash = hash(key);
+		Node<K, V> node = find(key, hash);
+
+		if (node != null)
+		{
+			if (onlyIfAbsent && node.value != null)
+				return node.value;
+
+			return node.setValue(value);
+		}
+
+		if (table == null || size >= threshold)
+			grow();
+
+		int index = hash & (table.length - 1);
+		table[index] = new Node<K, V>(hash, key, value, table[index]);
+		size++;
+		changes++;
+		return null;
+	}
+
+	@Override
+	public void putAll(Map<? extends K, ? extends V> map)
+	{
+		if (map == null)
+			throw new NullPointerException("Missing map");
+
+		Iterator<? extends Map.Entry<? extends K, ? extends V>> iterator = map.entrySet().iterator();
+		while (iterator.hasNext())
+		{
+			Map.Entry<? extends K, ? extends V> entry = iterator.next();
+			put(entry.getKey(), entry.getValue());
+		}
+	}
+
+	private Node<K, V> removeNode(Object key, int hash, Object value, boolean matchValue)
+	{
+		if (table == null)
+			return null;
+
+		int index = hash & (table.length - 1);
+		Node<K, V> previous = null;
+		for (Node<K, V> node = table[index]; node != null; node = node.next)
+		{
+			if (node.hash == hash && equal(key, node.key))
+			{
+				if (matchValue && !equal(value, node.value))
+					return null;
+
+				if (previous == null)
+					table[index] = node.next;
+				else
+					previous.next = node.next;
+
+				node.next = null;
+				size--;
+				changes++;
+				return node;
+			}
+
+			previous = node;
+		}
+
+		return null;
+	}
+
+	@Override
+	public V remove(Object key)
+	{
+		Node<K, V> node = removeNode(key, hash(key), null, false);
+		return node == null ? null : node.value;
+	}
+
+	@Override
+	public void clear()
+	{
+		changes++;
+
+		if (size == 0)
+			return;
+
+		for (int i = 0; i < table.length; i++)
+			table[i] = null;
+
+		size = 0;
+	}
+
+	@Override
+	public Set<K> keySet()
+	{
+		if (keys == null)
+			keys = new Keys<K, V>(this);
+
+		return keys;
+	}
+
+	@Override
+	public Collection<V> values()
+	{
+		if (values == null)
+			values = new Values<K, V>(this);
+
+		return values;
+	}
+
+	@Override
+	public Set<Map.Entry<K, V>> entrySet()
+	{
+		if (entries == null)
+			entries = new Entries<K, V>(this);
+
+		return entries;
+	}
+
+	@Override
+	public boolean equals(Object other)
+	{
+		if (other == this)
+			return true;
+
+		if (!(other instanceof Map<?, ?>))
+			return false;
+
+		Map<?, ?> map = (Map<?, ?>) other;
+
+		if (size != map.size())
+			return false;
+
+		try
+		{
+			HashIterator<K, V> iterator = new HashIterator<K, V>(this);
+			while (iterator.hasNext())
+			{
+				Node<K, V> node = iterator.nextNode();
+				Object value = map.get(node.key);
+
+				if (!equal(node.value, value) || value == null && !map.containsKey(node.key))
+					return false;
+			}
+		}
+		catch (NullPointerException ignored)
+		{
+			return false;
+		}
+		catch (ClassCastException ignored)
+		{
+			return false;
+		}
+
+		return true;
+	}
+
+	@Override
+	public int hashCode()
+	{
+		int hash = 0;
+		HashIterator<K, V> iterator = new HashIterator<K, V>(this);
+		while (iterator.hasNext())
+			hash += iterator.nextNode().hashCode();
+
+		return hash;
+	}
+
+	private void append(StringBuilder builder, Object value)
+	{
+		if (value == this)
+			builder.append("(this Map)");
+		else
+			builder.append(value);
+	}
+
+	@Override
+	public String toString()
+	{
+		StringBuilder builder = new StringBuilder();
+		builder.append('{');
+
+		HashIterator<K, V> iterator = new HashIterator<K, V>(this);
+		while (iterator.hasNext())
+		{
+			Node<K, V> node = iterator.nextNode();
+			append(builder, node.key);
+			builder.append('=');
+			append(builder, node.value);
+
+			if (iterator.hasNext())
+				builder.append(", ");
+		}
+
+		return builder.append('}').toString();
+	}
+
+	private static class Node<K, V> implements Map.Entry<K, V>
+	{
+		final int hash;
+		final K key;
+		V value;
+		Node<K, V> next;
+
+		Node(int hash, K key, V value, Node<K, V> next)
+		{
+			this.hash = hash;
+			this.key = key;
+			this.value = value;
+			this.next = next;
+		}
+
+		@Override
+		public K getKey()
+		{
+			return key;
+		}
+
+		@Override
+		public V getValue()
+		{
+			return value;
+		}
+
+		@Override
+		public V setValue(V value)
+		{
+			V old = this.value;
+			this.value = value;
+			return old;
+		}
+
+		@Override
+		public boolean equals(Object other)
+		{
+			if (!(other instanceof Map.Entry<?, ?>))
+				return false;
+
+			Map.Entry<?, ?> entry = (Map.Entry<?, ?>) other;
+			return equal(key, entry.getKey()) && equal(value, entry.getValue());
+		}
+
+		@Override
+		public int hashCode()
+		{
+			return (key == null ? 0 : key.hashCode()) ^ (value == null ? 0 : value.hashCode());
+		}
+
+		@Override
+		public String toString()
+		{
+			return new StringBuilder().append(key).append('=').append(value).toString();
+		}
+	}
+
+	private static class HashIterator<K, V>
+	{
+		private final HashMap<K, V> map;
+		private Node<K, V> next, current;
+		private int index, expected;
+
+		HashIterator(HashMap<K, V> map)
+		{
+			this.map = map;
+			expected = map.changes;
+
+			if (map.size != 0)
+				advance();
+		}
+
+		private void advance()
+		{
+			while (next == null && index < map.table.length)
+				next = map.table[index++];
+		}
+
+		public boolean hasNext()
+		{
+			return next != null;
+		}
+
+		Node<K, V> nextNode()
+		{
+			if (map.changes != expected)
+				throw new ConcurrentModificationException("HashMap changed during iteration");
+
+			if (next == null)
+				throw new NoSuchElementException("End of HashMap");
+
+			current = next;
+			next = current.next;
+			advance();
+			return current;
+		}
+
+		public void remove()
+		{
+			if (current == null)
+				throw new IllegalStateException("No current HashMap entry");
+
+			if (map.changes != expected)
+				throw new ConcurrentModificationException("HashMap changed during iteration");
+
+			map.removeNode(current.key, current.hash, null, false);
+			expected = map.changes;
+			current = null;
+		}
+	}
+
+	private static class KeyIterator<K, V> extends HashIterator<K, V> implements Iterator<K>
+	{
+		KeyIterator(HashMap<K, V> map)
+		{
+			super(map);
+		}
+
+		@Override
+		public K next()
+		{
+			return nextNode().key;
+		}
+	}
+
+	private static class ValueIterator<K, V> extends HashIterator<K, V> implements Iterator<V>
+	{
+		ValueIterator(HashMap<K, V> map)
+		{
+			super(map);
+		}
+
+		@Override
+		public V next()
+		{
+			return nextNode().value;
+		}
+	}
+
+	private static class EntryIterator<K, V> extends HashIterator<K, V> implements Iterator<Map.Entry<K, V>>
+	{
+		EntryIterator(HashMap<K, V> map)
+		{
+			super(map);
+		}
+
+		@Override
+		public Map.Entry<K, V> next()
+		{
+			return nextNode();
+		}
+	}
+
+	private static class Keys<K, V> extends AbstractSet<K>
+	{
+		private final HashMap<K, V> map;
+
+		Keys(HashMap<K, V> map)
+		{
+			this.map = map;
+		}
+
+		@Override
+		public int size()
+		{
+			return map.size;
+		}
+
+		@Override
+		public void clear()
+		{
+			map.clear();
+		}
+
+		@Override
+		public boolean contains(Object key)
+		{
+			return map.containsKey(key);
+		}
+
+		@Override
+		public boolean remove(Object key)
+		{
+			return map.removeNode(key, hash(key), null, false) != null;
+		}
+
+		@Override
+		public Iterator<K> iterator()
+		{
+			return new KeyIterator<K, V>(map);
+		}
+	}
+
+	private static class Values<K, V> extends AbstractCollection<V>
+	{
+		private final HashMap<K, V> map;
+
+		Values(HashMap<K, V> map)
+		{
+			this.map = map;
+		}
+
+		@Override
+		public int size()
+		{
+			return map.size;
+		}
+
+		@Override
+		public void clear()
+		{
+			map.clear();
+		}
+
+		@Override
+		public boolean contains(Object value)
+		{
+			return map.containsValue(value);
+		}
+
+		@Override
+		public Iterator<V> iterator()
+		{
+			return new ValueIterator<K, V>(map);
+		}
+	}
+
+	private static class Entries<K, V> extends AbstractSet<Map.Entry<K, V>>
+	{
+		private final HashMap<K, V> map;
+
+		Entries(HashMap<K, V> map)
+		{
+			this.map = map;
+		}
+
+		@Override
+		public int size()
+		{
+			return map.size;
+		}
+
+		@Override
+		public void clear()
+		{
+			map.clear();
+		}
+
+		@Override
+		public boolean contains(Object value)
+		{
+			if (!(value instanceof Map.Entry<?, ?>))
+				return false;
+
+			Map.Entry<?, ?> entry = (Map.Entry<?, ?>) value;
+			Object key = entry.getKey();
+			Node<K, V> node = map.find(key);
+			return node != null && equal(entry.getValue(), node.value);
+		}
+
+		@Override
+		public boolean remove(Object value)
+		{
+			if (!(value instanceof Map.Entry<?, ?>))
+				return false;
+
+			Map.Entry<?, ?> entry = (Map.Entry<?, ?>) value;
+			Object key = entry.getKey();
+			return map.removeNode(key, hash(key), entry.getValue(), true) != null;
+		}
+
+		@Override
+		public Iterator<Map.Entry<K, V>> iterator()
+		{
+			return new EntryIterator<K, V>(map);
+		}
+	}
+}
+
+// @file java/util/HashSet.java
+package java.util;
+
+/**
+ * @author Konloch
+ * @since 12/11/2026
+ */
+public class HashSet<E> extends AbstractSet<E>
+{
+	private static final Object PRESENT = new Object();
+	private final HashMap<E, Object> map;
+
+	public HashSet()
+	{
+		map = new HashMap<E, Object>();
+	}
+
+	public HashSet(int initialCapacity)
+	{
+		map = new HashMap<E, Object>(initialCapacity);
+	}
+
+	public HashSet(int initialCapacity, float loadFactor)
+	{
+		map = new HashMap<E, Object>(initialCapacity, loadFactor);
+	}
+
+	public HashSet(Collection<? extends E> values)
+	{
+		if (values == null)
+			throw new NullPointerException("Missing collection");
+
+		map = new HashMap<E, Object>(values.size());
+		addAll(values);
+	}
+
+	@Override
+	public int size()
+	{
+		return map.size();
+	}
+
+	@Override
+	public boolean contains(Object value)
+	{
+		return map.containsKey(value);
+	}
+
+	@Override
+	public boolean add(E value)
+	{
+		return map.put(value, PRESENT) == null;
+	}
+
+	@Override
+	public boolean remove(Object value)
+	{
+		return map.remove(value) == PRESENT;
+	}
+
+	@Override
+	public Iterator<E> iterator()
+	{
+		return map.keySet().iterator();
+	}
+
+	@Override
+	public void clear()
+	{
+		map.clear();
+	}
+}
+
+// @file java/util/Iterator.java
+package java.util;
+
+/**
+ * @author Konloch
+ * @since 12/11/2026
+ */
+public interface Iterator<E>
+{
+	boolean hasNext();
+
+	E next();
+
+	void remove();
+}
+
+// @file java/util/List.java
+package java.util;
+
+/**
+ * @author Konloch
+ * @since 12/11/2026
+ */
+public interface List<E> extends Collection<E>
+{
+	E get(int index);
+
+	E set(int index, E value);
+
+	void add(int index, E value);
+
+	boolean addAll(int index, Collection<? extends E> values);
+
+	E remove(int index);
+
+	int indexOf(Object value);
+
+	int lastIndexOf(Object value);
+}
+
+// @file java/util/Map.java
+package java.util;
+
+/**
+ * @author Konloch
+ * @since 12/11/2026
+ */
+public interface Map<K, V>
+{
+	interface Entry<K, V>
+	{
+		K getKey();
+
+		V getValue();
+
+		V setValue(V value);
+	}
+
+	int size();
+
+	boolean isEmpty();
+
+	boolean containsKey(Object key);
+
+	boolean containsValue(Object value);
+
+	V get(Object key);
+
+	V getOrDefault(Object key, V defaultValue);
+
+	V put(K key, V value);
+
+	V putIfAbsent(K key, V value);
+
+	V remove(Object key);
+
+	void putAll(Map<? extends K, ? extends V> map);
+
+	void clear();
+
+	Set<K> keySet();
+
+	Collection<V> values();
+
+	Set<Map.Entry<K, V>> entrySet();
+}
+
+// @file java/util/NoSuchElementException.java
+package java.util;
+
+/**
+ * @author Konloch
+ * @since 12/10/2026
+ */
+public class NoSuchElementException extends RuntimeException
+{
+	public NoSuchElementException(String message)
+	{
+		super(message);
+	}
+}
+
+// @file java/util/Set.java
+package java.util;
+
+/**
+ * @author Konloch
+ * @since 12/11/2026
+ */
+public interface Set<E> extends Collection<E>
+{
+}
+
+// @file java/io/PrintStream.java
+package java.io;
+
+import rte.WasmSystem;
+
+public class PrintStream
+{
+	private final int stream;
+
+	protected PrintStream(int stream)
+	{
+		this.stream = stream;
+	}
+
+	public final void printChar(int value)
+	{
+		WasmSystem.printChar(stream, value);
+	}
+
+	public final void print(char c)
+	{
+		printChar(c);
+	}
+
+	public final void print(int value)
+	{
+		print(String.valueOf(value));
+	}
+
+	public final void print(long value)
+	{
+		print(String.valueOf(value));
+	}
+
+	public final void print(float value)
+	{
+		print(String.valueOf(value));
+	}
+
+	public final void print(double value)
+	{
+		print(String.valueOf(value));
+	}
+
+	public final void print(boolean value)
+	{
+		print(String.valueOf(value));
+	}
+
+	public final void print(char[] value)
+	{
+		if (value == null)
+			throw new NullPointerException();
+
+		for (int i = 0; i < value.length; i++)
+			print(value[i]);
+	}
+
+	public final void print(String value)
+	{
+		if (value == null)
+			value = "null";
+
+		for (int i = 0; i < value.count; i++)
+			print(value.value[i]);
+	}
+
+	public final void print(Object value)
+	{
+		print(String.valueOf(value));
+	}
+
+	public final void println()
+	{
+		printChar(10);
+	}
+
+	public final void println(char c)
+	{
+		print(c);
+		println();
+	}
+
+	public final void println(int value)
+	{
+		print(value);
+		println();
+	}
+
+	public final void println(long value)
+	{
+		print(value);
+		println();
+	}
+
+	public final void println(float value)
+	{
+		print(value);
+		println();
+	}
+
+	public final void println(double value)
+	{
+		print(value);
+		println();
+	}
+
+	public final void println(boolean value)
+	{
+		print(value);
+		println();
+	}
+
+	public final void println(char[] value)
+	{
+		print(value);
+		println();
+	}
+
+	public final void println(String value)
+	{
+		print(value);
+		println();
+	}
+
+	public final void println(Object value)
+	{
+		print(value);
+		println();
+	}
+}
+
+// @file java/lang/AssertionError.java
+package java.lang;
+
+public class AssertionError extends Error
+{
+	public AssertionError()
+	{
+		this((String) null);
+	}
+
+	public AssertionError(String message)
+	{
+		super(message);
+	}
+}
+
+// @file java/lang/Error.java
+package java.lang;
+
+public class Error extends Throwable
+{
+	public Error()
+	{
+		this((String) null);
+	}
+
+	public Error(String message)
+	{
+		super(message);
+	}
+
+	public Error(StringBuilder message)
+	{
+		this(message.toString());
+	}
+
+	public Error(String message, Throwable cause)
+	{
+		super(message, cause);
+	}
+}
+
+// @file java/lang/Exception.java
+package java.lang;
+
+public class Exception extends Throwable
+{
+	public Exception()
+	{
+		this((String) null);
+	}
+
+	public Exception(String message)
+	{
+		super(message);
+	}
+
+	public Exception(StringBuilder message)
+	{
+		this(message.toString());
+	}
+
+	public Exception(String message, Throwable cause)
+	{
+		super(message, cause);
+	}
+}
+
+// @file java/lang/IllegalStateException.java
+package java.lang;
+
+public class IllegalStateException extends RuntimeException
+{
+	public IllegalStateException()
+	{
+		this((String) null);
+	}
+
+	public IllegalStateException(String message)
+	{
+		super(message);
+	}
+
+	public IllegalStateException(String message, Throwable cause)
+	{
+		super(message, cause);
+	}
+}
+
+// @file java/lang/IndexOutOfBoundsException.java
+package java.lang;
+
+public class IndexOutOfBoundsException extends RuntimeException
+{
+	public IndexOutOfBoundsException()
+	{
+		this((String) null);
+	}
+
+	public IndexOutOfBoundsException(String message)
+	{
+		super(message);
+	}
+
+	public IndexOutOfBoundsException(StringBuilder message)
+	{
+		this(message.toString());
+	}
+
+	public IndexOutOfBoundsException(int index)
+	{
+		this("Index out of range: " + index);
+	}
+}
+
+// @file java/lang/NativeMath.java
+package java.lang;
+
+/**
+ * @author Konloch
+ * @author S. Frenz
+ * @since 7/21/2024
+ */
+class NativeMath
+{
+	private static final int WORD_MASK = 0xFFFFFFF;
+	private static final long PAIR_MASK = 0xFFFFFFFFFFFFFFL;
+	private static final double PAIR_SCALE = 1.0 / 72057594037927936.0;
+
+	// Base 2^28 digits of 2/pi. The three leading zeros put the binary point
+	// at index two and allow for the smallest input that needs reduction.
+	private static final int[] TWO_OVER_PI = {
+			0, 0, 0, 0xA2F9836, 0xE4E4415, 0x29FC275, 0x7D1F534, 0xDDC0DB6,
+			0x295993C, 0x439041F, 0xE5163AB, 0xDEBBC56, 0x1B7246E, 0x3A424DD, 0x2E00649, 0x2EEA09D,
+			0x1921CFE, 0x1DEB1CB, 0x129A73E, 0xE88235F, 0x52EBB44, 0x84E99C7, 0x026B45F, 0x7E41399,
+			0x1D63983, 0x5339F49, 0xC845F8B, 0xBDF9283, 0xB1FF897, 0xFFDE059, 0x80FEF2F, 0x118B5A0,
+			0xA6D1F6D, 0x367ECF2, 0x7CB09B7, 0x4F463F6, 0x69E5FEA, 0x2D7527B, 0xAC7EBE5, 0xF17B3D0,
+			0x739F78A, 0x5292EA6, 0xBFB5FB1, 0x1F8D5D0, 0x8560330, 0x46FC7B6
+	};
+
+	static double tan(double nr)
+	{
+		long bits = Double.doubleToRawLongBits(nr);
+		long magnitude = bits & Long.MAX_VALUE;
+
+		if (magnitude >= 0x7FF0000000000000L)
+			return Double.longBitsToDouble(0x7FF8000000000000L);
+
+		if (magnitude < 0x3E40000000000000L)
+			return nr;
+
+		boolean reduce = magnitude > 0x3FE921FB54442D18L;
+		boolean reciprocal = false;
+		double angleError = 0.0;
+
+		if (reduce)
+		{
+			// Align the significand with the table. Only the parity and fraction
+			// of nr * 2/pi are needed, even for the largest finite double.
+			int exponent = (int) (magnitude >>> 52) - 1075 + 56;
+			int index = exponent / 28;
+			int shift = exponent % 28;
+			long mantissa = (magnitude & 0xFFFFFFFFFFFFFL) | 0x10000000000000L;
+			long first = (mantissa << shift) & WORD_MASK;
+			long second = (mantissa >>> (28 - shift)) & WORD_MASK;
+			long third = mantissa >>> (56 - shift);
+
+			// Keep six fractional words and use one more for the carry.
+			long high = 0, middle = 0, low = 0, carry = 0;
+			for (int i = index + 7; i > index; i--)
+			{
+				long value = first * TWO_OVER_PI[i] + second * TWO_OVER_PI[i + 1] + third * TWO_OVER_PI[i + 2] + carry;
+				carry = value >>> 28;
+				low = (low >>> 28) | ((middle & WORD_MASK) << 28);
+				middle = (middle >>> 28) | ((high & WORD_MASK) << 28);
+				high = (high >>> 28) | ((value & WORD_MASK) << 28);
+			}
+
+			// Choose the nearest multiple of pi/2. Complement before conversion
+			// to retain the distance to a pole when the fraction is close to one.
+			long quadrant = first * TWO_OVER_PI[index] + second * TWO_OVER_PI[index + 1] + third * TWO_OVER_PI[index + 2] + carry;
+			boolean roundUp = high >= 0x80000000000000L;
+
+			if (roundUp)
+			{
+				high = PAIR_MASK - high;
+				middle = PAIR_MASK - middle;
+				low = PAIR_MASK - low;
+				quadrant++;
+			}
+
+			// Split the leading 56 bits before converting them to double.
+			double head = (high & ~WORD_MASK) * PAIR_SCALE;
+			double tail = ((high & WORD_MASK) + (middle + low * PAIR_SCALE) * PAIR_SCALE) * PAIR_SCALE;
+			double fraction = head + tail;
+			double halfPi = Math.PI * 0.5;
+			nr = fraction * halfPi;
+			angleError = Math.productError(fraction, halfPi, nr) + ((head - fraction) + tail) * halfPi
+					+ fraction * 6.123233995736766E-17;
+
+			if (roundUp != (bits < 0))
+			{
+				nr = -nr;
+				angleError = -angleError;
+			}
+
+			reciprocal = (quadrant & 1) != 0;
+		}
+
+		// Keep the division and subtraction residuals through the continued fraction.
+		double square = nr * nr;
+		double squareError = Math.productError(nr, nr, square);
+		double denominator = 21.0, error = 0.0;
+		for (int i = 19; i > 0; i -= 2)
+		{
+			double quotient = square / denominator;
+			double product = quotient * denominator;
+			double remainder = square - product - Math.productError(quotient, denominator, product);
+			double correction = (remainder + squareError - quotient * error) / denominator;
+			denominator = i - quotient;
+			error = ((i - denominator) - quotient) - correction;
+		}
+
+		double numerator = reciprocal ? -denominator : nr;
+		double divisor = reciprocal ? nr : denominator;
+		double result = numerator / divisor;
+		double product = result * divisor;
+		double remainder = numerator - product - Math.productError(result, divisor, product);
+		double correction = (remainder - (reciprocal ? error : result * error)) / divisor;
+
+		return result + (correction + angleError * (1.0 + result * result));
+	}
+
+	// The WebAssembly backend emits f64.sqrt and f64.abs at these call sites.
+	@SJC.NoInline
+	static double sqrt(double nr)
+	{
+		return nr;
+	}
+
+	@SJC.NoInline
+	static double abs(double nr)
+	{
+		return nr;
+	}
+
+	// The high part of ln(2) has enough trailing zeros for exact multiplication by scale.
+	private static final double LN2_HIGH = 0.6931471803691238;
+	private static final double LN2_LOW = 1.9082149292705877e-10;
+
+	static double exp(double nr)
+	{
+		if (nr > 710.0)
+			return Double.longBitsToDouble(0x7FF0000000000000L);
+
+		if (nr < -746.0)
+			return 0.0;
+
+		int scale = (int) (nr / (LN2_HIGH + LN2_LOW) + (nr < 0.0 ? -0.5 : 0.5));
+		double high = nr - scale * LN2_HIGH;
+		double low = scale * LN2_LOW;
+		double x = high - low;
+		double result = Math.reducedExp(x, (high - x) - low);
+
+		if (scale > 1023)
+			return result * 2.0 * Double.longBitsToDouble(0x7FE0000000000000L);
+
+		if (scale < -1022)
+		{
+			result *= Double.longBitsToDouble(0x3C90000000000000L);
+			scale += 54;
+		}
+
+		return result * Double.longBitsToDouble((long) (scale + 1023) << 52);
+	}
+
+	static double ln(double nr)
+	{
+		if (nr == 0.0)
+			return Double.longBitsToDouble(0xFFF0000000000000L);
+
+		if (nr < 0.0)
+			return Double.longBitsToDouble(0x7FF8000000000000L);
+
+		long bits = Double.doubleToRawLongBits(nr);
+		if ((bits & Long.MAX_VALUE) >= 0x7FF0000000000000L)
+			return nr;
+
+		int scale = 0;
+		if (bits < 0x0010000000000000L)
+		{
+			bits = Double.doubleToRawLongBits(nr * 18014398509481984.0);
+			scale = -54;
+		}
+
+		scale += (int) (bits >>> 52) - 1023;
+		nr = Double.longBitsToDouble((bits & 0xFFFFFFFFFFFFFL) | 0x3FF0000000000000L);
+
+		if (nr > 1.4142135623730951)
+		{
+			nr *= 0.5;
+			scale++;
+		}
+
+		// As in Math.scaledPower, the normalized argument keeps |x| below 0.172.
+		double numerator = nr - 1.0, denominator = nr + 1.0;
+		double x = numerator / denominator;
+		double product = x * denominator;
+		double error = (numerator - product - Math.productError(x, denominator, product) - x * (nr - (denominator - 1.0))) / denominator;
+		double square = x * x;
+		double sum = 0.0;
+		for (int i = 25; i >= 3; i -= 2)
+			sum = 1.0 / i + square * sum;
+
+		// Add the leading term separately so the tail survives rounding near one.
+		double high = scale * LN2_HIGH;
+		double result = high + 2.0 * x;
+		double low = (high - result) + 2.0 * x + scale * LN2_LOW;
+		return result + (low + 2.0 * (error + x * square * sum));
+	}
+}
+
+// @file java/lang/Object.java
+package java.lang;
+
+import rte.SClassDesc;
+
+public class Object
+{
+	public SClassDesc _r_type;
+	public Object _r_next;
+	public int _r_relocEntries, _r_scalarSize;
+
+	public int hashCode()
+	{
+		int hash = MAGIC.cast2Ref(this);
+		return (hash ^ hash >>> 16) * 0x9E3779B9;
+	}
+
+	public boolean equals(Object o)
+	{
+		return this == o;
+	}
+
+	public String toString()
+	{
+		return "Object";
+	}
+}
+
+// @file java/lang/OutOfMemoryError.java
+package java.lang;
+
+public class OutOfMemoryError extends Error
+{
+	public OutOfMemoryError()
+	{
+		this((String) null);
+	}
+
+	public OutOfMemoryError(String message)
+	{
+		super(message);
+	}
+
+	public OutOfMemoryError(StringBuilder message)
+	{
+		this(message.toString());
+	}
+}
+
+// @file java/lang/RuntimeException.java
+package java.lang;
+
+public class RuntimeException extends Exception
+{
+	public RuntimeException()
+	{
+		this((String) null);
+	}
+
+	public RuntimeException(String message)
+	{
+		super(message);
+	}
+
+	public RuntimeException(StringBuilder message)
+	{
+		this(message.toString());
+	}
+
+	public RuntimeException(String message, Throwable cause)
+	{
+		super(message, cause);
+	}
+}
+
+// @file java/lang/StackOverflowError.java
+package java.lang;
+
+public class StackOverflowError extends Error
+{
+	public StackOverflowError()
+	{
+		this((String) null);
+	}
+
+	public StackOverflowError(String message)
+	{
+		super(message);
+	}
+}
+
+// @file java/lang/StringIndexOutOfBoundsException.java
+package java.lang;
+
+public class StringIndexOutOfBoundsException extends IndexOutOfBoundsException
+{
+	public StringIndexOutOfBoundsException()
+	{
+		this((String) null);
+	}
+
+	public StringIndexOutOfBoundsException(String message)
+	{
+		super(message);
+	}
+
+	public StringIndexOutOfBoundsException(int index)
+	{
+		this("String index out of range: " + index);
+	}
+}
+
+// @file java/lang/System.java
+package java.lang;
+
+import java.io.PrintStream;
+import rte.WasmSystem;
+
+public final class System
+{
+	public static final Out out = new Out(1);
+	public static final Out err = new Out(2);
+
+	private System()
+	{
+	}
+
+	public static long currentTimeMillis()
+	{
+		return WasmSystem.currentTimeMillis();
+	}
+
+	public static long nanoTime()
+	{
+		return WasmSystem.nanoTime();
+	}
+
+	public static void arraycopy(Object src, int srcPos, Object dest, int destPos, int length)
+	{
+		if (src == null || dest == null)
+			throw new NullPointerException();
+
+		if (src instanceof byte[] && dest instanceof byte[])
+			Arrays.copy((byte[]) src, srcPos, (byte[]) dest, destPos, length);
+		else if (src instanceof int[] && dest instanceof int[])
+			Arrays.copy((int[]) src, srcPos, (int[]) dest, destPos, length);
+		else if (src instanceof char[] && dest instanceof char[])
+			Arrays.copy((char[]) src, srcPos, (char[]) dest, destPos, length);
+		else if (src instanceof short[] && dest instanceof short[])
+			Arrays.copy((short[]) src, srcPos, (short[]) dest, destPos, length);
+		else if (src instanceof long[] && dest instanceof long[])
+			Arrays.copy((long[]) src, srcPos, (long[]) dest, destPos, length);
+		else if (src instanceof float[] && dest instanceof float[])
+			Arrays.copy((float[]) src, srcPos, (float[]) dest, destPos, length);
+		else if (src instanceof double[] && dest instanceof double[])
+			Arrays.copy((double[]) src, srcPos, (double[]) dest, destPos, length);
+		else if (src instanceof boolean[] && dest instanceof boolean[])
+			Arrays.copy((boolean[]) src, srcPos, (boolean[]) dest, destPos, length);
+		else if (src instanceof Object[] && dest instanceof Object[])
+			Arrays.copy((Object[]) src, srcPos, (Object[]) dest, destPos, length);
+		else
+			throw new ArrayStoreException();
+	}
+
+	public static class Out extends PrintStream
+	{
+		private Out(int stream)
+		{
+			super(stream);
+		}
+	}
+}
+
+// @file java/lang/Throwable.java
+package java.lang;
+
+public class Throwable
+{
+	public final String detailMessage;
+	private final Throwable cause;
+
+	public Throwable()
+	{
+		this(null, null);
+	}
+
+	public Throwable(String message)
+	{
+		this(message, null);
+	}
+
+	public Throwable(StringBuilder message)
+	{
+		this(message.toString());
+	}
+
+	public Throwable(String message, Throwable cause)
+	{
+		detailMessage = message;
+		this.cause = cause;
+	}
+
+	public String getMessage()
+	{
+		return detailMessage;
+	}
+
+	public Throwable getCause()
+	{
+		return cause;
+	}
+}
+
+// @file java/lang/UnsupportedOperationException.java
+package java.lang;
+
+public class UnsupportedOperationException extends RuntimeException
+{
+	public UnsupportedOperationException()
+	{
+		this((String) null);
+	}
+
+	public UnsupportedOperationException(String message)
+	{
+		super(message);
+	}
+
+	public UnsupportedOperationException(String message, Throwable cause)
+	{
+		super(message, cause);
+	}
+}
+
+// @file rte/DynamicRuntime.java
+package rte;
+
+public class DynamicRuntime
+{
+	public static int currentThrowFrame;
+	private static int heap, end, limit, free, allocated, threshold;
+	private static Pin pins;
+
+	public static void doThrow(Throwable throwable)
+	{
+		trap();
+	}
+
+	public static void assertFailed(String message)
+	{
+		throw new AssertionError(message);
+	}
+
+	// Each instance has a single execution thread and private memory.
+	public static void doSynchronize(Object obj, boolean leave)
+	{
+		if (obj == null)
+			throw new NullPointerException();
+	}
+
+	public static void rtError()
+	{
+		trap();
+	}
+
+	@SJC.NoInline
+	private static int grow(int pages)
+	{
+		return -1;
+	}
+
+	@SJC.NoInline
+	private static void trap()
+	{
+	}
+
+	// Each block holds its size and either an object address or a negated free list link.
+	private static int allocate(int size)
+	{
+		int previous = 0;
+		for (int block = free; block != 0; block = -MAGIC.rMem32(block + 4))
+		{
+			int bytes = MAGIC.rMem32(block);
+			if (bytes < size)
+			{
+				previous = block;
+				continue;
+			}
+
+			int next = -MAGIC.rMem32(block + 4);
+			if (bytes - size >= 8)
+			{
+				MAGIC.wMem32(block + size, bytes - size);
+				MAGIC.wMem32(block + size + 4, -next);
+				MAGIC.wMem32(block, size);
+				next = block + size;
+			}
+
+			if (previous == 0)
+				free = next;
+			else
+				MAGIC.wMem32(previous + 4, -next);
+
+			for (int offset = 8; offset < size; offset += 4)
+				MAGIC.wMem32(block + offset, 0);
+
+			return block;
+		}
+
+		if (heap == 0)
+			heap = end = limit = grow(0) << 16;
+
+		if (end < 0 || size > 0x7FFF0000 - end)
+			trap();
+
+		if (end + size > limit)
+		{
+			int pages = (end + size - limit + 65535) >>> 16;
+			if (grow(pages) < 0)
+				trap();
+
+			limit += pages << 16;
+		}
+
+		int address = end;
+		end += size;
+		MAGIC.wMem32(address, size);
+		return address;
+	}
+
+	public static Object newInstance(int scalarSize, int relocEntries, SClassDesc type)
+	{
+		if (scalarSize < 0 || scalarSize > 0x7FFF0000 || relocEntries < 0 || relocEntries > (0x7FFFFFF4 - scalarSize) / 4)
+			trap();
+
+		int size = 8 + ((scalarSize + 3) & ~3) + relocEntries * 4;
+		int block = allocate(size);
+		int address = block + 8 + relocEntries * 4;
+		MAGIC.wMem32(block + 4, address);
+		allocated += size;
+
+		Object obj = MAGIC.cast2Obj(address);
+		obj._r_type = type;
+		obj._r_relocEntries = relocEntries;
+		obj._r_scalarSize = scalarSize;
+		return obj;
+	}
+
+	private static class Pin
+	{
+		Object value;
+		int count;
+		Pin next;
+	}
+
+	@SJC.GenCode
+	@SJC.NoInline
+	public static int pin(Object value)
+	{
+		if (value == null)
+			return 0;
+
+		for (Pin p = pins; p != null; p = p.next)
+		{
+			if (p.value == value)
+			{
+				p.count++;
+				return MAGIC.cast2Ref(value);
+			}
+		}
+
+		Pin p = new Pin();
+		p.value = value;
+		p.count = 1;
+		p.next = pins;
+		pins = p;
+		return MAGIC.cast2Ref(value);
+	}
+
+	@SJC.GenCode
+	@SJC.NoInline
+	public static Object handle(int address)
+	{
+		for (Pin p = pins; p != null; p = p.next)
+			if (MAGIC.cast2Ref(p.value) == address)
+				return p.value;
+
+		return null;
+	}
+
+	@SJC.GenCode
+	@SJC.NoInline
+	public static void release(int address)
+	{
+		Pin previous = null;
+		for (Pin p = pins; p != null; p = p.next)
+		{
+			if (MAGIC.cast2Ref(p.value) == address)
+			{
+				if (--p.count != 0)
+					return;
+
+				if (previous == null)
+					pins = p.next;
+				else
+					previous.next = p.next;
+
+				return;
+			}
+
+			previous = p;
+		}
+	}
+
+	// The first two relocations hold _r_type and _r_next. Use _r_next as the heap mark stack.
+	private static int trace(int address, int pending)
+	{
+		int refs = MAGIC.rMem32(address);
+		for (int i = 3; i <= refs; i++)
+		{
+			int target = MAGIC.rMem32(address - i * 4);
+
+			if (target >= heap && target < end && MAGIC.rMem32(target - 8) == 0)
+			{
+				MAGIC.wMem32(target - 8, pending);
+				pending = target;
+			}
+		}
+
+		return pending;
+	}
+
+	// Called between top-level exports, when no Java stack frame can own a root.
+	@SJC.GenCode
+	@SJC.NoInline
+	private static void collect()
+	{
+		if (allocated < 65536 || allocated < threshold)
+			return;
+
+		int pending = -1;
+		for (int address = MAGIC.rMem32(MAGIC.imageBase + 16); address != 0; address = MAGIC.rMem32(address - 8))
+			pending = trace(address, pending);
+
+		while (pending != -1)
+			pending = trace(pending, MAGIC.rMem32(pending - 8));
+
+		allocated = 0;
+		free = 0;
+
+		int previous = 0, live = 0;
+		for (int block = heap; block < end; block += MAGIC.rMem32(block))
+		{
+			int size = MAGIC.rMem32(block);
+			int obj = MAGIC.rMem32(block + 4);
+
+			if (obj > 0 && MAGIC.rMem32(obj - 8) != 0)
+			{
+				MAGIC.wMem32(obj - 8, 0);
+				live += size;
+				continue;
+			}
+
+			if (previous != 0 && previous + MAGIC.rMem32(previous) == block)
+			{
+				MAGIC.wMem32(previous, MAGIC.rMem32(previous) + size);
+				continue;
+			}
+
+			if (previous == 0)
+				free = block;
+			else
+				MAGIC.wMem32(previous + 4, -block);
+
+			MAGIC.wMem32(block + 4, 0);
+			previous = block;
+		}
+
+		threshold = live >>> 1;
+	}
+
+	public static SArray newArray(int length, int dim, int size, int type, Object unit)
+	{
+		if (length < 0)
+			throw new NegativeArraySizeException();
+
+		int scalar = MAGIC.getInstScalarSize("SArray");
+		int refs = MAGIC.getInstRelocEntries("SArray");
+
+		if (dim > 1 || size < 0)
+		{
+			if (length > 0x1FFFFFFF - refs)
+				throw new OutOfMemoryError();
+
+			refs += length;
+		}
+		else
+		{
+			if (size <= 0 || length > (0x7FFFFFFF - scalar) / size)
+				throw new OutOfMemoryError();
+
+			scalar += length * size;
+		}
+
+		SArray array = (SArray) newInstance(scalar, refs, MAGIC.clssDesc("SArray"));
+		array.length = length;
+		array._r_dim = dim;
+		array._r_stdType = type;
+		array._r_unitType = unit;
+		return array;
+	}
+
+	public static void newMultArray(SArray[] parent, int level, int dest, int length, int dim, int size, int type, Object unit)
+	{
+		if (length < 0)
+			throw new NegativeArraySizeException();
+
+		for (int i = 0; i < parent.length; i++)
+		{
+			if (level + 1 < dest)
+				newMultArray((SArray[]) (Object) parent[i], level + 1, dest, length, dim, size, type, unit);
+			else
+				parent[i] = newArray(length, dim - level, size, type, unit);
+		}
+	}
+
+	public static boolean isInstance(Object value, SClassDesc type, boolean cast)
+	{
+		return SClassDesc.check(value, type, cast);
+	}
+
+	public static SIntfMap isImplementation(Object value, SIntfDesc type, boolean cast)
+	{
+		return SIntfMap.find(value, type, cast);
+	}
+
+	public static boolean isArray(SArray array, int type, Object unit, int dim, boolean cast)
+	{
+		return SArray.check(array, type, unit, dim, cast);
+	}
+
+	public static void checkArrayStore(SArray dest, SArray entry)
+	{
+		SArray.checkStore(dest, entry);
+	}
+}
+
+// @file rte/FloatingPoint.java
+package rte;
+
+public class FloatingPoint
+{
+	public static float remainder(float value, float divisor)
+	{
+		return (float) remainder((double) value, (double) divisor);
+	}
+
+	public static double remainder(double value, double divisor)
+	{
+		if (value - value != 0.0 || divisor != divisor || divisor == 0.0)
+			return 0.0 / 0.0;
+
+		boolean negative = value < 0.0;
+
+		if (negative)
+			value = -value;
+
+		if (divisor < 0.0)
+			divisor = -divisor;
+
+		// Powers of two keep each subtraction exact even if value / divisor overflows.
+		double step = divisor;
+		while (step + step <= value)
+			step += step;
+
+		while (true)
+		{
+			if (value >= step)
+				value -= step;
+
+			if (step == divisor)
+				break;
+
+			step *= 0.5;
+		}
+
+		return negative ? -value : value;
+	}
+}
+
+// @file rte/WasmHost.java
+package rte;
+
+public class WasmHost
+{
+	public static Object __jaxon_newArray(int type, int length)
+	{
+		switch (type)
+		{
+			case 'B':
+				return new byte[length];
+			case 'Z':
+				return new boolean[length];
+			case 'S':
+				return new short[length];
+			case 'C':
+				return new char[length];
+			case 'I':
+				return new int[length];
+			case 'J':
+				return new long[length];
+			case 'F':
+				return new float[length];
+			case 'D':
+				return new double[length];
+		}
+
+		throw new IllegalArgumentException();
+	}
+
+	private static SArray array(Object value)
+	{
+		if (value == null || value._r_type != MAGIC.clssDesc("SArray"))
+			throw new IllegalArgumentException();
+
+		SArray array = (SArray) value;
+		if (array._r_dim != 1 || array._r_unitType != null)
+			throw new IllegalArgumentException();
+
+		return array;
+	}
+
+	public static int __jaxon_data(Object value)
+	{
+		return MAGIC.cast2Ref(array(value)) + MAGIC.getInstScalarSize("SArray");
+	}
+
+	public static int __jaxon_length(Object value)
+	{
+		return array(value).length;
+	}
+
+	public static String __jaxon_string(char[] value)
+	{
+		return new String(value);
+	}
+
+	public static char[] __jaxon_chars(String value)
+	{
+		char[] chars = new char[value.count];
+		for (int i = 0; i < chars.length; i++)
+			chars[i] = value.value[i];
+
+		return chars;
+	}
+
+	public static void __jaxon_release(int address)
+	{
+		DynamicRuntime.release(address);
+	}
+}
+
+// @file rte/WasmSystem.java
+package rte;
+
+public final class WasmSystem
+{
+	@Import("jaxon")
+	public static native long currentTimeMillis();
+
+	@Import("jaxon")
+	public static native long nanoTime();
+
+	@Import("jaxon")
+	public static native void printChar(int stream, int value);
+}
+
+// @file wasi/rte/WasmSystem.java
+package rte;
+
+public final class WasmSystem
+{
+	private static int[] scratch;
+	private static int stdoutHigh, stderrHigh;
+
+	@Import("wasi_snapshot_preview1")
+	private static native int args_sizes_get(int count, int size);
+
+	@Import("wasi_snapshot_preview1")
+	private static native int args_get(int pointers, int data);
+
+	@Import("wasi_snapshot_preview1")
+	private static native int clock_time_get(int clock, long precision, int result);
+
+	@Import("wasi_snapshot_preview1")
+	private static native int fd_write(int fd, int buffers, int count, int written);
+
+	private static int data(Object array)
+	{
+		return MAGIC.cast2Ref(array) + MAGIC.getInstScalarSize("SArray");
+	}
+
+	// WASI requires 8-byte alignment for the timestamp and 4-byte alignment for iovecs.
+	private static int buffer()
+	{
+		if (scratch == null)
+			scratch = new int[5];
+
+		return (data(scratch) + 7) & ~7;
+	}
+
+	public static String[] arguments()
+	{
+		int address = buffer();
+		if (args_sizes_get(address, address + 4) != 0)
+			throw new IllegalStateException("WASI args_sizes_get failed");
+
+		int count = MAGIC.rMem32(address), size = MAGIC.rMem32(address + 4);
+		if (count < 0 || size < count)
+			throw new IllegalStateException("Invalid WASI argument sizes");
+
+		if (count <= 1)
+			return new String[0];
+
+		int[] pointers = new int[count];
+		byte[] bytes = new byte[size];
+		int base = data(bytes);
+
+		if (args_get(data(pointers), base) != 0)
+			throw new IllegalStateException("WASI args_get failed");
+
+		// Java main receives the arguments after the executable name.
+		String[] args = new String[count - 1];
+		for (int i = 1; i < count; i++)
+		{
+			int start = pointers[i] - base;
+			if (start < 0 || start >= size)
+				throw new IllegalStateException("Invalid WASI argument");
+
+			int end = start;
+			while (end < size && bytes[end] != 0)
+				end++;
+
+			if (end == size)
+				throw new IllegalStateException("Unterminated WASI argument");
+
+			args[i - 1] = new String(bytes, start, end - start);
+		}
+
+		return args;
+	}
+
+	private static long time(int clock, long precision)
+	{
+		int address = buffer();
+		if (clock_time_get(clock, precision, address) != 0)
+			throw new IllegalStateException("WASI clock_time_get failed");
+
+		return MAGIC.rMem64(address);
+	}
+
+	public static long currentTimeMillis()
+	{
+		return time(0, 1000000L) / 1000000L;
+	}
+
+	public static long nanoTime()
+	{
+		return time(1, 1L);
+	}
+
+	public static void printChar(int stream, int value)
+	{
+		int high = stream == 1 ? stdoutHigh : stderrHigh;
+		if (high != 0)
+		{
+			if (stream == 1)
+				stdoutHigh = 0;
+			else
+				stderrHigh = 0;
+
+			if (value >= 0xDC00 && value <= 0xDFFF)
+				value = 0x10000 + ((high - 0xD800) << 10) + value - 0xDC00;
+			else
+				write(stream, 0xFFFD);
+		}
+
+		if (value >= 0xD800 && value <= 0xDBFF)
+		{
+			if (stream == 1)
+				stdoutHigh = value;
+			else
+				stderrHigh = value;
+
+			return;
+		}
+
+		if (value < 0 || value > 0x10FFFF || value >= 0xDC00 && value <= 0xDFFF)
+			value = 0xFFFD;
+
+		write(stream, value);
+	}
+
+	private static void write(int stream, int value)
+	{
+		int address = buffer(), bytes = address + 12;
+		int count = value < 128 ? 1 : value < 2048 ? 2 : value < 65536 ? 3 : 4;
+		for (int i = count - 1; i > 0; i--)
+		{
+			MAGIC.wMem8(bytes + i, (byte) (0x80 | value & 63));
+			value >>>= 6;
+		}
+
+		int prefix = count == 1 ? 0 : count == 2 ? 0xC0 : count == 3 ? 0xE0 : 0xF0;
+		MAGIC.wMem8(bytes, (byte) (prefix | value));
+
+		while (count > 0)
+		{
+			MAGIC.wMem32(address, bytes);
+			MAGIC.wMem32(address + 4, count);
+
+			if (fd_write(stream, address, 1, address + 8) != 0)
+				throw new IllegalStateException("WASI fd_write failed");
+
+			int written = MAGIC.rMem32(address + 8);
+			if (written <= 0 || written > count)
+				throw new IllegalStateException("Invalid WASI write count");
+
+			bytes += written;
+			count -= written;
+		}
+	}
+}
+
+// @file wide/java/lang/Object.java
+package java.lang;
+
+import rte.SClassDesc;
+
+public class Object
+{
+	public SClassDesc _r_type;
+	public Object _r_next;
+	public int _r_relocEntries, _r_scalarSize;
+
+	public int hashCode()
+	{
+		long address = MAGIC.cast2Ref(this);
+		int hash = (int) (address ^ address >>> 32);
+		return (hash ^ hash >>> 16) * 0x9E3779B9;
+	}
+
+	public boolean equals(Object o)
+	{
+		return this == o;
+	}
+
+	public String toString()
+	{
+		return "Object";
+	}
+}
+
+// @file wide/rte/DynamicRuntime.java
+package rte;
+
+public class DynamicRuntime
+{
+	public static long currentThrowFrame;
+	private static long heap, end, limit, free, allocated, threshold;
+	private static Pin pins;
+
+	public static void doThrow(Throwable throwable)
+	{
+		trap();
+	}
+
+	public static void assertFailed(String message)
+	{
+		throw new AssertionError(message);
+	}
+
+	// Each instance has a single execution thread and private memory.
+	public static void doSynchronize(Object obj, boolean leave)
+	{
+		if (obj == null)
+			throw new NullPointerException();
+	}
+
+	public static void rtError()
+	{
+		trap();
+	}
+
+	@SJC.NoInline
+	private static long grow(long pages)
+	{
+		return -1;
+	}
+
+	@SJC.NoInline
+	private static void trap()
+	{
+	}
+
+	// Each block holds its size and either an object address or a negated free list link.
+	private static long allocate(long size)
+	{
+		long previous = 0;
+		for (long block = free; block != 0; block = -MAGIC.rMem64(block + 8))
+		{
+			long bytes = MAGIC.rMem64(block);
+			if (bytes < size)
+			{
+				previous = block;
+				continue;
+			}
+
+			long next = -MAGIC.rMem64(block + 8);
+			if (bytes - size >= 16)
+			{
+				MAGIC.wMem64(block + size, bytes - size);
+				MAGIC.wMem64(block + size + 8, -next);
+				MAGIC.wMem64(block, size);
+				next = block + size;
+			}
+
+			if (previous == 0)
+				free = next;
+			else
+				MAGIC.wMem64(previous + 8, -next);
+
+			for (long offset = 16; offset < size; offset += 8)
+				MAGIC.wMem64(block + offset, 0L);
+
+			return block;
+		}
+
+		if (heap == 0)
+			heap = end = limit = grow(0) << 16;
+
+		if (end < 0 || size > 0x7FFFFFFFFFFF0000L - end)
+			trap();
+
+		if (end + size > limit)
+		{
+			long pages = (end + size - limit + 65535) >>> 16;
+			if (grow(pages) < 0)
+				trap();
+
+			limit += pages << 16;
+		}
+
+		long address = end;
+		end += size;
+		MAGIC.wMem64(address, size);
+		return address;
+	}
+
+	public static Object newInstance(int scalarSize, int relocEntries, SClassDesc type)
+	{
+		if (scalarSize < 0 || relocEntries < 0)
+			trap();
+
+		long refs = (long) relocEntries * MAGIC.ptrSize;
+		long size = 16 + ((scalarSize + 7L) & ~7L) + refs;
+		long block = allocate(size);
+		long address = block + 16 + refs;
+		MAGIC.wMem64(block + 8, address);
+		allocated += size;
+
+		Object obj = MAGIC.cast2Obj(address);
+		obj._r_type = type;
+		obj._r_relocEntries = relocEntries;
+		obj._r_scalarSize = scalarSize;
+		return obj;
+	}
+
+	private static class Pin
+	{
+		Object value;
+		int count;
+		Pin next;
+	}
+
+	@SJC.GenCode
+	@SJC.NoInline
+	public static long pin(Object value)
+	{
+		if (value == null)
+			return 0;
+
+		for (Pin p = pins; p != null; p = p.next)
+		{
+			if (p.value == value)
+			{
+				p.count++;
+				return MAGIC.cast2Ref(value);
+			}
+		}
+
+		Pin p = new Pin();
+		p.value = value;
+		p.count = 1;
+		p.next = pins;
+		pins = p;
+		return MAGIC.cast2Ref(value);
+	}
+
+	@SJC.GenCode
+	@SJC.NoInline
+	public static Object handle(long address)
+	{
+		for (Pin p = pins; p != null; p = p.next)
+			if (MAGIC.cast2Ref(p.value) == address)
+				return p.value;
+
+		return null;
+	}
+
+	@SJC.GenCode
+	@SJC.NoInline
+	public static void release(long address)
+	{
+		Pin previous = null;
+		for (Pin p = pins; p != null; p = p.next)
+		{
+			if (MAGIC.cast2Ref(p.value) == address)
+			{
+				if (--p.count != 0)
+					return;
+
+				if (previous == null)
+					pins = p.next;
+				else
+					previous.next = p.next;
+
+				return;
+			}
+
+			previous = p;
+		}
+	}
+
+	// The first two relocations hold _r_type and _r_next. Use _r_next as the heap mark stack.
+	private static long trace(long address, long pending)
+	{
+		int refs = MAGIC.rMem32(address);
+		for (long i = 3; i <= refs; i++)
+		{
+			long target = MAGIC.rMem64(address - i * MAGIC.ptrSize);
+
+			if (target >= heap && target < end && MAGIC.rMem64(target - 16) == 0)
+			{
+				MAGIC.wMem64(target - 16, pending);
+				pending = target;
+			}
+		}
+
+		return pending;
+	}
+
+	// Called between top-level exports, when no Java stack frame can own a root.
+	@SJC.GenCode
+	@SJC.NoInline
+	private static void collect()
+	{
+		if (allocated < 65536 || allocated < threshold)
+			return;
+
+		// The SJC image header stores the first object address as a 32-bit value.
+		long pending = -1;
+		for (long address = MAGIC.rMem32(MAGIC.imageBase + 16) & 0xFFFFFFFFL; address != 0; address = MAGIC.rMem64(address - 16))
+			pending = trace(address, pending);
+
+		while (pending != -1)
+			pending = trace(pending, MAGIC.rMem64(pending - 16));
+
+		allocated = 0;
+		free = 0;
+
+		long previous = 0, live = 0;
+		for (long block = heap; block < end; block += MAGIC.rMem64(block))
+		{
+			long size = MAGIC.rMem64(block);
+			long obj = MAGIC.rMem64(block + 8);
+
+			if (obj > 0 && MAGIC.rMem64(obj - 16) != 0)
+			{
+				MAGIC.wMem64(obj - 16, 0L);
+				live += size;
+				continue;
+			}
+
+			if (previous != 0 && previous + MAGIC.rMem64(previous) == block)
+			{
+				MAGIC.wMem64(previous, MAGIC.rMem64(previous) + size);
+				continue;
+			}
+
+			if (previous == 0)
+				free = block;
+			else
+				MAGIC.wMem64(previous + 8, -block);
+
+			MAGIC.wMem64(block + 8, 0L);
+			previous = block;
+		}
+
+		threshold = live >>> 1;
+	}
+
+	public static SArray newArray(int length, int dim, int size, int type, Object unit)
+	{
+		if (length < 0)
+			throw new NegativeArraySizeException();
+
+		int scalar = MAGIC.getInstScalarSize("SArray");
+		int refs = MAGIC.getInstRelocEntries("SArray");
+
+		if (dim > 1 || size < 0)
+		{
+			if (length > 0x7FFFFFFF - refs)
+				throw new OutOfMemoryError();
+
+			refs += length;
+		}
+		else
+		{
+			if (size <= 0 || length > (0x7FFFFFFF - scalar) / size)
+				throw new OutOfMemoryError();
+
+			scalar += length * size;
+		}
+
+		SArray array = (SArray) newInstance(scalar, refs, MAGIC.clssDesc("SArray"));
+		array.length = length;
+		array._r_dim = dim;
+		array._r_stdType = type;
+		array._r_unitType = unit;
+		return array;
+	}
+
+	public static void newMultArray(SArray[] parent, int level, int dest, int length, int dim, int size, int type, Object unit)
+	{
+		if (length < 0)
+			throw new NegativeArraySizeException();
+
+		for (int i = 0; i < parent.length; i++)
+		{
+			if (level + 1 < dest)
+				newMultArray((SArray[]) (Object) parent[i], level + 1, dest, length, dim, size, type, unit);
+			else
+				parent[i] = newArray(length, dim - level, size, type, unit);
+		}
+	}
+
+	public static boolean isInstance(Object value, SClassDesc type, boolean cast)
+	{
+		return SClassDesc.check(value, type, cast);
+	}
+
+	public static SIntfMap isImplementation(Object value, SIntfDesc type, boolean cast)
+	{
+		return SIntfMap.find(value, type, cast);
+	}
+
+	public static boolean isArray(SArray array, int type, Object unit, int dim, boolean cast)
+	{
+		return SArray.check(array, type, unit, dim, cast);
+	}
+
+	public static void checkArrayStore(SArray dest, SArray entry)
+	{
+		SArray.checkStore(dest, entry);
+	}
+}
+
+// @file wide/rte/WasmHost.java
+package rte;
+
+public class WasmHost
+{
+	public static Object __jaxon_newArray(int type, int length)
+	{
+		switch (type)
+		{
+			case 'B':
+				return new byte[length];
+			case 'Z':
+				return new boolean[length];
+			case 'S':
+				return new short[length];
+			case 'C':
+				return new char[length];
+			case 'I':
+				return new int[length];
+			case 'J':
+				return new long[length];
+			case 'F':
+				return new float[length];
+			case 'D':
+				return new double[length];
+		}
+
+		throw new IllegalArgumentException();
+	}
+
+	private static SArray array(Object value)
+	{
+		if (value == null || value._r_type != MAGIC.clssDesc("SArray"))
+			throw new IllegalArgumentException();
+
+		SArray array = (SArray) value;
+		if (array._r_dim != 1 || array._r_unitType != null)
+			throw new IllegalArgumentException();
+
+		return array;
+	}
+
+	public static long __jaxon_data(Object value)
+	{
+		return MAGIC.cast2Ref(array(value)) + MAGIC.getInstScalarSize("SArray");
+	}
+
+	public static int __jaxon_length(Object value)
+	{
+		return array(value).length;
+	}
+
+	public static String __jaxon_string(char[] value)
+	{
+		return new String(value);
+	}
+
+	public static char[] __jaxon_chars(String value)
+	{
+		char[] chars = new char[value.count];
+		for (int i = 0; i < chars.length; i++)
+			chars[i] = value.value[i];
+
+		return chars;
+	}
+
+	public static void __jaxon_release(long address)
+	{
+		DynamicRuntime.release(address);
+	}
+}
+
+// @file jaxon.mjs
+// Generated by Jaxon from its WebAssembly bindings.
+const arrays = {
+	Z: Uint8Array,
+	B: Int8Array,
+	S: Int16Array,
+	C: Uint16Array,
+	I: Int32Array,
+	J: BigInt64Array,
+	F: Float32Array,
+	D: Float64Array
+};
+
+function parameters(signature)
+{
+	const types = signature.match(/\[[ZBSCIJFD]|[ZBSCIJFDTL]/g) || [];
+	if (types.join("") !== signature)
+		throw new TypeError("Invalid Jaxon signature " + signature);
+
+	return types;
+}
+
+export function bind(module, instance)
+{
+	const sections = WebAssembly.Module.customSections(module, "jaxon");
+	if (sections.length !== 1)
+		throw new TypeError("Expected one Jaxon signature section");
+
+	const wasm = instance.exports;
+	const wide = WebAssembly.Module.customSections(module, "memory64").length !== 0;
+	const handles = new WeakMap();
+	const functions = Object.create(null);
+
+	function object(address)
+	{
+		const handle = {
+			release()
+			{
+				if (handles.delete(handle))
+					wasm.__jaxon_release(address);
+			}
+		};
+
+		handles.set(handle, address);
+		return Object.freeze(handle);
+	}
+
+	function bytes(type, address)
+	{
+		const offset = wasm.__jaxon_data(address);
+		const data = wide ? Number(offset) : offset >>> 0;
+		if (data < 0 || !Number.isSafeInteger(data))
+			throw new RangeError("Array offset exceeds the JavaScript address range");
+
+		const length = wasm.__jaxon_length(address);
+		return new Uint8Array(wasm.memory.buffer, data, length * arrays[type].BYTES_PER_ELEMENT);
+	}
+
+	function read(type, address)
+	{
+		// A wasm32 array payload may only be aligned to four bytes.
+		const copy = bytes(type, address).slice();
+		return new arrays[type](copy.buffer);
+	}
+
+	function allocate(type, length, pins)
+	{
+		const address = wasm.__jaxon_newArray(type.charCodeAt(0), length);
+		if (!address)
+			throw new RangeError("Could not allocate Java array");
+
+		pins.push(address);
+		return address;
+	}
+
+	function input(type, value, pins, copies)
+	{
+		if (type === "Z")
+			return value ? 1 : 0;
+
+		if (type !== "T" && type !== "L" && type[0] !== "[")
+			return value;
+
+		if (value === null)
+			return wide ? 0n : 0;
+
+		if (type === "L")
+		{
+			if (!handles.has(value))
+				throw new TypeError("Expected a live object from this instance");
+
+			return handles.get(value);
+		}
+
+		if (type === "T")
+		{
+			if (typeof value !== "string")
+				throw new TypeError("Expected a string");
+
+			const address = allocate("C", value.length, pins);
+
+			const chars = new Uint16Array(value.length);
+			for (let i = 0; i < value.length; i++)
+				chars[i] = value.charCodeAt(i);
+
+			bytes("C", address).set(new Uint8Array(chars.buffer));
+
+			const string = wasm.__jaxon_string(address);
+			if (!string)
+				throw new RangeError("Could not allocate Java string");
+
+			pins.push(string);
+			return string;
+		}
+
+		const element = type[1];
+		if (!(value instanceof arrays[element]) && !(element === "B" && value instanceof Uint8Array))
+			throw new TypeError("Expected " + arrays[element].name);
+
+		if (value.buffer === wasm.memory.buffer)
+			throw new TypeError("Copy the input array out of Wasm memory before calling Java");
+
+		const copy = copies.get(value);
+		if (copy)
+		{
+			if (copy.element !== element)
+				throw new TypeError("One array cannot have two Java element types");
+
+			return copy.address;
+		}
+
+		const address = allocate(element, value.length, pins);
+		const data = bytes(element, address);
+
+		if (element === "Z")
+		{
+			for (let i = 0; i < value.length; i++)
+				data[i] = value[i] ? 1 : 0;
+		}
+		else
+			data.set(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+
+		const entry = {element, address};
+		for (const other of copies.keys())
+		{
+			if (other.buffer === value.buffer && other.byteOffset < value.byteOffset + value.byteLength &&
+					value.byteOffset < other.byteOffset + other.byteLength)
+			{
+				entry.original = data.slice();
+				break;
+			}
+		}
+
+		copies.set(value, entry);
+		return address;
+	}
+
+	function output(type, result, pins)
+	{
+		if (type === "Z")
+			return result !== 0;
+
+		if (type !== "T" && type !== "L" && type[0] !== "[")
+			return result;
+
+		if (!result)
+			return null;
+
+		if (type === "L")
+			return object(result);
+
+		if (type[0] === "[")
+			return read(type[1], result);
+
+		const address = wasm.__jaxon_chars(result);
+		if (!address)
+			throw new RangeError("Could not read Java string");
+
+		pins.push(address);
+		const chars = read("C", address);
+
+		let text = "";
+		for (let i = 0; i < chars.length; i += 8192)
+			text += String.fromCharCode(...chars.subarray(i, i + 8192));
+
+		return text;
+	}
+
+	function invoke(name, types, resultType, args)
+	{
+		if (args.length !== types.length)
+			throw new TypeError(name + " expects " + types.length + " arguments");
+
+		const pins = [];
+		const copies = new Map();
+
+		try
+		{
+			for (let i = 0; i < types.length; i++)
+				args[i] = input(types[i], args[i], pins, copies);
+
+			const result = wasm[name](...args);
+			if (result && (resultType === "T" || resultType === "L" || resultType[0] === "["))
+				pins.push(result);
+
+			// Calls can grow memory and invalidate every previous view.
+			for (const [value, copy] of copies)
+			{
+				if (!copy.original)
+				{
+					value.set(read(copy.element, copy.address));
+					continue;
+				}
+
+				// Copy whole changed elements, even when only one byte differs.
+				const data = bytes(copy.element, copy.address);
+				const target = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+				const size = value.BYTES_PER_ELEMENT;
+				for (let i = 0; i < data.length; i += size)
+				{
+					for (let j = i; j < i + size; j++)
+					{
+						if (data[j] === copy.original[j])
+							continue;
+
+						target.set(data.subarray(i, i + size), i);
+						break;
+					}
+				}
+			}
+
+			const value = output(resultType, result, pins);
+			if (resultType === "L" && result)
+				pins.pop();
+
+			return value;
+		}
+		finally
+		{
+			for (let i = pins.length - 1; i >= 0; i--)
+				wasm.__jaxon_release(pins[i]);
+		}
+	}
+
+	const lines = new TextDecoder().decode(sections[0]).split("\n");
+	for (const line of lines)
+	{
+		if (!line)
+			continue;
+
+		const [name, signature, result, extra] = line.split("\t");
+		if (!name || typeof wasm[name] !== "function" || functions[name] || !result || extra !== undefined)
+			throw new TypeError("Invalid Jaxon export " + name);
+
+		if (result !== "V" && parameters(result).length !== 1)
+			throw new TypeError("Invalid Jaxon result " + result);
+
+		const types = parameters(signature);
+		functions[name] = (...args) => invoke(name, types, result, args);
+	}
+
+	return functions;
+}
+
+function system()
+{
+	const lines = ["", "", ""];
+	let queued = false;
+
+	function flush(stream)
+	{
+		const line = lines[stream];
+		lines[stream] = "";
+
+		if (stream === 2)
+			console.error(line);
+		else
+			console.log(line);
+	}
+
+	function drain()
+	{
+		queued = false;
+		for (let stream = 1; stream <= 2; stream++)
+			if (lines[stream].length > 0)
+				flush(stream);
+	}
+
+	return {
+		currentTimeMillis: () => BigInt(Date.now()),
+		nanoTime: () => BigInt(Math.trunc(performance.now() * 1000000)),
+		printChar(stream, value)
+		{
+			if (value === 10)
+			{
+				flush(stream);
+				return;
+			}
+
+			lines[stream] += String.fromCharCode(value);
+			if (!queued)
+			{
+				queued = true;
+				queueMicrotask(drain);
+			}
+		}
+	};
+}
+
+export async function instantiate(source, imports = {})
+{
+	const module = source instanceof WebAssembly.Module ? source : await WebAssembly.compile(source);
+	const instance = await WebAssembly.instantiate(module, {...imports, jaxon: {...system(), ...imports.jaxon}});
+	const functions = bind(module, instance);
+
+	// A callable then makes every promise that returns this object adopt it.
+	if (functions.then)
+	{
+		functions["then()"] = functions.then;
+		delete functions.then;
+	}
+
+	return functions;
+}

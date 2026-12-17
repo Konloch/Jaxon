@@ -213,7 +213,43 @@ public final class Long extends Number implements Comparable<Long>
 		return new String(digits, start, digits.length - start);
 	}
 
-	private static String toUnsignedString(long value, int shift)
+	public static String toUnsignedString(long value)
+	{
+		return toUnsignedString(value, 10);
+	}
+
+	public static String toUnsignedString(long value, int radix)
+	{
+		if (radix < 2 || radix > 36)
+			radix = 10;
+
+		if (radix == 2)
+			return toBinaryString(value);
+
+		if (radix == 8)
+			return toOctalString(value);
+
+		if (radix == 16)
+			return toHexString(value);
+
+		if (value >= 0)
+			return toString(value, radix);
+
+		// Divide half the unsigned value so the dividend fits in a signed long.
+		long half = value >>> 1;
+		long quotient = (half / radix) << 1;
+		int remainder = ((int) (half % radix) << 1) | ((int) value & 1);
+
+		if (remainder >= radix)
+		{
+			quotient++;
+			remainder -= radix;
+		}
+
+		return toString(quotient, radix) + DIGITS.charAt(remainder);
+	}
+
+	private static String toUnsignedStringShift(long value, int shift)
 	{
 		char[] digits = new char[64];
 		int mask = (1 << shift) - 1;
@@ -230,17 +266,17 @@ public final class Long extends Number implements Comparable<Long>
 
 	public static String toHexString(long value)
 	{
-		return toUnsignedString(value, 4);
+		return toUnsignedStringShift(value, 4);
 	}
 
 	public static String toOctalString(long value)
 	{
-		return toUnsignedString(value, 3);
+		return toUnsignedStringShift(value, 3);
 	}
 
 	public static String toBinaryString(long value)
 	{
-		return toUnsignedString(value, 1);
+		return toUnsignedStringShift(value, 1);
 	}
 
 	@Override

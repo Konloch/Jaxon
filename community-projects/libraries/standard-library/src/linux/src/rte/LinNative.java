@@ -6,6 +6,7 @@ package rte;
  */
 class LinNative
 {
+	static final String ARCH = "x86";
 	static final int READ = 3, WRITE = 4, OPEN = 5, CLOSE = 6, UNLINK = 10, CHMOD = 15;
 	static final int GETPID = 20, ACCESS = 33, RENAME = 38, MKDIR = 39, RMDIR = 40, READLINK = 85;
 	static final int FLOCK = 143, POLL = 168, STAT = 195, LSTAT = 196, FSTAT = 197, GETDENTS64 = 220, RENAMEAT2 = 353;

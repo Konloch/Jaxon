@@ -22,6 +22,7 @@ import sjc.osio.TextBuffer;
 
 import sjc.backend.ArchFactory;
 import sjc.backend.Architecture;
+import sjc.backend.arm.ARM64;
 import sjc.backend.x86.AMD64;
 import sjc.backend.x86.IA32;
 import sjc.compression.CompressionFactory;
@@ -77,6 +78,7 @@ public class Context
 	public int constMemorySize, symGenSize; //valid after genConstObj / generateSymbols
 	public int codeImageOffset; //first byte of the method allocation region
 	public int maxStmtAutoInline;
+	public boolean explicitAutoInline;
 	public int alignBlockMask; //initialized to 0
 	public String debugPrefix;
 	public boolean assignCall, assignHeapCall, doBoundCheck, runtimeBound, doArrayStoreCheck, runtimeNull;
@@ -241,21 +243,27 @@ public class Context
 				return -1;
 			}
 
-			if (imgOut instanceof Win64 && !(arch instanceof AMD64))
+			if (imgOut instanceof Win64)
 			{
-				out.println("pe64 requires the amd64 architecture");
-				return -1;
+				if (!(arch instanceof AMD64) && !(arch instanceof ARM64))
+				{
+					out.println("pe64 requires the amd64 or arm64 architecture");
+					return -1;
+				}
+
+				((Win64) imgOut).arm64 = arch instanceof ARM64;
 			}
 
 			if (imgOut instanceof ELF64)
 			{
-				if (!(arch instanceof AMD64) || relocateOption != 0)
+				if (!(arch instanceof AMD64) && !(arch instanceof ARM64) || relocateOption != 0)
 				{
-					out.println("elf64 requires the amd64 architecture without relocation");
+					out.println("elf64 requires amd64 or arm64 without relocation");
 					return -1;
 				}
 
-				alignBlockMask |= 4095;
+				((ELF64) imgOut).arm64 = arch instanceof ARM64;
+				alignBlockMask |= arch instanceof ARM64 ? 65535 : 4095;
 			}
 
 			if (!imgOut.checkParameter(osio, out))
@@ -496,6 +504,12 @@ public class Context
 		//pre-check and resolve java.lang.Object and java.rte.SClassDesc and update vice-versa
 		if (!fa.precheckLangEnvironment())
 			return 4; //output already done
+
+		if (!fa.checkRuntimeMethods())
+			return 6;
+
+		markMethods();
+
 		error |= !langRoot.assignOffsets(false, this);
 		error |= !rteSClassDesc.assignOffsets(false, this);
 		error |= !langRoot.assignOffsets(true, this);
@@ -542,6 +556,7 @@ public class Context
 			out.println("Check environment-structure of languages...");
 		if (!fa.checkLangEnvironment())
 			return 6; //output already done
+
 		if (timing)
 		{
 			out.print("(t7) ");
@@ -810,6 +825,40 @@ public class Context
 		return 0;
 	}
 	
+	private void markMethods()
+	{
+		// Connect guarded initializers before walking any entry point.
+		for (UnitList units = unitList; units != null; units = units.next)
+		{
+			Unit unit = units.unit;
+
+			if (unit.initGuard == null)
+				continue;
+
+			if (!genAllMthds && !debugCode && !dynaMem)
+				unit.initStat.modifier &= ~Modifier.M_NDCODE;
+
+			for (Mthd method = unit.mthds; method != null; method = method.nextMthd)
+				if (method != unit.initStat && (method.modifier & Modifier.M_STAT) != 0)
+					method.addCall(unit.initStat);
+		}
+
+		for (UnitList units = unitList; units != null; units = units.next)
+		{
+			Unit unit = units.unit;
+
+			if (unit.initStat != null && (unit.initGuard == null || (unit.initStat.modifier & Modifier.M_NDCODE) != 0))
+				unit.initStat.markCalls();
+
+			if (unit.initDyna != null && (genAllMthds || debugCode || dynaMem))
+				unit.initDyna.markCalls();
+
+			for (Mthd method = unit.mthds; method != null; method = method.nextMthd)
+				if ((method.modifier & Modifier.M_NDCODE) != 0)
+					method.markCalls();
+		}
+	}
+
 	public boolean isCrossCompilation()
 	{
 		return memSize != 0;
@@ -1129,6 +1178,8 @@ public class Context
 							out.println("Invalid number in parameter for \"-S\"");
 							return false;
 						}
+
+						explicitAutoInline = true;
 						break;
 					case 's':
 						argv[curPar++] = null; //get next parameter, too
@@ -1422,7 +1473,7 @@ public class Context
 		out.println(" -P FILE    special (or \"none\") instead of standard header");
 		out.println(" -p PREF    naming prefix for all debug files to be written");
 		out.println(" -I LEVL    specify maximum level of method inlining (def==3)");
-		out.println(" -S AMNT    maximum statement amount for auto-inline (def==0)");
+		out.println(" -S AMNT    set auto-inline statement limit (default 0 plus tiny AMD64 getters)");
 		out.println(" -s SIZE    specify maximum size of memory image to SIZE");
 		out.println(" -s 0       do not use image, allocate in bootstrap mode");
 		out.println(" -e ADDR    embedded mode, set static vars' RAM address");

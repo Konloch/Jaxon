@@ -29,13 +29,19 @@ public class FileOutputStream extends OutputStream
 	{
 		if (file == null)
 			throw new NullPointerException("File is null");
+
+		String path = file.getPath();
+
+		if (path == null)
+			throw new NullPointerException("Path is null");
+
 		try
 		{
-			stream = Platform.fileSystem().openOutputStream(file.getPath(), append);
+			stream = Platform.fileSystem().openOutputStream(path, append);
 		}
 		catch (IOException e)
 		{
-			throw new FileNotFoundException(file.getPath());
+			throw new FileNotFoundException(path);
 		}
 	}
 

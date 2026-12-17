@@ -8,9 +8,6 @@ import java.io.IOException;
  */
 class WinPath
 {
-	static int machineHive = 0x80000002;
-	static String machineKey = "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment", userKey = "Environment";
-
 	private static class Value
 	{
 		int hive, type = 2;
@@ -138,8 +135,10 @@ class WinPath
 
 	static void update(String bin, boolean install) throws IOException
 	{
-		Value user = new Value(0x80000001, userKey), machine = new Value(machineHive, machineKey);
+		String userKey = "Environment";
+		Value user = new Value(0x80000001, userKey), machine = new Value(0x80000002, "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment");
 		String remaining = without(user.raw, bin, false);
+
 		if(install)
 		{
 			if(!remaining.equals(user.raw) || !without(machine.raw, bin, false).equals(machine.raw))
@@ -168,7 +167,7 @@ class WinPath
 			}
 		}
 
-		char[] env = WinServices.wide("Environment");
+		char[] env = WinServices.wide(userKey);
 		long[] result = new long[1];
 		WinBindings.sendMessageTimeoutW(65535, 26, 0, MAGIC.addr(env[0]), 2, 200, MAGIC.addr(result[0]));
 	}

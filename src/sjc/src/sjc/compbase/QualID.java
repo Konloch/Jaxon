@@ -108,6 +108,7 @@ public class QualID extends Token
 			printFullQID(ctx.out);
 			return false;
 		}
-		return true;
+
+		return inUnit.checkImports(this, name.str, unitDest, ctx);
 	}
 }

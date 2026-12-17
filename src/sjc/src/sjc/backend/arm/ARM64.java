@@ -21,6 +21,8 @@ public class ARM64 extends SSA implements ImageReferences
 	private static final int IMAGE_ADDRESS = -2;
 	private static final int NULL_INTERFACE_ARG = -3;
 	private static final int SAVE_CONTEXT = -4, RESTORE_CONTEXT = -5;
+	private static final int CALL_INT_CALLBACK = -6;
+	private static final int NATIVE_STACK = -7, NATIVE_PARAMETER = -8, NATIVE_CALL = -9;
 	private static final int INVERT_FLOAT = 0x100;
 
 	@Override
@@ -105,6 +107,48 @@ public class ARM64 extends SSA implements ImageReferences
 	public void genRestInstContext()
 	{
 		instruction(RESTORE_CONTEXT);
+	}
+
+	@Override
+	public void genReserveNativeStack(int size)
+	{
+		Instruction i = getUnlinkedInstruction();
+		i.type = NATIVE_STACK;
+		i.iPar2 = (size + 15) & ~15;
+		appendInstruction(i);
+	}
+
+	@Override
+	public void genStoreNativeParameter(int offset, int src, int type)
+	{
+		if (type == StdTypes.T_FLT || type == StdTypes.T_DBL || type == StdTypes.T_DPTR)
+			fatalError("arm64 native calls require integer or pointer arguments");
+
+		Instruction i = getUnlinkedInstruction();
+		i.type = NATIVE_PARAMETER;
+		i.reg0 = src;
+		i.iPar2 = offset;
+		appendInstruction(i);
+	}
+
+	@Override
+	public void genCallNative(Object loc, int off, boolean relative, int parSize, boolean windows, int resultType)
+	{
+		if (relative || resultType == StdTypes.T_FLT || resultType == StdTypes.T_DBL)
+			fatalError("arm64 native calls require static addresses and integer or pointer results");
+
+		Instruction i = getUnlinkedInstruction();
+		i.type = NATIVE_CALL;
+		i.iPar1 = resultType;
+		i.lPar = mem.getAddrAsLong(loc, off);
+		i.iPar2 = parSize;
+		appendInstruction(i);
+	}
+
+	@Override
+	public void genCallIntCallback(boolean windows)
+	{
+		instruction(CALL_INT_CALLBACK);
 	}
 
 	private void instruction(int type)
@@ -370,7 +414,8 @@ public class ARM64 extends SSA implements ImageReferences
 						spills = size;
 				}
 			}
-			else if (i.type == SSADef.I_CALL || i.type == SSADef.I_CALLind || i.type == SSADef.I_CALLim_p)
+			else if (i.type == SSADef.I_CALL || i.type == SSADef.I_CALLind || i.type == SSADef.I_CALLim_p ||
+					i.type == CALL_INT_CALLBACK || i.type == NATIVE_CALL)
 				lastCall = i.instrNr;
 			else if (i.type == SSADef.I_MOVEMAP)
 				registers[i.reg0] = 0;
@@ -926,6 +971,42 @@ public class ARM64 extends SSA implements ImageReferences
 				break;
 			case RESTORE_CONTEXT:
 				i.putInt(0xA8C153F3); //ldp x19,x20,[sp],#16
+				break;
+
+			case NATIVE_STACK:
+				address(i, STACK, STACK, -i.iPar2);
+				break;
+			case NATIVE_PARAMETER:
+				left = source(i, i.reg0, LEFT);
+				memory(i, 8, false, left, STACK, i.iPar2);
+				break;
+			case NATIVE_CALL:
+				//Pass the first eight arguments in x0-x7 and leave the rest at sp.
+				int size = (i.iPar2 + 15) & ~15;
+				int skip = size > 64 ? 64 : size;
+				for (int n = 0; n < 8 && n * 8 < i.iPar2; n++)
+					memory(i, 8, true, n, STACK, n * 8);
+
+				address(i, STACK, STACK, skip);
+				immediate(i, LEFT, i.lPar);
+				memory(i, 8, true, LEFT, LEFT, 0);
+				i.putInt(0xD63F0120); //blr x9
+
+				if (type == StdTypes.T_INT)
+					convert(i, 0, 4); //native int results occupy w0
+
+				address(i, STACK, STACK, size - skip);
+				break;
+
+			case CALL_INT_CALLBACK:
+				i.putInt(0xF84107E1); //ldr x1,[sp],#16
+				i.putInt(0xF84107E0); //ldr x0,[sp],#16
+				i.putInt(0xF84107E9); //ldr x9,[sp],#16
+				i.putInt(0xB5000069); //cbnz x9,call
+				i.putInt(0x2A1F03E0); //mov w0,wzr
+				i.putInt(0x14000002); //b done
+				i.putInt(0xD63F0120); //blr x9
+				convert(i, 0, 4); //sign-extend the callback result from w0
 				break;
 
 			case IMAGE_ADDRESS:

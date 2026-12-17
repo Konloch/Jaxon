@@ -187,6 +187,47 @@ public abstract class Unit extends Token
 		return null; //default: no imports available
 	}
 	
+	public boolean checkImports(Token source, String id, Unit selected, Context ctx)
+	{
+		while (selected.outerUnit != null)
+			selected = selected.outerUnit;
+
+		if (!id.equals(selected.name) || selected.pack == null || selected.pack.packDest == pack.packDest)
+			return true;
+
+		Unit owner = this;
+		while (owner.outerUnit != null)
+			owner = owner.outerUnit;
+
+		// A single type import takes precedence over all on-demand imports.
+		QualIDList imports = owner.getImportList();
+		for (QualIDList list = imports; list != null; list = list.nextQualID)
+			if (list.qid.type == QualID.Q_IMPORTUNIT && list.qid.unitDest == selected)
+				return true;
+
+		Unit other = ctx.defUnits.searchUnit(id);
+		for (QualIDList list = imports; list != null; list = list.nextQualID)
+		{
+			if (list.qid.type != QualID.Q_IMPORTPACK)
+				continue;
+
+			Unit candidate = list.qid.packDest.searchUnit(id);
+
+			if (candidate != null && candidate != selected && (candidate.modifier & Modifier.M_PUB) != 0)
+			{
+				other = candidate;
+				break;
+			}
+		}
+
+		if (other == null || other == selected || (other.modifier & Modifier.M_PUB) == 0)
+			return true;
+
+		source.printPos(ctx, "ambiguous type ");
+		ctx.out.print(id);
+		return false;
+	}
+
 	public QualID getQIDTo()
 	{
 		if (qidOfThis == null)
@@ -318,7 +359,7 @@ public abstract class Unit extends Token
 	
 	public Vrbl searchVariable(String cmp, Context ctx)
 	{
-		Vrbl me = vars, res = null;
+		Vrbl me = vars;
 		QualIDList extsList;
 		
 		while (me != null)
@@ -327,28 +368,20 @@ public abstract class Unit extends Token
 				return me;
 			me = me.nextVrbl;
 		}
-		if (extsID != null)
-		{
-			if (extsID.unitDest.hasValidInterface() && (me = extsID.unitDest.searchVariable(cmp, ctx)) != null)
-				return me;
-		}
+
+		if (extsID != null && extsID.unitDest.hasValidInterface() && (me = extsID.unitDest.searchVariable(cmp, ctx)) != null)
+			return me;
+
 		extsList = extsImplIDList;
 		while (extsList != null)
 		{
 			if (extsList.qid.unitDest.hasValidInterface() && (me = extsList.qid.unitDest.searchVariable(cmp, ctx)) != null)
-			{
-				if (res == null)
-					res = me;
-				else if (res != me)
-				{
-					ctx.out.print("access to variable ");
-					ctx.out.print(cmp);
-					ctx.out.println(" is ambiguous");
-				}
-			}
+				return me;
+
 			extsList = extsList.nextQualID;
 		}
-		return res;
+
+		return null;
 	}
 	
 	public Mthd searchMethod(Mthd cmp, Context ctx)

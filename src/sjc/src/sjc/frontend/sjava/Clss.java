@@ -197,10 +197,6 @@ public class Clss extends JUnit
 			boolean array = value instanceof ExArrayInit || value instanceof ExArrayValues.Primitive;
 			boolean allocation = value instanceof ExNew && !(value instanceof ExArrayValues);
 
-			if (!(owner instanceof Intf) && !scalar && !reference && !array && !(value.getRightMostExpr() instanceof ExNew) && value.baseType <= 0 &&
-					!(value instanceof ExUna) && !(value.getRightMostExpr() instanceof ExCall))
-				continue;
-
 			if (!deferred)
 			{
 				var.location = scalar ? Vrbl.L_CLSSSCL : Vrbl.L_CLSSREL;
@@ -250,16 +246,15 @@ public class Clss extends JUnit
 			return true;
 		}
 
-		field.location = Vrbl.L_CONSTTR;
+		// A qualified read during resolution sees the field's default value until its assignment runs.
+		field.location = scalar ? Vrbl.L_CLSSSCL : Vrbl.L_CLSSREL;
 
 		if (!field.init.resolve(owner, owner.initStat, Expr.RF_CHECKREAD, field.type, ctx) ||
 				!SJava.checkVarInitType(field, owner.marker & Marks.K_EXPC, owner, owner.initStat, ctx))
 			return false;
 
-		if (scalar)
-			field.location = field.init.calcConstantType(ctx) == 0 ? Vrbl.L_CLSSSCL : Vrbl.L_CONST;
-		else
-			field.location = field.init.isCompInitConstObject(ctx) && field.init.getConstInitObj(ctx) instanceof ExStr ? Vrbl.L_CONST : Vrbl.L_CLSSREL;
+		if (scalar ? field.init.calcConstantType(ctx) != 0 : field.init.isCompInitConstObject(ctx) && field.init.getConstInitObj(ctx) instanceof ExStr)
+			field.location = Vrbl.L_CONST;
 
 		return true;
 	}
@@ -423,6 +418,19 @@ public class Clss extends JUnit
 
 	public boolean validateModifierAfterImportResolve(Context ctx)
 	{
+		for (Unit outer = outerUnit; outer != null && !anonymous; outer = outer.outerUnit)
+		{
+			if (outer instanceof Clss && ((Clss) outer).anonymous)
+				continue;
+
+			if (name.equals(outer.name))
+			{
+				printPos(ctx, "class has the same name as an enclosing type ");
+				ctx.out.println(name);
+				return false;
+			}
+		}
+
 		if (this == ctx.langRoot)
 		{ //language-root must not extend anything
 			if (extsID != null)
@@ -505,6 +513,19 @@ public class Clss extends JUnit
 			{ //this class extends another class, extsID unitDest is already resolved (but not its interface!)
 				if (!extsID.unitDest.resolveInterface(ctx))
 					return false;
+
+				if (Generics.genericOwner(this))
+				{
+					Unit throwable = ctx.defUnits.searchUnit("Throwable");
+
+					if (throwable != null && throwable.isParent(extsID.unitDest, ctx))
+					{
+						printPos(ctx, "a throwable class cannot have a generic enclosing instance");
+						ctx.out.println();
+						return false;
+					}
+				}
+
 				if ((extsID.unitDest.modifier & Modifier.M_INDIR) != 0)
 				{
 					if (anonymous)
@@ -560,6 +581,17 @@ public class Clss extends JUnit
 				ctx.out.println(name);
 				return false;
 			}
+
+			for (QualIDList previous = extsImplIDList; previous != list; previous = previous.nextQualID)
+			{
+				if (list.qid.unitDest == previous.qid.unitDest)
+				{
+					list.qid.printPos(ctx, "repeated interface ");
+					ctx.out.println(list.qid.unitDest.name);
+					return false;
+				}
+			}
+
 			if (ctx.relations != null)
 				ctx.relations.addRelation(list.qid.unitDest, this);
 			list = list.nextQualID;
@@ -807,8 +839,11 @@ public class Clss extends JUnit
 		QualIDList chkIntf;
 		int i;
 
-		if (instInitVars != null && !prepareConstructor(ctx))
+		// Resolve the implicit super() even when no code instantiates this class.
+		if ((instInitVars != null || !anonymous && extsID != null && extsID.unitDest.explConstr) && !prepareConstructor(ctx))
 			return false;
+
+		boolean hasConstructor = explConstr || explStdConstr;
 
 		//check variable specials
 		if (inlArr != null ^ isInlArrCountDefined())
@@ -904,9 +939,9 @@ public class Clss extends JUnit
 				{
 					if ((checkMthd.modifier & Modifier.M_ABSTR) != 0)
 					{
-						destMthd = MethodBridge.find(self, this, checkMthd, false, ctx);
+						destMthd = MethodBridge.findOverride(this, checkMthd);
 
-						if (destMthd == null || destMthd == checkMthd)
+						if (destMthd == null)
 						{
 							printPos(ctx, "abstract method ");
 							checkMthd.printNamePar(ctx.out);
@@ -1061,7 +1096,7 @@ public class Clss extends JUnit
 				offsetError = true;
 		}
 		//check if there is an explicit constructor if there are not initialized non-static final variables
-		if (writeCheckFinalVars != null && !explConstr && !explStdConstr)
+		if (writeCheckFinalVars != null && !hasConstructor)
 		{
 			printPos(ctx, "not initialized non-static final variables need initialization (at declation or in constructor) in unit ");
 			ctx.out.println(name);
@@ -1182,9 +1217,12 @@ public class Clss extends JUnit
 					if ((checkMthd.modifier & Modifier.M_ABSTR) == 0)
 					{
 						if (ctx.genAllMthds || accessed(checkMthd))
-							checkMthd.modifier |= Modifier.M_NDCODE;
-
-						if ((checkMthd.modifier & Modifier.M_NDCODE) == 0)
+						{
+							// A descriptor slot alone does not require a method body.
+							if (ctx.genAllMthds || ctx.debugCode || ctx.dynaMem || checkMthd.reached)
+								checkMthd.modifier |= Modifier.M_NDCODE;
+						}
+						else if ((checkMthd.modifier & Modifier.M_NDCODE) == 0)
 						{
 							if (ctx.debugCode)
 								checkMthd.modifier |= Modifier.M_NDCODE;
@@ -1205,7 +1243,8 @@ public class Clss extends JUnit
 					}
 					if (checkMthd.ovldMthd == null || checkMthd.ovldMthd.relOff == 0)
 					{
-						if (ctx.dynaMem || (checkMthd.modifier & Modifier.M_NDDESC) != 0)
+						if (ctx.dynaMem || (checkMthd.modifier & Modifier.M_NDDESC) != 0 &&
+								(checkMthd.reached || ctx.genAllMthds || ctx.genAllUnitDesc || ctx.debugCode))
 						{
 							modifier |= Modifier.MA_ACCSSD;
 							checkMthd.relOff = -(clssRelocTableEntries += mthdPtrCnt) * ctx.arch.relocBytes; //new method, two references required to remember owner of class
@@ -1792,6 +1831,7 @@ public class Clss extends JUnit
 						return false;
 
 					me.map[checkMthd.relOff] = destMthd;
+					checkMthd.addCall(destMthd);
 					destMthd.modifier |= Modifier.MA_ACCSSD | Modifier.M_NDDESC | Modifier.MA_INTFMD;
 					switch (checkMthd.modifier & (Modifier.M_PUB | Modifier.M_PROT | Modifier.M_PACP))
 					{

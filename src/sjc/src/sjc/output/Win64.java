@@ -16,6 +16,7 @@ public class Win64 extends OutputFormat
 	private BinWriter bin;
 	private TextPrinter out;
 	private int subsystem = 3;
+	public boolean arm64, lazyShell;
 
 	public boolean setParameter(String parm, TextPrinter v)
 	{
@@ -44,7 +45,7 @@ public class Win64 extends OutputFormat
 		if (compressed != null || img.baseAddress != IMAGE_BASE + IMAGE || img.memBlockLen < 32 || img.memBlock[29] != 8 ||
 				img.startCode < img.baseAddress || img.startCode - img.baseAddress >= img.memBlockLen)
 		{
-			out.println("pe64 requires an uncompressed AMD64 image at 0x402000");
+			out.println("pe64 requires an uncompressed 64-bit image at 0x402000");
 			return false;
 		}
 
@@ -54,12 +55,11 @@ public class Win64 extends OutputFormat
 		header[1] = 'Z';
 		put(header, 0x3C, 0x40);
 		put(header, 0x40, 0x4550);
-		put(header, 0x44, 0x00028664); //AMD64, two sections
+		put(header, 0x44, arm64 ? 0x0002AA64 : 0x00028664); //two sections
 		put(header, 0x54, 0x002300F0); //executable, large address aware, fixed image base
 
 		int opt = 0x58;
 		put(header, opt, 0x20B);
-		put(header, opt + 4, boot.length + raw);
 		put(header, opt + 16, BOOT);
 		put(header, opt + 20, BOOT);
 		put(header, opt + 24, IMAGE_BASE);
@@ -76,36 +76,55 @@ public class Win64 extends OutputFormat
 		put(header, opt + 96, 0x1000);
 		put(header, opt + 108, 16);
 		put(header, opt + 120, BOOT + IMPORTS);
-		put(header, opt + 124, 60);
+		put(header, opt + 124, lazyShell ? 40 : 60);
 		put(header, opt + 208, BOOT + IAT);
-		put(header, opt + 212, (KERNEL.length + SHELL.length + 2) * 8);
+		put(header, opt + 212, (KERNEL.length + 1 + (lazyShell ? 0 : SHELL.length + 1)) * 8);
 
-		int section = opt + 240;
-		section(header, section, ".boot", BOOT, boot.length, FILE_ALIGN, boot.length);
-		section(header, section + 40, ".sjc", IMAGE, img.memBlockLen, FILE_ALIGN + boot.length, raw);
-
-		//Windows enters with RSP eight bytes below a 16-byte boundary.
-		boot[0] = 0x48;
-		boot[1] = (byte) 0x83;
-		boot[2] = (byte) 0xEC;
-		boot[3] = 0x28; //align stack and reserve Windows home space
-		boot[4] = (byte) 0xBF; //mov edi, SJC class descriptor
-		put(boot, 5, img.startUnit);
-		boot[9] = (byte) 0xE8;
-		put(boot, 10, img.startCode - (IMAGE_BASE + BOOT + 14));
-		boot[14] = 0x31;
-		boot[15] = (byte) 0xC9; //xor ecx, ecx
-		boot[16] = (byte) 0xFF;
-		boot[17] = 0x15; //call [rip + ExitProcess]
-		put(boot, 18, IAT + 16 - 22);
+		if (arm64)
+		{
+			put(boot, 0, 0x580000D3); //ldr x19, class
+			put(boot, 4, 0x580000F0); //ldr x16, entry
+			put(boot, 8, 0xD63F0200); //blr x16
+			put(boot, 12, 0x52800000); //mov w0, #0
+			put(boot, 16, 0x58000010 | (IAT >> 2) << 5); //ldr x16, ExitProcess
+			put(boot, 20, 0xD61F0200); //br x16
+			put(boot, 24, img.startUnit);
+			put(boot, 32, img.startCode);
+		}
+		else
+		{
+			//Windows enters with RSP eight bytes below a 16-byte boundary.
+			boot[0] = 0x48;
+			boot[1] = (byte) 0x83;
+			boot[2] = (byte) 0xEC;
+			boot[3] = 0x28; //align stack and reserve Windows home space
+			boot[4] = (byte) 0xBF; //mov edi, SJC class descriptor
+			put(boot, 5, img.startUnit);
+			boot[9] = (byte) 0xE8;
+			put(boot, 10, img.startCode - (IMAGE_BASE + BOOT + 14));
+			boot[14] = 0x31;
+			boot[15] = (byte) 0xC9; //xor ecx, ecx
+			boot[16] = (byte) 0xFF;
+			boot[17] = 0x15; //call [rip + ExitProcess]
+			put(boot, 18, IAT + 16 - 22);
+		}
 
 		int names = imports(boot, IMPORTS, IAT, 0x300, "kernel32.dll", KERNEL);
-		imports(boot, IMPORTS + 20, IAT + (KERNEL.length + 1) * 8, names, "shell32.dll", SHELL);
+
+		if (!lazyShell)
+			names = imports(boot, IMPORTS + 20, IAT + (KERNEL.length + 1) * 8, names, "shell32.dll", SHELL);
+
+		// Keep the virtual addresses fixed and write only the occupied file blocks.
+		int bootRaw = (names + FILE_ALIGN - 1) & -FILE_ALIGN;
+		int section = opt + 240;
+		put(header, opt + 4, bootRaw + raw);
+		section(header, section, ".boot", BOOT, boot.length, FILE_ALIGN, bootRaw);
+		section(header, section + 40, ".sjc", IMAGE, img.memBlockLen, FILE_ALIGN + bootRaw, raw);
 
 		if (!bin.open("OUT_WIN.EXE"))
 			return false;
 
-		boolean written = bin.write(header, 0, header.length) && bin.write(boot, 0, boot.length) &&
+		boolean written = bin.write(header, 0, header.length) && bin.write(boot, 0, bootRaw) &&
 				img.appendImage(bin) && bin.write(new byte[FILE_ALIGN], 0, raw - img.memBlockLen);
 		bin.close();
 		return written;

@@ -50,9 +50,9 @@ import sjc.frontend.ExVal;
 
 public class ExPrePst extends Expr
 {
-	private final Expr ex;
-	private final int op;
-	private final boolean pre; //true for pre-, false for post-operation
+	final Expr ex;
+	final int op;
+	final boolean pre; //true for pre-, false for post-operation
 	private ExBin update;
 	
 	protected ExPrePst(Expr iex, int iop, boolean ipr, int fid, int il, int ic)
@@ -93,9 +93,7 @@ public class ExPrePst extends Expr
 			update = new ExBin(Ops.S_ASNARI << 16 | operator, 1, fileID, line, col);
 			update.le = ex;
 			update.ri = one;
-
-			if (boxed >= T_BYTE && boxed <= T_CHAR)
-				update.narrowUpdate = boxed;
+			update.unaryUpdate = true;
 
 			if (!update.resolveOperands(unitContext, mthdContext, resolveFlags | RF_CHECKREAD, ctx))
 				return false;

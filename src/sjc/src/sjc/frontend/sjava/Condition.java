@@ -49,24 +49,27 @@ class Condition
 		other = ctx.copyVrblListState(mthdContext.vars, mthdContext.checkInitVars);
 
 		if (value.isBoolType() && value.calcConstantType(ctx) == StdTypes.T_INT)
-		{
-			// An impossible outcome is both assigned and unassigned for variables already in scope.
-			boolean possible = (value.getConstIntValue(ctx) == 1) == whenTrue;
-			for (VrblStateList i = other; i != null; i = i.next)
-			{
-				if (i.vrbl.init != null || i.vrbl instanceof CatchBlock.Parameter)
-					continue;
-
-				int flags = (i.modCopy & ~Modifier.MF_WRITE) | Modifier.MF_ISWRITTEN | Modifier.MF_UNWRITTEN;
-
-				if (possible)
-					i.modCopy = flags;
-				else
-					i.vrbl.modifier = flags;
-			}
-		}
+			markImpossible(other, (value.getConstIntValue(ctx) == 1) == whenTrue);
 
 		return true;
+	}
+
+	// An impossible outcome is both assigned and unassigned for variables already in scope.
+	static void markImpossible(VrblStateList state, boolean saved)
+	{
+		for (VrblStateList i = state; i != null; i = i.next)
+		{
+			if (i.vrbl.init != null || i.vrbl instanceof CatchBlock.Parameter)
+				continue;
+
+			int flags = saved ? i.modCopy : i.vrbl.modifier;
+			flags = (flags & ~Modifier.MF_WRITE) | Modifier.MF_ISWRITTEN | Modifier.MF_UNWRITTEN;
+
+			if (saved)
+				i.modCopy = flags;
+			else
+				i.vrbl.modifier = flags;
+		}
 	}
 
 	boolean resolveLogical(ExBin bin, boolean whenTrue, Unit unitContext, int resolveFlags)

@@ -103,7 +103,12 @@ public class SJava extends Language
 		int cmpRes = var.type.compareType(var.init, true, ctx);
 
 		if (cmpRes == TypeRef.C_EQ)
+		{
+			if (var.init.isNullType())
+				var.init = ExEnc.adapt(var.init, var.type, unitContext, ctx);
+
 			return true;
+		}
 
 		if (cmpRes == TypeRef.C_TT)
 		{

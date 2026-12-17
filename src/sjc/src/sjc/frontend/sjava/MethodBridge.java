@@ -116,6 +116,19 @@ class MethodBridge extends JMthd
 		return conflict;
 	}
 
+	// A package method can have an implementation that is invisible to the concrete class.
+	static Mthd findOverride(Unit unit, Mthd parent)
+	{
+		for (; unit != null && unit != parent.owner; unit = unit.extsID == null ? null : unit.extsID.unitDest)
+		{
+			for (Mthd method = unit.mthds; method != null; method = method.nextMthd)
+				if (method.bridgeTarget == null && parent.isOverloadedBy(method))
+					return method;
+		}
+
+		return null;
+	}
+
 	// A method can also override a package method that the nearest parent could not see.
 	static boolean checkOverrides(TypeRef self, Mthd method, Mthd parent, Context ctx)
 	{
@@ -201,6 +214,7 @@ class MethodBridge extends JMthd
 			entry.extraSlots = new Mthd.Overload(parent, entry.extraSlots);
 
 		parent.modifier |= Modifier.M_OVERLD | Modifier.M_NDDESC;
+		parent.addCall(entry);
 		return true;
 	}
 
@@ -218,6 +232,17 @@ class MethodBridge extends JMthd
 		}
 
 		return true;
+	}
+
+	static boolean narrowerReturn(TypeRef self, Mthd method, Mthd parent, Context ctx)
+	{
+		TypeRef actual = Generics.member(self, method.sourceOwner(), method.retType, ctx);
+		TypeRef expected = Generics.inherited(self, method, parent, parent.retType, ctx);
+
+		if (actual.args != null && expected.args == null && Generics.erasedSame(actual, expected))
+			return true;
+
+		return !Generics.assignable(actual, expected, ctx) && Generics.assignable(expected, actual, ctx);
 	}
 
 	static boolean compatible(TypeRef self, Mthd method, Mthd parent, Context ctx)

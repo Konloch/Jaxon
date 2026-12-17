@@ -9,7 +9,6 @@ import java.platform.Platform;
  */
 public final class Path
 {
-	private static final String INVALID_WINDOWS_CHARS = "<>:\"|?*";
 	private final File file;
 	private final boolean uncRoot;
 
@@ -68,6 +67,7 @@ public final class Path
 
 	private static boolean checkWindowsPath(String path)
 	{
+		String invalid = "<>:\"|?*";
 		int length = path.length();
 		// Windows counts the root separator when reporting an invalid path component.
 		int offset = length > 0 && isSeparator(path.charAt(0)) ? 1 : 0;
@@ -81,7 +81,7 @@ public final class Path
 			if (isSeparator(c))
 				continue;
 
-			if (c < 32 || INVALID_WINDOWS_CHARS.indexOf(c) >= 0)
+			if (c < 32 || invalid.indexOf(c) >= 0)
 			{
 				if (unc && components < 2)
 					throw new InvalidPathException(path, "Illegal character [" + c + "] in path", i);
@@ -91,7 +91,7 @@ public final class Path
 
 			if (i + 1 == length || isSeparator(path.charAt(i + 1)))
 			{
-				if (c == ' ')
+				if (c == ' ' && (!unc || components >= 2))
 					throw new InvalidPathException(path, "Trailing char < >", i + offset);
 
 				components++;

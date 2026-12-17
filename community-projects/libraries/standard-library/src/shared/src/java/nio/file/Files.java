@@ -53,8 +53,7 @@ public final class Files
 
 	public static Path copy(Path from, Path to) throws IOException
 	{
-		Platform.files().copy(from.toFile(), to.toFile(), false);
-		return to;
+		return copy(from, to, false);
 	}
 
 	public static Path copy(Path from, Path to, CopyOption option) throws IOException
@@ -62,8 +61,40 @@ public final class Files
 		if (option != StandardCopyOption.REPLACE_EXISTING)
 			throw new IllegalArgumentException("Unsupported copy option");
 
-		Platform.files().copy(from.toFile(), to.toFile(), true);
+		return copy(from, to, true);
+	}
+
+	private static Path copy(Path from, Path to, boolean replace) throws IOException
+	{
+		File source = from.toFile(), destination = to.toFile();
+
+		if (!sameEntry(source, destination))
+			Platform.files().copy(source, destination, replace);
+
 		return to;
+	}
+
+	private static boolean sameEntry(File source, File destination)
+	{
+		if (!destination.exists())
+			return false;
+
+		if (source.equals(destination))
+			return true;
+
+		try
+		{
+			// Distinct links can refer to the same target and still name separate entries.
+			if (Platform.files().isLink(source) || Platform.files().isLink(destination))
+				return false;
+
+			return Platform.files().realPath(source).equals(Platform.files().realPath(destination));
+		}
+		catch (IOException unavailable)
+		{
+			// The platform can sometimes replace a file without opening the old destination.
+			return false;
+		}
 	}
 
 	public static Path move(Path from, Path to) throws IOException
@@ -90,7 +121,9 @@ public final class Files
 
 	private static Path move(Path from, Path to, boolean replace) throws IOException
 	{
-		if (!Platform.files().move(from.toFile(), to.toFile(), replace))
+		File source = from.toFile(), destination = to.toFile();
+
+		if (!Platform.files().move(source, destination, replace) && !sameEntry(source, destination))
 			throw new IOException("Cannot move " + from.toString() + " to " + to.toString());
 
 		return to;

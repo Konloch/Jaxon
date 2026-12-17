@@ -1,7 +1,9 @@
 package jaxon;
 
 import sjc.compbase.*;
+import sjc.backend.wasm.WasmModule;
 import sjc.output.SharedLibrary;
+import sjc.output.Win64;
 
 /**
  * @author Konloch
@@ -18,6 +20,12 @@ public class DesktopContext extends Context
 		projectVersion = host.projectVersion;
 		libraryName = host.libraryName;
 		imgOut = host.libraryOutput;
+
+		if (host.wasm != null)
+		{
+			arch = host.wasm;
+			imgOut = host.wasm.module;
+		}
 	}
 
 	@Override
@@ -38,6 +46,27 @@ public class DesktopContext extends Context
 	@Override
 	protected boolean checkEntryPoint()
 	{
+		// Older Windows runtimes read CommandLineToArgvW from a fixed import slot.
+		if (imgOut instanceof Win64 && !((Win64) imgOut).arm64)
+		{
+			Unit windows = root.searchUnit(StringList.buildStringList("kernel.windows.Win64"));
+
+			if (windows != null)
+			{
+				for (Mthd method = windows.mthds; method != null; method = method.nextMthd)
+				{
+					if (method.name.equals("simpleArguments"))
+					{
+						((Win64) imgOut).lazyShell = true;
+						break;
+					}
+				}
+			}
+		}
+
+		if (imgOut instanceof WasmModule && !((WasmModule) imgOut).exports(this, unitList))
+			return false;
+
 		if (imgOut instanceof SharedLibrary)
 			return ((SharedLibrary) imgOut).exports(this, unitList, libraryName);
 

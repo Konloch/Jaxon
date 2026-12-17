@@ -254,26 +254,33 @@ public class Intf extends JUnit
 		if (!MethodBridge.checkParents(self, ctx))
 			return false;
 
+		if (mthds != null && !ctx.langRoot.resolveInterface(ctx))
+			return false;
+
 		//check declared methods
 		meM = mthds;
 		lastM = null;
 		while (meM != null)
 		{
 			meM.relOff = ++indirMthdTableEntries;
+
+			cmpM = MethodBridge.find(self, ctx.langRoot, meM, true, ctx);
+
+			if (cmpM != null && (cmpM.modifier & Modifier.M_PUB) != 0 && !MethodBridge.compatible(self, meM, cmpM, ctx))
+				sigOK = false;
+
 			cmpM = mthds;
 			while (cmpM != meM)
 			{
 				if (meM.matches(cmpM, ctx))
-				{ //name and signature identical
-					if (meM.retType.compareType(cmpM.retType, false, ctx) != TypeRef.C_EQ)
-					{
-						meM.printPos(ctx, "method ");
-						ctx.out.print(meM.name);
-						ctx.out.print(" declared twice in interface ");
-						ctx.out.println(name);
-						sigOK = false;
-					}
+				{
+					meM.printPos(ctx, "method ");
+					ctx.out.print(meM.name);
+					ctx.out.print(" declared twice in interface ");
+					ctx.out.println(name);
+					sigOK = false;
 				}
+
 				cmpM = cmpM.nextMthd;
 			}
 			lastM = meM;
@@ -290,9 +297,13 @@ public class Intf extends JUnit
 
 				if (cmpM != null)
 				{ //meMthod with same name and signature exists
-					if (!MethodBridge.compatible(self, cmpM, meM, ctx))
+					boolean replace = cmpM.declaration != null && MethodBridge.narrowerReturn(self, meM, cmpM, ctx);
+					Mthd method = replace ? meM : cmpM;
+					Mthd parent = replace ? cmpM : meM;
+
+					if (!MethodBridge.compatible(self, method, parent, ctx))
 						sigOK = false;
-					else if ((cmpM.modifier & Modifier.M_PUB) == 0)
+					else if ((method.modifier & Modifier.M_PUB) == 0)
 					{
 						meM.printPos(ctx, "method ");
 						ctx.out.print(meM.name);
@@ -300,7 +311,27 @@ public class Intf extends JUnit
 						ctx.out.println(name);
 						sigOK = false;
 					}
-					//else: ignore meMethod
+					else if (replace)
+					{
+						Mthd replacement = meM.copy();
+						replacement.owner = this;
+						replacement.relOff = cmpM.relOff;
+						replacement.nextMthd = cmpM.nextMthd;
+
+						if (cmpM == mthds)
+							mthds = replacement;
+						else
+						{
+							Mthd previous = mthds;
+							while (previous.nextMthd != cmpM)
+								previous = previous.nextMthd;
+
+							previous.nextMthd = replacement;
+						}
+
+						if (cmpM == lastM)
+							lastM = replacement;
+					}
 				}
 				else
 				{ //no matching meMethod found -> copy
@@ -400,7 +431,7 @@ public class Intf extends JUnit
 			}
 		}
 
-		if (initGuard != null)
+		if (initGuard != null && (initStat.modifier & Modifier.M_NDCODE) != 0)
 		{
 			initStat.genOutput(ctx);
 

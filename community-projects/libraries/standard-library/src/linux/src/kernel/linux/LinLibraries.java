@@ -77,6 +77,6 @@ public class LinLibraries implements NativeLibraries
 	@Override
 	public long callback()
 	{
-		return MAGIC.ptrSize == 4 ? rte.X86Callback.cdecl() : rte.X86Callback.systemV();
+		return Native.callback();
 	}
 }

@@ -14,14 +14,24 @@ public class Help
 
 		System.out.println("Project Management");
 		System.out.println("  new <name> [targets and libraries]  Create a project from its parent folder");
+		System.out.println("  build [target]                      Build all configured targets or one named target");
+		System.out.println("  build <file.java> [--target <target>]  Compile one file for the host or a desktop target");
+		System.out.println("  build <profile> <sources...>        Build explicit source paths");
+		System.out.println("  build --analyze                     Show binary sizes for each built target");
+		System.out.println("  run [target] [-- arguments...]      Build and run a project for this host");
+		System.out.println("  run <file.java> [-- arguments...]   Compile and run one Java file");
+		System.out.println("  sjc <options and sources>           Run the compiler directly");
+		System.out.println("  Targets: windows-x86, windows-amd64, windows-arm64, windows-arm64-gui, linux-x86, linux-amd64, linux-arm64, macos-arm64, macos-amd64, wasm32, wasm64, baremetal-x86, baremetal-amd64, atmega");
+		System.out.println("  Example: jaxon new MyApp windows-amd64 mac-arm64 mac-amd64 json");
+		System.out.println();
+
+		System.out.println("Packages");
+		System.out.println("  search <query>                      Find packages by name");
+		System.out.println("  info <package>                      Show the latest release, source and dependencies");
 		System.out.println("  add <lib>                           Add or refresh a library in jaxon.yaml");
 		System.out.println("  remove <lib>                        Remove a direct dependency from jaxon.yaml");
-		System.out.println("  build [target]                      Build all configured targets or one named target");
-		System.out.println("  build <profile> <sources...>        Build explicit source paths");
-		System.out.println("  run [target] [-- arguments...]      Build and run a project for this host");
-		System.out.println("  sjc <options and sources>           Run the compiler directly");
-		System.out.println("  Targets: windows-x86, windows-amd64, linux-x86, linux-amd64, macos-arm64, macos-amd64, baremetal-x86, baremetal-amd64, atmega");
-		System.out.println("  Example: jaxon new MyApp windows-amd64 mac-arm64 mac-amd64 json");
+		System.out.println("  outdated [-y]                       Check libraries and SDKs. Use -y to update without asking");
+		System.out.println("  publish                             Show how to publish a package");
 		System.out.println();
 
 		System.out.println("Jaxon Management");
