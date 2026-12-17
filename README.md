@@ -98,6 +98,17 @@ Jaxon Management
 
 ---
 
+## Licensing
+
+Jaxon and its standard library are licensed under the MIT License.
+The SJC compiler component is licensed under the GNU GPL v3.
+
+**Compiling your software with Jaxon does not subject your software to the GPL.**
+
+The compiler is a build-time tool. Applications compiled with Jaxon retain their own licensing terms.
+
+---
+
 ## Links
 + [Jaxon Community Projects](https://github.com/Konloch/Jaxon/tree/master/community-projects)
 + Jaxon is a fork of SJC and is based on [work](https://fam-frenz.de/stefan/native.html) [by](https://www.fam-frenz.de/stefan/picos.html) [Stefan](https://www.fam-frenz.de/stefan/atproj.html) [Frenz](https://www.fam-frenz.de/stefan/compiler.html).
