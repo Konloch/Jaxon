@@ -112,7 +112,7 @@ import sjc.osio.TextPrinter;
  * version 060607 initial version
  */
 
-public class IA32 extends X86Base
+public class IA32 extends X86Registers
 {
 	//offsets of parameters
 	protected final static int VAROFF_PARAM_INL = 4;
@@ -125,6 +125,8 @@ public class IA32 extends X86Base
 	//initialization
 	public IA32()
 	{
+		super(R_EBX, R_ECX, R_EDI);
+
 		relocBytes = 4;
 		allocClearBits = stackClearBits = 3;
 		maxInstrCodeSize = 10;
@@ -428,7 +430,13 @@ public class IA32 extends X86Base
 	
 	//general purpose instructions
 	public void genLoadConstVal(int dst, int val, int type)
-	{ //type not of interest here
+	{
+		if (type == StdTypes.T_DPTR)
+		{
+			genLoadNullInterface(dst, val);
+			return;
+		}
+
 		if (type == StdTypes.T_FLT)
 		{
 			if (dst != curFPUReg)
@@ -1102,25 +1110,7 @@ public class IA32 extends X86Base
 								ins(I_SUBregreg, dst, src2);
 								break;
 							case Ops.A_MUL:
-								if (dst != R_EAX && src2 != R_EAX)
-									saveRegs = RegA;
-								else
-									saveRegs = 0;
-								if (dst != R_EDX && src2 != R_EDX)
-									saveRegs |= RegD;
-								usedMask = storeReg(saveRegs);
-								if (dst != R_EAX)
-								{
-									if (src2 != R_EAX)
-										ins(I_MOVregreg, R_EAX, dst);
-									else
-										src2 = dst; //we don't need the original src2 anymore
-								}
-								//else: dstsrc1==R_EAX && src2!=R_EAX, nothing needed
-								ins(I_IMULreg, src2);
-								if (dst != R_EAX)
-									ins(I_MOVregreg, dst, R_EAX);
-								restoreReg(usedMask);
+								ins(I_IMULregreg, dst, src2);
 								break;
 							case Ops.A_DIV:
 							case Ops.A_MOD:
@@ -1287,16 +1277,14 @@ public class IA32 extends X86Base
 								return;
 							case Ops.A_MUL:
 								longDeshuffle(dstL, dst, src2L, src2);
-								ins(I_PUSHreg, R_EAX); //save lo1
-								ins(I_PUSHreg, R_EDX); //save hi1
-								ins(I_MULreg, R_ECX); //unsigned mul lo1*hi2
-								ins(I_MOVregreg, R_ECX, R_EAX); //remember low value of result
-								ins(I_POPreg, R_EAX); //restore hi1
-								ins(I_MULreg, R_EBX); //unsigned mul hi1*lo2
-								ins(I_ADDregreg, R_ECX, R_EAX); //add low result
-								ins(I_POPreg, R_EAX); //restore lo1
-								ins(I_MULreg, R_EBX); //unsigned mul lo1*lo2
-								ins(I_ADDregreg, R_EDX, R_ECX); //add hi result
+
+								// Only the low 32 bits of each cross product contribute to the high word.
+								ins(I_IMULregreg, R_ECX, R_EAX);
+								ins(I_IMULregreg, R_EDX, R_EBX);
+								ins(I_ADDregreg, R_ECX, R_EDX);
+
+								ins(I_MULreg, R_EBX);
+								ins(I_ADDregreg, R_EDX, R_ECX);
 								longMoveRes(dstL, dst);
 								return;
 							case Ops.A_DIV:
@@ -1523,6 +1511,9 @@ public class IA32 extends X86Base
 				switch (opType)
 				{
 					case Ops.S_ARI:
+						if (type == StdTypes.T_INT && genPowerDivision(dstR, dst, val, opPar))
+							return;
+
 						switch (opPar)
 						{
 							case Ops.A_AND:
@@ -1539,6 +1530,12 @@ public class IA32 extends X86Base
 								break;
 							case Ops.A_MINUS:
 								ins(I_SUBregimm, dst, 0, 0, val);
+								break;
+							case Ops.A_MUL:
+								if ((val == 3 || val == 5 || val == 9) && !(this instanceof IA32Opti))
+									ins(I_LEAarray, dst, dst, 0, 0, val - 1);
+								else
+									ins(I_IMULregimm, dst, 0, 0, val);
 								break;
 							default:
 								super.genBinOpConstRi(dstR, src1R, val, op, type);
@@ -1565,7 +1562,7 @@ public class IA32 extends X86Base
 				if (type != StdTypes.T_INT && type != StdTypes.T_BOOL)
 				{
 					tmp = getReg(1, dstR, type, false);
-					ins(I_MOVSXregreg, dst, tmp);
+					ins(type == StdTypes.T_CHAR ? I_MOVZXregreg : I_MOVSXregreg, dst, tmp);
 				}
 				return;
 			case StdTypes.T_LONG:
@@ -2042,6 +2039,13 @@ public class IA32 extends X86Base
 		}
 	}
 	
+	@Override
+	protected void putFrameMove(Instruction i)
+	{
+		i.putByte(0x8B);
+		putRegReg(i, i.reg0, i.reg1);
+	}
+
 	//here the internal coding of the instructions takes place
 	protected Instruction ins(int type, int reg0, int reg1, int disp, int imm)
 	{
@@ -2056,6 +2060,37 @@ public class IA32 extends X86Base
 		i = getUnlinkedInstruction();
 		i.type = type;
 		appendInstruction(i);
+
+		// Fuse only loads that overwrite the entire address. IA32Opti keeps its own register masks.
+		Instruction addr = i.prev;
+		if (addr != null && addr.type == I_LEAarray && addr.reg0 == reg1 && reg0 == reg1 && disp == 0 &&
+				(type == I_MOVregmem || type == I_MOVSXregmem || type == I_MOVZXregmem) &&
+				!addr.isDest && addr.asmText == null && addr.refMthd == null)
+		{
+			i.type = I_MOVarray;
+			i.reg0 = reg0;
+			i.reg1 = addr.reg1;
+			i.iPar1 = addr.iPar1;
+			i.iPar2 = type;
+			i.iPar3 = addr.iPar3;
+			i.lPar = par;
+			kill(addr);
+
+			if (type == I_MOVregmem)
+				i.putByte(0x8B);
+			else
+			{
+				i.putByte(0x0F);
+				if (type == I_MOVSXregmem)
+					i.putByte(par == 2 ? 0xBF : 0xBE);
+				else
+					i.putByte(par == 2 ? 0xB7 : 0xB6);
+			}
+
+			putRegMemInx(i, reg0, reg0, i.reg1, i.iPar3, i.iPar1);
+			return i;
+		}
+
 		code(i, type, reg0, reg1, disp, imm, par);
 		return i;
 	}
@@ -2387,6 +2422,20 @@ public class IA32 extends X86Base
 				i.putByte(0xAF);
 				putRegReg(i, reg0, reg1);
 				return;
+			case I_IMULregimm:
+				if (imm >= -128 && imm < 128)
+				{
+					i.putByte(0x6B);
+					putRegReg(i, reg0, reg0);
+					i.putByte(imm);
+				}
+				else
+				{
+					i.putByte(0x69);
+					putRegReg(i, reg0, reg0);
+					i.putInt(imm);
+				}
+				return;
 			case I_DIVreg:
 				if (sizeprefix)
 					i.putByte(0x66);
@@ -2652,7 +2701,7 @@ public class IA32 extends X86Base
 				i.putByte(0x9B);
 				return;
 			//special instructions
-			case I_LEAarray: //will result in lea reg0,[reg0+reg1*par+disp] (only for pointers!)
+			case I_LEAarray: //will result in lea reg0,[reg0+reg1*par+disp]
 				i.putByte(0x8D);
 				putRegMemInx(i, reg0, reg0, reg1, par, disp);
 				return;
@@ -2776,7 +2825,8 @@ public class IA32 extends X86Base
 		i.putByte(0xC0 | ((reg0 >>> 4) << 3) | (reg1 >>> 4));
 	}
 	
-	private void putMem(Instruction i, int reg0, int reg1, int disp)
+	@Override
+	protected void putMem(Instruction i, int reg0, int reg1, int disp)
 	{
 		int reg1ex;
 		

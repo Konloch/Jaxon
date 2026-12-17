@@ -344,6 +344,12 @@ public class IA32RM extends X86Base
 	//general purpose instructions
 	public void genLoadConstVal(int dst, int val, int type)
 	{
+		if (type == StdTypes.T_DPTR)
+		{
+			genLoadNullInterface(dst, val);
+			return;
+		}
+
 		if (type == StdTypes.T_FLT)
 		{
 			hasFltDblWarning();

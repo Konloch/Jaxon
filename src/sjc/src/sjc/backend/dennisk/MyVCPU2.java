@@ -300,7 +300,7 @@ public class MyVCPU2 extends Architecture
 		}
 		//need two or four registers
 		reg = doubleBitSearch(mask);
-		if ((type == StdTypes.T_LONG) || (type == StdTypes.T_DBL))
+		if (type == StdTypes.T_LONG || type == StdTypes.T_DBL || type == StdTypes.T_DPTR)
 		{ //need four registers
 			if ((regd = doubleBitSearch(mask & ~reg)) == 0)
 				return 0;
@@ -534,6 +534,15 @@ public class MyVCPU2 extends Architecture
 	//basic architecture implementation
 	public void genLoadConstVal(int dst, int val, int type)
 	{
+		if (type == StdTypes.T_DPTR)
+		{
+			if (val != 0)
+				fatalError("non-null interface constant");
+			else
+				genLoadConstDoubleOrLongVal(dst, 0L, false);
+			return;
+		}
+
 		switch (type)
 		{
 			case StdTypes.T_BYTE:

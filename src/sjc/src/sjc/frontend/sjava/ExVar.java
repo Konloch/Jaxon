@@ -142,6 +142,9 @@ public class ExVar extends ExAccVrbl
 		if (!super.canGenAddr(unitContext, allowSpecialWriteAccess, resolveFlags, ctx))
 			return false;
 
+		if (allowSpecialWriteAccess && dest.location == AccVar.L_LOCAL && dest instanceof Vrbl)
+			((Vrbl) dest).addressTaken = true;
+
 		if (dest instanceof CatchBlock.Parameter)
 			((CatchBlock.Parameter) dest).assigned = true;
 
@@ -483,7 +486,13 @@ public class ExVar extends ExAccVrbl
 	boolean isFrameOperand(int type)
 	{
 		return read == null && initOwner == null && constType == 0 && outerLevel == 0 && isAddrOnStack() &&
-				dest.relOff != AccVar.INV_RELOFF && dest.type.baseType == type && dest.type.arrDim == 0;
+				dest.relOff != AccVar.INV_RELOFF && dest.type.baseType == type && dest.type.arrDim == 0 && propagatedValue() == null;
+	}
+
+	// These values are available only during emission. They are not Java constant expressions.
+	Expr propagatedValue()
+	{
+		return dest instanceof Vrbl ? ((Vrbl) dest).propagated : null;
 	}
 
 	@Override
@@ -496,6 +505,17 @@ public class ExVar extends ExAccVrbl
 	}
 
 	@Override
+	public void genOutputVal(int reg, int obj, Context ctx)
+	{
+		Expr value = propagatedValue();
+
+		if (value != null)
+			value.genOutputVal(reg, ctx);
+		else
+			super.genOutputVal(reg, obj, ctx);
+	}
+
+	@Override
 	public void genOutputRaw(int reg, Context ctx)
 	{
 		super.genOutputVal(reg, ctx);
@@ -503,6 +523,11 @@ public class ExVar extends ExAccVrbl
 
 	public int getConstIntValue(Context ctx)
 	{
+		Expr value = propagatedValue();
+
+		if (value != null)
+			return value.getConstIntValue(ctx);
+
 		Expr init;
 		if ((init = dest.getInitExpr(ctx)) == null)
 		{

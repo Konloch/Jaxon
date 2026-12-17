@@ -1691,19 +1691,24 @@ public class ATmega extends Architecture
 	public void genReadIO(int dst, int src, int type, int memLoc)
 	{
 		int cnt = 1, count, tempReg, i, j;
+
 		if ((i = getReg(1, src, StdTypes.T_PTR, false)) == -1 || (j = getReg(2, src, StdTypes.T_PTR, false)) == -1)
 			return;
+
 		insMOVpair(R_ZH, R_ZL, j, i);
 		count = getByteCount(type);
+
 		switch (memLoc)
 		{
 			case 0: //default == I/O
 				//instruction IN only with immediate parameter => detour over LD instruction
-				ins(I_ADDIWregimm, R_ZL, 0, 20); //correct address for I/O-access
+				ins(I_ADDIWregimm, R_ZL, 0, 0x20); //correct address for I/O-access
+
 				while (cnt <= count)
 				{
 					if ((tempReg = getReg(cnt++, dst, type, true)) == -1)
 						return;
+
 					ins(I_LDZ_INCreg, tempReg, 0, 0); //read with post-increment
 				}
 				break;
@@ -1725,22 +1730,27 @@ public class ATmega extends Architecture
 	public void genWriteIO(int dst, int src, int type, int memLoc)
 	{
 		int cnt, tempReg, i, j;
+
 		if ((i = getReg(1, dst, StdTypes.T_PTR, false)) == -1 || (j = getReg(2, dst, StdTypes.T_PTR, false)) == -1)
 			return;
+
 		insMOVpair(R_ZH, R_ZL, j, i);
+
 		switch (memLoc)
 		{
 			case 0: //default == I/O
 				//instruction OUT only with immediate parameter => detour over ST instruction
-				ins(I_ADDIWregimm, R_ZL, 0, 20); //correct address for I/O-access
-				if ((cnt = getByteCount(type)) != 1) //set Z to MSB (write Hi->Lo)
-					ins(I_ADDIWregimm, R_ZL, 0, cnt);
+				cnt = getByteCount(type);
+				ins(I_ADDIWregimm, R_ZL, 0, 0x20 + cnt); //start one byte past MSB for pre-decrement
+
 				while (cnt >= 1)
 				{
 					if ((tempReg = getReg(cnt--, src, type, false)) == -1)
 						return;
+
 					ins(I_STZ_DECreg, tempReg, 0, 0); //store with pre-decrement
 				}
+				break;
 			case 1:
 			default:
 				curMthd.printPos(ctx, INVALID_IO_LOC);

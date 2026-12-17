@@ -19,7 +19,8 @@
 package sjc.frontend.sjava;
 
 import sjc.backend.Instruction;
-import sjc.backend.x86.AMD64;
+import sjc.backend.x86.IA32Opti;
+import sjc.backend.x86.X86Registers;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
 import sjc.frontend.ExVal;
@@ -603,7 +604,7 @@ public class JMthd extends Mthd
 		}
 		else
 		{ //check if inlining is possible and wanted
-			if ((stmtCnt <= ctx.maxStmtAutoInline || inlineGetter(ctx)) && (modifier & (Modifier.M_ABSTR | Modifier.M_OVERLD | Modifier.M_HSCALL)) == 0 &&
+			if ((stmtCnt <= ctx.maxStmtAutoInline || inlineSmall(ctx)) && (modifier & (Modifier.M_ABSTR | Modifier.M_OVERLD | Modifier.M_HSCALL)) == 0 &&
 					(marker & Marks.K_NINL) == 0 && (owner.modifier & Modifier.M_INDIR) == 0)
 			{
 				if (ctx.verbose)
@@ -651,7 +652,7 @@ public class JMthd extends Mthd
 	
 	AccVar inlineField(Context ctx)
 	{
-		if ((marker & Marks.K_FINL) == 0 || (modifier & Modifier.M_OVERLD) != 0 || !inlineGetter(ctx))
+		if (param != null || (marker & Marks.K_FINL) == 0 || (modifier & Modifier.M_OVERLD) != 0 || !inlineSmall(ctx))
 			return null;
 
 		Expr value = ((StReturn) block.stmts).retVal;
@@ -665,9 +666,26 @@ public class JMthd extends Mthd
 		return field;
 	}
 
-	private boolean inlineGetter(Context ctx)
+	ExBin inlineTransform(Context ctx)
 	{
-		if (stmtCnt != 1 || param != null || varSize != 0 || ctx.explicitAutoInline || !(ctx.arch instanceof AMD64))
+		if (param == null || param.nextParam != null || (marker & Marks.K_FINL) == 0 ||
+				(modifier & (Modifier.M_STAT | Modifier.M_OVERLD)) != Modifier.M_STAT || !inlineSmall(ctx))
+			return null;
+
+		ExBin value = (ExBin) ((StReturn) block.stmts).retVal;
+
+		if (!(value.le instanceof ExVar) || value.le.getDestVar() != param || !(value.ri instanceof ExVal))
+			return null;
+
+		return value;
+	}
+
+	private boolean inlineSmall(Context ctx)
+	{
+		if (stmtCnt != 1 || varSize != 0 || ctx.explicitAutoInline)
+			return false;
+
+		if (!(ctx.arch instanceof X86Registers) || ctx.arch instanceof IA32Opti)
 			return false;
 
 		if (ctx.dynaMem || ctx.embedded || ctx.noInlineMthdObj || ctx.globalProfiling || ctx.globalStackExtreme || ctx.imgOut instanceof SharedLibrary)
@@ -690,6 +708,12 @@ public class JMthd extends Mthd
 		if (!(result.nextStmt instanceof StRetMissing) || result.nextStmt.nextStmt != null)
 			return false;
 
+		if (result.retVal instanceof ExBin)
+			return inlineArithmetic((ExBin) result.retVal);
+
+		if (param != null)
+			return false;
+
 		if (result.retVal instanceof ExVal)
 			return (modifier & Modifier.M_STAT) == 0 || owner.initGuard == null;
 
@@ -699,6 +723,49 @@ public class JMthd extends Mthd
 		ExVar field = (ExVar) result.retVal;
 		return field.outerLevel == 0 && field.dest != null && field.dest.owner == owner &&
 				field.dest.location == AccVar.L_INSTSCL && (field.dest.modifier & Modifier.M_VOLAT) == 0;
+	}
+
+	private boolean inlineArithmetic(ExBin value)
+	{
+		// Limit each expansion to one integer operation on at most two arguments.
+		if (!retType.isIntType() || !value.isIntType() || parCnt > 2 || typeArgSize != 0 || parameterChecks != null)
+			return false;
+
+		if ((modifier & Modifier.M_STAT) != 0 && owner.initGuard != null)
+			return false;
+
+		for (Param par = param; par != null; par = par.nextParam)
+			if (!par.type.isIntType())
+				return false;
+
+		int operation = value.op & 0xFFFF;
+		if (value.op >>> 16 != Ops.S_ARI || operation != Ops.A_PLUS && operation != Ops.A_MINUS && operation != Ops.A_MUL &&
+				operation != Ops.A_AND && operation != Ops.A_OR && operation != Ops.A_XOR)
+			return false;
+
+		return inlineOperand(value.le) && inlineOperand(value.ri);
+	}
+
+	private boolean inlineOperand(Expr operand)
+	{
+		if (!operand.isIntType())
+			return false;
+
+		if (operand instanceof ExVal)
+			return true;
+
+		if (!(operand instanceof ExVar))
+			return false;
+
+		ExVar variable = (ExVar) operand;
+		if (variable.outerLevel != 0 || variable.dest == null || !variable.dest.type.isIntType())
+			return false;
+
+		if (variable.dest.location == AccVar.L_PARAM)
+			return variable.isFrameOperand(StdTypes.T_INT);
+
+		return (modifier & Modifier.M_STAT) == 0 && variable.dest.owner == owner &&
+				variable.dest.location == AccVar.L_INSTSCL && (variable.dest.modifier & Modifier.M_VOLAT) == 0;
 	}
 
 	public void printCode(CodePrinter prnt)

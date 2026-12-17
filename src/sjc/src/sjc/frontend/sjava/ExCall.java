@@ -180,6 +180,21 @@ public class ExCall extends ExAbsCall
 		
 		if (noCall)
 			return; //nothing to do, just return
+
+		// A static integer transform can consume its argument directly in the result register.
+		if (reg != 0 && outerLevel == 0 && forwardTarget == null && par != null && par.nextParam == null &&
+				par.expr.isIntType() && dest instanceof JMthd && !dest.inGenOutput && ctx.arch.mayInline())
+		{
+			ExBin transform = ((JMthd) dest).inlineTransform(ctx);
+
+			if (transform != null)
+			{
+				par.expr.genOutputVal(reg, ctx);
+				ctx.arch.genBinOpConstRi(reg, reg, transform.ri.getConstIntValue(ctx), transform.op, T_INT);
+				return;
+			}
+		}
+
 		//prepare call
 		restore = ctx.arch.ensureFreeRegs(reg, 0, 0, 0);
 		//check if call needs context switch

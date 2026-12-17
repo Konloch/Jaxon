@@ -446,6 +446,15 @@ public class ARM7 extends Architecture
 	
 	public void genLoadConstVal(int dst, int val, int type)
 	{
+		if (type == StdTypes.T_DPTR)
+		{
+			if (val != 0)
+				fatalError("non-null interface constant");
+			else
+				genLoadConstDoubleOrLongVal(dst, 0L, false);
+			return;
+		}
+
 		if ((dst = getReg(1, dst, true)) == -1)
 			return;
 		switch (type)

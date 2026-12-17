@@ -188,6 +188,7 @@ public class IA32Opti extends IA32
 			case I_CALLreg:
 			case I_CALLmem:
 			case I_IMULregreg:
+			case I_IMULregimm:
 			case I_SHLregimm:
 			case I_SHRregimm:
 			case I_SARregimm:
@@ -328,6 +329,7 @@ public class IA32Opti extends IA32
 				else
 					i.reg2 = writeReg(reg0) | readReg(reg0) | readReg(reg1);
 				break;
+			case I_IMULregimm:
 			case I_ADDregimm:
 			case I_SUBregimm:
 			case I_SBBregimm:

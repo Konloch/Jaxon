@@ -21,6 +21,7 @@ package sjc.frontend.sjava;
 import sjc.backend.Instruction;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
+import sjc.frontend.ExVal;
 import sjc.output.SharedLibrary;
 
 /**
@@ -1118,6 +1119,15 @@ public class ExBin extends ExCheckType
 				riConstType = T_LONG;
 				break;
 		}
+
+		if (riConstType == 0 && baseType == T_INT && ri instanceof ExVar && ((ExVar) ri).propagatedValue() != null &&
+				(opType == Ops.S_ARI || opType == Ops.S_ASNARI || opType == Ops.S_BSH || opType == Ops.S_ASNBSH))
+		{
+			// A zero divisor still needs the normal runtime exception path.
+			if (opPar != Ops.A_DIV && opPar != Ops.A_MOD || ri.getConstIntValue(ctx) != 0)
+				riConstType = T_INT;
+		}
+
 		//evaluate
 		switch (opType)
 		{
@@ -1264,13 +1274,8 @@ public class ExBin extends ExCheckType
 				if (chkAriErr(ctx))
 					return;
 
-				if (!genAriCall && (baseType == T_FLT || baseType == T_DBL) && le instanceof ExVar && ri instanceof ExVar)
-				{
-					ExVar left = (ExVar) le, right = (ExVar) ri;
-					if (left.isFrameOperand(baseType) && right.isFrameOperand(baseType) &&
-							ctx.arch.genFloatingFrameOp(reg, left.dest.relOff, right.dest.relOff, opPar, baseType))
-						return;
-				}
+				if ((baseType == T_FLT || baseType == T_DBL) && genFloatingFrame(reg, 0, ctx))
+					return;
 
 				if (baseType == T_INT && riConstType == T_INT || baseType == T_LONG && riConstType == T_LONG)
 				{
@@ -1346,9 +1351,74 @@ public class ExBin extends ExCheckType
 		compErr(ctx, "missing code-generation for operator in ExBin.genOutputVal");
 	}
 	
+	private boolean genFloatingFrame(int reg, int depth, Context ctx)
+	{
+		// Limit repeated prefix scans when the innermost expression needs the normal floating-point path.
+		if (depth >= 16)
+			return false;
+
+		if (op >>> 16 != Ops.S_ARI || genAriCall || !(ri instanceof ExVar) || !((ExVar) ri).isFrameOperand(baseType))
+			return false;
+
+		// Validate each step before descending so a fallback never leaves a partial chain.
+		int operation = op & 0xFFFF;
+
+		if (operation != Ops.A_PLUS && operation != Ops.A_MINUS && operation != Ops.A_MUL && operation != Ops.A_DIV)
+			return false;
+
+		Expr left = le;
+		while (left instanceof ExEnc && ((ExEnc) left).convertTo == null)
+			left = ((ExEnc) left).ex;
+
+		int right = ((ExVar) ri).dest.relOff;
+
+		if (left instanceof ExVar && ((ExVar) left).isFrameOperand(baseType))
+			return ctx.arch.genFloatingFrameOp(reg, ((ExVar) left).dest.relOff, right, operation, baseType, true, depth == 0);
+
+		if (!(left instanceof ExBin) || left.baseType != baseType || !((ExBin) left).genFloatingFrame(reg, depth + 1, ctx))
+			return false;
+
+		return ctx.arch.genFloatingFrameOp(reg, 0, right, operation, baseType, false, depth == 0);
+	}
+
 	private int shiftDistance(Context ctx)
 	{
 		return ri.getConstIntValue(ctx) & (baseType == T_LONG ? 63 : 31);
+	}
+
+	private boolean sameIntExpression(Expr left, Expr right, int depth)
+	{
+		if (depth >= 16)
+			return false;
+
+		while (left instanceof ExEnc && ((ExEnc) left).convertTo == null)
+			left = ((ExEnc) left).ex;
+
+		while (right instanceof ExEnc && ((ExEnc) right).convertTo == null)
+			right = ((ExEnc) right).ex;
+
+		if (!left.isIntType() || !right.isIntType())
+			return false;
+
+		if (left instanceof ExVal && right instanceof ExVal)
+			return ((ExVal) left).intValue == ((ExVal) right).intValue;
+
+		if (left instanceof ExVar && right instanceof ExVar)
+			return ((ExVar) left).isFrameOperand(T_INT) && ((ExVar) right).isFrameOperand(T_INT) && left.getDestVar() == right.getDestVar();
+
+		if (!(left instanceof ExBin) || !(right instanceof ExBin))
+			return false;
+
+		ExBin a = (ExBin) left, b = (ExBin) right;
+		if (a.op != b.op || a.genAriCall || b.genAriCall)
+			return false;
+
+		// Only non-throwing operations on frame variables and literals can be reused.
+		int type = a.op >>> 16, operation = a.op & 0xFFFF;
+		if (type != Ops.S_BSH && (type != Ops.S_ARI || operation == Ops.A_DIV || operation == Ops.A_MOD))
+			return false;
+
+		return sameIntExpression(a.le, b.le, depth + 1) && sameIntExpression(a.ri, b.ri, depth + 1);
 	}
 
 	private void genArithmetic(int reg, int reg1, int opPar, int riConstType, Context ctx)
@@ -1397,7 +1467,12 @@ public class ExBin extends ExCheckType
 		ctx.arch.genSaveFloating(baseType);
 		int restore = ctx.arch.prepareFreeReg(reg1, reg, 0, baseType);
 		int reg2 = ctx.arch.allocReg();
-		ri.genOutputVal(reg2, ctx);
+
+		if (baseType == T_INT && op >>> 16 == Ops.S_ARI && sameIntExpression(le, ri, 0))
+			ctx.arch.genDup(reg2, reg1, T_INT);
+		else
+			ri.genOutputVal(reg2, ctx);
+
 		ctx.arch.genRestFloating(baseType, true);
 
 		boolean library = ctx.imgOut instanceof SharedLibrary;

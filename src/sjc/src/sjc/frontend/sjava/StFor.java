@@ -22,6 +22,7 @@ import sjc.backend.Architecture;
 import sjc.backend.Instruction;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
+import sjc.frontend.ExVal;
 
 /**
  * StFor: for-loop
@@ -67,6 +68,7 @@ public class StFor extends StLoop
 	protected Expr cond;
 	private Stmt[] furtherInit, furtherLupd;
 	private boolean reachesUpdate;
+	private int boundOffset;
 	
 	protected StFor(StBreakable io, StringList ila, int fid, int il, int ic)
 	{
@@ -148,7 +150,188 @@ public class StFor extends StLoop
 
 		flowCode = finishLoop(flowCode, preState, mthdContext, ctx);
 		mthdContext.vars = oldVarState;
+
+		boundOffset = 0;
+
+		if (reachesUpdate && (mthdContext.marker & Marks.K_NOPT) == 0 &&
+				(ctx.doBoundCheck && countedArray(oldVarState, ctx) || invariantBound(ctx)))
+		{
+			mthdContext.varSize = (mthdContext.varSize + 4 + ctx.arch.stackClearBits) & ~ctx.arch.stackClearBits;
+			boundOffset = -mthdContext.varSize;
+		}
+
 		return flowCode;
+	}
+
+	private boolean countedArray(Vrbl oldVarState, Context ctx)
+	{
+		if (!(init instanceof StVrbl) || init.nextStmt != null || !(cond instanceof ExBin) || !(lupd instanceof StExpr) || lupd.nextStmt != null)
+			return false;
+
+		Vrbl counter = ((StVrbl) init).varList;
+		if (counter.nextVrbl != oldVarState || !counter.type.isIntType() || !(counter.init instanceof ExVal) || !counter.init.isConstZero())
+			return false;
+
+		ExBin test = (ExBin) cond;
+		if (test.op != (Ops.S_CMP << 16 | Ops.C_LW) || !(test.le instanceof ExVar) || test.le.getDestVar() != counter || !(test.ri instanceof ExDeRef))
+			return false;
+
+		ExDeRef length = (ExDeRef) test.ri;
+		if (!(length.le instanceof ExVar) || !length.le.isAddrOnStack() || ((ExVar) length.le).bufferLength != null ||
+				length.le.arrDim != 1 || length.le.typeSpecial != TypeRef.S_NOSPECIAL || !(length.ri instanceof ExVar))
+			return false;
+
+		AccVar field = length.ri.getDestVar();
+		if (field == null || field.owner != ctx.rteSArray || !field.name.equals("length") || !field.type.isIntType() ||
+				(field.modifier & (Modifier.M_STAT | Modifier.M_VOLAT)) != 0)
+			return false;
+
+		Expr update = ((StExpr) lupd).ex;
+		if (!(update instanceof ExPrePst) || ((ExPrePst) update).op != (Ops.S_PFX << 16 | Ops.P_INC) ||
+				!(((ExPrePst) update).ex instanceof ExVar) || ((ExPrePst) update).ex.getDestVar() != counter)
+			return false;
+
+		// A single primitive assignment cannot change the array reference, index or length through a call or alias.
+		Stmt body = loStmt instanceof StBlock ? ((StBlock) loStmt).stmts : loStmt;
+		if (!(body instanceof StExpr) || body.nextStmt != null || !(((StExpr) body).ex instanceof ExBin))
+			return false;
+
+		ExBin assignment = (ExBin) ((StExpr) body).ex;
+		int op = assignment.op >>> 16;
+		if (op != Ops.S_ASN && op != Ops.S_ASNARI)
+			return false;
+
+		Expr access;
+		if (assignment.le instanceof ExVar && ((ExVar) assignment.le).isFrameOperand(StdTypes.T_INT) && assignment.le.getDestVar() != counter)
+			access = assignment.ri;
+		else if (assignment.le instanceof ExDeArray && assignment.le.isIntType() &&
+				(assignment.ri instanceof ExVal || assignment.ri instanceof ExVar && ((ExVar) assignment.ri).isFrameOperand(StdTypes.T_INT)))
+			access = assignment.le;
+		else
+			return false;
+
+		while (access instanceof ExEnc)
+			access = ((ExEnc) access).ex;
+
+		if (!(access instanceof ExDeArray) || access.baseType < StdTypes.T_BYTE || access.baseType > StdTypes.T_INT)
+			return false;
+
+		ExDeArray element = (ExDeArray) access;
+		if (!(element.le instanceof ExVar) || element.le.getDestVar() != length.le.getDestVar() ||
+				!(element.ind instanceof ExVar) || element.ind.getDestVar() != counter)
+			return false;
+
+		element.countedElement = true;
+		return true;
+	}
+
+	private boolean invariantBound(Context ctx)
+	{
+		if (!(cond instanceof ExBin) || !(lupd instanceof StExpr) || lupd.nextStmt != null)
+			return false;
+
+		ExBin test = (ExBin) cond;
+
+		if (test.op >>> 16 != Ops.S_CMP || !(test.le instanceof ExVar) || !((ExVar) test.le).isFrameOperand(StdTypes.T_INT))
+			return false;
+
+		Expr bound = test.ri;
+		while (bound instanceof ExEnc && ((ExEnc) bound).convertTo == null)
+			bound = ((ExEnc) bound).ex;
+
+		if (!(bound instanceof ExBin) || bound.calcConstantType(ctx) != 0)
+			return false;
+
+		Expr update = ((StExpr) lupd).ex;
+
+		if (!(update instanceof ExPrePst) || !(((ExPrePst) update).ex instanceof ExVar) ||
+				((ExPrePst) update).ex.getDestVar() != test.le.getDestVar() || !pureInt(bound, test.le.getDestVar(), 0, ctx))
+			return false;
+
+		// Every write must target a frame slot outside the bound. Reject calls and indirect accesses.
+		Stmt body = loStmt instanceof StBlock ? ((StBlock) loStmt).stmts : loStmt;
+
+		// A try statement keeps its body and cleanup outside the ordinary statement list.
+		if (body == null || loStmt instanceof StTryCaFi)
+			return false;
+
+		for (Stmt stmt = body; stmt != null; stmt = stmt.nextStmt)
+		{
+			if (!(stmt instanceof StExpr) || !(((StExpr) stmt).ex instanceof ExBin))
+				return false;
+
+			ExBin assignment = (ExBin) ((StExpr) stmt).ex;
+			int op = assignment.op >>> 16;
+
+			if (op != Ops.S_ASN && op != Ops.S_ASNARI && op != Ops.S_ASNBSH)
+				return false;
+
+			if (op != Ops.S_ASN && !directOperation(assignment.op & 0xFFFF, ctx))
+				return false;
+
+			if (!(assignment.le instanceof ExVar) || !((ExVar) assignment.le).isFrameOperand(StdTypes.T_INT) ||
+					!pureInt(assignment.ri, null, 0, ctx) || !pureInt(bound, assignment.le.getDestVar(), 0, ctx))
+				return false;
+		}
+
+		return true;
+	}
+
+	private boolean pureInt(Expr value, AccVar written, int depth, Context ctx)
+	{
+		while (value instanceof ExEnc && ((ExEnc) value).convertTo == null)
+			value = ((ExEnc) value).ex;
+
+		if (!value.isIntType())
+			return false;
+
+		if (value instanceof ExVar)
+			return ((ExVar) value).isFrameOperand(StdTypes.T_INT) && value.getDestVar() != written;
+
+		if (value instanceof ExVal)
+			return true;
+
+		// Bound the work per statement and leave trapping arithmetic in its original position.
+		if (!(value instanceof ExBin) || depth >= 8)
+			return false;
+
+		ExBin binary = (ExBin) value;
+		int op = binary.op >>> 16;
+
+		if (op != Ops.S_ARI && op != Ops.S_BSH || !directOperation(binary.op & 0xFFFF, ctx))
+			return false;
+
+		return pureInt(binary.le, written, depth + 1, ctx) && pureInt(binary.ri, written, depth + 1, ctx);
+	}
+
+	private boolean directOperation(int operation, Context ctx)
+	{
+		return operation != Ops.A_DIV && operation != Ops.A_MOD && (ctx.arch.binAriCall[StdTypes.T_INT] & (1 << (operation - Ops.MSKBSE))) == 0;
+	}
+
+	private void storeBound(Context ctx)
+	{
+		int restore = ctx.arch.prepareFreeReg(0, 0, 0, StdTypes.T_INT);
+		int reg = ctx.arch.allocReg();
+		((ExBin) cond).ri.genOutputVal(reg, ctx);
+		ctx.arch.genStoreVarVal(ctx.arch.regBase, null, boundOffset, reg, StdTypes.T_INT);
+		ctx.arch.deallocRestoreReg(reg, 0, restore);
+	}
+
+	private void compareBound(Instruction loopDest, Context ctx)
+	{
+		ExBin test = (ExBin) cond;
+		int restore = ctx.arch.prepareFreeReg(0, 0, 0, StdTypes.T_INT);
+		int index = ctx.arch.allocReg();
+		test.le.genOutputVal(index, ctx);
+
+		int restoreBound = ctx.arch.prepareFreeReg(index, 0, 0, StdTypes.T_INT);
+		int bound = ctx.arch.allocReg();
+		ctx.arch.genLoadVarVal(bound, ctx.arch.regBase, null, boundOffset, StdTypes.T_INT);
+		int condition = ctx.arch.genComp(index, bound, StdTypes.T_INT, test.op & 0xFFFF);
+		ctx.arch.deallocRestoreReg(bound, 0, restoreBound);
+		ctx.arch.deallocRestoreReg(index, 0, restore);
+		ctx.arch.genCondJmp(loopDest, condition);
 	}
 	
 	protected void innerGenOutput(Context ctx)
@@ -175,6 +358,9 @@ public class StFor extends StLoop
 
 		if (reachesUpdate && check)
 		{
+			if (boundOffset != 0)
+				storeBound(ctx);
+
 			condDest = ctx.arch.getUnlinkedInstruction();
 			ctx.arch.genJmp(condDest);
 		}
@@ -210,7 +396,12 @@ public class StFor extends StLoop
 			ctx.arch.insertFlowHint(Architecture.F_CONDSTART, id);
 			ctx.arch.appendInstruction(condDest);
 			ctx.arch.insertSourceHint(cond);
-			cond.genOutputCondJmp(loopDest, true, breakDest, ctx);
+
+			if (boundOffset != 0)
+				compareBound(loopDest, ctx);
+			else
+				cond.genOutputCondJmp(loopDest, true, breakDest, ctx);
+
 			ctx.arch.insertFlowHint(Architecture.F_CONDEND, id);
 		}
 		else if (reachesUpdate)

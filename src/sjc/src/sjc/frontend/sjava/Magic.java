@@ -20,6 +20,7 @@ package sjc.frontend.sjava;
 
 import sjc.backend.Architecture;
 import sjc.backend.Instruction;
+import sjc.backend.x86.X86Registers;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
 import sjc.frontend.ExVal;
@@ -1571,6 +1572,7 @@ public class Magic extends CtxBasedConfig
 			return false;
 		}
 		mthdContext.modifier |= Modifier.M_EXINIT;
+		ctx.explicitInstanceInit = true;
 		//everything ok, set type and mark
 		call.baseType = TypeRef.T_VOID;
 		call.effectType = Expr.EF_NORM;
@@ -2122,6 +2124,9 @@ public class Magic extends CtxBasedConfig
 	{
 		FilledParam pa;
 		int addrEx, restore;
+
+		if (ctx.arch instanceof X86Registers)
+			((X86Registers) ctx.arch).markFrameAddressTaken();
 		
 		pa = call.par;
 		restore = ctx.arch.prepareFreeReg(0, 0, reg, StdTypes.T_PTR);

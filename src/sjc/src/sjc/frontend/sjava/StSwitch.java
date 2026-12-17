@@ -20,6 +20,8 @@ package sjc.frontend.sjava;
 
 import sjc.backend.Architecture;
 import sjc.backend.Instruction;
+import sjc.backend.x86.IA32Opti;
+import sjc.backend.x86.X86Registers;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
 import sjc.frontend.ExVal;
@@ -68,6 +70,7 @@ public class StSwitch extends StBreakable
 	protected Expr cond;
 	protected Stmt stmts, def;
 	protected CondStmt caseConds;
+	private CondStmt[] dispatch;
 	private int constType;
 	private StVrbl selector;
 	private StIf nullCheck;
@@ -249,9 +252,11 @@ public class StSwitch extends StBreakable
 		singleRes = mergeBreaks(singleRes, mthdContext, ctx);
 
 		//check if case constants are unique
+		int count = 0;
 		cases = caseConds;
 		while (cases != null)
 		{
+			count++;
 			cmp = cases.nextCondStmt;
 			while (cmp != null)
 			{
@@ -265,7 +270,31 @@ public class StSwitch extends StBreakable
 			cases = cases.nextCondStmt;
 		}
 
+		// Small switches benefit from predictable equality branches.
+		if (count >= 128 && cond.baseType == StdTypes.T_INT && ctx.arch instanceof X86Registers &&
+				!(ctx.arch instanceof IA32Opti) && (mthdContext.marker & Marks.K_NOPT) == 0)
+			sortCases(count, ctx);
+
 		return flowCode | (singleRes & FA_NEXT_IS_UNREACHABLE);
+	}
+
+	private void sortCases(int count, Context ctx)
+	{
+		// Only reorder comparisons. The statement list still determines fallthrough.
+		dispatch = new CondStmt[count];
+		int used = 0;
+		for (CondStmt item = caseConds; item != null; item = item.nextCondStmt)
+		{
+			int value = item.cond.getConstIntValue(ctx);
+			int index = used++;
+			while (index > 0 && value < dispatch[index - 1].cond.getConstIntValue(ctx))
+			{
+				dispatch[index] = dispatch[index - 1];
+				index--;
+			}
+
+			dispatch[index] = item;
+		}
 	}
 
 	private boolean resolveString(int flowCode, Unit unitContext, Mthd mthdContext, Context ctx)
@@ -394,7 +423,43 @@ public class StSwitch extends StBreakable
 		return !contNotBreak; //only breakable, named irrelevant
 	}
 	
-	private boolean genComparisons(Context ctx)
+	private void genComparison(CondStmt item, int reg, Context ctx)
+	{
+		int condHnd;
+
+		if (constType == StdTypes.T_INT)
+			condHnd = ctx.arch.genCompValToConstVal(reg, item.cond.getConstIntValue(ctx), cond.baseType, Ops.C_EQ);
+		else
+			condHnd = ctx.arch.genCompValToConstDoubleOrLongVal(reg, item.cond.getConstLongValue(ctx), false, Ops.C_EQ);
+
+		item.stIns = ctx.arch.getUnlinkedInstruction();
+		ctx.arch.genCondJmp(item.stIns, condHnd);
+	}
+
+	private void genDispatch(int first, int end, int reg, Instruction miss, Context ctx)
+	{
+		if (end - first <= 24)
+		{
+			for (int i = first; i < end; i++)
+				genComparison(dispatch[i], reg, ctx);
+
+			return;
+		}
+
+		int middle = (first + end) >>> 1;
+		int value = dispatch[middle].cond.getConstIntValue(ctx);
+		Instruction upper = ctx.arch.getUnlinkedInstruction();
+		int condHnd = ctx.arch.genCompValToConstVal(reg, value, StdTypes.T_INT, Ops.C_GE);
+		ctx.arch.genCondJmp(upper, condHnd);
+
+		genDispatch(first, middle, reg, miss, ctx);
+		ctx.arch.genJmp(miss);
+
+		ctx.arch.appendInstruction(upper);
+		genDispatch(middle, end, reg, miss, ctx);
+	}
+
+	private boolean genComparisons(Instruction miss, Context ctx)
 	{
 		if (constType == StdTypes.T_QID)
 		{
@@ -420,18 +485,12 @@ public class StSwitch extends StBreakable
 		cond.genOutputVal(reg, ctx);
 		ctx.arch.insertKillHint(reg);
 
-		CondStmt condstmt = caseConds;
-		while (condstmt != null)
+		if (dispatch != null)
+			genDispatch(0, dispatch.length, reg, miss, ctx);
+		else
 		{
-			int condHnd;
-
-			if (constType == StdTypes.T_INT)
-				condHnd = ctx.arch.genCompValToConstVal(reg, condstmt.cond.getConstIntValue(ctx), cond.baseType, Ops.C_EQ);
-			else
-				condHnd = ctx.arch.genCompValToConstDoubleOrLongVal(reg, condstmt.cond.getConstLongValue(ctx), false, Ops.C_EQ);
-
-			ctx.arch.genCondJmp(condstmt.stIns = ctx.arch.getUnlinkedInstruction(), condHnd);
-			condstmt = condstmt.nextCondStmt;
+			for (CondStmt item = caseConds; item != null; item = item.nextCondStmt)
+				genComparison(item, reg, ctx);
 		}
 
 		ctx.arch.deallocRestoreReg(reg, 0, 0);
@@ -443,22 +502,16 @@ public class StSwitch extends StBreakable
 		Stmt stmt;
 		CondStmt condstmt;
 		int id;
-		Instruction defIns = null;
 
 		breakDest = ctx.arch.getUnlinkedInstruction();
+		Instruction miss = def == null ? breakDest : ctx.arch.getUnlinkedInstruction();
 		id = ctx.arch.insertFlowHint(Architecture.F_BLOCKSTART, 0);
 		ctx.arch.insertFlowHint(Architecture.F_CONDSTART, id);
 
-		if (!genComparisons(ctx))
+		if (!genComparisons(miss, ctx))
 			return;
 
-		if (def != null)
-		{
-			defIns = ctx.arch.getUnlinkedInstruction();
-			ctx.arch.genJmp(defIns);
-		}
-		else
-			ctx.arch.genJmp(breakDest);
+		ctx.arch.genJmp(miss);
 
 		stmt = stmts;
 		condstmt = caseConds;
@@ -472,7 +525,7 @@ public class StSwitch extends StBreakable
 				condstmt = condstmt.nextCondStmt;
 			}
 			if (def == stmt)
-				ctx.arch.appendInstruction(defIns);
+				ctx.arch.appendInstruction(miss);
 			stmt.genOutput(ctx);
 			stmt = stmt.nextStmt;
 		}

@@ -1,3 +1,12 @@
+/*
+ * Copyright (C) 2026 Konloch
+ *
+ * This file is part of Jaxon's fork of SJC
+ * (Small Java Compiler).
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 package sjc.backend.wasm;
 
 import java.util.HashMap;
@@ -389,6 +398,40 @@ public class WasmModule extends OutputFormat
 		return body;
 	}
 
+	private int segments(ImageContainer image, WasmWriter data)
+	{
+		// Module-owned memory starts at zero. Leave long zero runs at their original addresses.
+		int count = 0, start = 0;
+		for (int i = 0; i <= image.memBlockLen; i++)
+		{
+			int end = i;
+			while (i < image.memBlockLen && image.memBlock[i] == 0)
+				i++;
+
+			if (i < image.memBlockLen && (i - end < 64 || count >= 2047))
+				continue;
+
+			if (end > start)
+			{
+				count++;
+
+				if (data != null)
+				{
+					data.write(0);
+					data.pointer(image.baseAddress + start);
+					data.write(0x0B);
+					data.unsigned(end - start);
+					for (int pos = start; pos < end; pos++)
+						data.write(image.memBlock[pos]);
+				}
+			}
+
+			start = i;
+		}
+
+		return count;
+	}
+
 	@Override
 	public boolean writeOutput(ImageContainer image, ImageContainer compressed, int length)
 	{
@@ -524,12 +567,8 @@ public class WasmModule extends OutputFormat
 		codeBytes = code.size;
 
 		WasmWriter data = new WasmWriter(wide);
-		data.write(1);
-		data.write(0);
-		data.pointer(image.baseAddress);
-		data.write(0x0B);
-		data.unsigned(image.memBlockLen);
-		data.write(image.memBlock, image.memBlockLen);
+		data.unsigned(segments(image, null));
+		segments(image, data);
 		module.section(11, data);
 		module.section(0, bindings);
 

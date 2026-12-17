@@ -73,7 +73,7 @@ import sjc.debug.CodePrinter;
 public class ExDeArray extends Expr
 {
 	protected Expr le, ind;
-	boolean initializerElement;
+	boolean initializerElement, countedElement;
 	private UnitList runtimeClass;
 	private ExCheckType intfConv;
 	private Param bufferLength;
@@ -117,6 +117,8 @@ public class ExDeArray extends Expr
 
 	protected boolean resolveElement(Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredElemType, Context ctx)
 	{
+		countedElement = false;
+
 		if (le.arrDim < 1)
 		{
 			printPos(ctx, "left side is not an array");
@@ -266,11 +268,13 @@ public class ExDeArray extends Expr
 					break;
 				}
 
-				ExDeRef.genNullCheck(obj, runtimeClass, ctx);
+				// The counted loop already checked this reference when loading its length.
+				if (!countedElement)
+					ExDeRef.genNullCheck(obj, runtimeClass, ctx);
 
 				if (elem0Reg == 0)
 				{ //normal de-array
-					if (ctx.doBoundCheck && !initializerElement && !indexInBounds(ctx))
+					if (ctx.doBoundCheck && !initializerElement && !countedElement && !indexInBounds(ctx))
 					{
 						excCheckDone = ctx.arch.getUnlinkedInstruction();
 						if (le.typeSpecial == TypeRef.S_FLASHINLARR || le.typeSpecial == TypeRef.S_FLASHREF)

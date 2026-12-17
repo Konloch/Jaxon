@@ -229,7 +229,8 @@ public abstract class Architecture
 	{
 	}
 
-	public boolean genFloatingFrameOp(int dst, int left, int right, int op, int type)
+	// Only the first operation loads left. The last one transfers the result to dst.
+	public boolean genFloatingFrameOp(int dst, int left, int right, int op, int type, boolean first, boolean last)
 	{
 		return false;
 	}

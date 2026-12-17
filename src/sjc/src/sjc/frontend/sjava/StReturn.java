@@ -18,6 +18,7 @@
 
 package sjc.frontend.sjava;
 
+import sjc.backend.Instruction;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
 
@@ -53,6 +54,7 @@ import sjc.debug.CodePrinter;
 public class StReturn extends Stmt
 {
 	protected Expr retVal;
+	Instruction tailDest;
 	private final StBreakable outer;
 	private StBreakable outest;
 	private int returnOffset;
@@ -186,6 +188,12 @@ public class StReturn extends Stmt
 	
 	protected void innerGenOutput(Context ctx)
 	{
+		if (tailDest != null)
+		{
+			genTailCall((ExCall) retVal, ctx);
+			return;
+		}
+
 		if (retVal != null)
 		{
 			int type = retVal.getRegType(ctx);
@@ -221,6 +229,34 @@ public class StReturn extends Stmt
 			outer.genOutputCleanup(null, ctx);
 
 		ctx.arch.genJmp(outest.breakDest);
+	}
+
+	private void genTailCall(ExCall call, Context ctx)
+	{
+		// Evaluate both arguments against the old frame before replacing either slot.
+		Param first = call.dest.param;
+		FilledParam arg = call.par;
+
+		if (arg.nextParam != null)
+			ExAbsCall.genOutputSinglePar(arg.expr, ctx);
+
+		int reg = allocReturnReg(StdTypes.T_INT, ctx);
+
+		if (reg == 0)
+			return;
+
+		if (arg.nextParam == null)
+			arg.expr.genOutputVal(reg, ctx);
+		else
+		{
+			arg.nextParam.expr.genOutputVal(reg, ctx);
+			ctx.arch.genStoreVarVal(ctx.arch.regBase, null, first.nextParam.relOff, reg, StdTypes.T_INT);
+			ctx.arch.genPop(reg, StdTypes.T_INT);
+		}
+
+		ctx.arch.genStoreVarVal(ctx.arch.regBase, null, first.relOff, reg, StdTypes.T_INT);
+		ctx.arch.deallocRestoreReg(reg, 0, 0);
+		ctx.arch.genJmp(tailDest);
 	}
 
 	private int allocReturnReg(int type, Context ctx)

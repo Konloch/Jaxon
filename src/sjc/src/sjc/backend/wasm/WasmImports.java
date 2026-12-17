@@ -1,3 +1,12 @@
+/*
+ * Copyright (C) 2026 Konloch
+ *
+ * This file is part of Jaxon's fork of SJC
+ * (Small Java Compiler).
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 package sjc.backend.wasm;
 
 import java.util.HashMap;
@@ -145,6 +154,7 @@ public class WasmImports
 	// the complete set of imports reachable from the module entry points is known.
 	private void record(WasmWriter body, WasmModule.Function target, Binding binding)
 	{
+		body.callBoundary();
 		Call call = new Call();
 		call.offset = body.size;
 		call.target = target;

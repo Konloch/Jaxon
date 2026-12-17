@@ -604,11 +604,51 @@ public abstract class X86Base extends Architecture
 		return mem.getAddrAsInt(loc, off);
 	}
 
+	private void simplifyBranches(Instruction first)
+	{
+		for (Instruction branch = first; branch != null; branch = branch.next)
+		{
+			if (branch.type != I_JUMP || branch.jDest == null || branch.asmText != null || branch.refMthd != null)
+				continue;
+
+			// A label between the jumps may enter the second jump independently.
+			Instruction jump = branch.next;
+			while (jump != null && jump.type == I_NONE && jump.size == 0 && !jump.isDest && jump.asmText == null && jump.refMthd == null)
+				jump = jump.next;
+
+			if (jump == null || jump.type != I_JUMP || jump.iPar1 != 0 || jump.jDest == null || jump.isDest || jump.asmText != null || jump.refMthd != null)
+				continue;
+
+			if (branch.iPar1 == 0)
+			{
+				kill(jump);
+				continue;
+			}
+
+			if (branch.jDest == jump.jDest)
+			{
+				kill(branch);
+				continue;
+			}
+
+			// A conditional skip over a break, continue or return can branch directly.
+			if (branch.iPar1 < Ops.C_EQ || branch.iPar1 > Ops.C_GT || !isUntilNextRealIns(jump.next, branch.jDest))
+				continue;
+
+			branch.iPar1 ^= Ops.INVCBIT;
+			branch.jDest = jump.jDest;
+			kill(jump);
+		}
+	}
+
 	public void finalizeInstructions(Instruction first)
 	{
 		Instruction now;
 		boolean redo;
-		
+
+		if (this instanceof X86Registers && (mthdContainer.marker & Marks.K_NOPT) == 0)
+			simplifyBranches(first);
+
 		//fix jumps
 		do
 		{
@@ -655,6 +695,22 @@ public abstract class X86Base extends Architecture
 			printCode(ctx.out, first, "X86", false);
 	}
 	
+	protected void genLoadNullInterface(int dst, int val)
+	{
+		if (val != 0)
+		{
+			fatalError("non-null interface constant");
+			return;
+		}
+
+		int reg1, reg2;
+		if ((reg1 = getReg(1, dst, StdTypes.T_DPTR, true)) == 0 || (reg2 = getReg(2, dst, StdTypes.T_DPTR, true)) == 0)
+			return;
+
+		ins(I_XORregreg, reg1, reg1);
+		ins(I_XORregreg, reg2, reg2);
+	}
+
 	public void genSaveUnitContext()
 	{
 		ins(I_PUSHreg, rClss);

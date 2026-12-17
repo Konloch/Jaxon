@@ -1,3 +1,12 @@
+/*
+ * Copyright (C) 2026 Konloch
+ *
+ * This file is part of Jaxon's fork of SJC
+ * (Small Java Compiler).
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 package sjc.backend.wasm;
 
 class WasmWriter
@@ -5,6 +14,7 @@ class WasmWriter
 	final boolean wide;
 	byte[] data = new byte[128];
 	int size;
+	private int savedLocal, savedAt, savedEnd;
 
 	WasmWriter()
 	{
@@ -86,8 +96,29 @@ class WasmWriter
 
 	void instruction(int opcode, int index)
 	{
+		if (opcode == 0x20 && savedEnd != 0 && savedEnd == size && savedLocal == index)
+		{
+			data[savedAt] = 0x22;
+			savedEnd = 0;
+			return;
+		}
+
+		int start = size;
 		write(opcode);
 		unsigned(index);
+
+		if (opcode == 0x21)
+		{
+			savedAt = start;
+			savedLocal = index;
+			savedEnd = size;
+		}
+	}
+
+	void callBoundary()
+	{
+		// The linker inserts the actual call later, between adjacent local instructions.
+		savedEnd = 0;
 	}
 
 	void pointer(long value)

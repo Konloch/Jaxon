@@ -70,6 +70,8 @@ public class Vrbl extends AccVar
 	//required fields for resolving
 	public Vrbl nextVrbl;
 	public Expr init;
+	public Expr propagated;
+	public boolean addressTaken;
 	
 	public Vrbl(String ii, int im, int fid, int il, int ic)
 	{

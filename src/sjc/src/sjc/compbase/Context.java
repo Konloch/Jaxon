@@ -82,6 +82,7 @@ public class Context
 	public int alignBlockMask; //initialized to 0
 	public String debugPrefix;
 	public boolean assignCall, assignHeapCall, doBoundCheck, runtimeBound, doArrayStoreCheck, runtimeNull;
+	public boolean explicitInstanceInit;
 	public boolean byteString, genAllUnitDesc, genAllMthds, genIntfParents;
 	public boolean globalProfiling, profilerUsed, globalStackExtreme, globalAssert;
 	public boolean stackExtremeUsed, globalSourceLineHints;
@@ -1127,7 +1128,7 @@ public class Context
 							out.println("Missing parameter for \"-K\"");
 							return false;
 						}
-						if ((alignBlockMask = parseInt(argv[curPar])) < 0)
+						if ((alignBlockMask = parseInt(argv[curPar], false)) < 0)
 						{
 							out.println("Invalid number in parameter for \"-K\"");
 							return false;
@@ -1160,7 +1161,7 @@ public class Context
 							out.println("Missing parameter for \"-I\"");
 							return false;
 						}
-						if ((inlineLevels = parseInt(argv[curPar])) < 0)
+						if ((inlineLevels = parseInt(argv[curPar], false)) < 0)
 						{
 							out.println("Invalid number in parameter for \"-I\"");
 							return false;
@@ -1173,7 +1174,7 @@ public class Context
 							out.println("Missing parameter for \"-S\"");
 							return false;
 						}
-						if ((maxStmtAutoInline = parseInt(argv[curPar])) < 0)
+						if ((maxStmtAutoInline = parseInt(argv[curPar], false)) < 0)
 						{
 							out.println("Invalid number in parameter for \"-S\"");
 							return false;
@@ -1188,7 +1189,7 @@ public class Context
 							out.println("Missing parameter for \"-s\"");
 							return false;
 						}
-						if ((memSize = parseInt(argv[curPar])) == -1)
+						if ((memSize = parseInt(argv[curPar], false)) < 0)
 						{
 							out.println("Invalid number in parameter for \"-s\"");
 							return false;
@@ -1206,7 +1207,7 @@ public class Context
 							out.println("Missing parameter for \"-e\"");
 							return false;
 						}
-						if ((ramStart = parseInt(argv[curPar])) == -1)
+						if ((ramStart = parseInt(argv[curPar], true)) == -1)
 						{
 							out.println("Invalid number in parameter for \"-e\"");
 							return false;
@@ -1228,7 +1229,7 @@ public class Context
 							out.println("Missing parameter for \"-a\"");
 							return false;
 						}
-						if ((memStart = parseInt(argv[curPar])) == -1)
+						if ((memStart = parseInt(argv[curPar], true)) == -1)
 						{
 							out.println("Invalid number in parameter for \"-a\"");
 							return false;
@@ -1291,7 +1292,7 @@ public class Context
 							out.println("Missing parameter for \"-Z\"");
 							return false;
 						}
-						if ((relocateOption = parseInt(argv[curPar])) == -1)
+						if ((relocateOption = parseInt(argv[curPar], false)) == -1)
 						{
 							out.println("Invalid number in parameter for \"-Z\"");
 							return false;
@@ -1473,7 +1474,7 @@ public class Context
 		out.println(" -P FILE    special (or \"none\") instead of standard header");
 		out.println(" -p PREF    naming prefix for all debug files to be written");
 		out.println(" -I LEVL    specify maximum level of method inlining (def==3)");
-		out.println(" -S AMNT    set auto-inline statement limit (default 0 plus tiny AMD64 getters)");
+		out.println(" -S AMNT    set auto-inline statement limit (default 0 plus tiny IA32 and AMD64 getters and integer helpers)");
 		out.println(" -s SIZE    specify maximum size of memory image to SIZE");
 		out.println(" -s 0       do not use image, allocate in bootstrap mode");
 		out.println(" -e ADDR    embedded mode, set static vars' RAM address");
@@ -1973,9 +1974,10 @@ public class Context
 		return obj;
 	}
 	
-	private static int parseInt(String s)
+	private static int parseInt(String s, boolean address)
 	{
-		int ret = 0, c, v, sign, pos = 0;
+		long ret = 0;
+		int c, v, sign, pos = 0;
 		int base = 10;
 		
 		if (s == null || s.length() == 0)
@@ -2006,9 +2008,13 @@ public class Context
 			base = 16;
 		}
 		
+		//Image and RAM addresses can use all 32 bits.
+		long limit = sign < 0 ? 0x80000000L : address ? 0xFFFFFFFFL : 0x7FFFFFFFL;
+		int start = pos;
 		while (pos < s.length())
 		{
-			c = (int) s.charAt(pos) & 0xFF;
+			c = (int) s.charAt(pos);
+
 			if (c >= 48 && c <= 57)
 				v = c - 48; //0..9
 			else if (c >= 65 && c <= 70)
@@ -2019,6 +2025,7 @@ public class Context
 			{ //K/k
 				if (pos != s.length() - 1)
 					return -1;
+
 				ret *= 1024;
 				break;
 			}
@@ -2026,17 +2033,27 @@ public class Context
 			{ //M/m
 				if (pos != s.length() - 1)
 					return -1;
+
 				ret *= 1024 * 1024;
 				break;
 			}
 			else
 				return -1;
+
 			if (v >= base)
 				return -1;
+
 			ret = ret * base + v;
+			if (ret > limit)
+				return -1;
+
 			pos++;
 		}
-		return sign * ret;
+
+		if (pos == start || ret > limit)
+			return -1;
+
+		return (int) (sign * ret);
 	}
 	
 	private VrblStateList getVrblCopy(Vrbl singleVrbl)

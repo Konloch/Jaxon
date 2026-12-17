@@ -1,8 +1,18 @@
+/*
+ * Copyright (C) 2026 Konloch
+ *
+ * This file is part of Jaxon's fork of SJC
+ * (Small Java Compiler).
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 package sjc.backend.wasm;
 
 import sjc.backend.Instruction;
 import sjc.backend.ssa.SSA;
 import sjc.backend.ssa.SSADef;
+import sjc.compbase.Marks;
 import sjc.compbase.Mthd;
 import sjc.compbase.Modifier;
 import sjc.compbase.Ops;
@@ -15,6 +25,8 @@ public class WASM extends SSA
 	public final WasmModule module;
 	private final boolean wide;
 	private WasmWriter body;
+	private WasmLocals locals;
+	private WasmFlow flow;
 	private Mthd method;
 	private int depth;
 	private int[] maps;
@@ -125,15 +137,22 @@ public class WASM extends SSA
 			if (i.iPar3 < 0)
 				i.iPar3 = ++labels;
 
-		// Local zero selects the next block. Register numbers map directly to i64 locals.
-		body.write(2);
-		body.write(1);
-		body.write(0x7F);
-		body.unsigned(registers);
-		body.write(0x7E);
+		boolean optimize = (method.marker & Marks.K_NOPT) == 0;
+
+		if (optimize)
+			WasmValues.optimize(first, registers);
+
+		flow = optimize && !handlers ? WasmFlow.create(first) : null;
+		locals = new WasmLocals(first, registers, wide, optimize);
+		WasmFrame frame = new WasmFrame(optimize ? first : null, wide);
+		WasmInvariant invariant = new WasmInvariant(first, frame);
+		locals.declare(body, frame.groups() + invariant.groups());
+		frame.declare(body);
+		invariant.declare(body);
 
 		depth = labels;
-		if (labels > 0)
+
+		if (flow == null && labels > 0)
 		{
 			body.instruction(0x03, 0x40);
 			for (int i = 0; i <= labels; i++)
@@ -149,22 +168,34 @@ public class WASM extends SSA
 
 		for (Instruction i = first; i != null; i = i.next)
 		{
-			if (i.iPar3 > 0)
+			if (flow != null)
+				flow.before(body, i);
+			else if (i.iPar3 > 0)
 			{
 				body.write(0x0B);
 				depth--;
 			}
+
+			if (invariant.lower(body, i, locals) || frame.lower(body, i, locals))
+				continue;
 
 			if (i.type == SSADef.I_CALLim_p && i.refMthd == ctx.rteDoThrowMd)
 				WasmThrow.raise(body);
 			else
 				lower(i);
 
-			if (i.type == SSADef.I_CALLim_p || i.type == SSADef.I_CALL || i.type == SSADef.I_CALLind)
+			if (i.type == SSADef.I_ENTER)
+			{
+				frame.initialize(body, locals.count());
+				invariant.initialize(body, locals.count() + frame.count());
+			}
+			else if (i.type == SSADef.I_CALLim_p || i.type == SSADef.I_CALL || i.type == SSADef.I_CALLind)
 				WasmThrow.check(body, handlers, depth);
 		}
 
-		if (labels > 0)
+		if (flow != null)
+			flow.finish(body);
+		else if (labels > 0)
 			body.write(0x0B);
 
 		body.instruction(0x20, SSADef.R_PRIR);
@@ -173,14 +204,12 @@ public class WASM extends SSA
 
 	private void get(int register, int type)
 	{
-		body.instruction(0x20, register);
-		body.unpack(type);
+		locals.get(body, register, type);
 	}
 
 	private void set(int register, int type)
 	{
-		body.pack(type);
-		body.instruction(0x21, register);
+		locals.set(body, register, type);
 	}
 
 	private void load(int type)
@@ -413,7 +442,7 @@ public class WASM extends SSA
 		else if (maps[register] == 0)
 			fatalError("wasm64 interface map requires a register pair");
 		else
-			body.instruction(read ? 0x20 : 0x21, maps[register]);
+			body.instruction(read ? 0x20 : 0x21, locals.index(maps[register]));
 	}
 
 	private boolean lowerInterface(Instruction i)
@@ -564,13 +593,11 @@ public class WASM extends SSA
 			case SSADef.I_LOADnp:
 			case SSADef.I_LOADim_p:
 				if (i.type == SSADef.I_LOADnp)
-					body.constant(0);
+					locals.constant(body, i.reg0, 0);
 				else if (i.type == SSADef.I_LOADim_l)
-					body.constant(i.lPar);
+					locals.constant(body, i.reg0, i.lPar);
 				else
-					body.constant(i.type == SSADef.I_LOADim_p && i.iPar1 != 0 ? i.iPar1 : i.iPar2);
-
-				body.instruction(0x21, i.reg0);
+					locals.constant(body, i.reg0, i.type == SSADef.I_LOADim_p && i.iPar1 != 0 ? i.iPar1 : i.iPar2);
 				break;
 
 			case SSADef.I_LOADaddr:
@@ -582,19 +609,37 @@ public class WASM extends SSA
 
 			case SSADef.I_LOADval:
 				get(i.reg1, -1);
-				load(type);
-				set(i.reg0, raw);
+
+				if (type == 5 || type == 9)
+				{
+					body.memory(type == 5 ? 0x2A : 0x2B);
+					set(i.reg0, type);
+				}
+				else
+				{
+					load(type);
+					set(i.reg0, raw);
+				}
 				break;
 
 			case SSADef.I_ASSIGN:
 				get(i.reg0, -1);
-				get(i.reg1, raw);
-				store(type);
+
+				if (type == 5 || type == 9)
+				{
+					get(i.reg1, type);
+					body.memory(type == 5 ? 0x38 : 0x39);
+				}
+				else
+				{
+					get(i.reg1, raw);
+					store(type);
+				}
 				break;
 
 			case SSADef.I_COPY:
-				get(i.reg1, 8);
-				set(i.reg0, 8);
+				get(i.reg1, type == -2 ? 8 : type);
+				set(i.reg0, type == -2 ? 8 : type);
 				break;
 
 			case SSADef.I_CONV:
@@ -652,6 +697,12 @@ public class WASM extends SSA
 				break;
 
 			case SSADef.I_JUMP:
+				if (flow != null)
+				{
+					flow.jump(body, i);
+					break;
+				}
+
 				body.integer(i.jDest.iPar3);
 				body.instruction(0x21, 0);
 				body.instruction(type == SSADef.CC_AL ? 0x0C : 0x0D, depth);
@@ -767,20 +818,44 @@ public class WASM extends SSA
 				if (wide)
 					body.write(0xAC);
 
-				body.pointer(i.iPar2);
-				body.write(wide ? 0x7E : 0x6C);
+				if (i.iPar2 == 2 || i.iPar2 == 4 || i.iPar2 == 8)
+				{
+					body.pointer(i.iPar2 == 2 ? 1 : i.iPar2 == 4 ? 2 : 3);
+					body.write(wide ? 0x86 : 0x74);
+				}
+				else if (i.iPar2 != 1)
+				{
+					body.pointer(i.iPar2);
+					body.write(wide ? 0x7E : 0x6C);
+				}
+
 				body.addPointer();
-				body.pointer(type);
-				body.addPointer();
+
+				if (type != 0)
+				{
+					body.pointer(type);
+					body.addPointer();
+				}
+
 				set(i.reg0, -1);
 				break;
 
 			case SSADef.I_BOUND:
 				get(i.reg1, 4);
 				get(i.reg0, -1);
-				body.pointer(type);
-				body.addPointer();
-				load(4);
+
+				if (type >= 0)
+				{
+					body.instruction(0x28, 0);
+					body.unsigned(type);
+				}
+				else
+				{
+					body.pointer(type);
+					body.addPointer();
+					load(4);
+				}
+
 				body.write(0x49);
 				break;
 

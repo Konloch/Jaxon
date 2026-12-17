@@ -1,3 +1,12 @@
+/*
+ * Copyright (C) 2026 Konloch
+ *
+ * This file is part of Jaxon's fork of SJC
+ * (Small Java Compiler).
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 package sjc.backend.arm;
 
 import sjc.backend.ImageReferences;
@@ -899,6 +908,30 @@ public class ARM64 extends SSA implements ImageReferences
 		store(i, i.reg0, dst);
 	}
 
+	private void dereference(Instruction i)
+	{
+		int left = source(i, i.reg1, LEFT);
+		int right = source(i, i.reg2, RIGHT);
+		int dst = destination(i.reg0);
+		int size = i.iPar2 < 0 ? -i.iPar2 : i.iPar2;
+
+		// Reference slots grow backwards from the object header.
+		if (size == 1 || size == 2 || size == 4 || size == 8)
+		{
+			int op = i.iPar2 < 0 ? 0xCB000000 : 0x8B000000;
+			int shift = size == 1 ? 0 : size == 2 ? 1 : size == 4 ? 2 : 3;
+			i.putInt(op | right << 16 | shift << 10 | left << 5 | dst);
+		}
+		else
+		{
+			immediate(i, RESULT, i.iPar2);
+			i.putInt(0x9B000000 | RESULT << 16 | left << 10 | right << 5 | dst); //madd
+		}
+
+		address(i, dst, dst, i.iPar1);
+		store(i, i.reg0, dst);
+	}
+
 	private void callMethod(Instruction i)
 	{
 		if (executionBias != 0)
@@ -1256,12 +1289,7 @@ public class ARM64 extends SSA implements ImageReferences
 				break;
 
 			case SSADef.I_DEREF:
-				load(i, LEFT, i.reg1);
-				load(i, RIGHT, i.reg2);
-				immediate(i, RESULT, i.iPar2);
-				i.putInt(0x9B000000 | RESULT << 16 | LEFT << 10 | RIGHT << 5 | RESULT); //madd
-				address(i, RESULT, RESULT, type);
-				store(i, i.reg0, RESULT);
+				dereference(i);
 				break;
 
 			default:

@@ -18,8 +18,11 @@
 
 package sjc.frontend.sjava;
 
+import sjc.backend.x86.IA32Opti;
+import sjc.backend.x86.X86Registers;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
+import sjc.frontend.ExVal;
 
 /**
  * StBlock: block of statements
@@ -170,11 +173,93 @@ public class StBlock extends StBreakable
 	{
 		genOutput(ctx, null);
 	}
+
+	private StReturn tailReturn(Context ctx)
+	{
+		if (outer != null || !(stmts instanceof StIf) || !(stmts.nextStmt instanceof StReturn))
+			return null;
+
+		StReturn tail = (StReturn) stmts.nextStmt;
+
+		if (tail.nextStmt != null && !(tail.nextStmt instanceof StRetMissing))
+			return null;
+
+		if (!(tail.retVal instanceof ExCall) || !(ctx.arch instanceof X86Registers) || ctx.arch instanceof IA32Opti)
+			return null;
+
+		ExCall call = (ExCall) tail.retVal;
+		Mthd method = call.dest;
+
+		if (!(method instanceof JMthd) || !method.inGenOutput || ((JMthd) method).block != this || call.implContextSwitch || call.magicType != 0 ||
+				method.varSize != 0 || method.typeArgSize != 0 || method.owner.initGuard != null || !method.retType.isIntType())
+			return null;
+
+		if ((method.modifier & (Modifier.M_STAT | Modifier.M_SYNC | Modifier.M_NAT)) != Modifier.M_STAT ||
+				(method.marker & (Marks.K_INTR | Marks.K_FINL | Marks.K_PROF | Marks.K_NOPT | Marks.K_SEPC | Marks.K_NTCB | Marks.K_EXPORT)) != 0 ||
+				ctx.globalProfiling || ctx.globalStackExtreme)
+			return null;
+
+		// Only a guard and two returns. No cleanup, calls or escaped frame addresses.
+		StIf guard = (StIf) stmts;
+
+		if (guard.faStmt != null || !(guard.trStmt instanceof StReturn) || !(guard.cond instanceof ExBin))
+			return null;
+
+		ExBin test = (ExBin) guard.cond;
+
+		if (test.op >>> 16 != Ops.S_CMP || !tailOperand(test.le) || !tailOperand(test.ri) || !tailOperand(((StReturn) guard.trStmt).retVal))
+			return null;
+
+		if (method.parCnt < 1 || method.parCnt > 2)
+			return null;
+
+		FilledParam arg = call.par;
+		for (Param param = method.param; param != null; param = param.nextParam)
+		{
+			if (!param.type.isIntType() || arg == null || !tailOperand(arg.expr))
+				return null;
+
+			arg = arg.nextParam;
+		}
+
+		return arg == null ? tail : null;
+	}
+
+	private boolean tailOperand(Expr value)
+	{
+		if (value == null || !value.isIntType())
+			return false;
+
+		if (value instanceof ExVal)
+			return true;
+
+		if (value instanceof ExVar)
+			return ((ExVar) value).isFrameOperand(StdTypes.T_INT) && value.getDestVar() instanceof Param;
+
+		if (!(value instanceof ExBin))
+			return false;
+
+		ExBin binary = (ExBin) value;
+		int operation = binary.op & 0xFFFF;
+
+		if (binary.op >>> 16 != Ops.S_ARI || operation == Ops.A_DIV || operation == Ops.A_MOD)
+			return false;
+
+		return tailOperand(binary.le) && tailOperand(binary.ri);
+	}
 	
 	protected void genOutput(Context ctx, VrblList inits)
 	{
 		breakDest = ctx.arch.getUnlinkedInstruction();
 		Stmt stmt = stmts;
+
+		StReturn tail = tailReturn(ctx);
+
+		if (tail != null)
+		{
+			tail.tailDest = ctx.arch.getUnlinkedInstruction();
+			ctx.arch.appendInstruction(tail.tailDest);
+		}
 
 		if (inits != null)
 		{
@@ -196,6 +281,9 @@ public class StBlock extends StBreakable
 			stmt.genOutput(ctx);
 			stmt = stmt.nextStmt;
 		}
+
+		if (tail != null)
+			tail.tailDest = null;
 
 		ctx.arch.appendInstruction(breakDest);
 		breakDest = null;

@@ -52,6 +52,7 @@ import sjc.frontend.ExVal;
 public class StVrbl extends Stmt
 {
 	protected Vrbl varList;
+	private Mthd method;
 	private final boolean forceInit; //needed for re-initialization of loop-variables
 	private int varCount; //last variable's nextPointer will be modified, remember how many vars belong here
 	
@@ -101,6 +102,7 @@ public class StVrbl extends Stmt
 		}
 		
 		origMthdVrbl = mthdContext.vars;
+		method = mthdContext;
 		offset = -mthdContext.varSize;
 		while (var != null)
 		{
@@ -127,6 +129,7 @@ public class StVrbl extends Stmt
 				mthdContext.vars = varList;
 
 			var.modifier &= ~Modifier.MF_WRITE;
+			var.propagated = null;
 
 			if (var.init != null)
 			{
@@ -181,14 +184,68 @@ public class StVrbl extends Stmt
 		return flowCode;
 	}
 	
+	private Expr intOperand(Expr value, Context ctx)
+	{
+		if (!value.isIntType())
+			return null;
+
+		if (value.calcConstantType(ctx) == StdTypes.T_INT)
+			return value instanceof ExVal ? value : foldConstant(value, ctx);
+
+		return value instanceof ExVar ? ((ExVar) value).propagatedValue() : null;
+	}
+
+	private Expr localConstant(Vrbl var, Context ctx)
+	{
+		if (var.location != AccVar.L_LOCAL || !var.type.isIntType() || var.init == null || var.finalWrites != 0 ||
+				var.addressTaken || var.captured || var.captureInvalid || (var.modifier & (Modifier.M_FIN | Modifier.M_VOLAT)) != 0)
+			return null;
+
+		Expr value = intOperand(var.init, ctx);
+
+		if (value != null || !(var.init instanceof ExBin))
+			return value;
+
+		// Fold one step per declaration without modifying the resolved expression or revisiting earlier initializers.
+		ExBin source = (ExBin) var.init;
+		int type = source.op >>> 16, operation = source.op & 0xFFFF;
+
+		if (type != Ops.S_BSH && (type != Ops.S_ARI || operation == Ops.A_DIV || operation == Ops.A_MOD))
+			return null;
+
+		Expr left = intOperand(source.le, ctx);
+
+		if (left == null)
+			return null;
+
+		Expr right = intOperand(source.ri, ctx);
+
+		if (right == null)
+			return null;
+
+		ExBin folded = new ExBin(source.op, source.rank, source.fileID, source.line, source.col);
+		folded.baseType = StdTypes.T_INT;
+		folded.le = left;
+		folded.ri = right;
+		return foldConstant(folded, ctx);
+	}
+
 	protected void innerGenOutput(Context ctx)
 	{
-		Vrbl var;
-		int i;
-		
-		var = varList;
-		for (i = 0; i < varCount; i++, var = var.nextVrbl)
-			if (var.relOff != AccVar.INV_RELOFF)
+		// Wait for all writes and MAGIC address uses to be resolved before substituting any local.
+		boolean propagate = !ctx.debugCode && (method.marker & (Marks.K_NOPT | Marks.K_NINL | Marks.K_INTR | Marks.K_NTCB)) == 0;
+
+		Vrbl var = varList;
+		for (int i = 0; i < varCount; i++, var = var.nextVrbl)
+		{
+			if (var.relOff == AccVar.INV_RELOFF)
+				continue;
+
+			if (propagate)
+				var.propagated = localConstant(var, ctx);
+
+			if (var.propagated == null)
 				var.genInitCode(forceInit, ctx);
+		}
 	}
 }

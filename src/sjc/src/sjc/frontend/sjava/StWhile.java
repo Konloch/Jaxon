@@ -20,8 +20,10 @@ package sjc.frontend.sjava;
 
 import sjc.backend.Architecture;
 import sjc.backend.Instruction;
+import sjc.backend.wasm.WASM;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
+import sjc.frontend.ExVal;
 
 /**
  * StWhile: while- and do-while-loop
@@ -60,6 +62,7 @@ public class StWhile extends StLoop
 	protected Expr cond;
 	protected boolean inclusiveWhile;
 	private boolean reachesCondition;
+	private boolean versionArray;
 	
 	protected StWhile(StBreakable io, StringList ila, int fid, int il, int ic)
 	{
@@ -140,11 +143,103 @@ public class StWhile extends StLoop
 		}
 
 		reachesCondition = (flowCode & FA_NEXT_IS_UNREACHABLE) == 0;
+		versionArray = ctx.arch instanceof WASM && ctx.doBoundCheck && !inclusiveWhile && reachesCondition &&
+				!constant && (mthdContext.marker & Marks.K_NOPT) == 0;
 
 		if (alwaysFalse)
 			flowCode |= FA_NEXT_IS_UNREACHABLE;
 
 		return finishLoop(flowCode, preState, mthdContext, ctx);
+	}
+
+	private boolean frameValue(Expr value, int type)
+	{
+		if (!(value instanceof ExVar) || !((ExVar) value).isFrameOperand(type))
+			return false;
+
+		AccVar dest = value.getDestVar();
+		return !(dest instanceof Vrbl) || !((Vrbl) dest).addressTaken;
+	}
+
+	private ExDeArray arrayStore()
+	{
+		if (!(cond instanceof ExBin) || loStmt instanceof StTryCaFi)
+			return null;
+
+		ExBin test = (ExBin) cond;
+
+		if (test.op != (Ops.S_CMP << 16 | Ops.C_LW) || !frameValue(test.le, StdTypes.T_INT) ||
+				!frameValue(test.ri, StdTypes.T_INT) && !(test.ri instanceof ExVal && test.ri.isIntType()) ||
+				test.le.getDestVar() == test.ri.getDestVar())
+			return null;
+
+		Stmt body = loStmt instanceof StBlock ? ((StBlock) loStmt).stmts : loStmt;
+
+		if (!(body instanceof StExpr) || body.nextStmt != null || !(((StExpr) body).ex instanceof ExBin))
+			return null;
+
+		ExBin assignment = (ExBin) ((StExpr) body).ex;
+
+		if (assignment.op >>> 16 != Ops.S_ASN || !(assignment.le instanceof ExDeArray))
+			return null;
+
+		ExDeArray element = (ExDeArray) assignment.le;
+
+		if (element.baseType < StdTypes.T_BYTE || element.baseType > StdTypes.T_BOOL ||
+				!(element.le instanceof ExVar) || !element.le.isAddrOnStack() || ((ExVar) element.le).bufferLength != null ||
+				element.le.arrDim != 1 || element.le.typeSpecial != TypeRef.S_NOSPECIAL || !(element.ind instanceof ExPrePst))
+			return null;
+
+		AccVar array = element.le.getDestVar();
+
+		if (array instanceof Vrbl && ((Vrbl) array).addressTaken)
+			return null;
+
+		ExPrePst index = (ExPrePst) element.ind;
+
+		if (index.pre || index.op != (Ops.S_PFX << 16 | Ops.P_INC) || !frameValue(index.ex, StdTypes.T_INT) ||
+				index.ex.getDestVar() != test.le.getDestVar())
+			return null;
+
+		// Only the counter and the primitive array element may change during the loop.
+		if (!(assignment.ri instanceof ExVal) && !frameValue(assignment.ri, element.baseType))
+			return null;
+
+		return element;
+	}
+
+	private void genArrayLoop(ExDeArray element, Instruction checked, Context ctx)
+	{
+		ExBin test = (ExBin) cond;
+		int restoreIndex = ctx.arch.prepareFreeReg(0, 0, 0, StdTypes.T_INT);
+		int index = ctx.arch.allocReg();
+		test.le.genOutputVal(index, ctx);
+
+		int restoreEnd = ctx.arch.prepareFreeReg(index, 0, 0, StdTypes.T_INT);
+		int end = ctx.arch.allocReg();
+		test.ri.genOutputVal(end, ctx);
+
+		// Empty ranges must not touch the array. Invalid ranges must preserve partial stores and i++.
+		ctx.arch.genCondJmp(breakDest, ctx.arch.genComp(index, end, StdTypes.T_INT, Ops.C_GE));
+		ctx.arch.genCondJmp(checked, ctx.arch.genCompValToConstVal(index, 0, StdTypes.T_INT, Ops.C_LW));
+
+		int restoreArray = ctx.arch.prepareFreeReg(index, end, 0, StdTypes.T_PTR);
+		int array = ctx.arch.allocReg();
+		element.le.genOutputVal(array, ctx);
+		ctx.arch.genCondJmp(checked, ctx.arch.genCompPtrToNull(array, Ops.C_EQ));
+		ctx.arch.genLoadVarVal(index, array, null, ctx.rteSArrayLength, StdTypes.T_INT);
+		ctx.arch.genCondJmp(checked, ctx.arch.genComp(end, index, StdTypes.T_INT, Ops.C_GT));
+		ctx.arch.deallocRestoreReg(array, 0, restoreArray);
+		ctx.arch.deallocRestoreReg(end, 0, restoreEnd);
+		ctx.arch.deallocRestoreReg(index, 0, restoreIndex);
+
+		Instruction loop = ctx.arch.getUnlinkedInstruction();
+		ctx.arch.appendInstruction(loop);
+		element.countedElement = true;
+		loStmt.genOutput(ctx);
+		element.countedElement = false;
+		cond.genOutputCondJmp(loop, true, breakDest, ctx);
+		ctx.arch.genJmp(breakDest);
 	}
 	
 	protected void innerGenOutput(Context ctx)
@@ -166,7 +261,11 @@ public class StWhile extends StLoop
 		else
 			contDest = ctx.arch.getUnlinkedInstruction();
 
-		if (!inclusiveWhile && reachesCondition && !constant)
+		ExDeArray element = versionArray ? arrayStore() : null;
+
+		if (element != null)
+			genArrayLoop(element, loopDest, ctx);
+		else if (!inclusiveWhile && reachesCondition && !constant)
 			ctx.arch.genJmp(contDest);
 
 		ctx.arch.insertFlowHint(Architecture.F_LOOPSTART, id);

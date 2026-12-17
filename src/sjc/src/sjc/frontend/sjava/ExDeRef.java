@@ -97,7 +97,7 @@ public class ExDeRef extends Expr
 	
 	protected Expr le, ri;
 	private UnitList leImportedClassIndexed;
-	private boolean isSuper, qualifiedSuper, noGenLeftSide, leftStatic, thisReceiver;
+	private boolean isSuper, qualifiedSuper, noGenLeftSide, leftStatic, thisReceiver, nonNullReceiver;
 	private UnitList runtimeClass; //used for exception-call if not native
 	private Magic magic;
 	private ExRead read;
@@ -215,6 +215,9 @@ public class ExDeRef extends Expr
 			if (isSuper && ctx.dynaMem)
 				leImportedClassIndexed = ((ExVar) le.getRightMostExpr()).importedClass;
 		}
+
+		nonNullReceiver = knownReceiver(receiver, unitContext, mthdContext);
+
 		//left operand resolved, try to resolve right identifier in context of left "expression"
 		if (le.arrDim > 0)
 		{
@@ -603,6 +606,26 @@ public class ExDeRef extends Expr
 		ctx.arch.deallocRestoreReg(qualifier, 0, restore);
 	}
 
+	private boolean knownReceiver(Expr receiver, Unit unitContext, Mthd mthdContext)
+	{
+		if (mthdContext == null || (mthdContext.marker & (Marks.K_NOPT | Marks.K_INTR | Marks.K_NTCB | Marks.K_EXPORT)) != 0)
+			return false;
+
+		if (receiver instanceof ExStr)
+			return true;
+
+		// Constructors can supply their own instance through MAGIC.useAsThis.
+		return receiver instanceof ExVar && ((ExVar) receiver).isThis && !receiver.isStructType() &&
+				!mthdContext.isConstructor && mthdContext != unitContext.initDyna;
+	}
+
+	private void genReceiverNullCheck(int reg, Context ctx)
+	{
+		// A MAGIC.useAsThis constructor can call helpers before setting the instance register.
+		if (!nonNullReceiver || ctx.explicitInstanceInit)
+			genNullCheck(reg, runtimeClass, ctx);
+	}
+
 	static void genNullCheck(int reg, UnitList runtimeClass, Context ctx)
 	{
 		if (!ctx.runtimeNull)
@@ -753,7 +776,7 @@ public class ExDeRef extends Expr
 						restore2 = ctx.arch.prepareFreeReg(0, 0, reg, StdTypes.T_PTR);
 						extReg = ctx.arch.allocReg();
 						le.genOutputVal(extReg, ctx);
-						genNullCheck(extReg, runtimeClass, ctx);
+						genReceiverNullCheck(extReg, ctx);
 						ctx.arch.genLoadVarVal(reg, extReg, null, field.relOff, field.type.baseType);
 						ctx.arch.deallocRestoreReg(extReg, reg, restore2);
 						return;
@@ -822,7 +845,7 @@ public class ExDeRef extends Expr
 						ctx.arch.genSaveInstContext();
 						le.genOutputVal(extReg, ctx);
 						asCall.genOutputPar(ctx);
-						genNullCheck(extReg, runtimeClass, ctx);
+						genReceiverNullCheck(extReg, ctx);
 						ctx.arch.genLoadInstContext(extReg);
 						asCall.genOutputCall(reg, extReg, ctx);
 						ctx.arch.genRestInstContext();
@@ -869,7 +892,7 @@ public class ExDeRef extends Expr
 				restore2 = ctx.arch.prepareFreeReg(reg, 0, 0, StdTypes.T_PTR);
 				extReg = ctx.arch.allocReg();
 				le.genOutputVal(extReg, ctx);
-				genNullCheck(extReg, runtimeClass, ctx);
+				genReceiverNullCheck(extReg, ctx);
 				asNew.genOutputVal(reg, extReg, ctx);
 				ctx.arch.deallocRestoreReg(extReg, reg, restore2);
 			}
@@ -886,7 +909,7 @@ public class ExDeRef extends Expr
 		if (ctx.imgOut instanceof SharedLibrary && le.isStructType())
 			return;
 
-		genNullCheck(reg, runtimeClass, ctx);
+		genReceiverNullCheck(reg, ctx);
 	}
 
 	private boolean checkFieldReceiver(Context ctx)
@@ -907,10 +930,13 @@ public class ExDeRef extends Expr
 		le.genOutputVal(destReg, ctx);
 		newValue.genOutputVal(newValueReg, ctx);
 
-		int type = newValue.getRegType(ctx);
-		ctx.arch.genSaveFloating(type);
-		genNullCheck(destReg, runtimeClass, ctx);
-		ctx.arch.genRestFloating(type, false);
+		if (!nonNullReceiver || ctx.explicitInstanceInit)
+		{
+			int type = newValue.getRegType(ctx);
+			ctx.arch.genSaveFloating(type);
+			genNullCheck(destReg, runtimeClass, ctx);
+			ctx.arch.genRestFloating(type, false);
+		}
 
 		ExVar field = (ExVar) ri;
 		field.useResu = true;
