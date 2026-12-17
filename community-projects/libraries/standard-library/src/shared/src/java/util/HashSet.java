@@ -9,6 +9,11 @@ public class HashSet<E> extends AbstractSet<E>
 	private static final Object PRESENT = new Object();
 	private final HashMap<E, Object> map;
 
+	HashSet(HashMap<E, Object> map)
+	{
+		this.map = map;
+	}
+
 	public HashSet()
 	{
 		map = new HashMap<E, Object>();

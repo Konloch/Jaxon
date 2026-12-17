@@ -7,4 +7,6 @@ package java.platform;
 public interface Clock
 {
 	long currentTimeMillis();
+
+	long nanoTime();
 }

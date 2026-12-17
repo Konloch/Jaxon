@@ -1,5 +1,9 @@
 package jaxon;
 
+/**
+ * @author Konloch
+ * @date 12/16/2026
+ */
 class WasmSources
 {
 	static byte[] read()

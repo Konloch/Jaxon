@@ -49,13 +49,16 @@ public class ArrayList<E> extends AbstractCollection<E> implements List<E>
 		changes++;
 	}
 
+	private int growthCapacity(int minCapacity)
+	{
+		int capacity = Math.min(MAX_CAPACITY, elements.length + elements.length / 2);
+		return Math.max(minCapacity, capacity);
+	}
+
 	public void ensureCapacity(int minCapacity)
 	{
 		if (minCapacity > elements.length)
-		{
-			int capacity = Math.min(MAX_CAPACITY, elements.length + elements.length / 2);
-			resize(Math.max(minCapacity, capacity));
-		}
+			resize(growthCapacity(minCapacity));
 	}
 
 	public void trimToSize()
@@ -117,9 +120,20 @@ public class ArrayList<E> extends AbstractCollection<E> implements List<E>
 		if (length < 0)
 			throw new OutOfMemoryError("List capacity too large");
 
-		ensureCapacity(length);
+		if (length > elements.length)
+		{
+			// Copy the tail directly to its final position when growing.
+			Object[] copy = allocate(growthCapacity(length));
 
-		if (index < size)
+			if (index > 0)
+				java.lang.Arrays.copy(elements, 0, copy, 0, index);
+
+			if (index < size)
+				java.lang.Arrays.copy(elements, index, copy, index + count, size - index);
+
+			elements = copy;
+		}
+		else if (index < size)
 			java.lang.Arrays.copy(elements, index, elements, index + count, size - index);
 
 		size = length;
@@ -199,6 +213,12 @@ public class ArrayList<E> extends AbstractCollection<E> implements List<E>
 	}
 
 	@Override
+	public boolean contains(Object value)
+	{
+		return indexOf(value) >= 0;
+	}
+
+	@Override
 	public int indexOf(Object value)
 	{
 		for (int i = 0; i < size; i++)
@@ -216,6 +236,67 @@ public class ArrayList<E> extends AbstractCollection<E> implements List<E>
 				return i;
 
 		return -1;
+	}
+
+	@Override
+	public boolean removeAll(Collection<?> values)
+	{
+		return compact(values, false);
+	}
+
+	@Override
+	public boolean retainAll(Collection<?> values)
+	{
+		return compact(values, true);
+	}
+
+	private boolean compact(Collection<?> values, boolean retain)
+	{
+		if (values == null)
+			throw new NullPointerException("Missing collection");
+
+		int expected = changes;
+		int read = 0, write = 0;
+
+		try
+		{
+			while (read < size)
+			{
+				Object value = elements[read];
+				boolean keep = values.contains(value) == retain;
+
+				if (changes != expected)
+					throw new ConcurrentModificationException("List changed during removal");
+
+				if (keep)
+				{
+					if (write != read)
+						elements[write] = value;
+
+					write++;
+				}
+
+				read++;
+			}
+		}
+		finally
+		{
+			// If contains throws, preserve the untested suffix after the retained values.
+			if (write < read && changes == expected)
+			{
+				if (read < size)
+					java.lang.Arrays.copy(elements, read, elements, write, size - read);
+
+				int remaining = size - (read - write);
+				for (int i = remaining; i < size; i++)
+					elements[i] = null;
+
+				size = remaining;
+				changes++;
+			}
+		}
+
+		return write < read;
 	}
 
 	@Override

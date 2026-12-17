@@ -25,54 +25,45 @@ class PackageDownload
 		return true;
 	}
 
-	static void fetch(String kind, String source, File target) throws IOException
+	static void fetch(String source, File target) throws IOException
 	{
 		String url = source, repo = null, ref = null, folder = null, subtree = null;
-		boolean catalog = kind.equals("catalog");
 
-		if(catalog)
-		{
-			if(!source.equals(SourceCatalog.CATALOG))
-				throw new IOException("Invalid catalog URL");
-		}
-		else
-		{
-			if(!kind.equals("package") || !source.startsWith("https://github.com/"))
-				throw new IOException("Invalid GitHub package URL");
+		if(!source.startsWith("https://github.com/"))
+			throw new IOException("Invalid GitHub package URL");
 
-			String[] parts = new String[6];
-			String path = source.substring(19);
-			int n = 0, start = 0;
-			for(int i = 0; i <= path.length(); i++)
-				if(i == path.length() || path.charAt(i) == '/')
-				{
-					String part = path.substring(start, i);
-					if(!component(part))
-						throw new IOException("Invalid GitHub package path");
-
-					if(n < parts.length)
-						parts[n] = part;
-
-					n++;
-					start = i + 1;
-				}
-
-			if(n >= 4 && parts[2].equals("tree"))
+		String[] parts = new String[6];
+		String path = source.substring(19);
+		int n = 0, start = 0;
+		for(int i = 0; i <= path.length(); i++)
+			if(i == path.length() || path.charAt(i) == '/')
 			{
-				repo = parts[0] + '/' + parts[1];
-				ref = parts[3];
+				String part = path.substring(start, i);
+				if(!component(part))
+					throw new IOException("Invalid GitHub package path");
 
-				if(n > 4)
-					folder = path.substring(repo.length() + "/tree/".length() + ref.length() + 1);
-				else
-				{
-					url = "https://codeload.github.com/" + repo + "/zip/" + ref;
-					subtree = "";
-				}
+				if(n < parts.length)
+					parts[n] = part;
+
+				n++;
+				start = i + 1;
 			}
-			else if(n != 6 || !parts[2].equals("releases") || !parts[3].equals("download") || !parts[5].endsWith(".zip"))
-				throw new IOException("Expected a GitHub directory or release ZIP");
+
+		if(n >= 4 && parts[2].equals("tree"))
+		{
+			repo = parts[0] + '/' + parts[1];
+			ref = parts[3];
+
+			if(n > 4)
+				folder = path.substring(repo.length() + "/tree/".length() + ref.length() + 1);
+			else
+			{
+				url = "https://codeload.github.com/" + repo + "/zip/" + ref;
+				subtree = "";
+			}
 		}
+		else if(n != 6 || !parts[2].equals("releases") || !parts[3].equals("download") || !parts[5].endsWith(".zip"))
+			throw new IOException("Expected a GitHub directory or release ZIP");
 
 		File stage = new File(target.getParentFile(), ".download-" + Host.processId());
 		Host.checkPath(stage);
@@ -87,15 +78,8 @@ class PackageDownload
 				return;
 			}
 
-			download(url, stage, catalog ? 4 << 20 : 128 << 20);
-
-			if(catalog)
-			{
-				if(!Host.replace(stage, target))
-					throw new IOException("Could not publish downloaded catalog");
-			}
-			else
-				PackageZip.extract(stage, target, subtree);
+			download(url, stage, 128 << 20);
+			PackageZip.extract(stage, target, subtree);
 		}
 		finally
 		{
@@ -153,49 +137,89 @@ class PackageDownload
 			throw new IOException("Empty package directory");
 	}
 
-	private static int download(String url, File file, int limit) throws IOException
+	static String catalog(File file, String tag) throws IOException
+	{
+		HttpURLConnection connection = open(SourceCatalog.CATALOG);
+
+		try
+		{
+			if(tag != null)
+				connection.setRequestProperty("If-None-Match", tag);
+
+			int status = connection.getResponseCode();
+			if(status == HttpURLConnection.HTTP_NOT_MODIFIED && tag != null)
+				return null;
+
+			if(status != HttpURLConnection.HTTP_OK)
+				throw new IOException("HTTP " + status + " downloading " + SourceCatalog.CATALOG);
+
+			String etag = connection.getHeaderField("ETag");
+			copy(connection, file, SourceCatalog.MAX_CATALOG_SIZE);
+			return etag == null ? "" : etag;
+		}
+		finally
+		{
+			connection.disconnect();
+		}
+	}
+
+	private static HttpURLConnection open(String url) throws IOException
 	{
 		HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
 		connection.setConnectTimeout(10000);
 		connection.setReadTimeout(30000);
+		return connection;
+	}
+
+	static int download(String url, File file, int limit) throws IOException
+	{
+		HttpURLConnection connection = open(url);
+
 		try
 		{
 			int status = connection.getResponseCode();
 			if (status != HttpURLConnection.HTTP_OK)
 				throw new IOException("HTTP " + status + " downloading " + url);
 
-			InputStream input = connection.getInputStream();
-			try
-			{
-				FileOutputStream out = new FileOutputStream(file);
-				try
-				{
-					byte[] buffer = new byte[32768];
-					int total = 0, count;
-					while ((count = input.read(buffer)) > 0)
-					{
-						if (count > limit - total)
-							throw new IOException("Download exceeds the package size limit");
-
-						out.write(buffer, 0, count);
-						total += count;
-					}
-
-					return total;
-				}
-				finally
-				{
-					out.close();
-				}
-			}
-			finally
-			{
-				input.close();
-			}
+			return copy(connection, file, limit);
 		}
 		finally
 		{
 			connection.disconnect();
+		}
+	}
+
+	private static int copy(HttpURLConnection connection, File file, int limit) throws IOException
+	{
+		InputStream input = connection.getInputStream();
+
+		try
+		{
+			FileOutputStream out = new FileOutputStream(file);
+
+			try
+			{
+				byte[] buffer = new byte[32768];
+				int total = 0, count;
+				while ((count = input.read(buffer)) > 0)
+				{
+					if (count > limit - total)
+						throw new IOException("Download exceeds the package size limit");
+
+					out.write(buffer, 0, count);
+					total += count;
+				}
+
+				return total;
+			}
+			finally
+			{
+				out.close();
+			}
+		}
+		finally
+		{
+			input.close();
 		}
 	}
 }

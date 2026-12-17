@@ -11,6 +11,7 @@ import java.platform.*;
 public class CurlHttp implements Http
 {
 	private static final int URL_OPTION = 10002, ERRORBUFFER = 10010, WRITEFUNCTION = 20011, USERAGENT = 10018;
+	private static final int HTTPHEADER = 10023, HEADERDATA = 10029, HEADERFUNCTION = 20079;
 	private static final int LOW_SPEED_LIMIT = 19, LOW_SPEED_TIME = 20, FOLLOWLOCATION = 52, MAXREDIRS = 68;
 	private static final int NOSIGNAL = 99, CONNECTTIMEOUT_MS = 156, PROTOCOLS = 181, REDIR_PROTOCOLS = 182;
 	private static final int HTTP = 1, HTTPS = 2, RESPONSE_CODE = 0x200002, DONE = 1, PAUSE = 0x10000001;
@@ -25,13 +26,20 @@ public class CurlHttp implements Http
 	@Override
 	public HttpResponse open(URL url, int connectTimeout, int readTimeout) throws IOException
 	{
+		return open(url, connectTimeout, readTimeout, null);
+	}
+
+	@Override
+	public HttpResponse open(URL url, int connectTimeout, int readTimeout, String ifNoneMatch) throws IOException
+	{
 		if (curl == null)
 			curl = new Bindings(library);
 
 		Response response = new Response(curl);
+
 		try
 		{
-			response.open(url, connectTimeout, readTimeout);
+			response.open(url, connectTimeout, readTimeout, ifNoneMatch);
 			return response;
 		}
 		catch (IOException e)
@@ -44,12 +52,14 @@ public class CurlHttp implements Http
 	private static class Bindings
 	{
 		NativeFunction init, option, info, pause, cleanup;
+		NativeFunction appendHeader, freeHeaders;
 		NativeFunction multiInit, add, perform, waitForData, message, remove, multiCleanup;
 		long idle;
 
 		Bindings(String name) throws IOException
 		{
 			NativeLibrary library = NativeLibrary.load(name);
+
 			try
 			{
 				init = library.function("curl_easy_init");
@@ -57,6 +67,8 @@ public class CurlHttp implements Http
 				info = library.function("curl_easy_getinfo");
 				pause = library.function("curl_easy_pause");
 				cleanup = library.function("curl_easy_cleanup");
+				appendHeader = library.function("curl_slist_append");
+				freeHeaders = library.function("curl_slist_free_all");
 				multiInit = library.function("curl_multi_init");
 				add = library.function("curl_multi_add_handle");
 				perform = library.function("curl_multi_perform");
@@ -97,10 +109,50 @@ public class CurlHttp implements Http
 		final byte[] buffer = new byte[32768];
 		int count;
 		boolean paused;
+		String etag;
+
+		private void header(long data, int length)
+		{
+			if (length < 5)
+				return;
+
+			int first = NativeMemory.readByte(data);
+			if (first != 'H' && first != 'E' && first != 'e')
+				return;
+
+			// Trailers can arrive while the response body is still buffered.
+			char[] line = new char[Math.min(length, 520)];
+			for (int i = 0; i < 5; i++)
+				line[i] = (char) (NativeMemory.readByte(data + i) & 255);
+
+			String prefix = new String(line, 0, 5);
+			if (prefix.equals("HTTP/"))
+				etag = null;
+			else if (HttpResponse.matches(prefix, "etag:") && length <= line.length)
+			{
+				for (int i = 5; i < length; i++)
+					line[i] = (char) (NativeMemory.readByte(data + i) & 255);
+
+				int start = 5;
+				while (start < length && line[start] <= ' ')
+					start++;
+
+				while (length > start && line[length - 1] <= ' ')
+					length--;
+
+				etag = new String(line, start, length - start);
+			}
+		}
 
 		@Override
 		public long invoke(long data, long size, long length, long user)
 		{
+			if (user == 1)
+			{
+				header(data, (int) length);
+				return length;
+			}
+
 			if (size != 1 || length < 0 || length > buffer.length)
 				return 0;
 
@@ -124,7 +176,7 @@ public class CurlHttp implements Http
 		private final Writer writer = new Writer();
 		private final byte[] error = new byte[256];
 		private final int[] result = new int[2];
-		private long easy, multi;
+		private long easy, multi, headers;
 		private boolean added, done;
 		private int status, position;
 
@@ -153,7 +205,7 @@ public class CurlHttp implements Http
 			check((int) curl.option.call(easy, key, value));
 		}
 
-		void open(URL url, int connectTimeout, int readTimeout) throws IOException
+		void open(URL url, int connectTimeout, int readTimeout, String ifNoneMatch) throws IOException
 		{
 			easy = curl.init.call();
 			multi = curl.acquire();
@@ -166,6 +218,20 @@ public class CurlHttp implements Http
 			option(URL_OPTION, MAGIC.addr(address[0]));
 			option(USERAGENT, MAGIC.addr(agent[0]));
 			option(WRITEFUNCTION, NativeCallback.address());
+			option(HEADERFUNCTION, NativeCallback.address());
+			option(HEADERDATA, 1);
+
+			if (ifNoneMatch != null)
+			{
+				byte[] header = ("If-None-Match: " + ifNoneMatch + (char) 0).toByteArray();
+				headers = curl.appendHeader.call(0, MAGIC.addr(header[0]));
+
+				if (headers == 0)
+					throw new IOException("Cannot allocate HTTP request header");
+
+				option(HTTPHEADER, headers);
+			}
+
 			option(NOSIGNAL, 1);
 			option(PROTOCOLS, HTTP | HTTPS);
 			option(REDIR_PROTOCOLS, url.getProtocol().equals("https") ? HTTPS : HTTP | HTTPS);
@@ -225,6 +291,12 @@ public class CurlHttp implements Http
 		}
 
 		@Override
+		public String getETag()
+		{
+			return writer.etag;
+		}
+
+		@Override
 		public int getResponseCode()
 		{
 			return status;
@@ -281,6 +353,12 @@ public class CurlHttp implements Http
 			{
 				curl.cleanup.call(easy);
 				easy = 0;
+			}
+
+			if (headers != 0)
+			{
+				curl.freeHeaders.call(headers);
+				headers = 0;
 			}
 
 			if (multi != 0)

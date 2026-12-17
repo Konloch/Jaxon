@@ -15,4 +15,10 @@ public class IndexOutOfBoundsException extends RuntimeException
 	{
 		this(detailMessage.toString());
 	}
+
+	@Override
+	protected String exceptionName()
+	{
+		return "java.lang.IndexOutOfBoundsException";
+	}
 }

@@ -4,6 +4,10 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import sjc.output.SharedLibrary;
 
+/**
+ * @author Konloch
+ * @date 12/16/2026
+ */
 public class MacLibrary extends SharedLibrary
 {
 	private static final int TEXT = 4096;

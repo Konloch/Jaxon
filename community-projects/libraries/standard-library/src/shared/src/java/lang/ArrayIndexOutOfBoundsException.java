@@ -20,4 +20,10 @@ public class ArrayIndexOutOfBoundsException extends IndexOutOfBoundsException
 	{
 		this("Array index out of range: " + index);
 	}
+
+	@Override
+	protected String exceptionName()
+	{
+		return "java.lang.ArrayIndexOutOfBoundsException";
+	}
 }

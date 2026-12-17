@@ -15,4 +15,10 @@ public class NumberFormatException extends IllegalArgumentException
 	{
 		super(message);
 	}
+
+	@Override
+	protected String exceptionName()
+	{
+		return "java.lang.NumberFormatException";
+	}
 }

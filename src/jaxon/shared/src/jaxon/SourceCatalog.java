@@ -1,5 +1,6 @@
 package jaxon;
 
+import jaxon.project.Sha256;
 import java.nio.charset.StandardCharsets;
 import java.io.*;
 import java.util.*;
@@ -10,6 +11,8 @@ import java.util.*;
  */
 class SourceCatalog
 {
+	static final int MAX_CATALOG_SIZE = 32 << 20;
+
 	static class Pin
 	{
 		String name, version;
@@ -23,7 +26,7 @@ class SourceCatalog
 
 	static class Release
 	{
-		String name, version, key;
+		String name, version, minimum, key;
 		String source, sha256;
 		List<Pin> dependencies = new ArrayList<>(0);
 		File root;
@@ -32,7 +35,7 @@ class SourceCatalog
 	private static class Releases
 	{
 		final Map<String, Release> versions = new HashMap<>();
-		Release latest;
+		Release latest, compatible;
 	}
 
 	final File index;
@@ -52,16 +55,24 @@ class SourceCatalog
 
 		index = local;
 
-		if (published && (latest || !index.isFile()))
-			refresh();
-		else
+		if(!published)
 			read();
+		else if(latest || !index.isFile())
+			refresh(true);
+		else if(!readCached())
+			refresh(false);
 	}
 
 	private SourceCatalog(File index) throws IOException
 	{
 		this.index = index;
 		read();
+	}
+
+	private SourceCatalog(File index, byte[] data) throws IOException
+	{
+		this.index = index;
+		read(data);
 	}
 
 	static SourceCatalog project(File root) throws IOException
@@ -83,22 +94,121 @@ class SourceCatalog
 		return null;
 	}
 
-	private void refresh() throws IOException
+	private static String digest(byte[] data)
+	{
+		Sha256 hash = new Sha256();
+		hash.update(data, 0, data.length);
+		return SourceRepository.hex(hash.digest());
+	}
+
+	private static boolean validTag(String tag)
+	{
+		int start = tag.startsWith("W/") ? 2 : 0;
+		if(tag.length() < start + 2 || tag.length() > 512 || tag.charAt(start) != '"' || !tag.endsWith("\""))
+			return false;
+
+		for(int i = start + 1; i < tag.length() - 1; i++)
+		{
+			char c = tag.charAt(i);
+			if(c < 33 || c > 126 || c == '"')
+				return false;
+		}
+
+		return true;
+	}
+
+	private static String cachedTag(File metadata, byte[] data)
+	{
+		if(data == null || !metadata.isFile() || metadata.length() > 577)
+			return null;
+
+		try
+		{
+			String record = ProjectBuild.read(metadata.getPath());
+
+			// An interrupted or concurrent refresh can leave a tag for different bytes.
+			if(record.startsWith(digest(data) + " "))
+			{
+				String tag = record.substring(65);
+				if(validTag(tag))
+					return tag;
+			}
+		}
+		catch (IOException ignored) {}
+		catch (IllegalArgumentException ignored) {}
+
+		return null;
+	}
+
+	private boolean readCached() throws IOException
+	{
+		Host.checkPath(index);
+		if(index.length() > MAX_CATALOG_SIZE)
+			return false;
+
+		byte[] data = new HostIO().readFile(index.getPath());
+		File metadata = new File(index.getParentFile(), index.getName() + ".etag");
+
+		if(metadata.isFile() && metadata.length() > 0 && cachedTag(metadata, data) == null)
+			return false;
+
+		try
+		{
+			read(data);
+			return true;
+		}
+		catch (IOException invalid)
+		{
+			packages.clear();
+			return false;
+		}
+	}
+
+	private void refresh(boolean revalidate) throws IOException
 	{
 		fetched = true;
+		Host.checkPath(index);
+		File metadata = new File(index.getParentFile(), index.getName() + ".etag");
+		byte[] cached = null;
+		if(revalidate && index.isFile() && metadata.isFile() && index.length() <= MAX_CATALOG_SIZE)
+			cached = new HostIO().readFile(index.getPath());
+
+		String tag = cachedTag(metadata, cached);
 		File stage = new File(index.getParentFile(), ".package-list-" + Host.processId() + ".tmp");
 		if(!stage.createNewFile())
 			throw new IOException("Cannot stage the source catalog");
 
 		try
 		{
-			System.out.println("Downloading " + CATALOG);
-			PackageDownload.fetch("catalog", CATALOG, stage);
-			SourceCatalog updated = new SourceCatalog(stage);
+			System.out.println((tag == null ? "Downloading " : "Checking ") + CATALOG);
+			String etag = PackageDownload.catalog(stage, tag);
+
+			if(etag == null)
+			{
+				packages = new SourceCatalog(index, cached).packages;
+				return;
+			}
+
+			byte[] data = new HostIO().readFile(stage.getPath());
+			SourceCatalog updated = new SourceCatalog(stage, data);
+
 			if(!Host.replace(stage, index))
 				throw new IOException("Cannot update the cached source catalog");
 
 			packages = updated.packages;
+
+			// A successful response without an ETag invalidates any previous validator.
+			try
+			{
+				boolean valid = validTag(etag);
+				if((valid || metadata.isFile()) && stage.createNewFile())
+				{
+					DeployFiles.write(stage, valid ? digest(data) + " " + etag : "");
+					Host.checkPath(metadata);
+					Host.replace(stage, metadata);
+				}
+			}
+			catch (IOException ignored) {}
 		}
 		finally
 		{
@@ -108,7 +218,11 @@ class SourceCatalog
 
 	private void read() throws IOException
 	{
-		byte[] data = new HostIO().readFile(index.getPath());
+		read(new HostIO().readFile(index.getPath()));
+	}
+
+	private void read(byte[] data) throws IOException
+	{
 		if(data == null)
 			throw new IOException("Cannot read local package.list at " + index.getPath() + ". Set JAXON_REGISTRY to its path.");
 
@@ -128,11 +242,17 @@ class SourceCatalog
 		try
 		{
 			Release current = null;
+			Section section = new Section();
 			Set<String> dependencies = new HashSet<>();
 			for(int i = start; i <= lines.length(); i++)
 				if(i == lines.length() || lines.charAt(i) == '\n' || lines.charAt(i) == '\r')
 				{
-					current = readLine(trim(lines.substring(start, i)), current, dependencies);
+					String line = trim(lines.substring(start, i));
+
+					if(line.startsWith("[") || section.name != null)
+						readSection(line, section);
+					else
+						current = readLine(line, current, dependencies);
 
 					if(i + 1 < lines.length() && lines.charAt(i) == '\r' && lines.charAt(i + 1) == '\n')
 						i++;
@@ -140,6 +260,8 @@ class SourceCatalog
 					start = i + 1;
 					number++;
 				}
+
+			section.finish();
 
 			if(current != null)
 				Collections.reverse(current.dependencies);
@@ -151,6 +273,76 @@ class SourceCatalog
 
 		if(packages.isEmpty())
 			throw new IOException("No releases in " + index.getPath());
+
+		resolveMinimums();
+
+		String compiler = Host.version();
+		for(Releases releases : packages.values())
+			for(Release release : releases.versions.values())
+				if(!newer(release.minimum, compiler) && (releases.compatible == null || newer(release.version, releases.compatible.version)))
+					releases.compatible = release;
+	}
+
+	private void resolveMinimums()
+	{
+		Map<Release, List<Release>> dependents = new HashMap<>();
+		for(Releases releases : packages.values())
+			for(Release release : releases.versions.values())
+				for(Pin pin : release.dependencies)
+				{
+					Releases versions = packages.get(pin.name);
+					Release dependency = versions == null ? null : versions.versions.get(pin.version);
+
+					if(dependency == null)
+						continue;
+
+					List<Release> users = dependents.get(dependency);
+					if(users == null)
+					{
+						users = new ArrayList<>(1);
+						dependents.put(dependency, users);
+					}
+
+					users.add(release);
+				}
+
+		if(dependents.isEmpty())
+			return;
+
+		// Propagate the highest requirement first so each dependency edge is visited once.
+		List<Release> roots = new ArrayList<>(dependents.keySet());
+		Collections.sort(roots, new Comparator<Release>()
+		{
+			@Override
+			public int compare(Release a, Release b)
+			{
+				if(a.minimum.equals(b.minimum))
+					return 0;
+
+				return newer(a.minimum, b.minimum) ? -1 : 1;
+			}
+		});
+
+		ArrayDeque<Release> pending = new ArrayDeque<>();
+		for(Release root : roots)
+		{
+			pending.addLast(root);
+			while(!pending.isEmpty())
+			{
+				Release dependency = pending.removeFirst();
+				List<Release> users = dependents.remove(dependency);
+
+				if(users == null)
+					continue;
+
+				for(Release release : users)
+					if(newer(dependency.minimum, release.minimum))
+					{
+						release.minimum = dependency.minimum;
+						pending.addLast(release);
+					}
+			}
+		}
 	}
 
 	static final String CATALOG = "https://raw.githubusercontent.com/Konloch/Jaxon/master/community-projects/package.list";
@@ -165,7 +357,7 @@ class SourceCatalog
 		if(!root.isDirectory() && !root.mkdirs() && !root.isDirectory())
 			throw new IOException("Cannot create the source cache");
 
-		return new File(root, "package.list");
+		return new File(root, "package-v2.list");
 	}
 
 	static boolean remote(String name, String version, String source)
@@ -265,6 +457,128 @@ class SourceCatalog
 		throw new IOException("Expected major.minor.patch: " + value);
 	}
 
+	private static class Section
+	{
+		String name, path;
+		boolean hasRelease;
+
+		void finish() throws IOException
+		{
+			if(name != null && !hasRelease)
+				throw new IOException("No releases for " + name);
+		}
+	}
+
+	private static void checkCommit(String commit) throws IOException
+	{
+		if(commit.length() != 40)
+			throw new IOException("Expected a full commit ID: " + commit);
+
+		for(int i = 0; i < commit.length(); i++)
+		{
+			char c = commit.charAt(i);
+			if((c < '0' || c > '9') && (c < 'a' || c > 'f'))
+				throw new IOException("Invalid commit: " + commit);
+		}
+	}
+
+	private void readSection(String line, Section section) throws IOException
+	{
+		if(line.length() == 0 || line.startsWith("#"))
+			return;
+
+		if(line.startsWith("["))
+		{
+			section.finish();
+
+			if(!line.endsWith("]"))
+				throw new IOException("Invalid package section: " + line);
+
+			section.name = trim(line.substring(1, line.length() - 1));
+			checkName(section.name);
+			section.path = null;
+			section.hasRelease = false;
+			return;
+		}
+
+		int cut = line.indexOf('=');
+		if(cut >= 0)
+		{
+			if(section.path != null || !trim(line.substring(0, cut)).equals("path"))
+				throw new IOException("Expected one path per package");
+
+			String path = trim(line.substring(cut + 1));
+			int start = 0;
+			for(int i = 0; i <= path.length(); i++)
+				if(i == path.length() || path.charAt(i) == '/')
+				{
+					checkName(path.substring(start, i));
+					start = i + 1;
+				}
+
+			section.path = path;
+			return;
+		}
+
+		if(section.path == null)
+			throw new IOException("Missing path for " + section.name);
+
+		String[] fields = new String[4];
+		int count = 0, start = 0;
+		for(int i = 0; i <= line.length(); i++)
+			if(i == line.length() || line.charAt(i) == '|')
+			{
+				String field = trim(line.substring(start, i));
+
+				if(count == fields.length || field.length() == 0)
+					throw new IOException("Invalid release: " + line);
+
+				fields[count++] = field;
+				start = i + 1;
+			}
+
+		if(count < 2)
+			throw new IOException("Expected version | commit");
+
+		String version = fields[0], minimum = count == 4 ? fields[1] : version;
+		String commit = fields[count - 1];
+		checkCommit(commit);
+		Release release = addRelease(section.name, version, minimum, TREE + commit + PROJECTS + section.path);
+		section.hasRelease = true;
+
+		if(count > 2)
+			readDependencies(release, fields[count - 2]);
+	}
+
+	private static void readDependencies(Release release, String text) throws IOException
+	{
+		if(text.equals("-"))
+			return;
+
+		Set<String> names = new HashSet<>();
+		int start = 0;
+		for(int i = 0; i <= text.length(); i++)
+			if(i == text.length() || text.charAt(i) <= ' ')
+			{
+				if(i > start)
+				{
+					String pin = text.substring(start, i);
+					int at = pin.indexOf('@');
+					String name = at < 0 ? pin : pin.substring(0, at);
+					String version = at < 0 ? release.version : pin.substring(at + 1);
+					checkName(name);
+					checkVersion(version);
+
+					if(!names.add(name))
+						throw new IOException("Duplicate dependency: " + name);
+
+					release.dependencies.add(new Pin(name, version));
+				}
+
+				start = i + 1;
+			}
+	}
+
 	private Release readLine(String line, Release current, Set<String> dependencies) throws IOException
 	{
 		if(line.length() == 0 || line.startsWith("#"))
@@ -272,7 +586,7 @@ class SourceCatalog
 
 		int cut = line.indexOf('=');
 		if(cut <= 0)
-			throw new IOException("Expected name=version=source or dependency=version");
+			throw new IOException("Expected name=version=minimum=source or dependency=version");
 
 		String name = trim(line.substring(0, cut)), rest = line.substring(cut + 1);
 		cut = rest.indexOf('=');
@@ -297,6 +611,22 @@ class SourceCatalog
 			Collections.reverse(current.dependencies);
 
 		dependencies.clear();
+		rest = rest.substring(cut + 1);
+		cut = rest.indexOf('=');
+		if(cut < 0)
+			throw new IOException("Expected name=version=minimum=source for " + name);
+
+		return addRelease(name, version, trim(rest.substring(0, cut)), trim(rest.substring(cut + 1)));
+	}
+
+	private Release addRelease(String name, String version, String minimum, String source) throws IOException
+	{
+		checkVersion(version);
+		checkVersion(minimum);
+
+		if(source.length() == 0)
+			throw new IOException("Missing source for " + name);
+
 		Releases releases = packages.get(name);
 
 		if(releases == null)
@@ -310,9 +640,8 @@ class SourceCatalog
 		Release release = new Release();
 		release.name = name;
 		release.version = version;
-		release.source = trim(rest.substring(cut + 1));
-		if(release.source.length() == 0)
-			throw new IOException("Missing source for " + name);
+		release.minimum = minimum;
+		release.source = source;
 
 		releases.versions.put(version, release);
 
@@ -338,7 +667,7 @@ class SourceCatalog
 		Release result = lookup(name, version);
 		if(result == null && published && !fetched)
 		{
-			refresh();
+			refresh(true);
 			result = lookup(name, version);
 		}
 
@@ -353,13 +682,32 @@ class SourceCatalog
 		return result;
 	}
 
-	Release lookup(String name, String version)
+	Release latest(String name)
+	{
+		Releases releases = packages.get(name);
+		return releases == null ? null : releases.latest;
+	}
+
+	static String requires(String name, String version, String minimum)
+	{
+		return name + " " + version + " requires Jaxon " + minimum + " or newer. You have " + Host.version() + ". Run jaxon upgrade.";
+	}
+
+	Release lookup(String name, String version) throws IOException
 	{
 		Releases releases = packages.get(name);
 		if(releases == null)
 			return null;
 
-		return version == null ? releases.latest : releases.versions.get(version);
+		Release release = version == null ? releases.compatible : releases.versions.get(version);
+
+		if(version == null && release == null)
+			throw new IOException(requires(name, releases.latest.version, releases.latest.minimum));
+
+		if(release != null && newer(release.minimum, Host.version()))
+			throw new IOException(requires(name, release.version, release.minimum));
+
+		return release;
 	}
 
 	static boolean newer(String a, String b)

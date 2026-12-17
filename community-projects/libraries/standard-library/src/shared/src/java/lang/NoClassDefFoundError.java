@@ -15,4 +15,10 @@ public class NoClassDefFoundError extends LinkageError
 	{
 		super(message);
 	}
+
+	@Override
+	protected String exceptionName()
+	{
+		return "java.lang.NoClassDefFoundError";
+	}
 }

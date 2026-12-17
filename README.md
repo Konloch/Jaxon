@@ -11,7 +11,7 @@ Download the latest Jaxon version from [Jaxon releases](https://github.com/Konlo
 `jaxon new` accepts a project name in printable ASCII. It fetches the latest versions of the named SDKs and libraries and pins them in the new project's `jaxon.yaml`.
 
 ```sh
-jaxon new New-Project windows-amd64 linux-amd64 mac-amd64 mac-arm64 json
+jaxon new New-Project windows-amd64 linux-amd64 mac-arm64 json
 cd New-Project
 jaxon build
 ```
@@ -34,9 +34,6 @@ targets:
   linux-amd64:
     version: 1.1.0
     output: build/linux-amd64/new-project
-  macos-amd64:
-    version: 1.1.0
-    output: build/macos-amd64/new-project
   macos-arm64:
     version: 1.1.0
     output: build/macos-arm64/new-project
@@ -44,6 +41,8 @@ targets:
 dependencies:
   json: 1.0.0
 ```
+
+---
 
 ### Target settings
 
@@ -62,12 +61,6 @@ In classic `<platform>-<architecture>` fashion - each entry pins its own platfor
 | `atmega` | Intel HEX | `build/atmega/build.hex` |
 
 For an SJC x86 boot CD, set `format: iso`, point `backend` at the kernel sources, and set `bootloader` to a project-relative 2,048-byte BIOS boot image. Jaxon packages the raw kernel at `/CDBOOT/BOOT_ISO.IMG`, where the HelixOS bootloader reads it. [HelixOS manifest](community-projects/operating-system/helix-os/jaxon.yaml)
-
-### Add a source library
-
-At any point you can easily add new dependencies to your `jaxon.yaml` by simply typing `jaxon add [name]`.
-
-The reverse also works with `jaxon remove [name]`.
 
 ---
 
@@ -105,59 +98,12 @@ Jaxon Management
 
 ---
 
-## Java Differences
-
-+ SJC compiles a subset of Java directly to native machine code
-    + Windows Executables (PE32 & PE32+)
-        + Win32 Console Application (IA32)
-        + Win32 GUI Application (IA32)
-        + Win64 Console Application (AMD64)
-        + Win64 GUI Application (AMD64)
-    + Linux Executables (ELF)
-        + Native 32-bit binaries (IA32)
-        + Native 64-bit binaries (AMD64)
-        + Dynamic linking with native shared libraries
-    + macOS Executables (Mach-O)
-        + Native 64-bit Intel binaries (AMD64)
-        + Native Apple Silicon binaries (ARM64)
-    + Bootloaders & Custom Operating Systems
-        + Native 32-bit bootable images (IA32)
-        + Native 64-bit bootable images (AMD64)
-        + Bootable ISO images (IA32)
-        + Custom bootloader support (IA32)
-    + Embedded Systems
-        + ARM7 native code generation
-        + Atmel ATmega AVR microcontrollers (Intel HEX output)
-
----
-
-## Special Classes
-+ Kernel: The main class for each platform.
-+ MAGIC: Code-generating access to the hardware.
-    + For example access to the RAM using MAGIC.rMem8(addr) or MAGIC.wMem32(addr, value).
-+ STRUCT: Parent class for custom classes that allow access to structured RAM areas without objects.
-+ FLASH: Keep instances in flash (ie: do not copy to RAM).
-+ @SJC: Instructions for the compiler to perform special treatment of the current method or the subsequent code.
-    + For example marking the current method as an interrupt handler using @SJC.Interrupt or marking static final arrays as immutable and thus to be kept in flash using @SJC.Flash.
-
----
-
-## Jaxon Community Projects
-+ Jaxon packages are hosted in the [Community Projects](https://github.com/Konloch/Jaxon/tree/master/community-projects) area of the repo.
-
----
-
 ## Links
 + [Jaxon Community Projects](https://github.com/Konloch/Jaxon/tree/master/community-projects)
-+ [SJC Home Page](https://www.fam-frenz.de/stefan/compiler.html)
-+ [SJC Manual English](https://www.fam-frenz.de/stefan/man042_0182eng.pdf)
-+ [SJC Manual German](https://www.fam-frenz.de/stefan/man046_0190.pdf)
-
----
-
-# Credits
-
-+ Originally based on [work](https://fam-frenz.de/stefan/native.html) [by](https://www.fam-frenz.de/stefan/picos.html) [Stefan](https://www.fam-frenz.de/stefan/atproj.html) [Frenz](https://www.fam-frenz.de/stefan/compiler.html).
++ Jaxon is a fork of SJC and is based on [work](https://fam-frenz.de/stefan/native.html) [by](https://www.fam-frenz.de/stefan/picos.html) [Stefan](https://www.fam-frenz.de/stefan/atproj.html) [Frenz](https://www.fam-frenz.de/stefan/compiler.html).
+  + [SJC Home Page](https://www.fam-frenz.de/stefan/compiler.html)
+  + [SJC Manual English](https://www.fam-frenz.de/stefan/man042_0182eng.pdf)
+  + [SJC Manual German](https://www.fam-frenz.de/stefan/man046_0190.pdf)
 
 ---
 

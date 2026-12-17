@@ -20,4 +20,20 @@ public class Exception extends Throwable
 	{
 		this(detailMessage.toString());
 	}
+
+	public Exception(String message, Throwable cause)
+	{
+		super(message, cause);
+	}
+
+	public Exception(Throwable cause)
+	{
+		super(cause);
+	}
+
+	@Override
+	protected String exceptionName()
+	{
+		return "java.lang.Exception";
+	}
 }

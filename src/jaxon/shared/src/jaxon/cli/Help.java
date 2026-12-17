@@ -47,7 +47,7 @@ public class Help
 		System.out.println("    api                               Remove the saved token");
 		System.out.println();
 
-		System.out.println("  upgrade                             Replace the Jaxon executable on PATH with this copy");
+		System.out.println("  upgrade [local | remote]            Install this copy or the latest GitHub release on PATH");
 		System.out.println("  version                             Print the Jaxon version");
 		System.out.println("  help                                Print this help");
 	}

@@ -10,7 +10,8 @@ public class HashMap<K, V> implements Map<K, V>
 	private static final int MAX_CAPACITY = 0x40000000 / MAGIC.ptrSize;
 	private float loadFactor;
 	private Node<K, V>[] table;
-	private int size, threshold, changes;
+	private int size, threshold;
+	int changes;
 	private Set<K> keys;
 	private Collection<V> values;
 	private Set<Map.Entry<K, V>> entries;
@@ -44,11 +45,20 @@ public class HashMap<K, V> implements Map<K, V>
 
 	public HashMap(Map<? extends K, ? extends V> map)
 	{
-		this(map == null ? 0 : map.size());
+		this(map == null ? 0 : capacityFor(map.size()));
 		putAll(map);
 	}
 
-	private static boolean equal(Object a, Object b)
+	static int capacityFor(int size)
+	{
+		// Reserve enough buckets for the default load factor without resizing during the copy.
+		if (size >= MAX_CAPACITY)
+			return MAX_CAPACITY;
+
+		return size + (size + 2) / 3;
+	}
+
+	static boolean equal(Object a, Object b)
 	{
 		return a == b || a != null && a.equals(b);
 	}
@@ -90,7 +100,7 @@ public class HashMap<K, V> implements Map<K, V>
 		threshold = capacity == MAX_CAPACITY || limit >= 2147483648.0f ? 0x7FFFFFFF : (int) limit;
 	}
 
-	private Node<K, V> find(Object key)
+	final Node<K, V> find(Object key)
 	{
 		return table == null ? null : find(key, hash(key));
 	}
@@ -165,6 +175,28 @@ public class HashMap<K, V> implements Map<K, V>
 		return put(key, value, true);
 	}
 
+	Node<K, V> newNode(int hash, K key, V value, Node<K, V> next)
+	{
+		return new Node<K, V>(hash, key, value, next);
+	}
+
+	void afterAccess(Node<K, V> node)
+	{
+	}
+
+	void afterInsertion()
+	{
+	}
+
+	void afterRemoval(Node<K, V> node)
+	{
+	}
+
+	Node<K, V> firstLinked()
+	{
+		return null;
+	}
+
 	private V put(K key, V value, boolean onlyIfAbsent)
 	{
 		int hash = hash(key);
@@ -172,6 +204,8 @@ public class HashMap<K, V> implements Map<K, V>
 
 		if (node != null)
 		{
+			afterAccess(node);
+
 			if (onlyIfAbsent && node.value != null)
 				return node.value;
 
@@ -182,9 +216,10 @@ public class HashMap<K, V> implements Map<K, V>
 			grow();
 
 		int index = hash & (table.length - 1);
-		table[index] = new Node<K, V>(hash, key, value, table[index]);
+		table[index] = newNode(hash, key, value, table[index]);
 		size++;
 		changes++;
+		afterInsertion();
 		return null;
 	}
 
@@ -224,6 +259,7 @@ public class HashMap<K, V> implements Map<K, V>
 				node.next = null;
 				size--;
 				changes++;
+				afterRemoval(node);
 				return node;
 			}
 
@@ -359,7 +395,7 @@ public class HashMap<K, V> implements Map<K, V>
 		return builder.append('}').toString();
 	}
 
-	private static class Node<K, V> implements Map.Entry<K, V>
+	static class Node<K, V> implements Map.Entry<K, V>
 	{
 		final int hash;
 		final K key;
@@ -372,6 +408,11 @@ public class HashMap<K, V> implements Map<K, V>
 			this.key = key;
 			this.value = value;
 			this.next = next;
+		}
+
+		Node<K, V> nextLinked()
+		{
+			return null;
 		}
 
 		@Override
@@ -428,7 +469,12 @@ public class HashMap<K, V> implements Map<K, V>
 			this.map = map;
 			expected = map.changes;
 
-			if (map.size != 0)
+			// Linked maps follow insertion or access order instead of scanning buckets.
+			next = map.firstLinked();
+
+			if (next != null)
+				index = -1;
+			else if (map.size != 0)
 				advance();
 		}
 
@@ -452,8 +498,15 @@ public class HashMap<K, V> implements Map<K, V>
 				throw new NoSuchElementException("End of HashMap");
 
 			current = next;
-			next = current.next;
-			advance();
+
+			if (index < 0)
+				next = current.nextLinked();
+			else
+			{
+				next = current.next;
+				advance();
+			}
+
 			return current;
 		}
 

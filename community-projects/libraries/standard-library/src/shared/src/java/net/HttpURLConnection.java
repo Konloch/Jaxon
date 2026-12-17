@@ -10,18 +10,54 @@ import java.platform.*;
 public class HttpURLConnection extends URLConnection
 {
 	public static final int HTTP_OK = 200;
+	public static final int HTTP_NOT_MODIFIED = 304;
 	private HttpResponse response;
+	private String ifNoneMatch;
 
 	protected HttpURLConnection(URL url)
 	{
 		super(url);
 	}
 
+	public void setRequestProperty(String key, String value)
+	{
+		if (connected)
+			throw new IllegalStateException("Already connected");
+
+		if (key == null || value == null)
+			throw new NullPointerException();
+
+		if (!HttpResponse.matches(key, "if-none-match"))
+			throw new UnsupportedOperationException("Unsupported request header: " + key);
+
+		for (int i = 0; i < value.length(); i++)
+			if (value.charAt(i) < 32 || value.charAt(i) > 126)
+				throw new IllegalArgumentException("Invalid request header");
+
+		ifNoneMatch = value;
+	}
+
+	public String getHeaderField(String name)
+	{
+		if (name == null || !HttpResponse.matches(name, "etag"))
+			return null;
+
+		try
+		{
+			connect();
+			return response.getETag();
+		}
+		catch (IOException ignored)
+		{
+			return null;
+		}
+	}
+
 	public void connect() throws IOException
 	{
 		if (!connected)
 		{
-			response = Platform.http().open(url, getConnectTimeout(), getReadTimeout());
+			response = Platform.http().open(url, getConnectTimeout(), getReadTimeout(), ifNoneMatch);
 			connected = true;
 		}
 	}

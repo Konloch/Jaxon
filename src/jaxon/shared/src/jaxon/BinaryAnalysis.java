@@ -3,6 +3,10 @@ package jaxon;
 import sjc.compbase.Context;
 import sjc.output.SharedLibrary;
 
+/**
+ * @author Konloch
+ * @date 12/16/2026
+ */
 public class BinaryAnalysis
 {
 	private int image, code, strings, runtime;

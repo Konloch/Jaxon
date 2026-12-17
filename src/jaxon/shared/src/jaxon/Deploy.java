@@ -539,7 +539,21 @@ class Deploy
 		SourceCatalog origin = projectCatalog == null ? catalog : projectCatalog;
 		Json receipt = repository.receipt(name, version);
 		boolean cached = valid(receipt, name, version);
-		Release selected = origin == null || (cached && origin.published) ? null : origin.lookup(name, version);
+		Release selected = origin == null ? null : origin.lookup(name, version);
+
+		if(selected != null)
+			release.minimum = selected.minimum;
+		else if(cached)
+		{
+			release.minimum = text(receipt, "minimum");
+			SourceCatalog.checkVersion(release.minimum);
+
+			if(SourceCatalog.newer(release.minimum, Host.version()))
+				throw new IOException(SourceCatalog.requires(name, version, release.minimum));
+		}
+
+		if(cached && origin != null && origin.published)
+			selected = null;
 
 		if(selected != null && !SourceCatalog.remote(name, version, selected.source) && !origin.sourceDirectory(selected).isDirectory())
 			selected = null;
@@ -548,6 +562,7 @@ class Deploy
 		{
 			origin = catalog();
 			selected = origin.find(name, version);
+			release.minimum = selected.minimum;
 		}
 
 		String source = selected == null ? null : origin.sourceUri(selected);
@@ -658,7 +673,7 @@ class Deploy
 
 		try
 		{
-			if(!version.equals(text(pin, "version")) || !SourceRepository.validDigest(text(pin, "sha256")))
+			if(!version.equals(text(pin, "version")) || !SourceRepository.validDigest(text(pin, "sha256")) || pin.get("minimum") == null)
 				return false;
 
 			String source = text(pin, "source");
@@ -687,6 +702,7 @@ class Deploy
 	{
 		StringBuilder out = new StringBuilder("{\"version\": \"").append(release.version).append("\", \"source\": ");
 		quoted(out, release.source);
+		out.append(", \"minimum\": \"").append(release.minimum).append('"');
 		out.append(", \"sha256\": \"").append(release.sha256).append("\", \"dependencies\": {");
 
 		for(int i = 0; i < release.dependencies.size(); i++)

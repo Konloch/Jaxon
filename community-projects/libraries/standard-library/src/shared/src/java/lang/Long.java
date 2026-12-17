@@ -152,6 +152,119 @@ public final class Long extends Number implements Comparable<Long>
 		return -1;
 	}
 
+	public static long parseUnsignedLong(String value)
+	{
+		return parseUnsignedLong(value, 10);
+	}
+
+	public static long parseUnsignedLong(String value, int radix)
+	{
+		if (value == null || value.length() == 0 || radix < 2 || radix > 36)
+			throw new NumberFormatException(value);
+
+		int start = value.charAt(0) == '+' ? 1 : 0;
+
+		if (start == value.length())
+			throw new NumberFormatException(value);
+
+		long threshold = divideUnsigned(-1L, radix);
+		int lastDigit = (int) (-1L - threshold * radix);
+		long result = 0;
+		for (int i = start; i < value.length(); i++)
+		{
+			int digit = parseDigit(value.charAt(i));
+
+			if (digit < 0 || digit >= radix || compareUnsigned(result, threshold) > 0 || result == threshold && digit > lastDigit)
+				throw new NumberFormatException(value);
+
+			result = result * radix + digit;
+		}
+
+		return result;
+	}
+
+	public static int compareUnsigned(long a, long b)
+	{
+		return compare(a ^ MIN_VALUE, b ^ MIN_VALUE);
+	}
+
+	public static long divideUnsigned(long dividend, long divisor)
+	{
+		if (divisor < 0)
+			return compareUnsigned(dividend, divisor) < 0 ? 0L : 1L;
+
+		if (dividend >= 0)
+			return dividend / divisor;
+
+		// Dividing half the dividend leaves at most one extra divisor in the remainder.
+		long quotient = ((dividend >>> 1) / divisor) << 1;
+		long remainder = dividend - quotient * divisor;
+		return compareUnsigned(remainder, divisor) < 0 ? quotient : quotient + 1;
+	}
+
+	public static long remainderUnsigned(long dividend, long divisor)
+	{
+		if (dividend >= 0 && divisor > 0)
+			return dividend % divisor;
+
+		return dividend - divideUnsigned(dividend, divisor) * divisor;
+	}
+
+	public static long highestOneBit(long value)
+	{
+		return value & (MIN_VALUE >>> numberOfLeadingZeros(value));
+	}
+
+	public static long lowestOneBit(long value)
+	{
+		return value & -value;
+	}
+
+	public static int numberOfLeadingZeros(long value)
+	{
+		int high = (int) (value >>> 32);
+		return high == 0 ? 32 + Integer.numberOfLeadingZeros((int) value) : Integer.numberOfLeadingZeros(high);
+	}
+
+	public static int numberOfTrailingZeros(long value)
+	{
+		int low = (int) value;
+		return low == 0 ? 32 + Integer.numberOfTrailingZeros((int) (value >>> 32)) : Integer.numberOfTrailingZeros(low);
+	}
+
+	public static int bitCount(long value)
+	{
+		value -= (value >>> 1) & 0x5555555555555555L;
+		value = (value & 0x3333333333333333L) + (value >>> 2 & 0x3333333333333333L);
+		value = (value + (value >>> 4)) & 0x0F0F0F0F0F0F0F0FL;
+		return (int) (value * 0x0101010101010101L >>> 56);
+	}
+
+	public static long rotateLeft(long value, int distance)
+	{
+		return value << distance | value >>> -distance;
+	}
+
+	public static long rotateRight(long value, int distance)
+	{
+		return value >>> distance | value << -distance;
+	}
+
+	public static long reverse(long value)
+	{
+		return (long) Integer.reverse((int) value) << 32 | Integer.toUnsignedLong(Integer.reverse((int) (value >>> 32)));
+	}
+
+	public static long reverseBytes(long value)
+	{
+		return (long) Integer.reverseBytes((int) value) << 32 | Integer.toUnsignedLong(Integer.reverseBytes((int) (value >>> 32)));
+	}
+
+	public static int signum(long value)
+	{
+		return compare(value, 0);
+	}
+
 	public static int compare(long a, long b)
 	{
 		return a < b ? -1 : a == b ? 0 : 1;

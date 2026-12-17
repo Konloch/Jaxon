@@ -15,4 +15,10 @@ public class NegativeArraySizeException extends RuntimeException
 	{
 		super(message);
 	}
+
+	@Override
+	protected String exceptionName()
+	{
+		return "java.lang.NegativeArraySizeException";
+	}
 }

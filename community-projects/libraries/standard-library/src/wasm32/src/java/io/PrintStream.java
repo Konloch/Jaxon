@@ -2,6 +2,10 @@ package java.io;
 
 import rte.WasmSystem;
 
+/**
+ * @author Konloch
+ * @date 12/16/2026
+ */
 public class PrintStream
 {
 	private final int stream;

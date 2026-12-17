@@ -10,4 +10,10 @@ public class ConcurrentModificationException extends RuntimeException
 	{
 		super(message);
 	}
+
+	@Override
+	protected String exceptionName()
+	{
+		return "java.util.ConcurrentModificationException";
+	}
 }

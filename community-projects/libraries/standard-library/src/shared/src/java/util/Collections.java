@@ -39,6 +39,126 @@ public final class Collections
 			list.set(i, (T) values[i]);
 	}
 
+	public static <T> int binarySearch(List<? extends Comparable<? super T>> list, T key)
+	{
+		return search(list, key, null);
+	}
+
+	public static <T> int binarySearch(List<? extends T> list, T key, Comparator<? super T> comparator)
+	{
+		return search(list, key, comparator);
+	}
+
+	private static int search(List<?> list, Object key, Comparator<?> comparator)
+	{
+		checkCollection(list);
+
+		int low = 0, high = list.size() - 1;
+		while (low <= high)
+		{
+			int middle = (low + high) >>> 1;
+			int result = Arrays.compare(list.get(middle), key, comparator);
+
+			if (result < 0)
+				low = middle + 1;
+			else if (result > 0)
+				high = middle - 1;
+			else
+				return middle;
+		}
+
+		return -low - 1;
+	}
+
+	public static <T extends Comparable<? super T>> T min(Collection<? extends T> values)
+	{
+		return extreme(values, null, true);
+	}
+
+	public static <T> T min(Collection<? extends T> values, Comparator<? super T> comparator)
+	{
+		return extreme(values, comparator, true);
+	}
+
+	public static <T extends Comparable<? super T>> T max(Collection<? extends T> values)
+	{
+		return extreme(values, null, false);
+	}
+
+	public static <T> T max(Collection<? extends T> values, Comparator<? super T> comparator)
+	{
+		return extreme(values, comparator, false);
+	}
+
+	private static <T> T extreme(Collection<? extends T> values, Comparator<? super T> comparator, boolean minimum)
+	{
+		checkCollection(values);
+
+		Iterator<? extends T> iterator = values.iterator();
+		T best = iterator.next();
+		while (iterator.hasNext())
+		{
+			T value = iterator.next();
+			int result = Arrays.compare(value, best, comparator);
+
+			if (minimum ? result < 0 : result > 0)
+				best = value;
+		}
+
+		return best;
+	}
+
+	public static void rotate(List<?> list, int distance)
+	{
+		checkCollection(list);
+
+		int size = list.size();
+		if (size < 2)
+			return;
+
+		distance %= size;
+		if (distance < 0)
+			distance += size;
+
+		if (distance != 0)
+			rotateValues(list, size, distance);
+	}
+
+	private static <T> void rotateValues(List<T> list, int size, int distance)
+	{
+		int wrap = size - distance;
+		int moved = 0;
+		for (int start = 0; moved < size; start++)
+		{
+			int index = start;
+			T value = list.get(start);
+			do
+			{
+				index = index >= wrap ? index - wrap : index + distance;
+				value = list.set(index, value);
+				moved++;
+			}
+			while (index != start);
+		}
+	}
+
+	public static void shuffle(List<?> list)
+	{
+		shuffle(list, new Random());
+	}
+
+	public static void shuffle(List<?> list, Random random)
+	{
+		checkCollection(list);
+
+		int size = list.size();
+		if (size > 1 && random == null)
+			throw new NullPointerException("Missing random generator");
+
+		for (int i = size; i > 1; i--)
+			swapValues(list, i - 1, random.nextInt(i));
+	}
+
 	public static void reverse(List<?> list)
 	{
 		checkCollection(list);

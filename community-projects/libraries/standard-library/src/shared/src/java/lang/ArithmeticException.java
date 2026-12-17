@@ -15,4 +15,10 @@ public class ArithmeticException extends RuntimeException
 	{
 		super(message);
 	}
+
+	@Override
+	protected String exceptionName()
+	{
+		return "java.lang.ArithmeticException";
+	}
 }

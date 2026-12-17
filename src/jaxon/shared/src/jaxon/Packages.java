@@ -7,6 +7,10 @@ import yaml.Yaml;
 import java.io.*;
 import java.util.List;
 
+/**
+ * @author Konloch
+ * @date 12/16/2026
+ */
 class Packages
 {
 	static int run(String[] args)
@@ -18,7 +22,9 @@ class Packages
 
 			System.out.println("Commit community-projects/libraries/<name>/src/ first.");
 			System.out.println("Then add this to community-projects/package.list and open a pull request:");
-			System.out.println("<name>=1.0.0=https://github.com/Konloch/Jaxon/tree/<commit>/community-projects/libraries/<name>");
+			System.out.println("[<name>]");
+			System.out.println("path = libraries/<name>");
+			System.out.println("1.0.0 | " + Host.version() + " | - | <full commit>");
 			return 0;
 		}
 
@@ -39,7 +45,7 @@ class Packages
 			{
 				List<String> matches = catalog.search(query);
 				for(String name : matches)
-					System.out.println(name + " " + catalog.lookup(name, null).version);
+					System.out.println(name + " " + catalog.latest(name).version);
 
 				if(matches.size() == 0)
 					System.out.println("No packages found for " + query);
@@ -47,8 +53,12 @@ class Packages
 				return 0;
 			}
 
-			Release release = catalog.find(query, null);
+			Release release = catalog.latest(query);
+			if(release == null)
+				throw new IOException("Unknown package " + query);
+
 			System.out.println(release.name + " " + release.version);
+			System.out.println("Minimum Jaxon: " + release.minimum);
 			System.out.println("Source: " + release.source);
 			System.out.println(release.dependencies.size() == 0 ? "Dependencies: none" : "Dependencies:");
 
@@ -86,7 +96,7 @@ class Packages
 
 		if(updates.size() == 0)
 		{
-			System.out.println("All pinned packages are up to date.");
+			System.out.println("All pinned packages are up to date for Jaxon " + Host.version() + ".");
 			return null;
 		}
 
@@ -108,6 +118,11 @@ class Packages
 	private static void check(SourceCatalog catalog, SourcePaths updates, String key, String name, String version) throws IOException
 	{
 		SourceCatalog.checkVersion(version);
+		Release newest = catalog.latest(name);
+
+		if(newest != null && SourceCatalog.newer(newest.version, version) && SourceCatalog.newer(newest.minimum, Host.version()))
+			System.out.println(SourceCatalog.requires(name, newest.version, newest.minimum));
+
 		Release latest = catalog.find(name, null);
 
 		if(SourceCatalog.newer(latest.version, version))

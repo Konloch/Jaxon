@@ -1,5 +1,9 @@
 package rte;
 
+/**
+ * @author Konloch
+ * @date 12/16/2026
+ */
 public class FloatingPoint
 {
 	public static float remainder(float value, float divisor)

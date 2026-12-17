@@ -12,10 +12,16 @@ public class WinHttp implements Http
 {
 	public HttpResponse open(URL url, int connectTimeout, int readTimeout) throws IOException
 	{
+		return open(url, connectTimeout, readTimeout, null);
+	}
+
+	public HttpResponse open(URL url, int connectTimeout, int readTimeout, String ifNoneMatch) throws IOException
+	{
 		Response response = new Response();
+
 		try
 		{
-			response.open(url, connectTimeout, readTimeout);
+			response.open(url, connectTimeout, readTimeout, ifNoneMatch);
 			return response;
 		}
 		catch (IOException e)
@@ -32,7 +38,7 @@ public class WinHttp implements Http
 		private final int[] count = new int[1];
 		private final byte[] one = new byte[1];
 
-		void open(URL url, int connectTimeout, int readTimeout) throws IOException
+		void open(URL url, int connectTimeout, int readTimeout, String ifNoneMatch) throws IOException
 		{
 			char[] agent = WinServices.wide("Jaxon");
 			session = WinBindings.winHttpOpen(MAGIC.addr(agent[0]), 4, 0, 0, 0);
@@ -47,7 +53,16 @@ public class WinHttp implements Http
 			if (connection != 0)
 				request = WinBindings.winHttpOpenRequest(connection, 0, MAGIC.addr(path[0]), 0, 0, 0, secure ? 0x00800000 : 0);
 
-			if (request == 0 || WinBindings.winHttpSendRequest(request, 0, 0, 0, 0, 0, 0) == 0 || WinBindings.winHttpReceiveResponse(request, 0) == 0)
+			long address = 0;
+			int length = 0;
+			if (ifNoneMatch != null)
+			{
+				char[] header = WinServices.wide("If-None-Match: " + ifNoneMatch + "\r\n");
+				address = MAGIC.addr(header[0]);
+				length = header.length - 1;
+			}
+
+			if (request == 0 || WinBindings.winHttpSendRequest(request, address, length, 0, 0, 0, 0) == 0 || WinBindings.winHttpReceiveResponse(request, 0) == 0)
 				throw new IOException("HTTP request failed for " + url.toString());
 
 			int[] size = new int[1];
@@ -56,6 +71,19 @@ public class WinHttp implements Http
 				throw new IOException("Could not read HTTP response status");
 
 			status = count[0];
+		}
+
+		public String getETag()
+		{
+			char[] name = WinServices.wide("ETag");
+			char[] value = new char[513];
+			int[] size = new int[1];
+			size[0] = value.length * 2;
+
+			if (WinBindings.winHttpQueryHeaders(request, 65535, MAGIC.addr(name[0]), MAGIC.addr(value[0]), MAGIC.addr(size[0]), 0) == 0)
+				return null;
+
+			return new String(value, 0, size[0] / 2);
 		}
 
 		public int getResponseCode()

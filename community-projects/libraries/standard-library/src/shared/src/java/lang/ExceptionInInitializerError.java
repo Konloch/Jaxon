@@ -6,8 +6,6 @@ package java.lang;
  */
 public class ExceptionInInitializerError extends LinkageError
 {
-	private final Throwable cause;
-
 	public ExceptionInInitializerError()
 	{
 		this((Throwable) null);
@@ -15,22 +13,22 @@ public class ExceptionInInitializerError extends LinkageError
 
 	public ExceptionInInitializerError(String message)
 	{
-		super(message);
-		cause = null;
+		super(message, null);
 	}
 
 	public ExceptionInInitializerError(Throwable cause)
 	{
-		this.cause = cause;
+		super(null, cause);
 	}
 
 	public Throwable getException()
 	{
-		return cause;
+		return getCause();
 	}
 
-	public Throwable getCause()
+	@Override
+	protected String exceptionName()
 	{
-		return cause;
+		return "java.lang.ExceptionInInitializerError";
 	}
 }

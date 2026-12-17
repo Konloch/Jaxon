@@ -1,5 +1,9 @@
 package java.lang;
 
+/**
+ * @author Konloch
+ * @date 12/16/2026
+ */
 public class Exception extends Throwable
 {
 	public Exception()
@@ -20,5 +24,16 @@ public class Exception extends Throwable
 	public Exception(String message, Throwable cause)
 	{
 		super(message, cause);
+	}
+
+	public Exception(Throwable cause)
+	{
+		super(cause);
+	}
+
+	@Override
+	protected String exceptionName()
+	{
+		return "java.lang.Exception";
 	}
 }

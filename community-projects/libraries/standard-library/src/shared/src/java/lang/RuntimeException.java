@@ -20,4 +20,20 @@ public class RuntimeException extends Exception
 	{
 		this(detailMessage.toString());
 	}
+
+	public RuntimeException(String message, Throwable cause)
+	{
+		super(message, cause);
+	}
+
+	public RuntimeException(Throwable cause)
+	{
+		super(cause);
+	}
+
+	@Override
+	protected String exceptionName()
+	{
+		return "java.lang.RuntimeException";
+	}
 }

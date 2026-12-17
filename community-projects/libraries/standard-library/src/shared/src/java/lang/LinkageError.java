@@ -15,4 +15,15 @@ public class LinkageError extends Error
 	{
 		super(message);
 	}
+
+	public LinkageError(String message, Throwable cause)
+	{
+		super(message, cause);
+	}
+
+	@Override
+	protected String exceptionName()
+	{
+		return "java.lang.LinkageError";
+	}
 }

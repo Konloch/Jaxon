@@ -1,5 +1,8 @@
 package jaxon;
 
+import jaxon.project.Sha256;
+import json.Json;
+
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -155,7 +158,54 @@ class NativeInstall
 		throw new IOException("Cannot find an installed " + name + " on PATH");
 	}
 
-	private static int upgrade() throws IOException
+	private static boolean download(File copy) throws IOException
+	{
+		PackageDownload.download("https://api.github.com/repos/Konloch/Jaxon/releases/latest", copy, 4 << 20);
+		Json release = Json.parse(ProjectBuild.read(copy.getPath()));
+		String tag = release.get("tag_name").stringValue();
+		String version = tag.startsWith("v") ? tag.substring(1) : tag;
+		SourceCatalog.checkVersion(version);
+		String current = Host.version();
+
+		if (!SourceCatalog.newer(version, current))
+		{
+			System.out.println("Jaxon " + current + " is up to date. Latest release is " + version + ".");
+			return false;
+		}
+
+		System.out.println("Jaxon " + current + " is outdated. Upgrading to " + version + ".");
+		String name = "jaxon-" + version + "-" + Host.target() + (Host.separator().equals("\\") ? ".exe" : "");
+		for (Json asset : release.get("assets"))
+		{
+			if (!name.equals(asset.get("name").stringValue()))
+				continue;
+
+			Json digest = asset.get("digest");
+			if (digest == null || digest.type() != Json.STRING)
+				throw new IOException("Missing SHA-256 for " + name);
+
+			String url = "https://github.com/Konloch/Jaxon/releases/download/" + tag + "/" + name;
+			int size = PackageDownload.download(url, copy, 128 << 20);
+			if (size == 0 || !String.valueOf(size).equals(asset.get("size").numberText()))
+				throw new IOException("Incomplete download of " + name);
+
+			byte[] data = new HostIO().readFile(copy.getPath());
+			if (data == null || data.length != size)
+				throw new IOException("Cannot read " + name);
+
+			Sha256 hash = new Sha256();
+			hash.update(data, 0, data.length);
+			String expected = digest.stringValue();
+			if (!expected.equals("sha256:" + SourceRepository.hex(hash.digest())))
+				throw new IOException("SHA-256 mismatch for " + name);
+
+			return true;
+		}
+
+		throw new IOException("Missing release asset " + name);
+	}
+
+	private static int upgrade(boolean remote) throws IOException
 	{
 		File source = Platform.process().executable();
 		if (source == null || !source.isFile())
@@ -164,8 +214,9 @@ class NativeInstall
 		boolean windows = Platform.fileSystem().separator() == '\\';
 		String name = windows ? "jaxon.exe" : "jaxon";
 		File installed = installedExecutable(name, windows);
+		boolean running = source.toPath().toRealPath().toString().equals(installed.getPath());
 
-		if (source.toPath().toRealPath().toString().equals(installed.getPath()))
+		if (!remote && running)
 		{
 			System.out.println("Already running " + installed.getPath());
 			return 0;
@@ -176,12 +227,37 @@ class NativeInstall
 			throw new IOException("Cannot stage the upgrade in " + stage.getPath());
 
 		File copy = new File(stage, name);
+
 		try
 		{
-			Files.copy(source.toPath(), copy.toPath());
+			if (remote)
+			{
+				if (!download(copy))
+					return 0;
+			}
+			else
+				Files.copy(source.toPath(), copy.toPath());
+
 			Host.makeExecutable(copy);
 
-			if (!Host.replace(copy, installed))
+			if (windows && running)
+			{
+				// Windows keeps the running executable locked until this process exits.
+				File previous = new File(installed.getParentFile(), ".jaxon-previous.exe");
+				Host.checkPath(previous);
+
+				if (!Host.replace(installed, previous))
+					throw new IOException("Cannot move " + installed.getPath());
+
+				if (!Host.move(copy, installed, false))
+				{
+					if (!Host.move(previous, installed, false))
+						throw new IOException("Restore Jaxon from " + previous.getPath());
+
+					throw new IOException("Cannot replace " + installed.getPath());
+				}
+			}
+			else if (!Host.replace(copy, installed))
 				throw new IOException("Cannot replace " + installed.getPath() + ". Check write access and close other running copies.");
 		}
 		finally
@@ -207,7 +283,7 @@ class NativeInstall
 			if(home == null)
 			{
 				if(upgrade)
-					return upgrade();
+					return upgrade(component.equals("remote"));
 
 				throw new IOException(unix ? "Missing HOME" : "Missing USERPROFILE");
 			}
@@ -223,10 +299,11 @@ class NativeInstall
 		}
 
 		long lock = unix ? Platform.files().lock(profile, false) : Platform.installation().lock("JaxonInstaller", 30000);
+
 		try
 		{
 			if(upgrade)
-				return upgrade();
+				return upgrade(component.equals("remote"));
 
 			new NativeInstall().apply(profile, action.equals("install"), component, token);
 		}

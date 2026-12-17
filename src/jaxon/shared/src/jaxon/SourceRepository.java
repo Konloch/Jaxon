@@ -85,6 +85,16 @@ class SourceRepository
 					String value = version.getName();
 					SourceCatalog.checkVersion(value);
 
+					Json pin = receipt(name, value);
+					if(pin == null || pin.get("minimum") == null || pin.get("minimum").type() != Json.STRING)
+						continue;
+
+					String minimum = pin.get("minimum").stringValue();
+					SourceCatalog.checkVersion(minimum);
+
+					if(SourceCatalog.newer(minimum, Host.version()))
+						continue;
+
 					if(best == null || SourceCatalog.newer(value, best))
 						best = value;
 				}
@@ -217,7 +227,7 @@ class SourceRepository
 			else
 			{
 				System.out.println("Downloading " + source);
-				PackageDownload.fetch("package", source, stage);
+				PackageDownload.fetch(source, stage);
 			}
 
 			if(expected == null)
@@ -392,7 +402,7 @@ class SourceRepository
 		hash.update(data, 0, data.length);
 	}
 
-	private static String hex(byte[] bytes)
+	static String hex(byte[] bytes)
 	{
 		char[] result = new char[bytes.length * 2];
 		for(int i = 0; i < bytes.length; i++)

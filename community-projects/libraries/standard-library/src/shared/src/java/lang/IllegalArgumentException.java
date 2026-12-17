@@ -8,11 +8,27 @@ public class IllegalArgumentException extends RuntimeException
 {
 	public IllegalArgumentException()
 	{
-		this(null);
+		this((String) null);
 	}
 
 	public IllegalArgumentException(String message)
 	{
 		super(message);
+	}
+
+	public IllegalArgumentException(String message, Throwable cause)
+	{
+		super(message, cause);
+	}
+
+	public IllegalArgumentException(Throwable cause)
+	{
+		super(cause);
+	}
+
+	@Override
+	protected String exceptionName()
+	{
+		return "java.lang.IllegalArgumentException";
 	}
 }

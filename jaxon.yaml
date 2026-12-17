@@ -1,5 +1,5 @@
 name: Jaxon
-version: 1.1.3
+version: 1.1.4
 
 sources:
   - src/sjc/src
@@ -8,32 +8,42 @@ sources:
 
 targets:
   windows-x86:
-    version: 1.1.1
+    version: 1.1.4
     native:
       - winhttp.dll
     output: build/%version%/jaxon-%version%-windows-x86.exe
   windows-amd64:
-    version: 1.1.1
+    version: 1.1.4
     native:
       - winhttp.dll
     output: build/%version%/jaxon-%version%-windows-amd64.exe
+  windows-arm64:
+    version: 1.1.4
+    native:
+      - winhttp.dll
+    output: build/%version%/jaxon-%version%-windows-arm64.exe
   linux-x86:
-    version: 1.1.1
+    version: 1.1.4
     native:
       - libcurl.so.4
     output: build/%version%/jaxon-%version%-linux-x86
   linux-amd64:
-    version: 1.1.1
+    version: 1.1.4
     native:
       - libcurl.so.4
     output: build/%version%/jaxon-%version%-linux-amd64
+  linux-arm64:
+    version: 1.1.4
+    native:
+      - libcurl.so.4
+    output: build/%version%/jaxon-%version%-linux-arm64
   macos-amd64:
-    version: 1.1.1
+    version: 1.1.4
     native:
       - /usr/lib/libcurl.4.dylib
     output: build/%version%/jaxon-%version%-macos-amd64
   macos-arm64:
-    version: 1.1.1
+    version: 1.1.4
     native:
       - /usr/lib/libcurl.4.dylib
     output: build/%version%/jaxon-%version%-macos-arm64

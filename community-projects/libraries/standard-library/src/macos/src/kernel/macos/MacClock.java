@@ -8,7 +8,13 @@ import java.platform.Clock;
  */
 public class MacClock implements Clock
 {
-	private static final int CLOCK_REALTIME = 0;
+	private static final int CLOCK_REALTIME = 0, CLOCK_MONOTONIC = 6;
+
+	@Override
+	public long nanoTime()
+	{
+		return Darwin.call(Darwin.CLOCK_GETTIME_NSEC_NP, CLOCK_MONOTONIC, 0, 0);
+	}
 
 	@Override
 	public long currentTimeMillis()

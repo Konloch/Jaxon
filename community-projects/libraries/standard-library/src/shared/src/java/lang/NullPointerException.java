@@ -20,4 +20,10 @@ public class NullPointerException extends RuntimeException
 	{
 		this(detailMessage.toString());
 	}
+
+	@Override
+	protected String exceptionName()
+	{
+		return "java.lang.NullPointerException";
+	}
 }

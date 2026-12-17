@@ -1,70 +1,99 @@
-atmega=0.0.1=https://github.com/Konloch/Jaxon/tree/053e90efa657cc65d35eb462fe0dd6abb6896585/community-projects/embedded/atmega
-atmega=1.1.0=https://github.com/Konloch/Jaxon/tree/a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134/community-projects/embedded/atmega
-atmega=1.1.1=https://github.com/Konloch/Jaxon/tree/37de1a53bb57305c2dde3715e6ccc7e308499f06/community-projects/embedded/atmega
-atmega=1.1.3=https://github.com/Konloch/Jaxon/tree/1553f7d7c5dca9d7f18bd62276bdb83541c3ff01/community-projects/embedded/atmega
-atmega=1.1.4=https://github.com/Konloch/Jaxon/tree/18e0a13d54fc7d1b33041cad17e697f7623c2b92/community-projects/embedded/atmega
+# version | commit
+# version | dependencies | commit
+# version | min jaxon | dependencies | commit
 
-barebones=0.1.0=https://github.com/Konloch/Jaxon/tree/053e90efa657cc65d35eb462fe0dd6abb6896585/community-projects/application/demo-barebones
+[atmega]
+path = embedded/atmega
+0.0.1 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
+1.1.0 | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
+1.1.1 | 37de1a53bb57305c2dde3715e6ccc7e308499f06
+1.1.3 | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
+1.1.4 | 18e0a13d54fc7d1b33041cad17e697f7623c2b92
 
-baremetal=1.1.0=https://github.com/Konloch/Jaxon/tree/a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134/community-projects/operating-system/hello-world
-baremetal=1.1.1=https://github.com/Konloch/Jaxon/tree/37de1a53bb57305c2dde3715e6ccc7e308499f06/community-projects/operating-system/hello-world
-baremetal=1.1.3=https://github.com/Konloch/Jaxon/tree/1553f7d7c5dca9d7f18bd62276bdb83541c3ff01/community-projects/operating-system/hello-world
-baremetal=1.1.4=https://github.com/Konloch/Jaxon/tree/18e0a13d54fc7d1b33041cad17e697f7623c2b92/community-projects/operating-system/hello-world
+[barebones]
+path = application/demo-barebones
+0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
 
-console=0.0.9=https://github.com/Konloch/Jaxon/tree/2a0dbec29623f1fa63004341e77dcb6d00b4025e/community-projects/application/demo-console
-standard-library=0.1.0
-console=0.1.0=https://github.com/Konloch/Jaxon/tree/053e90efa657cc65d35eb462fe0dd6abb6896585/community-projects/application/demo-console
+[baremetal]
+path = operating-system/hello-world
+1.1.0 | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
+1.1.1 | 37de1a53bb57305c2dde3715e6ccc7e308499f06
+1.1.3 | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
+1.1.4 | 18e0a13d54fc7d1b33041cad17e697f7623c2b92
 
-fake-javac=0.1.0=https://github.com/Konloch/Jaxon/tree/053e90efa657cc65d35eb462fe0dd6abb6896585/community-projects/application/fake-javac
+[console]
+path = application/demo-console
+0.0.9 | 1.0.0 | standard-library@0.1.0 | 2a0dbec29623f1fa63004341e77dcb6d00b4025e
+0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
 
-graphical=0.1.0=https://github.com/Konloch/Jaxon/tree/053e90efa657cc65d35eb462fe0dd6abb6896585/community-projects/application/demo-graphical
+[fake-javac]
+path = application/fake-javac
+0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
 
-helix-os=0.1.0=https://github.com/Konloch/Jaxon/tree/3e5ca89bc287912ecc11439c61a3715a7a2eb09b/community-projects/operating-system/helix-os
+[graphical]
+path = application/demo-graphical
+0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
 
-json=1.0.0=https://github.com/Konloch/Jaxon/tree/a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134/community-projects/libraries/json
+[helix-os]
+path = operating-system/helix-os
+0.1.0 | 1.0.0 | - | 3e5ca89bc287912ecc11439c61a3715a7a2eb09b
 
-linux=1.1.0=https://github.com/Konloch/Jaxon/tree/a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134/community-projects/libraries/standard-library/src/linux
-shared=1.1.0
-linux=1.1.1=https://github.com/Konloch/Jaxon/tree/37de1a53bb57305c2dde3715e6ccc7e308499f06/community-projects/libraries/standard-library/src/linux
-shared=1.1.1
-linux=1.1.3=https://github.com/Konloch/Jaxon/tree/1553f7d7c5dca9d7f18bd62276bdb83541c3ff01/community-projects/libraries/standard-library/src/linux
-shared=1.1.3
-linux=1.1.4=https://github.com/Konloch/Jaxon/tree/18e0a13d54fc7d1b33041cad17e697f7623c2b92/community-projects/libraries/standard-library/src/linux
-shared=1.1.4
+[json]
+path = libraries/json
+1.0.0 | 1.1.0 | - | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
 
-macos=1.1.0=https://github.com/Konloch/Jaxon/tree/a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134/community-projects/libraries/standard-library/src/macos
-shared=1.1.0
-macos=1.1.1=https://github.com/Konloch/Jaxon/tree/37de1a53bb57305c2dde3715e6ccc7e308499f06/community-projects/libraries/standard-library/src/macos
-shared=1.1.1
-macos=1.1.3=https://github.com/Konloch/Jaxon/tree/1553f7d7c5dca9d7f18bd62276bdb83541c3ff01/community-projects/libraries/standard-library/src/macos
-shared=1.1.3
-macos=1.1.4=https://github.com/Konloch/Jaxon/tree/18e0a13d54fc7d1b33041cad17e697f7623c2b92/community-projects/libraries/standard-library/src/macos
-shared=1.1.4
+[linux]
+path = libraries/standard-library/src/linux
+1.1.0 | shared | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
+1.1.1 | shared | 37de1a53bb57305c2dde3715e6ccc7e308499f06
+1.1.3 | shared | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
+1.1.4 | shared | 18e0a13d54fc7d1b33041cad17e697f7623c2b92
 
-operating-system=0.1.0=https://github.com/Konloch/Jaxon/tree/053e90efa657cc65d35eb462fe0dd6abb6896585/community-projects/operating-system/picos
+[macos]
+path = libraries/standard-library/src/macos
+1.1.0 | shared | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
+1.1.1 | shared | 37de1a53bb57305c2dde3715e6ccc7e308499f06
+1.1.3 | shared | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
+1.1.4 | shared | 18e0a13d54fc7d1b33041cad17e697f7623c2b92
 
-operating-system-hello-world=0.1.0=https://github.com/Konloch/Jaxon/tree/053e90efa657cc65d35eb462fe0dd6abb6896585/community-projects/operating-system/hello-world
+[operating-system]
+path = operating-system/picos
+0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
 
-picos=0.1.0=https://github.com/Konloch/Jaxon/tree/053e90efa657cc65d35eb462fe0dd6abb6896585/community-projects/operating-system/picos
+[operating-system-hello-world]
+path = operating-system/hello-world
+0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
 
-self-made-os=0.1.0=https://github.com/Konloch/Jaxon/tree/053e90efa657cc65d35eb462fe0dd6abb6896585/community-projects/operating-system/self-made-os
+[picos]
+path = operating-system/picos
+0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
 
-shared=1.1.0=https://github.com/Konloch/Jaxon/tree/a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134/community-projects/libraries/standard-library/src/shared
-shared=1.1.1=https://github.com/Konloch/Jaxon/tree/37de1a53bb57305c2dde3715e6ccc7e308499f06/community-projects/libraries/standard-library/src/shared
-shared=1.1.3=https://github.com/Konloch/Jaxon/tree/1553f7d7c5dca9d7f18bd62276bdb83541c3ff01/community-projects/libraries/standard-library/src/shared
-shared=1.1.4=https://github.com/Konloch/Jaxon/tree/18e0a13d54fc7d1b33041cad17e697f7623c2b92/community-projects/libraries/standard-library/src/shared
+[self-made-os]
+path = operating-system/self-made-os
+0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
 
-standard-library=0.1.0=https://github.com/Konloch/Jaxon/tree/2a0dbec29623f1fa63004341e77dcb6d00b4025e/community-projects/application/standard-library
+[shared]
+path = libraries/standard-library/src/shared
+1.1.0 | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
+1.1.1 | 37de1a53bb57305c2dde3715e6ccc7e308499f06
+1.1.3 | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
+1.1.4 | 18e0a13d54fc7d1b33041cad17e697f7623c2b92
 
-windows=1.1.0=https://github.com/Konloch/Jaxon/tree/a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134/community-projects/libraries/standard-library/src/windows
-shared=1.1.0
-windows=1.1.1=https://github.com/Konloch/Jaxon/tree/37de1a53bb57305c2dde3715e6ccc7e308499f06/community-projects/libraries/standard-library/src/windows
-shared=1.1.1
-windows=1.1.3=https://github.com/Konloch/Jaxon/tree/1553f7d7c5dca9d7f18bd62276bdb83541c3ff01/community-projects/libraries/standard-library/src/windows
-shared=1.1.3
-windows=1.1.4=https://github.com/Konloch/Jaxon/tree/18e0a13d54fc7d1b33041cad17e697f7623c2b92/community-projects/libraries/standard-library/src/windows
-shared=1.1.4
+[standard-library]
+path = application/standard-library
+0.1.0 | 1.0.0 | - | 2a0dbec29623f1fa63004341e77dcb6d00b4025e
 
-winux=0.1.0=https://github.com/Konloch/Jaxon/tree/053e90efa657cc65d35eb462fe0dd6abb6896585/community-projects/operating-system/winux
+[windows]
+path = libraries/standard-library/src/windows
+1.1.0 | shared | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
+1.1.1 | shared | 37de1a53bb57305c2dde3715e6ccc7e308499f06
+1.1.3 | shared | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
+1.1.4 | shared | 18e0a13d54fc7d1b33041cad17e697f7623c2b92
 
-yaml=1.0.0=https://github.com/Konloch/Jaxon/tree/a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134/community-projects/libraries/yaml
+[winux]
+path = operating-system/winux
+0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
+
+[yaml]
+path = libraries/yaml
+1.0.0 | 1.1.0 | - | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134

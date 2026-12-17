@@ -10,4 +10,5 @@ import java.io.IOException;
 public interface Http
 {
 	HttpResponse open(URL url, int connectTimeout, int readTimeout) throws IOException;
+	HttpResponse open(URL url, int connectTimeout, int readTimeout, String ifNoneMatch) throws IOException;
 }

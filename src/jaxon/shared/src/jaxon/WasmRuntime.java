@@ -4,6 +4,10 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
+/**
+ * @author Konloch
+ * @date 12/16/2026
+ */
 class WasmRuntime
 {
 	static final String PREFIX = "<wasm>/";

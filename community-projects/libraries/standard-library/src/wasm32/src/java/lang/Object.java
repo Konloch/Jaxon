@@ -2,6 +2,10 @@ package java.lang;
 
 import rte.SClassDesc;
 
+/**
+ * @author Konloch
+ * @date 12/16/2026
+ */
 public class Object
 {
 	public SClassDesc _r_type;
@@ -10,7 +14,12 @@ public class Object
 
 	public int hashCode()
 	{
-		int hash = MAGIC.cast2Ref(this);
+		return identityHash(this);
+	}
+
+	static int identityHash(Object value)
+	{
+		int hash = MAGIC.cast2Ref(value);
 		return (hash ^ hash >>> 16) * 0x9E3779B9;
 	}
 

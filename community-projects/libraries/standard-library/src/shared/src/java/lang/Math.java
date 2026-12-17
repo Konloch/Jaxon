@@ -13,6 +13,234 @@ public class Math
 	private static final double LN2 = 0.6931471805599453;
 	private static final double LN2_ERROR = 2.3190468138462996e-17;
 	
+	public static int addExact(int a, int b)
+	{
+		int result = a + b;
+
+		if (((a ^ result) & (b ^ result)) < 0)
+			throw new ArithmeticException("integer overflow");
+
+		return result;
+	}
+
+	public static long addExact(long a, long b)
+	{
+		long result = a + b;
+
+		if (((a ^ result) & (b ^ result)) < 0)
+			throw new ArithmeticException("long overflow");
+
+		return result;
+	}
+
+	public static int subtractExact(int a, int b)
+	{
+		int result = a - b;
+
+		if (((a ^ b) & (a ^ result)) < 0)
+			throw new ArithmeticException("integer overflow");
+
+		return result;
+	}
+
+	public static long subtractExact(long a, long b)
+	{
+		long result = a - b;
+
+		if (((a ^ b) & (a ^ result)) < 0)
+			throw new ArithmeticException("long overflow");
+
+		return result;
+	}
+
+	public static int toIntExact(long value)
+	{
+		if (value != (int) value)
+			throw new ArithmeticException("integer overflow");
+
+		return (int) value;
+	}
+
+	public static int multiplyExact(int a, int b)
+	{
+		return toIntExact((long) a * b);
+	}
+
+	public static long multiplyExact(long a, int b)
+	{
+		return multiplyExact(a, (long) b);
+	}
+
+	public static long multiplyExact(long a, long b)
+	{
+		long result = a * b;
+
+		if (a == (int) a && b == (int) b)
+			return result;
+
+		if (a == -1)
+			return negateExact(b);
+
+		if (a != 0 && result / a != b)
+			throw new ArithmeticException("long overflow");
+
+		return result;
+	}
+
+	public static int incrementExact(int value)
+	{
+		return addExact(value, 1);
+	}
+
+	public static long incrementExact(long value)
+	{
+		return addExact(value, 1L);
+	}
+
+	public static int decrementExact(int value)
+	{
+		return subtractExact(value, 1);
+	}
+
+	public static long decrementExact(long value)
+	{
+		return subtractExact(value, 1L);
+	}
+
+	public static int negateExact(int value)
+	{
+		return subtractExact(0, value);
+	}
+
+	public static long negateExact(long value)
+	{
+		return subtractExact(0L, value);
+	}
+
+	public static int absExact(int value)
+	{
+		if (value == Integer.MIN_VALUE)
+			throw new ArithmeticException("Overflow to represent absolute value of Integer.MIN_VALUE");
+
+		return abs(value);
+	}
+
+	public static long absExact(long value)
+	{
+		if (value == Long.MIN_VALUE)
+			throw new ArithmeticException("Overflow to represent absolute value of Long.MIN_VALUE");
+
+		return abs(value);
+	}
+
+	public static int divideExact(int a, int b)
+	{
+		if (a == Integer.MIN_VALUE && b == -1)
+			throw new ArithmeticException("integer overflow");
+
+		return a / b;
+	}
+
+	public static long divideExact(long a, long b)
+	{
+		if (a == Long.MIN_VALUE && b == -1)
+			throw new ArithmeticException("long overflow");
+
+		return a / b;
+	}
+
+	public static int floorDiv(int a, int b)
+	{
+		int result = a / b;
+		return (a ^ b) < 0 && result * b != a ? result - 1 : result;
+	}
+
+	public static long floorDiv(long a, int b)
+	{
+		return floorDiv(a, (long) b);
+	}
+
+	public static long floorDiv(long a, long b)
+	{
+		long result = a / b;
+		return (a ^ b) < 0 && result * b != a ? result - 1 : result;
+	}
+
+	public static int floorMod(int a, int b)
+	{
+		int result = a % b;
+		return result != 0 && (a ^ b) < 0 ? result + b : result;
+	}
+
+	public static int floorMod(long a, int b)
+	{
+		return (int) floorMod(a, (long) b);
+	}
+
+	public static long floorMod(long a, long b)
+	{
+		long result = a % b;
+		return result != 0 && (a ^ b) < 0 ? result + b : result;
+	}
+
+	public static int ceilDiv(int a, int b)
+	{
+		int result = a / b;
+		return (a ^ b) >= 0 && result * b != a ? result + 1 : result;
+	}
+
+	public static long ceilDiv(long a, int b)
+	{
+		return ceilDiv(a, (long) b);
+	}
+
+	public static long ceilDiv(long a, long b)
+	{
+		long result = a / b;
+		return (a ^ b) >= 0 && result * b != a ? result + 1 : result;
+	}
+
+	public static int ceilMod(int a, int b)
+	{
+		int result = a % b;
+		return result != 0 && (a ^ b) >= 0 ? result - b : result;
+	}
+
+	public static int ceilMod(long a, int b)
+	{
+		return (int) ceilMod(a, (long) b);
+	}
+
+	public static long ceilMod(long a, long b)
+	{
+		long result = a % b;
+		return result != 0 && (a ^ b) >= 0 ? result - b : result;
+	}
+
+	public static int floorDivExact(int a, int b)
+	{
+		int result = divideExact(a, b);
+		return (a ^ b) < 0 && result * b != a ? result - 1 : result;
+	}
+
+	public static long floorDivExact(long a, long b)
+	{
+		long result = divideExact(a, b);
+		return (a ^ b) < 0 && result * b != a ? result - 1 : result;
+	}
+
+	public static int ceilDivExact(int a, int b)
+	{
+		int result = divideExact(a, b);
+		return (a ^ b) >= 0 && result * b != a ? result + 1 : result;
+	}
+
+	public static long ceilDivExact(long a, long b)
+	{
+		long result = divideExact(a, b);
+		return (a ^ b) >= 0 && result * b != a ? result + 1 : result;
+	}
+
 	public static byte min(byte a, byte b)
 	{
 		return (a <= b) ? a : b;
@@ -456,5 +684,177 @@ public class Math
 	public static double abs(double nr)
 	{
 		return NativeMath.abs(nr);
+	}
+
+	public final static double E = 2.718281828459045;
+
+	public static double toRadians(double degrees)
+	{
+		return degrees * 0.017453292519943295;
+	}
+
+	public static double toDegrees(double radians)
+	{
+		return radians * 57.29577951308232;
+	}
+
+	public static float copySign(float magnitude, float sign)
+	{
+		int bits = Float.floatToRawIntBits(magnitude) & Integer.MAX_VALUE;
+		return Float.intBitsToFloat(bits | (Float.floatToRawIntBits(sign) & Integer.MIN_VALUE));
+	}
+
+	public static double copySign(double magnitude, double sign)
+	{
+		long bits = Double.doubleToRawLongBits(magnitude) & Long.MAX_VALUE;
+		return Double.longBitsToDouble(bits | (Double.doubleToRawLongBits(sign) & Long.MIN_VALUE));
+	}
+
+	public static float signum(float nr)
+	{
+		int magnitude = Float.floatToRawIntBits(nr) & Integer.MAX_VALUE;
+
+		if (magnitude == 0 || magnitude > FLOAT_INFINITY_BITS)
+			return nr;
+
+		return copySign(1.0f, nr);
+	}
+
+	public static double signum(double nr)
+	{
+		long magnitude = Double.doubleToRawLongBits(nr) & Long.MAX_VALUE;
+
+		if (magnitude == 0 || magnitude > INFINITY_BITS)
+			return nr;
+
+		return copySign(1.0, nr);
+	}
+
+	public static int getExponent(float nr)
+	{
+		return ((Float.floatToRawIntBits(nr) >>> 23) & 255) - 127;
+	}
+
+	public static int getExponent(double nr)
+	{
+		return (int) ((Double.doubleToRawLongBits(nr) >>> 52) & 2047) - 1023;
+	}
+
+	public static float ulp(float nr)
+	{
+		int exponent = getExponent(nr);
+
+		if (exponent == 128)
+			return abs(nr);
+
+		if (exponent <= -126)
+			return Float.intBitsToFloat(1);
+
+		if (exponent < -103)
+			return Float.intBitsToFloat(1 << (exponent + 126));
+
+		return Float.intBitsToFloat((exponent + 104) << 23);
+	}
+
+	public static double ulp(double nr)
+	{
+		int exponent = getExponent(nr);
+
+		if (exponent == 1024)
+			return abs(nr);
+
+		if (exponent <= -1022)
+			return Double.longBitsToDouble(1L);
+
+		if (exponent < -970)
+			return Double.longBitsToDouble(1L << (exponent + 1022));
+
+		return Double.longBitsToDouble((long) (exponent + 971) << 52);
+	}
+
+	public static float nextUp(float nr)
+	{
+		int bits = Float.floatToRawIntBits(nr);
+
+		if (bits == FLOAT_INFINITY_BITS || (bits & Integer.MAX_VALUE) > FLOAT_INFINITY_BITS)
+			return nr;
+
+		if (bits == Integer.MIN_VALUE)
+			return Float.intBitsToFloat(1);
+
+		return Float.intBitsToFloat(bits < 0 ? bits - 1 : bits + 1);
+	}
+
+	public static double nextUp(double nr)
+	{
+		long bits = Double.doubleToRawLongBits(nr);
+
+		if (bits == INFINITY_BITS || (bits & Long.MAX_VALUE) > INFINITY_BITS)
+			return nr;
+
+		if (bits == Long.MIN_VALUE)
+			return Double.longBitsToDouble(1L);
+
+		return Double.longBitsToDouble(bits < 0 ? bits - 1 : bits + 1);
+	}
+
+	public static float nextDown(float nr)
+	{
+		return -nextUp(-nr);
+	}
+
+	public static double nextDown(double nr)
+	{
+		return -nextUp(-nr);
+	}
+
+	public static float nextAfter(float start, double direction)
+	{
+		if (start < direction)
+			return nextUp(start);
+
+		if (start > direction)
+			return nextDown(start);
+
+		return start == direction ? (float) direction : (float) (start + direction);
+	}
+
+	public static double nextAfter(double start, double direction)
+	{
+		if (start < direction)
+			return nextUp(start);
+
+		if (start > direction)
+			return nextDown(start);
+
+		return start == direction ? direction : start + direction;
+	}
+
+	public static float scalb(float nr, int scale)
+	{
+		// Every scaled float that can round to a finite nonzero float is normal in double.
+		scale = min(max(scale, -278), 278);
+		return (float) ((double) nr * Double.longBitsToDouble((long) (scale + 1023) << 52));
+	}
+
+	public static double scalb(double nr, int scale)
+	{
+		scale = min(max(scale, -2099), 2099);
+
+		while (scale > 1023)
+		{
+			nr *= Double.longBitsToDouble(0x7FE0000000000000L);
+			scale -= 1023;
+		}
+
+		// Leave at least 54 bits of downward scaling for the final step.
+		// Any intermediate subnormal will then round to zero unconditionally.
+		while (scale < -1022)
+		{
+			nr *= Double.longBitsToDouble(0x0360000000000000L);
+			scale += 969;
+		}
+
+		return nr * Double.longBitsToDouble((long) (scale + 1023) << 52);
 	}
 }

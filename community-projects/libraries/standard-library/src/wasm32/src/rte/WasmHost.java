@@ -1,5 +1,9 @@
 package rte;
 
+/**
+ * @author Konloch
+ * @date 12/16/2026
+ */
 public class WasmHost
 {
 	public static Object __jaxon_newArray(int type, int length)

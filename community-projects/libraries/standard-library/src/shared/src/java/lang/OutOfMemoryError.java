@@ -15,4 +15,10 @@ public class OutOfMemoryError extends Error
 	{
 		this(detailMessage.toString());
 	}
+
+	@Override
+	protected String exceptionName()
+	{
+		return "java.lang.OutOfMemoryError";
+	}
 }

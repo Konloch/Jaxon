@@ -87,6 +87,138 @@ public final class Integer extends Number implements Comparable<Integer>
 		return (int) result;
 	}
 
+	public static int parseUnsignedInt(String value)
+	{
+		return parseUnsignedInt(value, 10);
+	}
+
+	public static int parseUnsignedInt(String value, int radix)
+	{
+		if (value != null && value.length() > 0 && value.charAt(0) == '-')
+			throw new NumberFormatException(value);
+
+		long result = Long.parseLong(value, radix);
+
+		if (result > 0xFFFFFFFFL)
+			throw new NumberFormatException(value);
+
+		return (int) result;
+	}
+
+	public static long toUnsignedLong(int value)
+	{
+		return value & 0xFFFFFFFFL;
+	}
+
+	public static String toUnsignedString(int value)
+	{
+		return Long.toString(toUnsignedLong(value));
+	}
+
+	public static String toUnsignedString(int value, int radix)
+	{
+		return Long.toString(toUnsignedLong(value), radix);
+	}
+
+	public static int compareUnsigned(int a, int b)
+	{
+		return compare(a ^ MIN_VALUE, b ^ MIN_VALUE);
+	}
+
+	public static int divideUnsigned(int dividend, int divisor)
+	{
+		return (int) (toUnsignedLong(dividend) / toUnsignedLong(divisor));
+	}
+
+	public static int remainderUnsigned(int dividend, int divisor)
+	{
+		return (int) (toUnsignedLong(dividend) % toUnsignedLong(divisor));
+	}
+
+	public static int highestOneBit(int value)
+	{
+		return value & (MIN_VALUE >>> numberOfLeadingZeros(value));
+	}
+
+	public static int lowestOneBit(int value)
+	{
+		return value & -value;
+	}
+
+	public static int numberOfLeadingZeros(int value)
+	{
+		if (value == 0)
+			return SIZE;
+
+		int count = 0;
+		if (value >>> 16 == 0)
+		{
+			value <<= 16;
+			count += 16;
+		}
+
+		if (value >>> 24 == 0)
+		{
+			value <<= 8;
+			count += 8;
+		}
+
+		if (value >>> 28 == 0)
+		{
+			value <<= 4;
+			count += 4;
+		}
+
+		if (value >>> 30 == 0)
+		{
+			value <<= 2;
+			count += 2;
+		}
+
+		return value < 0 ? count : count + 1;
+	}
+
+	public static int numberOfTrailingZeros(int value)
+	{
+		return bitCount(lowestOneBit(value) - 1);
+	}
+
+	public static int bitCount(int value)
+	{
+		value -= (value >>> 1) & 0x55555555;
+		value = (value & 0x33333333) + (value >>> 2 & 0x33333333);
+		value = (value + (value >>> 4)) & 0x0F0F0F0F;
+		return value * 0x01010101 >>> 24;
+	}
+
+	public static int rotateLeft(int value, int distance)
+	{
+		return value << distance | value >>> -distance;
+	}
+
+	public static int rotateRight(int value, int distance)
+	{
+		return value >>> distance | value << -distance;
+	}
+
+	public static int reverse(int value)
+	{
+		value = (value & 0x55555555) << 1 | value >>> 1 & 0x55555555;
+		value = (value & 0x33333333) << 2 | value >>> 2 & 0x33333333;
+		value = (value & 0x0F0F0F0F) << 4 | value >>> 4 & 0x0F0F0F0F;
+		return reverseBytes(value);
+	}
+
+	public static int reverseBytes(int value)
+	{
+		return value << 24 | value << 8 & 0x00FF0000 | value >>> 8 & 0x0000FF00 | value >>> 24;
+	}
+
+	public static int signum(int value)
+	{
+		return compare(value, 0);
+	}
+
 	public static int compare(int a, int b)
 	{
 		return a < b ? -1 : a == b ? 0 : 1;

@@ -15,4 +15,10 @@ public class BufferOverflowException extends RuntimeException
 	{
 		this(detailMessage.toString());
 	}
+
+	@Override
+	protected String exceptionName()
+	{
+		return "java.lang.BufferOverflowException";
+	}
 }

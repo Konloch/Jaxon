@@ -12,8 +12,13 @@ public class Object
 	
 	public int hashCode()
 	{
+		return identityHash(this);
+	}
+
+	static int identityHash(Object value)
+	{
 		// The desktop runtimes keep objects at a fixed address. Mix aligned addresses before bucketing.
-		long address = MAGIC.cast2Ref(this);
+		long address = MAGIC.cast2Ref(value);
 		int hash = (int) (address ^ address >>> 32);
 		return (hash ^ hash >>> 16) * 0x9E3779B9;
 	}

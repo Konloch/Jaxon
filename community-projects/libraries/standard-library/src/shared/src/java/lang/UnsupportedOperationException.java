@@ -10,4 +10,10 @@ public class UnsupportedOperationException extends RuntimeException
 	{
 		super(message);
 	}
+
+	@Override
+	protected String exceptionName()
+	{
+		return "java.lang.UnsupportedOperationException";
+	}
 }
