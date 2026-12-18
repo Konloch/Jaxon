@@ -1,8 +1,7 @@
 /*
  * Copyright (C) 2026 Konloch
  *
- * This file is part of Jaxon's fork of SJC
- * (Small Java Compiler).
+ * This file is part of the Jaxon project.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -12,6 +11,10 @@ package sjc.backend.wasm;
 import sjc.backend.Instruction;
 import sjc.backend.ssa.SSADef;
 
+/**
+ * @author Konloch
+ * @date 12/17/2026
+ */
 class WasmLocals
 {
 	private static final int I64 = 0, I32 = 1, F32 = 2, F64 = 3;
@@ -133,6 +136,37 @@ class WasmLocals
 		return indices[register];
 	}
 
+	boolean forward(Instruction load, int index)
+	{
+		int reg = load.reg0;
+
+		if (reg < SSADef.R_GPRS || types[reg] != storage(load.iPar1))
+			return false;
+
+		// The frame local can represent this read until the temporary dies in the same block.
+		Instruction i = load.next;
+		for (int n = 0; n < 16 && i != null; n++, i = i.next)
+		{
+			if (i.isDest || i.iPar3 != 0)
+				return false;
+
+			if (i.type == SSADef.I_KILLREG && i.reg0 == reg)
+			{
+				indices[reg] = index;
+				return true;
+			}
+
+			if (i.type == SSADef.I_CMP || i.type == SSADef.I_BOUND)
+				continue;
+
+			if (i.reg0 == reg || i.type != SSADef.I_ALLOCREG && i.type != SSADef.I_KILLREG &&
+					i.type != SSADef.I_LOADaddr && i.type != SSADef.I_LOADval && !defines(i))
+				return false;
+		}
+
+		return false;
+	}
+
 	void declare(WasmWriter body, int frameGroups)
 	{
 		int groups = frameGroups + 2;
@@ -190,8 +224,17 @@ class WasmLocals
 
 	void constant(WasmWriter body, int register, long value)
 	{
-		int type = types[register];
+		writeConstant(body, types[register], value);
+		body.instruction(0x21, indices[register]);
+	}
 
+	void literal(WasmWriter body, int type, long value)
+	{
+		writeConstant(body, storage(type), value);
+	}
+
+	private void writeConstant(WasmWriter body, int type, long value)
+	{
 		if (type == I32)
 			body.integer((int) value);
 		else if (type == I64)
@@ -205,7 +248,5 @@ class WasmLocals
 			for (int i = 0; i < bytes; i++)
 				body.write((int) (value >>> (i * 8)));
 		}
-
-		body.instruction(0x21, indices[register]);
 	}
 }

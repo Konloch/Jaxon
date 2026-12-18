@@ -13,27 +13,26 @@ public class Win64
 	private static long MessageBoxW;
 	private static long heap, output;
 
-	@SJC.WinDLL
 	private static native long GetProcessHeap();
-	@SJC.WinDLL
+
 	private static native long HeapAlloc(long heap, int flags, long size);
-	@SJC.WinDLL
+
 	private static native void ExitProcess(int status);
-	@SJC.WinDLL
+
 	private static native long GetCommandLineW();
-	@SJC.WinDLL
+
 	private static native long GetStdHandle(int which);
-	@SJC.WinDLL
+
 	private static native int WriteFile(long handle, long buffer, int size, long count, long overlapped);
-	@SJC.WinDLL
+
 	private static native long LoadLibraryA(long name);
-	@SJC.WinDLL
+
 	private static native long GetProcAddress(long module, long name);
-	@SJC.WinDLL
+
 	private static native long LocalFree(long address);
-	@SJC.WinDLL
+
 	private static native long CommandLineToArgvW(long command, long count);
-	@SJC.WinDLL
+
 	private static native int MessageBoxW(long window, long message, long caption, int flags);
 
 	private static void init()

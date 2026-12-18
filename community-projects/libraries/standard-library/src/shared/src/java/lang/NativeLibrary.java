@@ -9,6 +9,9 @@ import java.platform.*;
  */
 public final class NativeLibrary implements Closeable
 {
+	private static NativeLibrary imports;
+	private NativeLibrary next;
+	private String name;
 	private final NativeLibraries libraries;
 	private long handle;
 	private int calls;
@@ -17,6 +20,31 @@ public final class NativeLibrary implements Closeable
 	{
 		this.libraries = libraries;
 		this.handle = handle;
+	}
+
+	// Imported methods cache their addresses, so their libraries must stay loaded.
+	public static long resolve(String name, String symbol)
+	{
+		try
+		{
+			NativeLibrary library = imports;
+			while (library != null && !library.name.equals(name))
+				library = library.next;
+
+			if (library == null)
+			{
+				library = load(name);
+				library.name = name;
+				library.next = imports;
+				imports = library;
+			}
+
+			return library.address(symbol);
+		}
+		catch (IOException e)
+		{
+			throw new RuntimeException("Could not import " + symbol + " from " + name, e);
+		}
 	}
 
 	public static NativeLibrary load(String name) throws IOException
@@ -61,6 +89,11 @@ public final class NativeLibrary implements Closeable
 
 	public NativeFunction function(String name) throws IOException
 	{
+		return new NativeFunction(this, address(name));
+	}
+
+	private long address(String name) throws IOException
+	{
 		checkOpen();
 		checkName(name);
 
@@ -68,7 +101,7 @@ public final class NativeLibrary implements Closeable
 		if (address == 0)
 			throw new IOException("Could not find native function " + name);
 
-		return new NativeFunction(this, address);
+		return address;
 	}
 
 	long call(long address, long a, long b, long c, long d, long e, long f) throws IOException

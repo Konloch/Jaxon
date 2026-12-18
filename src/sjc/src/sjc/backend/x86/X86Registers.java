@@ -1,8 +1,7 @@
 /*
  * Copyright (C) 2026 Konloch
  *
- * This file is part of Jaxon's fork of SJC
- * (Small Java Compiler).
+ * This file is part of the Jaxon project.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -19,6 +18,7 @@ import sjc.compbase.StdTypes;
  * Frame and register optimizations for IA32 and AMD64.
  *
  * @author Konloch
+ * @date 12/17/2026
  */
 public abstract class X86Registers extends X86Base
 {

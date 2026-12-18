@@ -1,8 +1,7 @@
 /*
  * Copyright (C) 2026 Konloch
  *
- * This file is part of Jaxon's fork of SJC
- * (Small Java Compiler).
+ * This file is part of the Jaxon project.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -17,6 +16,7 @@ import sjc.backend.ssa.SSADef;
  * Simplify integer temporaries within a straight-line sequence of SSA instructions.
  *
  * @author Konloch
+ * @date 12/17/2026
  */
 final class WasmValues
 {
@@ -123,7 +123,7 @@ final class WasmValues
 		return i != null && i.type == SSADef.I_LOADim_i && i.instrNr > barrier;
 	}
 
-	private static boolean binary(int type)
+	static boolean binary(int type)
 	{
 		return type >= SSADef.I_AND && type <= SSADef.I_MUL || type >= SSADef.I_SHL && type <= SSADef.I_SHRA;
 	}

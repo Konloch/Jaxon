@@ -226,7 +226,6 @@ public class Window
 	 *
 	 * @return handle to requested module
 	 */
-	@SJC.WinDLL
 	private native static int getModuleHandle(int owner);
 	
 	private static int getModuleHandle;
@@ -236,7 +235,6 @@ public class Window
 	 *
 	 * @return handle to created section
 	 */
-	@SJC.WinDLL
 	private native static int createDIBSection(int hdc, BITMAPINFO info, int usage, int pBitmapBytes, int hSection, int offset);
 	
 	private static int createDIBSection;
@@ -244,7 +242,6 @@ public class Window
 	/**
 	 * Default windows message handling method
 	 */
-	@SJC.WinDLL
 	private native static int defWinProc(int hwnd, int msgID, int wpar, int lpar);
 	
 	private static int defWinProc;
@@ -254,12 +251,10 @@ public class Window
 	 *
 	 * @return the last error code
 	 */
-	@SJC.WinDLL
 	private native static int getLastError();
 	
 	private static int getLastError;
 	
-	@SJC.WinDLL
 	private native static void setLastError(int no);
 	
 	private static int setLastError;
@@ -269,7 +264,6 @@ public class Window
 	 *
 	 * @return a handle to the default cursor or null
 	 */
-	@SJC.WinDLL
 	private native static int loadCursor(int cursorName, int stdCursor);
 	
 	private static int loadCursor;
@@ -279,7 +273,6 @@ public class Window
 	 *
 	 * @return handle to icon
 	 */
-	@SJC.WinDLL
 	private native static int loadIcon(int iconName, int stdIcon);
 	
 	private static int loadIcon;
@@ -287,7 +280,6 @@ public class Window
 	/**
 	 * Method to register a class
 	 */
-	@SJC.WinDLL
 	private native static void registerClass(int pWndCls);
 	
 	private static int registerClass;
@@ -297,12 +289,10 @@ public class Window
 	 *
 	 * @return
 	 */
-	@SJC.WinDLL
 	private native static int getMessage(int pMsg, int hwnd, int wMsgFilterMin, int wMsgFilterMax);
 	
 	private static int getMessage;
 	
-	@SJC.WinDLL
 	private native static int peekMessage(int pMsg, int hwnd, int wMsgFilterMin, int wMsgFilterMax, boolean remove);
 	
 	private static int peekMessage;
@@ -312,12 +302,10 @@ public class Window
 	 *
 	 * @param pMsg true for dispatching false for translating
 	 */
-	@SJC.WinDLL
 	private native static void translateMessage(int pMsg);
 	
 	private static int translateMessage;
 	
-	@SJC.WinDLL
 	private native static void dispatchMessage(int pMsg);
 	
 	private static int dispatchMessage;
@@ -328,7 +316,6 @@ public class Window
 	 * @param par parameter to deliver
 	 * @return requested parameter
 	 */
-	@SJC.WinDLL
 	private native static int getSystemMetrics(int par);
 	
 	private static int getSystemMetrics;
@@ -374,7 +361,6 @@ public class Window
 	/**
 	 * Get drawing context
 	 */
-	@SJC.WinDLL
 	private native static int getDC(int hWindow);
 	
 	private static int getDC;
@@ -386,7 +372,6 @@ public class Window
 	 * @param ps           a PAINTSTRUCT obtaining the information needed
 	 * @return a handle to the device context
 	 */
-	@SJC.WinDLL
 	private native static int beginPaint(int handleWindow, PAINTSTRUCT ps);
 	
 	private static int beginPaint;
@@ -397,7 +382,6 @@ public class Window
 	 * @param hWnd a handle to the window
 	 * @param ps   a PAINTSTRUCT obtaining the information needed
 	 */
-	@SJC.WinDLL
 	private native static void endPaint(int hWnd, PAINTSTRUCT ps);
 	
 	private static int endPaint;
@@ -409,7 +393,6 @@ public class Window
 	 * @param hdc a handle to the desired device context
 	 * @return a memory device context
 	 */
-	@SJC.WinDLL
 	private native static int createCompatibleDC(int hdc);
 	
 	private static int createCompatibleDC;
@@ -421,7 +404,6 @@ public class Window
 	 * @param hBitmap handle to the object to be selected
 	 * @return int containing the result
 	 */
-	@SJC.WinDLL
 	private native static int selectObject(int hdcMem, int hBitmap);
 	
 	private static int selectObject;
@@ -429,7 +411,6 @@ public class Window
 	/**
 	 * Bitblocktransfer
 	 */
-	@SJC.WinDLL
 	private native static int bitBlt(int srcHdc, int xDest, int yDest, int width, int height, int dstHdc, int xSrc, int ySrc, int rop);
 	
 	private static int bitBlt;
@@ -437,7 +418,6 @@ public class Window
 	/**
 	 * Release drawing context
 	 */
-	@SJC.WinDLL
 	private native static int releaseDC(int hwnd, int hdc);
 	
 	private static int releaseDC;
@@ -445,7 +425,6 @@ public class Window
 	/**
 	 * Delete drawing context
 	 */
-	@SJC.WinDLL
 	private native static int deleteDC(int hdc);
 	
 	private static int deleteDC;
@@ -453,7 +432,6 @@ public class Window
 	/**
 	 * Add rectangle to invalidated region
 	 */
-	@SJC.WinDLL
 	private native static void invalidateRect(int hWnd, RECT rect, boolean bErase);
 	
 	private static int invalidateRect;
@@ -461,7 +439,6 @@ public class Window
 	/**
 	 * Send WM_PAINT message to update window
 	 */
-	@SJC.WinDLL
 	private native static void updateWindow(int hWnd);
 	
 	private static int updateWindow;
@@ -469,7 +446,6 @@ public class Window
 	/**
 	 * Send WM_QUIT message to the application
 	 */
-	@SJC.WinDLL
 	private native static void postQuitMessage(int result);
 	
 	private static int postQuitMessage;
@@ -477,7 +453,6 @@ public class Window
 	/**
 	 * Destroys the window
 	 */
-	@SJC.WinDLL
 	private native static void destroyWindow(int hWnd);
 	
 	private static int destroyWindow;
@@ -485,7 +460,6 @@ public class Window
 	/**
 	 * Delete created object
 	 */
-	@SJC.WinDLL
 	private native static void deleteObject(int bHnd);
 	
 	private static int deleteObject;

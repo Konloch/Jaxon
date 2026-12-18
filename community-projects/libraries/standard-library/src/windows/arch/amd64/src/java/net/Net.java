@@ -1,7 +1,5 @@
 package java.net;
 
-import kernel.windows.Win64;
-
 /**
  * @author Konloch
  * @since 12/10/2026
@@ -14,90 +12,65 @@ class Net extends SocketHandle
 	private static boolean started;
 	private static long[] handles;
 
-	private static long WSAStartup;
-	@SJC.WinDLL
+	@Import("ws2_32.dll")
 	private static native int WSAStartup(int version, long data);
 
-	private static long socket;
-	@SJC.WinDLL
+	@Import("ws2_32.dll")
 	private static native long socket(int family, int type, int protocol);
 
-	private static long setsockopt;
-	@SJC.WinDLL
+	@Import("ws2_32.dll")
 	private static native int setsockopt(long fd, int level, int option, long data, int length);
 
-	private static long bind;
-	@SJC.WinDLL
+	@Import("ws2_32.dll")
 	private static native int bind(long fd, long address, int length);
 
-	private static long connect;
-	@SJC.WinDLL
+	@Import("ws2_32.dll")
 	private static native int connect(long fd, long address, int length);
 
-	private static long listen;
-	@SJC.WinDLL
+	@Import("ws2_32.dll")
 	private static native int listen(long fd, int backlog);
 
-	private static long accept;
-	@SJC.WinDLL
+	@Import("ws2_32.dll")
 	private static native long accept(long fd, long address, long length);
 
-	private static long getsockname;
-	@SJC.WinDLL
+	@Import("ws2_32.dll")
 	private static native int getsockname(long fd, long address, long length);
 
-	private static long recv;
-	@SJC.WinDLL
+	@Import("ws2_32.dll")
 	private static native int recv(long fd, long buffer, int length, int flags);
 
-	private static long send;
-	@SJC.WinDLL
+	@Import("ws2_32.dll")
 	private static native int send(long fd, long buffer, int length, int flags);
 
-	private static long ioctlsocket;
-	@SJC.WinDLL
+	@Import("ws2_32.dll")
 	private static native int ioctlsocket(long fd, int command, long value);
 
-	private static long WSAPoll;
-	@SJC.WinDLL
+	@Import("ws2_32.dll")
 	private static native int WSAPoll(long descriptors, int count, int timeout);
 
-	private static long shutdown;
-	@SJC.WinDLL
+	@Import("ws2_32.dll")
 	private static native int shutdown(long fd, int how);
 
-	private static long closesocket;
-	@SJC.WinDLL
+	@Import("ws2_32.dll")
 	private static native int closesocket(long fd);
 
 	private static void init() throws SocketException
 	{
 		if (started)
 			return;
-		long library = Win64.loadLibrary("ws2_32.dll");
-		if (library == 0)
-			throw new SocketException("Could not load Winsock");
-		WSAStartup = Win64.loadFunction(library, "WSAStartup");
-		socket = Win64.loadFunction(library, "socket");
-		setsockopt = Win64.loadFunction(library, "setsockopt");
-		bind = Win64.loadFunction(library, "bind");
-		connect = Win64.loadFunction(library, "connect");
-		listen = Win64.loadFunction(library, "listen");
-		accept = Win64.loadFunction(library, "accept");
-		getsockname = Win64.loadFunction(library, "getsockname");
-		recv = Win64.loadFunction(library, "recv");
-		send = Win64.loadFunction(library, "send");
-		ioctlsocket = Win64.loadFunction(library, "ioctlsocket");
-		WSAPoll = Win64.loadFunction(library, "WSAPoll");
-		shutdown = Win64.loadFunction(library, "shutdown");
-		closesocket = Win64.loadFunction(library, "closesocket");
-		if (WSAStartup == 0 || socket == 0 || setsockopt == 0 || bind == 0 || connect == 0
-				|| listen == 0 || accept == 0 || getsockname == 0 || recv == 0 || send == 0
-				|| ioctlsocket == 0 || WSAPoll == 0 || shutdown == 0 || closesocket == 0)
-			throw new SocketException("Could not load Winsock functions");
+
 		byte[] data = new byte[408];
-		if (WSAStartup(0x0202, MAGIC.addr(data[0])) != 0)
-			throw new SocketException("Could not start Winsock");
+
+		try
+		{
+			if (WSAStartup(0x0202, MAGIC.addr(data[0])) != 0)
+				throw new SocketException("Could not start Winsock");
+		}
+		catch (RuntimeException e)
+		{
+			throw new SocketException(e.getMessage());
+		}
+
 		started = true;
 	}
 

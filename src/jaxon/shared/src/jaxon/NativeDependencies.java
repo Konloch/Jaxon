@@ -48,6 +48,19 @@ class NativeDependencies
 		}
 	}
 
+	String importLibrary(String name)
+	{
+		for (int i = 0; i < count; i++)
+		{
+			String file = targets[i].getName();
+
+			if (file.equals(name))
+				return "./native/" + file;
+		}
+
+		return name;
+	}
+
 	private static void checkName(String path, boolean windows) throws IOException
 	{
 		if (path.length() == 0 || path.indexOf((char) 127) >= 0)

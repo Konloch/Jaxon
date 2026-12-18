@@ -208,6 +208,29 @@ public class StWhile extends StLoop
 		return element;
 	}
 
+	private void genFill(ExBin test, Expr value, int array, int index, int end, Context ctx)
+	{
+		test.le.genOutputVal(index, ctx);
+		int restoreAddress = ctx.arch.prepareFreeReg(index, end, array, StdTypes.T_PTR);
+		int address = ctx.arch.allocReg();
+		ctx.arch.genLoadDerefAddr(address, array, index, ctx.rteSArray.instScalarTableSize, 4);
+
+		int restoreCount = ctx.arch.prepareFreeReg(index, end, address, StdTypes.T_INT);
+		int count = ctx.arch.allocReg();
+		ctx.arch.genBinOp(count, end, index, Ops.S_ARI << 16 | Ops.A_MINUS, StdTypes.T_INT);
+
+		int restoreColor = ctx.arch.prepareFreeReg(address, count, end, StdTypes.T_INT);
+		int color = ctx.arch.allocReg();
+		value.genOutputVal(color, ctx);
+
+		((WASM) ctx.arch).genFill(address, count, color);
+		ctx.arch.genStoreVarVal(ctx.arch.regBase, null, test.le.getDestVar().relOff, end, StdTypes.T_INT);
+
+		ctx.arch.deallocRestoreReg(color, 0, restoreColor);
+		ctx.arch.deallocRestoreReg(count, 0, restoreCount);
+		ctx.arch.deallocRestoreReg(address, 0, restoreAddress);
+	}
+
 	private void genArrayLoop(ExDeArray element, Instruction checked, Context ctx)
 	{
 		ExBin test = (ExBin) cond;
@@ -229,9 +252,28 @@ public class StWhile extends StLoop
 		ctx.arch.genCondJmp(checked, ctx.arch.genCompPtrToNull(array, Ops.C_EQ));
 		ctx.arch.genLoadVarVal(index, array, null, ctx.rteSArrayLength, StdTypes.T_INT);
 		ctx.arch.genCondJmp(checked, ctx.arch.genComp(end, index, StdTypes.T_INT, Ops.C_GT));
+
+		Stmt body = loStmt instanceof StBlock ? ((StBlock) loStmt).stmts : loStmt;
+		Expr value = ((ExBin) ((StExpr) body).ex).ri;
+		boolean fill = element.baseType == StdTypes.T_INT && !ctx.indirScalars && value.getDestVar() != test.le.getDestVar();
+
+		if (fill)
+		{
+			if (ctx.arch.relocBytes == 4)
+				ctx.arch.genCondJmp(checked, ctx.arch.genCompValToConstVal(end, 0x3FFFFFFF, StdTypes.T_INT, Ops.C_GT));
+
+			genFill(test, value, array, index, end, ctx);
+		}
+
 		ctx.arch.deallocRestoreReg(array, 0, restoreArray);
 		ctx.arch.deallocRestoreReg(end, 0, restoreEnd);
 		ctx.arch.deallocRestoreReg(index, 0, restoreIndex);
+
+		if (fill)
+		{
+			ctx.arch.genJmp(breakDest);
+			return;
+		}
 
 		Instruction loop = ctx.arch.getUnlinkedInstruction();
 		ctx.arch.appendInstruction(loop);

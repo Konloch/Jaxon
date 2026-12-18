@@ -1,4 +1,5 @@
-name: self-made-os
+name: os-self-made
+main: kernel.Kernel
 version: 1.0.0
 symbols: true
 

@@ -18,11 +18,11 @@ public class Help
 		System.out.println("  build <file.java> [--target <target>]  Compile one file for the host or a desktop target");
 		System.out.println("  build <profile> <sources...>        Build explicit source paths");
 		System.out.println("  build --analyze                     Show binary sizes for each built target");
-		System.out.println("  run [target] [-- arguments...]      Build and run a project for this host");
-		System.out.println("  run <file.java> [-- arguments...]   Compile and run one Java file");
+		System.out.println("  run [arguments...]                  Build and run the project with these arguments");
 		System.out.println("  sjc <options and sources>           Run the compiler directly");
-		System.out.println("  Targets: windows-x86, windows-amd64, windows-arm64, windows-arm64-gui, linux-x86, linux-amd64, linux-arm64, macos-arm64, macos-amd64, wasm32, wasm64, baremetal-x86, baremetal-amd64, atmega");
+		System.out.println("  Targets: windows-x86, windows-amd64, windows-arm64, linux-x86, linux-amd64, linux-arm64, macos-arm64, macos-amd64, wasm32, wasm64, baremetal-x86, baremetal-amd64, atmega");
 		System.out.println("  Example: jaxon new MyApp windows-amd64 mac-arm64 mac-amd64 json");
+		System.out.println("  Browser: jaxon new MyApp html");
 		System.out.println();
 
 		System.out.println("Packages");

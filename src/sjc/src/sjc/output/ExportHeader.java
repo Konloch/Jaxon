@@ -1,8 +1,7 @@
 /*
  * Copyright (C) 2026 Konloch
  *
- * This file is part of Jaxon's fork of SJC
- * (Small Java Compiler).
+ * This file is part of the Jaxon project.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -13,6 +12,10 @@ import java.util.HashMap;
 import sjc.compbase.*;
 import sjc.osio.TextPrinter;
 
+/**
+ * @author Konloch
+ * @date 12/17/2026
+ */
 final class ExportHeader
 {
 	private final HashMap<String, Unit> structures = new HashMap<>();

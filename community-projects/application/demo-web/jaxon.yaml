@@ -1,0 +1,20 @@
+name: demo-web
+main: app.Main
+version: 1.0.0
+
+sources:
+  - src
+
+targets:
+  wasm32:
+    platform: js
+    output: build/web/demo.wasm
+    export: html
+    embed: true
+
+javascript:
+  startup: js/start.js
+
+html:
+  title: Frame budget
+  template: web/index.html

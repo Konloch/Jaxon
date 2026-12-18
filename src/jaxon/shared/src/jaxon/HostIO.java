@@ -25,6 +25,8 @@ public class HostIO extends OsIO
 	public BinaryAnalysis analysis;
 	String mainClass, projectVersion, libraryName;
 	SharedLibrary libraryOutput;
+	NativeDependencies libraries;
+	String sdkRoot;
 	sjc.backend.wasm.WASM wasm;
 	File bindings;
 	boolean wasi;
@@ -185,6 +187,9 @@ public class HostIO extends OsIO
 
 	public byte[] readFile(String name)
 	{
+		if (name.startsWith(WebRuntime.PREFIX))
+			return WebRuntime.read(name);
+
 		if (wasm != null && name.startsWith(WasmRuntime.PREFIX))
 			return WasmRuntime.read(name, mainClass, wasi);
 

@@ -392,12 +392,7 @@ public abstract class Architecture
 		fatalError("genCallIntCallback not supported");
 	}
 
-	public void genCallNative(Object loc, int off, boolean relative, int parSize, boolean windows, int resultType)
-	{
-		genCallNative(loc, off, relative, parSize, windows);
-	}
-
-	public void genCallNative(Object loc, int off, boolean relative, int parSize, boolean noCleanUp)
+	public void genCallNative(Object loc, int off, boolean relative, int parSize, int resultType)
 	{
 		fatalError("genCallNative not supported");
 	}

@@ -1,8 +1,7 @@
 /*
  * Copyright (C) 2026 Konloch
  *
- * This file is part of Jaxon's fork of SJC
- * (Small Java Compiler).
+ * This file is part of the Jaxon project.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -11,7 +10,12 @@ package sjc.frontend.sjava;
 
 import sjc.compbase.*;
 
-// Constraints belong to one candidate. Never use an erased match to resolve a conflict.
+/**
+ * Constraints belong to one candidate. Never use an erased match to resolve a conflict.
+ *
+ * @author Konloch
+ * @date 12/17/2026
+ */
 class TypeInference
 {
 	private static final int EXACT = 0, LOWER = 1, UPPER = 2;

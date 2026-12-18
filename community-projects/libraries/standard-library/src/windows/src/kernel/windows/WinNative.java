@@ -46,166 +46,122 @@ class WinNative
 	}
 
 	static int LoadLibraryExW;
-	@SJC.WinDLL
 	static native int LoadLibraryExW(int path, int file, int flags);
 
 	static int GetProcAddress;
-	@SJC.WinDLL
 	static native int GetProcAddress(int module, int name);
 
 	static int FreeLibrary;
-	@SJC.WinDLL
 	static native int FreeLibrary(int module);
 
-	static int GetModuleFileNameW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int GetModuleFileNameW(int module, int buffer, int size);
 
-	static int GetCurrentProcessId;
-	@SJC.WinDLL
-	static native int GetCurrentProcessId();
-
-	static int GetEnvironmentVariableW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int GetEnvironmentVariableW(int name, int buffer, int size);
 
-	static int GetStdHandle;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int GetStdHandle(int which);
 
 	static int GetLastError;
-	@SJC.WinDLL
 	static native int GetLastError();
 
-	static int ReadFile;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int ReadFile(int handle, int buffer, int length, int count, int overlapped);
 
-	static int MoveFileExW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int MoveFileExW(int oldPath, int newPath, int flags);
 
-	static int CreateFileW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int CreateFileW(int path, int access, int share, int security, int creation, int flags, int template);
 
-	static int CloseHandle;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int CloseHandle(int handle);
 
-	static int CopyFileW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int CopyFileW(int source, int destination, int exclusive);
 
-	static int GetFileAttributesW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int GetFileAttributesW(int path);
 
-	static int GetFinalPathNameByHandleW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int GetFinalPathNameByHandleW(int handle, int path, int length, int flags);
 
-	static int CreateMutexW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int CreateMutexW(int security, int owner, int name);
 
-	static int WaitForSingleObject;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int WaitForSingleObject(int handle, int timeout);
 
-	static int GetExitCodeProcess;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int GetExitCodeProcess(int process, int code);
 
-	static int ReleaseMutex;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int ReleaseMutex(int handle);
 
-	static int SetFileInformationByHandle;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int SetFileInformationByHandle(int handle, int kind, int buffer, int size);
 
-	static int CreateProcessW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int CreateProcessW(int program, int command, int security, int threadSecurity, int inherit, int flags, int environment, int directory, int startup, int info);
 
-	static int GetSystemDirectoryW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int GetSystemDirectoryW(int path, int size);
 
-	static int SetEnvironmentVariableW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int SetEnvironmentVariableW(int name, int value);
 
-	static int ExpandEnvironmentStringsW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int ExpandEnvironmentStringsW(int text, int buffer, int length);
 
-	static int LCMapStringW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int LCMapStringW(int locale, int flags, int text, int length, int buffer, int size);
 
-	static int CompareStringOrdinal;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	static native int CompareStringOrdinal(int a, int na, int b, int nb, int ignoreCase);
 
-	static int RegOpenKeyExW;
-	@SJC.WinDLL
+	@Import("advapi32.dll")
 	static native int RegOpenKeyExW(int hive, int path, int options, int access, int result);
 
-	static int RegQueryValueExW;
-	@SJC.WinDLL
+	@Import("advapi32.dll")
 	static native int RegQueryValueExW(int key, int name, int reserved, int type, int data, int size);
 
-	static int RegSetValueExW;
-	@SJC.WinDLL
+	@Import("advapi32.dll")
 	static native int RegSetValueExW(int key, int name, int reserved, int type, int data, int size);
 
-	static int RegDeleteValueW;
-	@SJC.WinDLL
+	@Import("advapi32.dll")
 	static native int RegDeleteValueW(int key, int name);
 
-	static int RegCloseKey;
-	@SJC.WinDLL
+	@Import("advapi32.dll")
 	static native int RegCloseKey(int key);
 
-	static int SendMessageTimeoutW;
-	@SJC.WinDLL
+	@Import("user32.dll")
 	static native int SendMessageTimeoutW(int window, int message, int w, int l, int flags, int timeout, int result);
 
-	static int WinHttpOpen;
-	@SJC.WinDLL
+	@Import("winhttp.dll")
 	static native int WinHttpOpen(int agent, int proxy, int server, int bypass, int flags);
 
-	static int WinHttpConnect;
-	@SJC.WinDLL
+	@Import("winhttp.dll")
 	static native int WinHttpConnect(int session, int host, int port, int reserved);
 
-	static int WinHttpOpenRequest;
-	@SJC.WinDLL
+	@Import("winhttp.dll")
 	static native int WinHttpOpenRequest(int connection, int method, int path, int version, int referer, int accept, int flags);
 
-	static int WinHttpSendRequest;
-	@SJC.WinDLL
+	@Import("winhttp.dll")
 	static native int WinHttpSendRequest(int request, int headers, int length, int optional, int size, int total, int context);
 
-	static int WinHttpReceiveResponse;
-	@SJC.WinDLL
+	@Import("winhttp.dll")
 	static native int WinHttpReceiveResponse(int request, int reserved);
 
-	static int WinHttpQueryHeaders;
-	@SJC.WinDLL
+	@Import("winhttp.dll")
 	static native int WinHttpQueryHeaders(int request, int info, int name, int buffer, int length, int index);
 
-	static int WinHttpReadData;
-	@SJC.WinDLL
+	@Import("winhttp.dll")
 	static native int WinHttpReadData(int request, int buffer, int length, int count);
 
-	static int WinHttpCloseHandle;
-	@SJC.WinDLL
+	@Import("winhttp.dll")
 	static native int WinHttpCloseHandle(int handle);
 
-	static int WinHttpSetTimeouts;
-	@SJC.WinDLL
+	@Import("winhttp.dll")
 	static native int WinHttpSetTimeouts(int session, int resolve, int connect, int send, int receive);
 }

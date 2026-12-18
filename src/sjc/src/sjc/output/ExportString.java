@@ -1,8 +1,7 @@
 /*
  * Copyright (C) 2026 Konloch
  *
- * This file is part of Jaxon's fork of SJC
- * (Small Java Compiler).
+ * This file is part of the Jaxon project.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -14,6 +13,10 @@ import java.nio.charset.StandardCharsets;
 import sjc.compbase.*;
 import sjc.frontend.sjava.JMthd;
 
+/**
+ * @author Konloch
+ * @date 12/17/2026
+ */
 final class ExportString
 {
 	static boolean result(Mthd method, Context ctx)

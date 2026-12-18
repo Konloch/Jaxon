@@ -88,7 +88,7 @@ class Packages
 				String name = dependency.key();
 				SourceCatalog.checkName(name);
 
-				if(ProjectBuild.targetName(name) != null || name.equals("shared"))
+				if(ProjectBuild.targetName(name) != null || SourceCatalog.shared(name))
 					throw new IOException("Reserved SDK name in dependencies: " + name);
 
 				check(catalog, updates, name, name, dependency.stringValue());

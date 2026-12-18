@@ -1,15 +1,19 @@
 /*
  * Copyright (C) 2026 Konloch
  *
- * This file is part of Jaxon's fork of SJC
- * (Small Java Compiler).
+ * This file is part of the Jaxon project.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
 package sjc.real;
 
-// Exact decimal and hexadecimal input for both floating point formats. The compiler also runs without java.math.
+/**
+ * Exact decimal and hexadecimal input for both floating point formats. The compiler also runs without java.math.
+ *
+ * @author Konloch
+ * @date 12/17/2026
+ */
 public class Decimal
 {
 	// Multiplication by sixteen including the carry fits in a signed int.

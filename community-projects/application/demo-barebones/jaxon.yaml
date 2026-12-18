@@ -1,4 +1,4 @@
-name: demo-barebones
+name: app-demo-barebones
 main: app.Main
 version: 1.0.0
 symbols: true
@@ -11,10 +11,6 @@ targets:
     version: 1.1.0
     backend: src/windows/src
     output: build/windows/build.exe
-  windows-x86-gui:
-    version: 1.1.0
-    backend: src/windows/src
-    output: build/windows/app.exe
   linux-x86:
     version: 1.1.0
     backend: src/linux/src

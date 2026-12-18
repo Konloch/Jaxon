@@ -3,12 +3,11 @@ Prints Hello World to the console
 
 # How To Build
 
-Run `jaxon build` in this directory to build all three targets.
+Run `jaxon build` in this directory to build both targets.
 
 | Target | Build command | Output |
 | --- | --- | --- |
 | Windows console | `jaxon build windows-x86` | `build/windows/build.exe` |
-| Windows GUI | `jaxon build windows-x86-gui` | `build/windows/app.exe` |
 | Linux | `jaxon build linux-x86` | `build/linux/build` |
 
 # How To Run

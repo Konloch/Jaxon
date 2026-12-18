@@ -1336,6 +1336,10 @@ public abstract class X86Base extends Architecture
 			}
 		}
 		
+		// A shorter backward jump also moves the end of the instruction closer to its target.
+		if (relative < -128 && relative + me.size - 2 >= -128)
+			relative += me.size - 2;
+
 		if (me.iPar1 == 0)
 		{ //jump unconditionally
 			if (relative >= -128 && relative <= 127)
@@ -1344,14 +1348,6 @@ public abstract class X86Base extends Architecture
 				me.code[1] = (byte) relative;
 				if (me.size == 2)
 					return false;
-				me.size = 2;
-				return true;
-			}
-			if (relative >= -131 && relative <= -129 && me.size == 5)
-			{ //re-encoding far jump as short jump allows short jump
-				relative += 3; //distance will be 3 bytes nearer and then fit in short jump
-				me.code[0] = (byte) 0xEB;
-				me.code[1] = (byte) relative;
 				me.size = 2;
 				return true;
 			}
@@ -1411,14 +1407,6 @@ public abstract class X86Base extends Architecture
 				me.code[1] = (byte) relative;
 				if (me.size == 2)
 					return false;
-				me.size = 2;
-				return true;
-			}
-			if (relative >= -131 && relative <= -129 && me.size == 5)
-			{ //re-encoding far jump as short jump allows short jump
-				relative += 3; //distance will be 3 bytes nearer and then fit in short jump
-				me.code[0] = (byte) (0x70 | bbbb);
-				me.code[1] = (byte) relative;
 				me.size = 2;
 				return true;
 			}
@@ -1908,7 +1896,8 @@ public abstract class X86Base extends Architecture
 							printMemSize = true;
 						break;
 					case I_MOVSX:
-						v.print("MOVSX ");
+					case I_MOVSXD:
+						v.print((i.type & IM_OP) == I_MOVSX ? "MOVSX " : "MOVSXD ");
 						if ((i.type & IM_P0) == I_mem0 || (i.type & IM_P1) == I_mem1)
 							printMemSize = true;
 						break;

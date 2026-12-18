@@ -63,9 +63,6 @@ public @interface SJC
 	public static @interface ExplicitConversion
 	{}
 	
-	public static @interface WinDLL
-	{}
-	
 	public static @interface IgnoreUnit
 	{}
 	

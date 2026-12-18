@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>%title%</title>
+	<style>
+		body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #111; color: white; }
+		canvas { max-width: 100vw; max-height: 100vh; object-fit: contain; }
+	</style>
+</head>
+<body>
+	<pre id="jaxon-console" hidden></pre>
+	<canvas id="screen" hidden width="%width%" height="%height%" tabindex="0" aria-label="%title%"
+		data-fullscreen="%fullscreen%" data-pointer-lock="%pointer-lock%"></canvas>
+	<script>
+		document.getElementById("screen").addEventListener("click", function()
+		{
+			if (this.dataset.pointerLock === "true" && document.pointerLockElement !== this)
+				this.requestPointerLock?.()?.catch(console.error);
+
+			if (this.dataset.fullscreen === "true" && document.fullscreenElement !== this)
+				this.requestFullscreen?.()?.catch(console.error);
+		});
+	</script>
+	%jaxon%
+</body>
+</html>

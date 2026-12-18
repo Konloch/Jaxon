@@ -1,8 +1,7 @@
 /*
  * Copyright (C) 2026 Konloch
  *
- * This file is part of Jaxon's fork of SJC
- * (Small Java Compiler).
+ * This file is part of the Jaxon project.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -12,7 +11,12 @@ package sjc.backend.wasm;
 import sjc.backend.Instruction;
 import sjc.backend.ssa.SSADef;
 
-// Each invocation owns its handler chain. Only the exception crosses Wasm calls.
+/**
+ * Each invocation owns its handler chain. Only the exception crosses Wasm calls.
+ *
+ * @author Konloch
+ * @date 12/17/2026
+ */
 class WasmThrow
 {
 	// SJC reserves seven pointer-sized slots. The dispatch label stays an i32.

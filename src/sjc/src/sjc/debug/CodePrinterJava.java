@@ -1232,11 +1232,6 @@ public class CodePrinterJava extends DebugWriter
 			spaceIndent();
 			finalOut.println("@SJC.ExplicitConversion");
 		}
-		if ((marker & Marks.K_NWIN) != 0)
-		{
-			spaceIndent();
-			finalOut.println("@SJC.WinDLL");
-		}
 		if ((marker & Marks.K_FOCD) != 0)
 		{
 			spaceIndent();

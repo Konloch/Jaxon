@@ -1235,12 +1235,15 @@ public class IA32 extends X86Registers
 						}
 						if (xchg)
 							ins(I_XCHGregreg, dst, src2);
+
 						restoreReg(usedMask);
+
 						if (type != StdTypes.T_INT && type != StdTypes.T_BOOL)
 						{
 							tmp = getReg(1, dstR, type, false);
-							ins(I_MOVSXregreg, dst, tmp);
+							ins(type == StdTypes.T_CHAR ? I_MOVZXregreg : I_MOVSXregreg, xchg ? src2 : dst, tmp);
 						}
+
 						return;
 				}
 				fatalError(ERR_UNSOP_GENBINOP);
@@ -1549,8 +1552,8 @@ public class IA32 extends X86Registers
 								ins(I_SHLregimm, dst, 0, 0, val);
 								break;
 							case Ops.B_SHRL:
-								ins(I_SHRregimm, getReg(1, dstR, type, false), 0, 0, val);
-								break; //use real operand size
+								ins(I_SHRregimm, dst, 0, 0, val);
+								break;
 							case Ops.B_SHRA:
 								ins(I_SARregimm, dst, 0, 0, val);
 								break;
@@ -1993,15 +1996,32 @@ public class IA32 extends X86Registers
 		ins(I_POPreg, R_EAX);
 	}
 	
-	public void genCallNative(Object loc, int off, boolean relative, int parSize, boolean noCleanUp)
+	@Override
+	public void genCallNative(Object loc, int off, boolean relative, int parSize, int resultType)
 	{
-		if (relative)
+		// EBX survives both cdecl and stdcall. Restore ESP independently of callee cleanup.
+		ins(I_PUSHreg, R_EBX);
+		ins(I_MOVregreg, R_EBX, R_ESP);
+		ins(I_ANDregimm, R_ESP, 0, 0, -16);
+
+		if (parSize > 0)
+			ins(I_SUBregimm, R_ESP, 0, 0, (parSize + 15) & -16);
+
+		for (int offset = 0; offset < parSize; offset += 4)
 		{
-			ins(I_CALLmem, R_EDI, 0, off, 0, parSize);
+			ins(I_MOVregmem, R_EAX, R_EBX, offset + 4);
+			ins(I_MOVmemreg, R_ESP, R_EAX, offset);
 		}
+
+		if (relative)
+			ins(I_CALLmem, R_EDI, 0, off, 0, parSize);
 		else
 			ins(I_CALLmem, 0, 0, mem.getAddrAsInt(loc, off), 0, parSize);
-		if (!noCleanUp && parSize > 0)
+
+		ins(I_MOVregreg, R_ESP, R_EBX);
+		ins(I_POPreg, R_EBX);
+
+		if (parSize > 0)
 			ins(I_ADDregimm, R_ESP, 0, 0, parSize);
 	}
 	

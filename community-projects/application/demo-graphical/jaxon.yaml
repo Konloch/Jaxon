@@ -1,4 +1,4 @@
-name: demo-graphical
+name: app-demo-graphical
 main: app.Main
 version: 1.0.0
 symbols: true
@@ -10,10 +10,7 @@ targets:
   windows-x86:
     version: 1.1.0
     backend: src/windows/src
-    output: build/windows/build.exe
-  windows-x86-gui:
-    version: 1.1.0
-    backend: src/windows/src
+    console: false
     output: build/windows/app.exe
   linux-x86:
     version: 1.1.0

@@ -1329,7 +1329,7 @@ public class MyCPU extends Architecture
 		int i, max, r;
 		Instruction zeroKeeper;
 		max = getByteCount(type);
-		if (cond != Ops.C_EQ && cond != Ops.C_NE && cond != Ops.C_BO)
+		if (cond != Ops.C_EQ && cond != Ops.C_NE && cond != Ops.C_BO && type != StdTypes.T_CHAR)
 		{
 			if ((r = getRegZPAddr(max, src, type, false)) == -1)
 				return 0;
@@ -1343,7 +1343,7 @@ public class MyCPU extends Architecture
 		{
 			if ((r = getRegZPAddr(i, src, type, false)) == -1)
 				return 0;
-			if (i == max && cond != Ops.C_EQ && cond != Ops.C_NE && cond != Ops.C_BO)
+			if (i == max && cond != Ops.C_EQ && cond != Ops.C_NE && cond != Ops.C_BO && type != StdTypes.T_CHAR)
 			{
 				ins(I_LDAzp, ZPAddrTmpLo);
 				ins(i == 1 ? I_CMPimm : I_SBCimm, ((val >>> ((i - 1) << 3)) & 0xFF) ^ 0x80);
@@ -1383,10 +1383,10 @@ public class MyCPU extends Architecture
 		{
 			if ((r = getRegZPAddr(i, src, StdTypes.T_LONG, false)) == -1)
 				return 0;
-			if (i == 1 && cond != Ops.C_EQ && cond != Ops.C_NE && cond != Ops.C_BO)
+			if (i == 8 && cond != Ops.C_EQ && cond != Ops.C_NE && cond != Ops.C_BO)
 			{
 				ins(I_LDAzp, ZPAddrTmpLo);
-				ins(i == 1 ? I_CMPimm : I_SBCimm, ((int) ((val >>> ((i - 1) << 3))) & 0xFF) ^ 0x80);
+				ins(I_SBCimm, (int) (val >>> 56) ^ 0x80);
 			}
 			else
 			{

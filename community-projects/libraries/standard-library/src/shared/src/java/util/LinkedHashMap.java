@@ -34,7 +34,7 @@ public class LinkedHashMap<K, V> extends HashMap<K, V>
 	{
 		super(map == null ? 0 : HashMap.capacityFor(map.size()));
 		copying = true;
-		super.putAll(map);
+		putEntries(map);
 		copying = false;
 	}
 

@@ -10,31 +10,31 @@ path = embedded/atmega
 1.1.3 | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
 1.1.4 | 5df6dd6bde14bee87fc57661ec5a9c121b3173bb
 
-[barebones]
+[app-demo-barebones]
 path = application/demo-barebones
 0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
 
-[baremetal]
+[os-baremetal]
 path = operating-system/hello-world
 1.1.0 | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
 1.1.1 | 37de1a53bb57305c2dde3715e6ccc7e308499f06
 1.1.3 | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
 1.1.4 | 5df6dd6bde14bee87fc57661ec5a9c121b3173bb
 
-[console]
+[app-demo-console]
 path = application/demo-console
-0.0.9 | 1.0.0 | standard-library@0.1.0 | 2a0dbec29623f1fa63004341e77dcb6d00b4025e
+0.0.9 | 1.0.0 | stdlib@0.1.0 | 2a0dbec29623f1fa63004341e77dcb6d00b4025e
 0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
 
-[fake-javac]
+[app-fake-javac]
 path = application/fake-javac
 0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
 
-[graphical]
+[app-demo-graphical]
 path = application/demo-graphical
 0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
 
-[helix-os]
+[os-helix]
 path = operating-system/helix-os
 0.1.0 | 1.0.0 | - | 3e5ca89bc287912ecc11439c61a3715a7a2eb09b
 
@@ -42,55 +42,55 @@ path = operating-system/helix-os
 path = libraries/json
 1.0.0 | 1.1.0 | - | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
 
-[linux]
+[stdlib-linux]
 path = libraries/standard-library/src/linux
-1.1.0 | shared | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
-1.1.1 | shared | 37de1a53bb57305c2dde3715e6ccc7e308499f06
-1.1.3 | shared | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
-1.1.4 | shared | 5df6dd6bde14bee87fc57661ec5a9c121b3173bb
+1.1.0 | stdlib-shared | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
+1.1.1 | stdlib-shared | 37de1a53bb57305c2dde3715e6ccc7e308499f06
+1.1.3 | stdlib-shared | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
+1.1.4 | stdlib-shared | 5df6dd6bde14bee87fc57661ec5a9c121b3173bb
 
-[macos]
+[stdlib-macos]
 path = libraries/standard-library/src/macos
-1.1.0 | shared | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
-1.1.1 | shared | 37de1a53bb57305c2dde3715e6ccc7e308499f06
-1.1.3 | shared | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
-1.1.4 | shared | 5df6dd6bde14bee87fc57661ec5a9c121b3173bb
+1.1.0 | stdlib-shared | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
+1.1.1 | stdlib-shared | 37de1a53bb57305c2dde3715e6ccc7e308499f06
+1.1.3 | stdlib-shared | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
+1.1.4 | stdlib-shared | 5df6dd6bde14bee87fc57661ec5a9c121b3173bb
 
-[operating-system]
+[os]
 path = operating-system/picos
 0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
 
-[operating-system-hello-world]
+[os-hello-world]
 path = operating-system/hello-world
 0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
 
-[picos]
+[os-picos]
 path = operating-system/picos
 0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
 
-[self-made-os]
+[os-self-made]
 path = operating-system/self-made-os
 0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
 
-[shared]
+[stdlib-shared]
 path = libraries/standard-library/src/shared
 1.1.0 | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
 1.1.1 | 37de1a53bb57305c2dde3715e6ccc7e308499f06
 1.1.3 | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
 1.1.4 | 5df6dd6bde14bee87fc57661ec5a9c121b3173bb
 
-[standard-library]
+[stdlib]
 path = application/standard-library
 0.1.0 | 1.0.0 | - | 2a0dbec29623f1fa63004341e77dcb6d00b4025e
 
-[windows]
+[stdlib-windows]
 path = libraries/standard-library/src/windows
-1.1.0 | shared | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
-1.1.1 | shared | 37de1a53bb57305c2dde3715e6ccc7e308499f06
-1.1.3 | shared | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
-1.1.4 | shared | 5df6dd6bde14bee87fc57661ec5a9c121b3173bb
+1.1.0 | stdlib-shared | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
+1.1.1 | stdlib-shared | 37de1a53bb57305c2dde3715e6ccc7e308499f06
+1.1.3 | stdlib-shared | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
+1.1.4 | stdlib-shared | 5df6dd6bde14bee87fc57661ec5a9c121b3173bb
 
-[winux]
+[os-winux]
 path = operating-system/winux
 0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
 

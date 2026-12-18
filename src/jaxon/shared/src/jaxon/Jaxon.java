@@ -73,10 +73,10 @@ public class Jaxon
 			if (args.length > 1 && args[1].endsWith(".java"))
 			{
 				if (args.length == 2)
-					return ProjectBuild.single(args[1], null, null, analyze);
+					return ProjectBuild.single(args[1], null, analyze);
 
 				if (args.length == 4 && args[2].equals("--target"))
-					return ProjectBuild.single(args[1], args[3], null, analyze);
+					return ProjectBuild.single(args[1], args[3], analyze);
 
 				return error("Usage: jaxon build <file.java> [--target <target>] [--analyze]");
 			}
@@ -89,25 +89,11 @@ public class Jaxon
 
 		if (args[0].equals("run"))
 		{
-			String target = args.length > 1 && !args[1].equals("--") ? args[1] : null;
-			int start = target == null ? 1 : 2;
-
-			if (start < args.length)
-			{
-				if (!args[start].equals("--"))
-					return error("Usage: jaxon run [target|file.java] [-- arguments...]");
-
-				start++;
-			}
-
-			String[] arguments = new String[args.length - start];
+			String[] arguments = new String[args.length - 1];
 			for (int i = 0; i < arguments.length; i++)
-				arguments[i] = args[start + i];
+				arguments[i] = args[i + 1];
 
-			if (target != null && target.endsWith(".java"))
-				return ProjectBuild.single(target, null, arguments, false);
-
-			return ProjectBuild.run(target, arguments, false);
+			return ProjectBuild.run(null, arguments, false);
 		}
 
 		String command = args[0];

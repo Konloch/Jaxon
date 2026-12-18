@@ -362,7 +362,7 @@ class SourceCatalog
 
 	static boolean remote(String name, String version, String source)
 	{
-		boolean sdk = ProjectBuild.targetName(name) != null || name.equals("shared") || name.equals("jdk");
+		boolean sdk = ProjectBuild.targetName(name) != null || shared(name) || name.equals("jdk");
 		if(!source.startsWith(sdk ? "https://github.com/Konloch/Jaxon/" : "https://github.com/") || source.indexOf("..") >= 0)
 			return false;
 
@@ -682,9 +682,28 @@ class SourceCatalog
 		return result;
 	}
 
+	static boolean shared(String name)
+	{
+		return name.equals("shared") || name.equals("stdlib-shared");
+	}
+
+	private Releases releases(String name)
+	{
+		if (name.equals("windows") || name.equals("linux") || name.equals("macos") || name.equals("shared"))
+		{
+			Releases sdk = packages.get("stdlib-" + name);
+			if (sdk != null)
+				return sdk;
+		}
+		else if (name.equals("baremetal") && packages.containsKey("os-baremetal"))
+			return packages.get("os-baremetal");
+
+		return packages.get(name);
+	}
+
 	Release latest(String name)
 	{
-		Releases releases = packages.get(name);
+		Releases releases = releases(name);
 		return releases == null ? null : releases.latest;
 	}
 
@@ -695,7 +714,7 @@ class SourceCatalog
 
 	Release lookup(String name, String version) throws IOException
 	{
-		Releases releases = packages.get(name);
+		Releases releases = releases(name);
 		if(releases == null)
 			return null;
 

@@ -46,7 +46,7 @@ public class HashMap<K, V> implements Map<K, V>
 	public HashMap(Map<? extends K, ? extends V> map)
 	{
 		this(map == null ? 0 : capacityFor(map.size()));
-		putAll(map);
+		putEntries(map);
 	}
 
 	static int capacityFor(int size)
@@ -226,6 +226,11 @@ public class HashMap<K, V> implements Map<K, V>
 	@Override
 	public void putAll(Map<? extends K, ? extends V> map)
 	{
+		putEntries(map);
+	}
+
+	final void putEntries(Map<? extends K, ? extends V> map)
+	{
 		if (map == null)
 			throw new NullPointerException("Missing map");
 
@@ -233,7 +238,7 @@ public class HashMap<K, V> implements Map<K, V>
 		while (iterator.hasNext())
 		{
 			Map.Entry<? extends K, ? extends V> entry = iterator.next();
-			put(entry.getKey(), entry.getValue());
+			put(entry.getKey(), entry.getValue(), false);
 		}
 	}
 

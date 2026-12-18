@@ -876,6 +876,11 @@ public class Context
 				(excRuntime == null || !excRuntime.isParent(type, this)) && (excError == null || !excError.isParent(type, this));
 	}
 
+	public String importLibrary(int fileID, String name)
+	{
+		return name;
+	}
+
 	protected boolean beforeUnitResolving()
 	{
 		return true;

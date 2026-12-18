@@ -25,7 +25,7 @@ package sjc.compbase;
  * @version 101222 added K_FOCD
  * version 101125 added K_NTCB
  * version 101021 added K_ASRT
- * version 100512 got K_EXPC, K_NWIN from Modifier, added K_FCDG
+ * version 100512 got K_EXPC from Modifier, added K_FCDG
  * version 100402 added K_IGNU mark
  * version 091112 added K_EXPC mark, immediatly moved to Modifier as MC_EXPCONV
  * version 091104 added K_SLHI mark
@@ -57,7 +57,6 @@ public class Marks
 	public final static int K_IGNU = 0x01000; //ignore unit (do not compile)
 	public final static int K_FOCD = 0x02000; //force own class descriptor
 	public final static int K_EXPC = 0x04000; //force explicit type conversion
-	public final static int K_NWIN = 0x08000; //windows dll-call
 	public final static int K_FCDG = 0x10000; //force code generation
 	public final static int K_ASRT = 0x20000; //enable assert checks
 	public final static int K_NTCB = 0x40000; //native callback, to not clean up in return statement

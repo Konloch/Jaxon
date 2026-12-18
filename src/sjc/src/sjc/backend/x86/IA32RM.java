@@ -488,79 +488,67 @@ public class IA32RM extends X86Base
 				ins(I_MOVregreg, dstL, srcL);
 				return;
 			}
-			if ((src = getReg(1, srcR, fromType, false)) == 0)
-				return;
+
 			if (fromType != StdTypes.T_INT)
-			{ //convert 8/16-bit to 32 bit
-				ins(I_MOVSXregreg, dst, src);
-				src |= RS_E; //use as E* register
-			}
+				ins(fromType == StdTypes.T_CHAR ? I_MOVZXregreg : I_MOVSXregreg, dst, src);
 			else if (src != dst)
 				ins(I_MOVregreg, dst, src);
+
 			if (dst == R_EAX && dstL == R_EDX)
 				ins(I_CWDE);
+			else if (fromType == StdTypes.T_CHAR)
+				ins(I_XORregreg, dstL, dstL);
 			else
 			{
-				ins(I_MOVregreg, dstL, src);
+				ins(I_MOVregreg, dstL, dst);
 				ins(I_SARregimm, dstL, 0, 0, 31);
 			}
+
 			return;
 		}
-		//toType!=T_LONG
+
+		dst |= RS_E;
+
 		switch (fromType)
 		{
 			case StdTypes.T_BYTE:
 				switch (toType)
 				{
 					case StdTypes.T_BYTE:
-						//nothing to do for byte->byte
-						if (dst != (src | RS_E))
-							ins(I_MOVregreg, dst, src);
-						//else: nothing to do
-						return;
 					case StdTypes.T_SHRT:
 					case StdTypes.T_INT:
 						ins(I_MOVSXregreg, dst, src);
 						return;
 					case StdTypes.T_CHAR:
-						ins(I_MOVZXregreg, dst, src);
+						ins(I_MOVSXregreg, dst, src);
+						ins(I_MOVZXregreg, dst, (dst & ~RS_E) | RS_X);
 						return;
 				}
 				break;
 			case StdTypes.T_SHRT:
 			case StdTypes.T_CHAR:
-				switch (toType)
-				{
-					case StdTypes.T_BYTE:
-					case StdTypes.T_SHRT:
-					case StdTypes.T_CHAR:
-						//nothing to do for short/char->byte/short/char
-						if (dst != (src | RS_E))
-							ins(I_MOVregreg, dst, src);
-						//else: nothing to do
-						return;
-					case StdTypes.T_INT:
-						ins(I_MOVSXregreg, dst, src);
-						return;
-				}
-				break;
 			case StdTypes.T_INT:
 			case StdTypes.T_LONG:
 				switch (toType)
 				{
 					case StdTypes.T_BYTE:
 					case StdTypes.T_SHRT:
+						ins(I_MOVSXregreg, dst, getReg(1, srcR, toType, false));
+						return;
 					case StdTypes.T_CHAR:
+						ins(I_MOVZXregreg, dst, getReg(1, srcR, toType, false));
+						return;
 					case StdTypes.T_INT:
-					case StdTypes.T_LONG:
-						//nothing to do for int/long->byte/short/char/int
-						if (dst != (src | RS_E))
+						if (fromType == StdTypes.T_SHRT || fromType == StdTypes.T_CHAR)
+							ins(fromType == StdTypes.T_CHAR ? I_MOVZXregreg : I_MOVSXregreg, dst, src);
+						else if (dst != src)
 							ins(I_MOVregreg, dst, src);
-						//else: nothing to do
+
 						return;
 				}
 				break;
 		}
+
 		fatalError(ERR_UNSTYPE_GENCONVERTVAL);
 	}
 	
@@ -691,6 +679,8 @@ public class IA32RM extends X86Base
 		{ //special case without src2Hi and where src2Lo has to go to ECX for shift
 			if (src2Lo != R_ECX)
 				ins(I_MOVregreg, R_ECX, src2Lo);
+
+			ins(I_ANDregimm, R_CL, 0, 0, 0x3F);
 		}
 		if (src1Hi != R_EDX || src1Lo != R_EAX)
 		{
@@ -756,12 +746,12 @@ public class IA32RM extends X86Base
 							case Ops.A_MUL:
 								if ((dst & RS_E) != RS_E)
 								{
-									ins(I_MOVSX, dst | RS_E, dst);
+									ins(type == StdTypes.T_CHAR ? I_MOVZXregreg : I_MOVSXregreg, dst | RS_E, dst);
 									dst |= RS_E;
 								}
 								if ((src2 & RS_E) != RS_E)
 								{
-									ins(I_MOVSX, src2 | RS_E, src2);
+									ins(type == StdTypes.T_CHAR ? I_MOVZXregreg : I_MOVSXregreg, src2 | RS_E, src2);
 									src2 |= RS_E;
 								}
 								if (dst != R_EAX && src2 != R_EAX)
@@ -788,12 +778,12 @@ public class IA32RM extends X86Base
 							case Ops.A_MOD:
 								if ((dst & RS_E) != RS_E)
 								{
-									ins(I_MOVSX, dst | RS_E, dst);
+									ins(type == StdTypes.T_CHAR ? I_MOVZXregreg : I_MOVSXregreg, dst | RS_E, dst);
 									dst |= RS_E;
 								}
 								if ((src2 & RS_E) != RS_E)
 								{
-									ins(I_MOVSX, src2 | RS_E, src2);
+									ins(type == StdTypes.T_CHAR ? I_MOVZXregreg : I_MOVSXregreg, src2 | RS_E, src2);
 									src2 |= RS_E;
 								}
 								if (dst != R_EAX)
@@ -871,15 +861,19 @@ public class IA32RM extends X86Base
 							case StdTypes.T_BYTE:
 							case StdTypes.T_SHRT:
 								tmp = getReg(1, dstR, type, false);
-								ins(I_MOVSXregreg, dst, tmp);
+								ins(I_MOVSXregreg, dst | RS_E, tmp);
 								break;
 							case StdTypes.T_CHAR:
 								tmp = getReg(1, dstR, type, false);
-								ins(I_MOVZXregreg, dst, tmp);
+								ins(I_MOVZXregreg, dst | RS_E, tmp);
 								break;
 						}
 						return;
 					case Ops.S_BSH:
+						// Promote narrow operands before reserving ECX for the shift count.
+						dst = getReg(1, dstR, StdTypes.T_INT, false);
+						src2 = getReg(1, src2R, StdTypes.T_INT, false);
+
 						if (dst == R_ECX)
 						{ //src2!=R_ECX
 							ins(I_XCHGregreg, R_ECX, src2);
@@ -907,8 +901,8 @@ public class IA32RM extends X86Base
 								ins(I_SHLregreg, dst);
 								break; //second regiser is fixed to cl
 							case Ops.B_SHRL:
-								ins(I_SHRregreg, getReg(1, dstR, type, false));
-								break; //second regiser is fixed to cl, get real operand size
+								ins(I_SHRregreg, dst);
+								break;
 							case Ops.B_SHRA:
 								ins(I_SARregreg, dst);
 								break; //second regiser is fixed to cl
@@ -918,12 +912,15 @@ public class IA32RM extends X86Base
 						}
 						if (xchg)
 							ins(I_XCHGregreg, dst, src2);
+
 						restoreReg(usedMask);
+
 						if (type != StdTypes.T_INT && type != StdTypes.T_BOOL)
 						{
 							tmp = getReg(1, dstR, type, false);
-							ins(I_MOVSXregreg, dst, tmp);
+							ins(type == StdTypes.T_CHAR ? I_MOVZXregreg : I_MOVSXregreg, xchg ? src2 : dst, tmp);
 						}
+
 						return;
 				}
 				fatalError(ERR_UNSTYPE_GENBINOP);
@@ -1860,6 +1857,9 @@ public class IA32RM extends X86Base
 					i.putByte(0x66);
 				i.putByte(0x22 | wordflag);
 				putRegReg(i, reg0, reg1);
+				break;
+			case I_ANDregimm:
+				codeAriRegImm(i, 0x24, sizeprefix, wordflag, reg0, imm);
 				break;
 			case I_XORregreg:
 				if (sizeprefix)

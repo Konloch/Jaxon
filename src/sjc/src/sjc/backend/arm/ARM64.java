@@ -1,8 +1,7 @@
 /*
  * Copyright (C) 2026 Konloch
  *
- * This file is part of Jaxon's fork of SJC
- * (Small Java Compiler).
+ * This file is part of the Jaxon project.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -24,6 +23,9 @@ import sjc.output.SharedLibrary;
  * Native AArch64 lowering for SJC's integer SSA instructions.
  * x0 carries the Java result, x19 and x20 the class and instance.
  * The launcher owns x21. Each Java argument occupies a 16-byte stack slot.
+ *
+ * @author Konloch
+ * @date 12/10/2026
  */
 public class ARM64 extends SSA implements ImageReferences
 {
@@ -141,7 +143,7 @@ public class ARM64 extends SSA implements ImageReferences
 	}
 
 	@Override
-	public void genCallNative(Object loc, int off, boolean relative, int parSize, boolean windows, int resultType)
+	public void genCallNative(Object loc, int off, boolean relative, int parSize, int resultType)
 	{
 		if (relative || resultType == StdTypes.T_FLT || resultType == StdTypes.T_DBL)
 			fatalError("arm64 native calls require static addresses and integer or pointer results");
@@ -493,18 +495,40 @@ public class ARM64 extends SSA implements ImageReferences
 
 	private void immediate(Instruction i, int dst, long value)
 	{
+		if (value >= 0 && value <= 65535)
+		{
+			i.putInt(0xD2800000 | (int) value << 5 | dst);
+			return;
+		}
+
 		if (value < 0 && value >= -65536)
 		{
 			i.putInt(0x92800000 | (~(int) value & 65535) << 5 | dst);
 			return;
 		}
 
-		int op = 0xD2800000;
+		int balance = 0;
 		for (int n = 0; n < 4; n++)
 		{
 			int part = (int) (value >>> (n * 16)) & 65535;
-			if (part == 0 && (value != 0 || n != 0))
+
+			if (part == 65535)
+				balance++;
+			else if (part == 0)
+				balance--;
+		}
+
+		int fill = balance > 0 ? 65535 : 0;
+		int op = balance > 0 ? 0x92800000 : 0xD2800000;
+		for (int n = 0; n < 4; n++)
+		{
+			int part = (int) (value >>> (n * 16)) & 65535;
+
+			if (part == fill)
 				continue;
+
+			if (op == 0x92800000)
+				part ^= 65535;
 
 			i.putInt(op | n << 21 | part << 5 | dst);
 			op = 0xF2800000;

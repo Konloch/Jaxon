@@ -1,8 +1,7 @@
 /*
  * Copyright (C) 2026 Konloch
  *
- * This file is part of Jaxon's fork of SJC
- * (Small Java Compiler).
+ * This file is part of the Jaxon project.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -16,6 +15,7 @@ import sjc.backend.ssa.SSADef;
  * Keep private stack slots in typed Wasm locals for the lifetime of the invocation.
  *
  * @author Konloch
+ * @date 12/17/2026
  */
 final class WasmFrame
 {
@@ -199,6 +199,9 @@ final class WasmFrame
 			case SSADef.I_LOADaddr:
 				return true;
 			case SSADef.I_LOADval:
+				if (locals.forward(i, index))
+					return true;
+
 				body.instruction(0x20, index);
 				locals.set(body, i.reg0, i.iPar1);
 				return true;

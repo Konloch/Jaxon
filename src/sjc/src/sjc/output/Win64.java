@@ -1,8 +1,7 @@
 /*
  * Copyright (C) 2026 Konloch
  *
- * This file is part of Jaxon's fork of SJC
- * (Small Java Compiler).
+ * This file is part of the Jaxon project.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -14,6 +13,10 @@ import sjc.osio.BinWriter;
 import sjc.osio.OsIO;
 import sjc.osio.TextPrinter;
 
+/**
+ * @author Konloch
+ * @date 12/10/2026
+ */
 public class Win64 extends OutputFormat
 {
 	private static final int IMAGE_BASE = 0x400000, BOOT = 0x1000, IMAGE = 0x2000;

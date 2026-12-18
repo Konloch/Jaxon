@@ -210,7 +210,7 @@ public class StVrbl extends Stmt
 		ExBin source = (ExBin) var.init;
 		int type = source.op >>> 16, operation = source.op & 0xFFFF;
 
-		if (type != Ops.S_BSH && (type != Ops.S_ARI || operation == Ops.A_DIV || operation == Ops.A_MOD))
+		if (type != Ops.S_BSH && type != Ops.S_ARI)
 			return null;
 
 		Expr left = intOperand(source.le, ctx);
@@ -220,7 +220,7 @@ public class StVrbl extends Stmt
 
 		Expr right = intOperand(source.ri, ctx);
 
-		if (right == null)
+		if (right == null || type == Ops.S_ARI && (operation == Ops.A_DIV || operation == Ops.A_MOD) && right.getConstIntValue(ctx) == 0)
 			return null;
 
 		ExBin folded = new ExBin(source.op, source.rank, source.fileID, source.line, source.col);

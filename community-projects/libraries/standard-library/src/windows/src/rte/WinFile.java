@@ -1,7 +1,6 @@
 package rte;
 
 import java.io.*;
-import kernel.windows.Win32;
 
 /**
  * @author Konloch
@@ -23,76 +22,58 @@ public class WinFile extends FileHandle
 	private static final int FILE_FLAG_BACKUP_SEMANTICS = 0x02000000;
 	private static final int FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000;
 
-	private static int CreateFileW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int CreateFileW(int path, int access, int share, int security, int disposition, int flags, int template);
 
-	private static int ReadFile;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int ReadFile(int handle, int buffer, int length, int count, int overlapped);
 
-	private static int WriteFile;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int WriteFile(int handle, int buffer, int length, int count, int overlapped);
 
-	private static int CloseHandle;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int CloseHandle(int handle);
 
-	private static int SetFilePointerEx;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int SetFilePointerEx(int handle, int low, int high, int position, int origin);
 
-	private static int GetFileSizeEx;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int GetFileSizeEx(int handle, int size);
 
-	private static int GetFileAttributesW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int GetFileAttributesW(int path);
 
-	private static int GetFileAttributesExW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int GetFileAttributesExW(int path, int level, int data);
 
-	private static int GetFileInformationByHandle;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int GetFileInformationByHandle(int handle, int data);
 
-	private static int GetFullPathNameW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int GetFullPathNameW(int path, int capacity, int result, int filePart);
 
-	private static int CreateDirectoryW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int CreateDirectoryW(int path, int security);
 
-	private static int DeleteFileW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int DeleteFileW(int path);
 
-	private static int RemoveDirectoryW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int RemoveDirectoryW(int path);
 
-	private static int MoveFileW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int MoveFileW(int source, int dest);
 
-	private static int FindFirstFileW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int FindFirstFileW(int mask, int data);
 
-	private static int FindNextFileW;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int FindNextFileW(int search, int data);
 
-	private static int FindClose;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int FindClose(int search);
 
-	private static int GetLastError;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int GetLastError();
 
 	private final int[] count = new int[1];
@@ -103,42 +84,21 @@ public class WinFile extends FileHandle
 		super(handle);
 	}
 
-	private static void init()
-	{
-		int kernel = Win32.loadLibrary("kernel32.dll");
-		CreateFileW = Win32.loadFunction(kernel, "CreateFileW");
-		ReadFile = Win32.loadFunction(kernel, "ReadFile");
-		WriteFile = Win32.loadFunction(kernel, "WriteFile");
-		CloseHandle = Win32.loadFunction(kernel, "CloseHandle");
-		SetFilePointerEx = Win32.loadFunction(kernel, "SetFilePointerEx");
-		GetFileSizeEx = Win32.loadFunction(kernel, "GetFileSizeEx");
-		GetFileAttributesW = Win32.loadFunction(kernel, "GetFileAttributesW");
-		GetFileAttributesExW = Win32.loadFunction(kernel, "GetFileAttributesExW");
-		GetFileInformationByHandle = Win32.loadFunction(kernel, "GetFileInformationByHandle");
-		GetFullPathNameW = Win32.loadFunction(kernel, "GetFullPathNameW");
-		CreateDirectoryW = Win32.loadFunction(kernel, "CreateDirectoryW");
-		DeleteFileW = Win32.loadFunction(kernel, "DeleteFileW");
-		RemoveDirectoryW = Win32.loadFunction(kernel, "RemoveDirectoryW");
-		MoveFileW = Win32.loadFunction(kernel, "MoveFileW");
-		FindFirstFileW = Win32.loadFunction(kernel, "FindFirstFileW");
-		FindNextFileW = Win32.loadFunction(kernel, "FindNextFileW");
-		FindClose = Win32.loadFunction(kernel, "FindClose");
-		GetLastError = Win32.loadFunction(kernel, "GetLastError");
-	}
-
 	private static char[] path(String name)
 	{
 		if (name == null || name.length() == 0 || name.indexOf((char) 0) >= 0)
 			return null;
-		if (GetLastError == 0)
-			init();
+
 		char[] raw = new char[name.length() + 1];
 		name.getChars(0, name.length(), raw, 0);
+
 		if (name.startsWith("\\\\?\\") || name.startsWith("\\\\.\\"))
 			return raw;
+
 		int needed = GetFullPathNameW(MAGIC.addr(raw[0]), 0, 0, 0);
 		if (needed == 0)
 			return null;
+
 		if (needed < 248)
 			return raw;
 
@@ -146,6 +106,7 @@ public class WinFile extends FileHandle
 		int length = GetFullPathNameW(MAGIC.addr(raw[0]), needed, MAGIC.addr(absolute[0]), 0);
 		if (length == 0 || length >= needed)
 			return null;
+
 		boolean unc = absolute[0] == '\\' && absolute[1] == '\\';
 		String prefix = unc ? "\\\\?\\UNC\\" : "\\\\?\\";
 		int start = unc ? 2 : 0;
@@ -237,15 +198,22 @@ public class WinFile extends FileHandle
 	{
 		if (!isDirectory(name))
 			return null;
+
 		String mask = name.endsWith("\\") || name.endsWith("/") || name.endsWith(":") ? "*" : "\\*";
 		char[] pattern = path(name + mask);
+
 		if (pattern == null)
 			return null;
+
+		// Resolve GetLastError before the search so the lookup cannot overwrite the error.
+		GetLastError();
+
 		int[] data = new int[148];
 		int address = MAGIC.addr(data[0]);
 		int search = FindFirstFileW(MAGIC.addr(pattern[0]), address);
 		if (search == -1)
 			return GetLastError() == 2 ? new String[0] : null;
+
 		try
 		{
 			FileNames names = new FileNames();
@@ -254,11 +222,14 @@ public class WinFile extends FileHandle
 				int length = 0;
 				while (length < 260 && MAGIC.rMem16(address + 44 + length * 2) != 0)
 					length++;
+
 				char[] chars = new char[length];
 				for (int i = 0; i < length; i++)
 					chars[i] = (char) MAGIC.rMem16(address + 44 + i * 2);
+
 				names.add(new String(chars));
 			} while (FindNextFileW(search, address) != 0);
+
 			return GetLastError() == 18 ? names.toArray() : null;
 		}
 		finally
@@ -270,18 +241,27 @@ public class WinFile extends FileHandle
 	public static boolean create(String name) throws IOException
 	{
 		char[] file = path(name);
+
 		if (file == null)
 			throw new IOException("Invalid file name");
+
+		// Resolve GetLastError before CreateFileW can fail.
+		GetLastError();
+
 		int fd = CreateFileW(MAGIC.addr(file[0]), GENERIC_WRITE, FILE_SHARE_READ_WRITE, 0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, 0);
 		if (fd == -1)
 		{
 			int error = GetLastError();
+
 			if (error == 80 || error == 183 || GetFileAttributesW(MAGIC.addr(file[0])) != -1)
 				return false;
+
 			throw new IOException("Could not create file");
 		}
+
 		if (CloseHandle(fd) == 0)
 			throw new IOException("Could not close file");
+
 		return true;
 	}
 

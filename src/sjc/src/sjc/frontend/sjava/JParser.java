@@ -125,7 +125,7 @@ public class JParser extends ScannerTokens
 	private int mod_modifier; //Java modifiers delivered by getModifier
 	private int mod_marker; //SJC special modifiers delivered by getModifier
 	private FilledAnno mod_anno; //SJC special annotation modifier delivered by getModifier
-	private String mod_import;
+	private String mod_import, mod_symbol;
 	private String mod_embed;
 	private boolean mod_compileTime;
 	
@@ -338,6 +338,7 @@ public class JParser extends ScannerTokens
 		mod_marker = mod_modifier = 0;
 		mod_anno = null;
 		mod_import = null;
+		mod_symbol = null;
 		mod_embed = null;
 		mod_compileTime = false;
 
@@ -411,20 +412,38 @@ public class JParser extends ScannerTokens
 
 					mod_marker |= Marks.K_EXPORT;
 				}
-				else if (type.name.str.equals("Import") && type.name.next == null && ctx.imgOut instanceof sjc.backend.wasm.WasmModule)
+				else if (type.name.str.equals("Import") && type.name.next == null)
 				{
 					if (curClass == null || !allowAllModifiers || mod_import != null || !accept(S_ENC, E_RO) || !has(S_SCT))
 					{
-						parserError("expected a single @Import(\"module\") on a static native method");
+						parserError("expected @Import(\"module\") or @Import(\"module\", \"symbol\") on a static native method");
 						return false;
 					}
 
 					mod_import = s.nxtSym.strBuf;
 					accept();
 
-					if (mod_import.length() == 0 || !accept(S_ENC, E_RC))
+					if (accept(S_DEL, D_COM))
+					{
+						if (!has(S_SCT) || s.nxtSym.strBuf.length() == 0 || s.nxtSym.strBuf.indexOf((char) 0) >= 0)
+						{
+							parserError("expected a nonempty symbol name in @Import");
+							return false;
+						}
+
+						mod_symbol = s.nxtSym.strBuf;
+						accept();
+					}
+
+					if (mod_import.length() == 0 || mod_import.indexOf((char) 0) >= 0)
 					{
 						parserError("expected a nonempty module name in @Import");
+						return false;
+					}
+
+					if (!accept(S_ENC, E_RC))
+					{
+						parserError("expected closing parenthesis after @Import arguments");
 						return false;
 					}
 				}
@@ -475,8 +494,6 @@ public class JParser extends ScannerTokens
 							mod_marker |= Marks.K_SLHI;
 						else if (aName.equals("ExplicitConversion"))
 							mod_marker |= Marks.K_EXPC;
-						else if (aName.equals("WinDLL"))
-							mod_marker |= Marks.K_NWIN;
 						else if (aName.equals("IgnoreUnit"))
 							mod_marker |= Marks.K_IGNU;
 						else if (aName.equals("GenDesc"))
@@ -1172,7 +1189,7 @@ public class JParser extends ScannerTokens
 			mod = mod_modifier;
 			mark = mod_marker;
 			anno = mod_anno;
-			String importModule = mod_import;
+			String importModule = mod_import, importSymbol = mod_symbol;
 			String embed = mod_embed;
 			boolean evaluate = mod_compileTime;
 
@@ -1183,7 +1200,8 @@ public class JParser extends ScannerTokens
 				return false;
 			}
 
-			if (importModule != null && (mod & (M_STAT | M_NAT)) != (M_STAT | M_NAT))
+			if (importModule != null && ((mod & (M_STAT | M_NAT)) != (M_STAT | M_NAT) || has(S_OKE, O_CLSS) ||
+					has(S_OKE, O_ENUM) || has(S_OKE, O_INTF) || has(S_OKE, O_ANDC) || lookAhead(S_ENC, E_RO)))
 			{
 				parserError("@Import requires a static native method");
 				return false;
@@ -1300,18 +1318,50 @@ public class JParser extends ScannerTokens
 						if ((nm = methodDecl(mod, anno, trf, params, false, syl, syc)) == null)
 							return false;
 
-						if (importModule != null)
-							((sjc.backend.wasm.WasmModule) ctx.imgOut).imports.declare(nm, importModule);
-
 						nm.marker = mark;
+
+						if (importModule != null)
+						{
+							if (importSymbol == null)
+								importSymbol = nm.name;
+
+							if (ctx.imgOut instanceof sjc.backend.wasm.WasmModule)
+								((sjc.backend.wasm.WasmModule) ctx.imgOut).imports.declare(nm, importModule, importSymbol);
+							else
+							{
+								NativeImport binding = new NativeImport(nm, ctx);
+								String error = binding.bind(importModule, importSymbol);
+
+								if (error != null)
+								{
+									parserError(error);
+									return false;
+								}
+
+								binding.address.owner = c;
+								binding.address.nextVrbl = c.vars;
+								c.vars = binding.address;
+
+								if (lv == null)
+									lv = binding.address;
+							}
+						}
+
 						if (lm != null)
 							lm.nextMthd = nm; //not first methoddecl
 						else
 							c.mthds = nm; //store first methoddecl
-						lm = nm;
+
+						lm = nm.nextMthd == null ? nm : (JMthd) nm.nextMthd;
 					}
 					else
 					{ //vardecl
+						if (importModule != null)
+						{
+							parserError("@Import requires a static native method");
+							return false;
+						}
+
 						if ((mark & Marks.K_EXPORT) != 0)
 						{
 							parserError("@Export requires a method");

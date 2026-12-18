@@ -13,20 +13,29 @@ class WasmRuntime
 	static final String PREFIX = "<wasm>/";
 	private static final String KERNEL = PREFIX + "Kernel.java";
 
-	static void starter(File root, boolean desktop) throws IOException
+	static void starter(File root, boolean html, boolean window) throws IOException
 	{
-		File src = new File(root, desktop ? "src/app" : "src");
+		File src = new File(root, "src/app");
 		if (!src.isDirectory() && !src.mkdirs())
 			throw new IOException("Could not create " + src.getPath());
 
-		String source = desktop ? "package app;\n\n" : "";
-		source += "public class Calculator\n{\n";
+		if (window)
+		{
+			DeployFiles.write(new File(src, "Main.java"), WebRuntime.text("js/starter/app/Main.java"));
+			return;
+		}
 
-		if (desktop)
-			source += "\tpublic static void main(String[] args)\n\t{\n\t\tadd(20, 22);\n\t}\n\n";
+		String source = "package app;\n\npublic class Main\n{\n";
+		source += "\tpublic static void main(String[] args)\n\t{\n";
 
+		if (html)
+			source += "\t\tSystem.out.println(\"Hello from Jaxon!\");\n";
+		else
+			source += "\t\tadd(20, 22);\n";
+
+		source += "\t}\n\n";
 		source += "\t@Export\n\tpublic static int add(int x, int y)\n\t{\n\t\treturn x + y;\n\t}\n}\n";
-		DeployFiles.write(new File(src, "Calculator.java"), source);
+		DeployFiles.write(new File(src, "Main.java"), source);
 	}
 
 	static void sources(SourcePaths paths, boolean wasi, boolean wide)

@@ -21,6 +21,7 @@ package sjc.backend.x86;
 import sjc.backend.Instruction;
 import sjc.compbase.Marks;
 import sjc.compbase.Mthd;
+import sjc.compbase.Ops;
 import sjc.compbase.StdTypes;
 
 /**
@@ -604,12 +605,12 @@ public class IA32Opti extends IA32
 						break;
 					case I_MOVSXregreg:
 					case I_MOVZXregreg:
-						if ((tmp = searchCorrespReadAfter(now, now.reg0, false)) == null || tmp.type != I_MOVmemreg || hasReadAfter(tmp, now.reg0) || (tmp.reg1 & RS_E) != (now.reg1 & RS_E))
+						if ((tmp = searchCorrespReadAfter(now, now.reg0, false)) == null || tmp.type != I_MOVmemreg || hasReadAfter(tmp, now.reg0))
 							break;
-						if (readReg(now.reg0) == readReg(now.reg1))
-						{
-							set(tmp, I_MOVmemreg, tmp.reg0, now.reg1, tmp.iPar1, tmp.iPar2, tmp.iPar3);
-						}
+
+						if (readReg(now.reg0) != readReg(now.reg1) || readReg(tmp.reg0) == readReg(now.reg0) || tmp.reg1 != now.reg1)
+							break;
+
 						kill(now);
 						redo = true;
 						break;
@@ -619,6 +620,9 @@ public class IA32Opti extends IA32
 						switch (tmp.type)
 						{
 							case I_MOVmemreg:
+								if (readReg(tmp.reg0) == readReg(now.reg0) || readReg(tmp.reg1) != readReg(now.reg0))
+									break;
+
 								if (!hasReadAfter(tmp, now.reg0) && (tmp.reg1 & RS_E) == (now.iPar3 == 1 ? RS_L : RS_X))
 								{
 									set(now, I_MOVregmem, (now.reg0 & ~RS_E) | (tmp.reg1 & RS_E), now.reg1, now.iPar1, 0, 0);
@@ -657,6 +661,9 @@ public class IA32Opti extends IA32
 								redo = true;
 								break;
 							case I_XORregreg:
+								if (tmp.reg0 != tmp.reg1)
+									break;
+
 								set(now, I_PUSHimm, 0, 0, 0, 0, 0);
 								kill(tmp);
 								redo = true;
@@ -709,7 +716,7 @@ public class IA32Opti extends IA32
 								break;
 							if (tmp.type == I_MOVSXregmem)
 							{ //need closer look
-								if (flag && tmp.iPar2 == 1)
+								if (flag && tmp.iPar3 == 1)
 									break; //break if source is 8 bit and dest 16 bit
 							}
 							else if (tmp.type != I_MOVregmem)
@@ -733,12 +740,15 @@ public class IA32Opti extends IA32
 							if ((tmp = searchCorrespImmWriteBefore(now, now.reg0)) != null)
 								switch (tmp.type & IM_OP)
 								{
+									case I_ADD:
+									case I_SUB:
+										//Unlike OR, arithmetic can set carry and overflow.
+										if (now.next == null || now.next.type != I_JUMP || now.next.iPar1 != Ops.C_EQ && now.next.iPar1 != Ops.C_NE)
+											break;
+
 									case I_AND:
 									case I_OR:
 									case I_XOR:
-									case I_ADD:
-									case I_SUB:
-										//flag setting already done, just kill opcode before
 										kill(now);
 										redo = true;
 										break;

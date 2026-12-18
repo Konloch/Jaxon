@@ -1,8 +1,7 @@
 /*
  * Copyright (C) 2026 Konloch
  *
- * This file is part of Jaxon's fork of SJC
- * (Small Java Compiler).
+ * This file is part of the Jaxon project.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -14,11 +13,15 @@ import sjc.backend.ssa.SSADef;
 import sjc.compbase.*;
 import sjc.osio.TextPrinter;
 
+/**
+ * @author Konloch
+ * @date 12/17/2026
+ */
 public class WasmImports
 {
 	private static class Binding
 	{
-		String module;
+		String module, symbol;
 		Mthd method;
 		int index = -1;
 		Binding next;
@@ -38,10 +41,11 @@ public class WasmImports
 	private Call tail;
 	int count;
 
-	public void declare(Mthd method, String module)
+	public void declare(Mthd method, String module, String symbol)
 	{
 		Binding binding = new Binding();
 		binding.module = module;
+		binding.symbol = symbol;
 		binding.method = method;
 		bindings.put(method, binding);
 	}
@@ -109,7 +113,7 @@ public class WasmImports
 				if (binding == null)
 					return error(out, m, "WebAssembly native methods require @Import: ");
 
-				if ((m.modifier & Modifier.M_SYNC) != 0 || (m.marker & (Marks.K_EXPORT | Marks.K_INTR | Marks.K_NTCB | Marks.K_FINL | Marks.K_NWIN)) != 0)
+				if ((m.modifier & Modifier.M_SYNC) != 0 || (m.marker & (Marks.K_EXPORT | Marks.K_INTR | Marks.K_NTCB | Marks.K_FINL)) != 0)
 					return error(out, m, "Invalid modifiers for @Import: ");
 
 				if (type(m.retType) == 0 && m.retType.baseType != StdTypes.T_VOID)
@@ -120,7 +124,7 @@ public class WasmImports
 						return error(out, m, "WebAssembly imports require primitive parameters: ");
 
 				Binding existing = first;
-				while (existing != null && (!existing.module.equals(binding.module) || !existing.method.name.equals(m.name)))
+				while (existing != null && (!existing.module.equals(binding.module) || !existing.symbol.equals(binding.symbol)))
 					existing = existing.next;
 
 				if (existing != null)
@@ -277,7 +281,7 @@ public class WasmImports
 				continue;
 
 			body.name(b.module);
-			body.name(b.method.name);
+			body.name(b.symbol);
 			body.write(0);
 			body.unsigned(firstType + b.index);
 		}

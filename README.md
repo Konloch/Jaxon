@@ -1,14 +1,22 @@
-# Jaxon - Java Without The JVM
+# Jaxon - Java Without Bytecode
 
-Build native applications & operating systems with Java source code. Browse the [community projects](community-projects/) or jump to the [screenshots](#screenshots).
+Build native applications & operating systems with Java source code. No JVM involved.
+
+Browse the [community projects](community-projects/) or jump to the [screenshots](#screenshots).
 
 ## Installing / Upgrading Jaxon
 
-Download the latest Jaxon version from [Jaxon releases](https://github.com/Konloch/Jaxon/releases) run `./jaxon install` from the download folder. To update, run `./jaxon upgrade`.
+Download the latest Jaxon version from [Jaxon releases](https://github.com/Konloch/Jaxon/releases) run `./jaxon install` from the download folder. To update, run `./jaxon upgrade`. Uninstall with `./jaxon uininstall`.
 
 ## Create and build a project
 
-`jaxon new` accepts a project name in printable ASCII. It fetches the latest versions of the named SDKs and libraries and pins them in the new project's `jaxon.yaml`.
+Type `jaxon new [project-name] [optional-dependency] [optional-dependency-2]` it will then fetch the latest versions of the named SDKs and libraries and pins them in the new project's `jaxon.yaml`.
+
+To upgrade those versions, at any point run `jaxon outdated` and it show whats outdated & what the new versions you can pin. Type `jaxon outdated -y` to automatically pin the newest versions in `jaxon.yaml`.
+
+### Example setup
+
+Creating the initial project:
 
 ```sh
 jaxon new New-Project windows-amd64 linux-amd64 mac-arm64 json
@@ -16,7 +24,8 @@ cd New-Project
 jaxon build
 ```
 
-`jaxon new` keeps the project name as typed and uses it in lowercase for each target's `output` filename. The command above produces the following `jaxon.yaml`.
+Build configuration `jaxon.yaml`:
+- This file is automatically created when you type `jaxon new` and populated with the information from that command.
 
 ```yaml
 name: New-Project
@@ -44,23 +53,26 @@ dependencies:
 
 ---
 
-### Target settings
+### Targets
 
-In classic `<platform>-<architecture>` fashion - each entry pins its own platform SDK version.
-
-`jaxon build` uses the `output` path in each target. If you omit `output`, it uses the default path below.
-
-| Target keys | Format | Default output |
+| Target package | Format | Default output |
 | --- | --- | --- |
-| `windows-x86`, `windows-amd64`, `windows-x86-gui`, `windows-amd64-gui` | PE | `build/<target>/build.exe` |
+| `windows-x86` | PE | `build/<target>/build.exe` |
+| `windows-amd64` | PE | `build/<target>/build.exe` |
 | `linux-x86` | ELF32 | `build/linux-x86/build` |
 | `linux-amd64` | ELF64 | `build/linux-amd64/build` |
-| `macos-amd64`, `macos-arm64` | Mach-O | `build/<target>/build` |
-| `baremetal-x86`, `baremetal-amd64` | Boot image | `build/<target>/build.img` |
+| `macos-amd64` | Mach-O | `build/<target>/build` |
+| `macos-arm64` | Mach-O | `build/<target>/build` |
+| `baremetal-x86` | Boot image | `build/<target>/build.img` |
 | `baremetal-x86` with `format: iso` | El Torito boot CD | `build/baremetal-x86/build.iso` |
+| `baremetal-amd64` | Boot image | `build/<target>/build.img` |
 | `atmega` | Intel HEX | `build/atmega/build.hex` |
 
+#### Target notes
+
 For an SJC x86 boot CD, set `format: iso`, point `backend` at the kernel sources, and set `bootloader` to a project-relative 2,048-byte BIOS boot image. Jaxon packages the raw kernel at `/CDBOOT/BOOT_ISO.IMG`, where the HelixOS bootloader reads it. [HelixOS manifest](community-projects/operating-system/helix-os/jaxon.yaml)
+
+For an HTML project, set `platform: js` and `export: html` on the wasm32 target, and point `output` at the WebAssembly file. Jaxon writes index.html and the JavaScript loader beside the WebAssembly file, where the browser loads them.
 
 ---
 

@@ -748,10 +748,8 @@ public class ATmega extends Architecture
 				{ //special case: mul for byte is supported
 					if ((dstR = getReg(1, dst, StdTypes.T_BYTE, false)) == -1 || (srcR = getReg(1, src2, StdTypes.T_BYTE, false)) == -1)
 						return;
-					if (dstR != 0)
-						stored = storeReg(3);
-					else
-						stored = storeReg(2);
+
+					stored = storeReg(3 & ~dst);
 					ins(I_MULregreg, dstR, srcR, 0); //requires in-registers >=16, output in r1:r0
 					if (dstR != 0)
 						ins(I_MOVregreg, dstR, 0, 0);
@@ -803,8 +801,16 @@ public class ATmega extends Architecture
 						end = getUnlinkedInstruction();
 						if ((srcR = getReg(1, src2, StdTypes.T_INT, false)) == -1)
 							return;
+
 						insBSHOpHint(opPar, type, dst, srcR, end); //attention: dst is register mask, srcR is 8 register number!
-						ins(I_CPregreg, srcR, R_ZERO, 0); //compare second operand
+
+						if (srcR < 16)
+						{
+							ins(I_MOVregreg, R_HLP, srcR, 0);
+							srcR = R_HLP;
+						}
+
+						ins(I_ANDIregimm, srcR, 0, type == StdTypes.T_LONG ? 63 : 31);
 						insJump(end, Ops.C_EQ);
 						dummy = getUnlinkedInstruction();
 						appendInstruction(dummy); //redo jump destination
@@ -1051,18 +1057,39 @@ public class ATmega extends Architecture
 	
 	public void genConvertVal(int dst, int src, int toType, int fromType)
 	{
-		int countFrom, countTo, regDst, regSrc = 0, i = 1, temp;
+		int countFrom, countTo, regDst, regSrc = 0, i = 1, temp, pending = 0;
 		Instruction dest;
+
 		countFrom = getByteCount(fromType);
 		countTo = getByteCount(toType);
 		temp = countFrom >= countTo ? countTo : countFrom; //determine minimum value
+
+		int unread = countFrom > countTo && (dst & src) != 0 ? freeRegSearch(src, toType) : 0;
 		for (; i <= temp; i++)
 		{ //take care of lower bytes
 			if ((regDst = getReg(i, dst, toType, true)) == -1 || (regSrc = getReg(i, src, fromType, false)) == -1)
 				return;
-			if (regDst != regSrc)
+
+			unread &= ~(1 << regSrc);
+
+			if ((unread & (1 << regDst)) != 0)
+				pending |= 1 << i;
+			else if (regDst != regSrc)
 				ins(I_MOVregreg, regDst, regSrc, 0);
 		}
+
+		//Both masks use the same register order, so deferred moves are safe in reverse.
+		for (int j = temp; pending != 0; j--)
+		{
+			if ((pending & (1 << j)) == 0)
+				continue;
+
+			regDst = getReg(j, dst, toType, false);
+			regSrc = getReg(j, src, fromType, false);
+			ins(I_MOVregreg, regDst, regSrc, 0);
+			pending &= ~(1 << j);
+		}
+
 		if (countTo > countFrom)
 		{ //conversion was an expansion
 			if (fromType != StdTypes.T_CHAR)
@@ -1655,6 +1682,7 @@ public class ATmega extends Architecture
 			if ((reg = getReg(1, dst, StdTypes.T_BYTE, false)) == -1)
 				return;
 			ins(I_NEGreg, reg, 0, 0); //two's complement
+			return;
 		}
 		else if (minus || opPar == Ops.A_CPL)
 		{
@@ -2216,7 +2244,7 @@ public class ATmega extends Architecture
 				case I_CALLpatched:
 				case I_ICALL:
 					hasCall = true;
-					curStackUsage -= me.iPar1;
+					curStackUsage -= check.iPar1;
 					break;
 			}
 			if (curStackUsage > maxStackUsage)

@@ -223,16 +223,8 @@ public class JMthd extends Mthd
 			return false;
 		}
 		//copy possible unit-marker
-		marker |= inUnit.marker & (Marks.K_INTR | Marks.K_DEBG | Marks.K_FINL | Marks.K_NINL | Marks.K_PROF | Marks.K_NPRF | Marks.K_PRCD | Marks.K_NOPT | Marks.K_SEPC | Marks.K_NSPC | Marks.K_SLHI | Marks.K_EXPC | Marks.K_NWIN | Marks.K_FCDG | Marks.K_ASRT);
-		if ((modifier & Modifier.M_NAT) == 0 && (marker & Marks.K_NWIN) != 0)
-		{
-			marker &= ~Marks.K_NWIN;
-			if (ctx.verbose)
-			{
-				printPos(ctx, "removing windows native flag for non-native method");
-				ctx.out.println();
-			}
-		}
+		marker |= inUnit.marker & (Marks.K_INTR | Marks.K_DEBG | Marks.K_FINL | Marks.K_NINL | Marks.K_PROF | Marks.K_NPRF | Marks.K_PRCD | Marks.K_NOPT | Marks.K_SEPC | Marks.K_NSPC | Marks.K_SLHI | Marks.K_EXPC | Marks.K_FCDG | Marks.K_ASRT);
+
 		if ((marker & Marks.K_FCDG) != 0)
 			modifier |= Modifier.M_NDCODE;
 		//check return-type

@@ -16,6 +16,7 @@ Run `jaxon build` in any application directory with Jaxon built from this checko
 
 + [Console Template](application/demo-console/) - Cross-platform template for printing to console. *(Compiles to Win32 Executable & Linux)*
     + Uses the platform and shared runtime versions pinned by its manifest.
++ [Frame Demo](application/demo-frame/) - Draw an animated sunset and handle keyboard and mouse input on Windows x86 and in a browser using the same [Java windowing API](../docs/windowing.md).
 + [Graphical Template](application/demo-graphical/) - Cross-platform template for windowed graphical applications. *(Compiles to Win32 Executable & Linux)*
     + This contains a proof of concept for shared windowing between Linux and Windows.
     + The runtime is outdated and is planned to be updated with a windowing API.

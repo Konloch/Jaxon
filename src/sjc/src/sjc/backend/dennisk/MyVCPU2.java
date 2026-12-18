@@ -962,6 +962,8 @@ public class MyVCPU2 extends Architecture
 								return;
 						}
 					case Ops.S_BSH:
+						ins(I_ANDri, r2, 31);
+
 						jst = getUnlinkedInstruction();
 						appendInstruction(jst);
 						jend = getUnlinkedInstruction();
@@ -1089,7 +1091,7 @@ public class MyVCPU2 extends Architecture
 			case StdTypes.T_BYTE:
 				ins(I_LDBrr, R_TMP_LO, reg);
 				ins(I_SUBri, R_TMP_LO, 1);
-				ins(I_STBrr, reg, R_TMP_LO);
+				ins(I_STBrr, R_TMP_LO, reg);
 				return;
 			case StdTypes.T_SHRT:
 			case StdTypes.T_CHAR:
@@ -1254,7 +1256,7 @@ public class MyVCPU2 extends Architecture
 		switch (getRegCount(type))
 		{
 			case 1: //byte, boolean, short, char
-				if (cond == Ops.C_BO)
+				if (cond == Ops.C_BO || type == StdTypes.T_CHAR)
 					ins(I_CMPUrr, src1R, src2R);
 				else
 					ins(I_CMPSrr, src1R, src2R);
@@ -1281,7 +1283,7 @@ public class MyVCPU2 extends Architecture
 		switch (getRegCount(type))
 		{
 			case 1:
-				if (cond == Ops.C_BO)
+				if (cond == Ops.C_BO || type == StdTypes.T_CHAR)
 					ins(I_CMPUri, srcR, val & 0xFFFF);
 				else
 					ins(I_CMPSri, srcR, val & 0xFFFF);

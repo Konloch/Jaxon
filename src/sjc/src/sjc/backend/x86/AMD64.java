@@ -25,6 +25,7 @@ import sjc.osio.TextPrinter;
 import sjc.output.ELF64;
 import sjc.output.SharedLibrary;
 import sjc.output.Win64;
+import sjc.output.WinDLL;
 
 /**
  * AMD64: architecture implementation for 64 bit long mode AMD64/EM64T processors
@@ -828,29 +829,12 @@ public class AMD64 extends X86Registers
 			//all others are int-values already, extend sign to complete upper register
 			if ((src = getReg(1, src, StdTypes.T_INT, false)) == 0)
 				return;
-			if (dst == (REX | R_EAX))
-			{
-				if (src != R_EAX)
-					ins(I_MOVregreg, R_EAX, src);
+
+			if (dst == (REX | R_EAX) && src == R_EAX)
 				ins(I_CDQE);
-			}
 			else
-			{
-				if ((usedRegs & RegA) != 0)
-				{ //RegA is in use
-					ins(I_XCHGregreg, REX | R_EAX, REX | src);
-					ins(I_CDQE);
-					ins(I_XCHGregreg, REX | R_EAX, REX | src);
-					if (dst != (REX | src))
-						ins(I_MOVregreg, dst, REX | src);
-				}
-				else
-				{ //silently destroy RegA
-					ins(I_MOVregreg, R_EAX, src);
-					ins(I_CDQE);
-					ins(I_MOVregreg, dst, REX | R_EAX);
-				}
-			}
+				ins(I_MOVSXDregreg, dst, src);
+
 			return;
 		}
 		//toType!=T_LONG, use only requested part of source
@@ -1348,12 +1332,15 @@ public class AMD64 extends X86Registers
 						}
 						if (xchg)
 							ins(I_XCHGregreg, dst, src2);
+
 						restoreReg(usedMask);
+
 						if (type != StdTypes.T_INT && type != StdTypes.T_BOOL)
 						{
 							tmp = getReg(1, dstR, type, false);
-							ins(I_MOVSXregreg, dst, tmp);
+							ins(type == StdTypes.T_CHAR ? I_MOVZXregreg : I_MOVSXregreg, xchg ? src2 : dst, tmp);
 						}
+
 						return;
 				}
 				fatalError(ERR_UNSOP_GENBINOP);
@@ -1593,7 +1580,7 @@ public class AMD64 extends X86Registers
 								ins(I_SHLregimm, dst, 0, 0, val);
 								break;
 							case Ops.B_SHRL:
-								ins(I_SHRregimm, getReg(1, dstR, type, false), 0, 0, val);
+								ins(I_SHRregimm, dst, 0, 0, val);
 								break;
 							case Ops.B_SHRA:
 								ins(I_SARregimm, dst, 0, 0, val);
@@ -2006,66 +1993,11 @@ public class AMD64 extends X86Registers
 		ins(I_POPreg, R_EAX);
 	}
 	
-	public void genCallNative(Object loc, int off, boolean relative, int parSize, boolean windows)
-	{
-		genCallNative(loc, off, relative, parSize, windows, 0);
-	}
-
-	public void genCallNative(Object loc, int off, boolean relative, int parSize, boolean windows, int resultType)
-	{
-		if (windows)
-		{
-			genCallWindows(loc, off, relative, parSize, resultType);
-			return;
-		}
-
-		long destAddr;
-		if (relative)
-			ins(I_MOVregmem, REX | R_EBX, REX | R_EDI, off);
-		if (parSize > 0)
-		{
-			int val = parSize > 48 ? 48 : parSize;
-			switch (val)
-			{
-				case 48:
-					ins(I_MOVregmem, REX | R_9D, REX | R_ESP, 40);
-				case 40:
-					ins(I_MOVregmem, REX | R_8D, REX | R_ESP, 32);
-				case 32:
-					ins(I_MOVregmem, REX | R_ECX, REX | R_ESP, 24);
-				case 24:
-					ins(I_MOVregmem, REX | R_EDX, REX | R_ESP, 16);
-				case 16:
-					ins(I_MOVregmem, REX | R_ESI, REX | R_ESP, 8);
-				case 8:
-					ins(I_MOVregmem, REX | R_EDI, REX | R_ESP);
-					break;
-				default:
-					fatalError("invalid parSize for native call");
-					return;
-			}
-			ins(I_ADDregimm, REX | R_ESP, 0, 0, val);
-			parSize -= val;
-		}
-		if (relative)
-			ins(I_CALLreg, REX | R_EBX);
-		else
-		{
-			if (((destAddr = mem.getAddrAsLong(loc, off)) & 0xFFFFFFFF00000000l) == 0l)
-				ins(I_CALLmem, 0, 0, (int) destAddr);
-			else
-			{
-				ins(I_MOVregimmL, REX | R_EBX, 0, 0, 0, destAddr, 0);
-				ins(I_CALLreg, REX | R_EBX);
-			}
-		}
-		if (parSize > 0)
-			ins(I_ADDregimm, REX | R_ESP, 0, 0, parSize);
-	}
-
 	private static final int[] WINDOWS_PARAMETERS = {R_ECX, R_EDX, R_8D, R_9D};
+	private static final int[] UNIX_PARAMETERS = {R_EDI, R_ESI, R_EDX, R_ECX, R_8D, R_9D};
 
-	private void genCallWindows(Object loc, int off, boolean relative, int parSize, int resultType)
+	@Override
+	public void genCallNative(Object loc, int off, boolean relative, int parSize, int resultType)
 	{
 		if (relative)
 			ins(I_MOVregmem, REX | R_11D, REX | R_EDI, off);
@@ -2075,6 +2007,46 @@ public class AMD64 extends X86Registers
 			ins(I_MOVregmem, REX | R_11D, REX | R_11D);
 		}
 
+		if (ctx.imgOut instanceof Win64 || ctx.imgOut instanceof WinDLL)
+			genCallWindows(parSize, resultType);
+		else
+			genCallUnix(parSize);
+	}
+
+	private void genCallUnix(int parSize)
+	{
+		// System V uses the Java instance and class registers for the first two arguments.
+		ins(I_PUSHreg, REX | R_ESI);
+		ins(I_PUSHreg, REX | R_EDI);
+		ins(I_MOVregreg, REX | R_EBX, REX | R_ESP);
+		ins(I_ANDregimm, REX | R_ESP, 0, 0, -16);
+
+		int registers = UNIX_PARAMETERS.length * 8;
+		if (parSize > registers)
+			ins(I_SUBregimm, REX | R_ESP, 0, 0, (parSize - registers + 15) & -16);
+
+		for (int offset = 0; offset < parSize; offset += 8)
+		{
+			if (offset < registers)
+				ins(I_MOVregmem, REX | UNIX_PARAMETERS[offset / 8], REX | R_EBX, offset + 16);
+			else
+			{
+				ins(I_MOVregmem, REX | R_EAX, REX | R_EBX, offset + 16);
+				ins(I_MOVmemreg, REX | R_ESP, REX | R_EAX, offset - registers);
+			}
+		}
+
+		ins(I_CALLreg, REX | R_11D);
+		ins(I_MOVregreg, REX | R_ESP, REX | R_EBX);
+		ins(I_POPreg, REX | R_EDI);
+		ins(I_POPreg, REX | R_ESI);
+
+		if (parSize > 0)
+			ins(I_ADDregimm, REX | R_ESP, 0, 0, parSize);
+	}
+
+	private void genCallWindows(int parSize, int resultType)
+	{
 		//The caller owns the shadow space. RBX is preserved by the Windows ABI.
 		ins(I_MOVregreg, REX | R_EBX, REX | R_ESP);
 		ins(I_ANDregimm, REX | R_ESP, 0, 0, -16);

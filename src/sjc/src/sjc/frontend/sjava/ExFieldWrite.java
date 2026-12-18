@@ -1,8 +1,7 @@
 /*
  * Copyright (C) 2026 Konloch
  *
- * This file is part of Jaxon's fork of SJC
- * (Small Java Compiler).
+ * This file is part of the Jaxon project.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -14,6 +13,7 @@ import sjc.compbase.*;
 /**
  * @author Konloch
  * @since 12/12/2026
+ * @date 12/12/2026
  */
 class ExFieldWrite extends Expr
 {

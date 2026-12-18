@@ -458,7 +458,7 @@ public class SSA extends Architecture
 				if (val == 0)
 					ins(SSADef.I_LOADnp, dst, 0, 0, getTypeID(StdTypes.T_PTR));
 				else
-					ins(SSADef.I_LOADim_p, dst, 0, 0, 0, 0l, val);
+					ins(SSADef.I_LOADim_p, dst, 0, 0, val, 0l, val); //SSA encodes iPar1, ARM64 reads iPar2
 				break;
 			case StdTypes.T_DPTR:
 				if (val != 0)

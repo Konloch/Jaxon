@@ -45,8 +45,6 @@ public @interface SJC
 	
 	@interface ExplicitConversion {}
 	
-	@interface WinDLL {}
-	
 	@interface IgnoreUnit {}
 	
 	@interface InlineArrayVar {}

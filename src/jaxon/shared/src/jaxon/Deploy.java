@@ -81,7 +81,7 @@ class Deploy
 					throw new IOException("Usage: jaxon " + args[0] + " <library>");
 
 				SourceCatalog.checkName(args[1]);
-				if(ProjectBuild.targetName(args[1]) != null || args[1].equals("shared"))
+				if(ProjectBuild.targetName(args[1]) != null || SourceCatalog.shared(args[1]))
 					throw new IOException("Expected a library, got SDK: " + args[1]);
 			}
 
@@ -108,12 +108,12 @@ class Deploy
 			boolean wasm = true;
 			for (int i = 0; i < selections.length; i++)
 			{
-				if (selections[i].equals("shared"))
+				if (SourceCatalog.shared(selections[i]))
 					throw new IOException("The target SDK selects shared. Use jaxon new MyApp windows to select Windows.");
 
 				String target = Jaxon.lower(selections[i]);
 
-				if (ProjectBuild.wasm(target))
+				if (ProjectBuild.wasm(target) || create && target.equals("html"))
 					selections[i] = target;
 				else
 					wasm = false;
@@ -195,7 +195,7 @@ class Deploy
 
 		if(args.length == first)
 		{
-			System.out.print("Select targets (windows-x86, windows-amd64, windows-arm64, windows-arm64-gui, linux-x86, linux-amd64, linux-arm64, macos-amd64, macos-arm64, wasm32, wasm64, baremetal-x86, baremetal-amd64, atmega) and optional libraries: ");
+			System.out.print("Select targets (windows-x86, windows-amd64, windows-arm64, linux-x86, linux-amd64, linux-arm64, macos-amd64, macos-arm64, wasm32, wasm64, html, baremetal-x86, baremetal-amd64, atmega) and optional libraries: ");
 
 			String line = Host.readLine();
 			int start = 0;
@@ -239,25 +239,40 @@ class Deploy
 				original = header.toString();
 			}
 
-			boolean desktop = false, wasm32 = false, wasm64 = false;
+			boolean desktop = false, wasm32 = false, wasm64 = false, html = false, window = true;
 			for (String selection : selections)
 			{
 				if (selection.equals("wasm32"))
 					wasm32 = true;
 				else if (selection.equals("wasm64"))
 					wasm64 = true;
+				else if (selection.equals("html"))
+					html = true;
 				else if (ProjectBuild.desktop(selection))
+				{
 					desktop = true;
+					String target = ProjectBuild.targetName(selection);
+					if (!target.equals("windows-x86") && !target.equals("windows"))
+						window = false;
+				}
 			}
 
-			if (desktop)
-				original += "\nmain: " + (wasm32 || wasm64 ? "app.Calculator" : ProjectBuild.DEFAULT_MAIN);
+			if (html && wasm32)
+				throw new IOException("html already selects wasm32");
+
+			original += "\nmain: " + (desktop || wasm32 || wasm64 || html ? ProjectBuild.DEFAULT_MAIN : "kernel.Kernel");
 
 			String targets = " {}";
-
-			if (wasm32 || wasm64)
+			if (html)
 			{
-				WasmRuntime.starter(files.root, desktop);
+				WasmRuntime.starter(files.root, true, window && !wasm64);
+				targets = "\n  wasm32:\n    platform: js\n    output: build/web/app.wasm\n    export: html";
+				if (wasm64)
+					targets += "\n  wasm64:\n    output: build/app64.wasm";
+			}
+			else if (wasm32 || wasm64)
+			{
+				WasmRuntime.starter(files.root, false, false);
 
 				if (wasm32 && wasm64)
 					targets = "\n  wasm32:\n    output: build/app32.wasm\n  wasm64:\n    output: build/app64.wasm";
@@ -265,7 +280,7 @@ class Deploy
 					targets = "\n  " + (wasm64 ? "wasm64" : "wasm32") + ":\n    output: build/app.wasm";
 			}
 
-			original += "\nversion: 1.0.0\nsymbols: false\n\nsources:\n  - src\n\ntargets:" + targets + "\n\ndependencies: {}\n";
+			original += "\nversion: 1.0.0\n\nsources:\n  - src\n\ntargets:" + targets + "\n\ndependencies: {}\n";
 		}
 
 		ManifestPins manifest = new ManifestPins(original, files.originalYaml == null);
@@ -278,7 +293,7 @@ class Deploy
 				continue;
 			}
 
-			if (ProjectBuild.wasm(selection))
+			if (ProjectBuild.wasm(selection) || projectName != null && selection.equals("html"))
 				continue;
 
 			String target = ProjectBuild.targetName(selection);
@@ -347,7 +362,7 @@ class Deploy
 			for(Yaml dependency : deps)
 			{
 				String name = dependency.key();
-				if(ProjectBuild.targetName(name) != null || name.equals("shared"))
+				if(ProjectBuild.targetName(name) != null || SourceCatalog.shared(name))
 					throw new IOException("Reserved SDK name in dependencies: " + name);
 
 				resolve(name, dependency.stringValue(), name);
@@ -357,7 +372,7 @@ class Deploy
 		{
 			Release shared = null;
 			for (Release release : order)
-				if (release.name.equals("shared") && (shared == null || SourceCatalog.newer(release.version, shared.version)))
+				if (SourceCatalog.shared(release.name) && (shared == null || SourceCatalog.newer(release.version, shared.version)))
 					shared = release;
 
 			if(shared == null)
@@ -375,8 +390,14 @@ class Deploy
 			for(int i = order.size() - 1; i >= 0; i--)
 			{
 				Release release = order.get(i);
-				System.out.println("  " + (release.name.equals("shared") ? release.name : release.key) + ' ' + release.version);
+				System.out.println("  " + (SourceCatalog.shared(release.name) ? release.name : release.key) + ' ' + release.version);
 			}
+	}
+
+	boolean windowsFrame(String target)
+	{
+		Release sdk = resolved.get(target);
+		return sdk != null && !SourceCatalog.newer("1.1.4", sdk.version);
 	}
 
 	void addSources(String name, String target, SourcePaths paths, Set<String> selected, String arch) throws IOException
@@ -400,7 +421,7 @@ class Deploy
 
 		if (arch != null)
 			addArchSources(src, target, arch, paths);
-		else if (release.name.equals("shared") && new File(src, "app").isDirectory())
+		else if (SourceCatalog.shared(release.name) && new File(src, "app").isDirectory())
 			addRuntimeSources(src, null, null, "app", paths);
 		else if (release.name.equals("atmega"))
 		{
@@ -418,6 +439,36 @@ class Deploy
 
 		for(Pin dep : release.dependencies)
 			addSources(dependencyKey(dep), target, paths, selected, null);
+	}
+
+	void webModules(WebModules modules, Set<String> selected) throws IOException
+	{
+		Set<String> roots = new HashSet<>();
+		for (Release release : order)
+			if (selected.contains(release.key))
+				addWebModule(modules, release, roots);
+	}
+
+	private void addWebModule(WebModules modules, Release release, Set<String> roots) throws IOException
+	{
+		if (!roots.add(release.root.getPath()))
+			return;
+
+		for (Pin dependency : release.dependencies)
+			addWebModule(modules, resolved.get(dependencyKey(dependency)), roots);
+
+		File manifest = new File(release.root, "jaxon.yaml");
+		if (!manifest.isFile())
+			return;
+
+		try
+		{
+			modules.add(release.root, ProjectBuild.manifest(ProjectBuild.read(manifest.getPath())));
+		}
+		catch (IOException e)
+		{
+			throw new IOException(release.name + " " + release.version + ": " + e.getMessage());
+		}
 	}
 
 	static void addArchSources(File src, String target, String name, SourcePaths paths) throws IOException
@@ -496,7 +547,7 @@ class Deploy
 
 	private static String dependencyKey(Pin dependency)
 	{
-		if (dependency.name.equals("shared"))
+		if (SourceCatalog.shared(dependency.name))
 			return "shared@" + dependency.version;
 
 		return dependency.name;

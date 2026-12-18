@@ -12,6 +12,8 @@ import sjc.output.Win64;
 public class DesktopContext extends Context
 {
 	private final String mainClass, projectVersion, libraryName;
+	private final NativeDependencies libraries;
+	private final String sdkRoot;
 
 	public DesktopContext(HostIO host)
 	{
@@ -19,6 +21,8 @@ public class DesktopContext extends Context
 		mainClass = host.mainClass;
 		projectVersion = host.projectVersion;
 		libraryName = host.libraryName;
+		libraries = host.libraries;
+		sdkRoot = host.sdkRoot;
 		imgOut = host.libraryOutput;
 
 		if (host.wasm != null)
@@ -26,6 +30,21 @@ public class DesktopContext extends Context
 			arch = host.wasm;
 			imgOut = host.wasm.module;
 		}
+	}
+
+	@Override
+	public String importLibrary(int fileID, String name)
+	{
+		if (libraries == null)
+			return name;
+
+		// A bundled DLL must never replace the SDK's own loader dependencies.
+		String source = getNameOfFile(fileID);
+
+		if (source != null && (source.startsWith(WebRuntime.PREFIX) || sdkRoot != null && source.startsWith(sdkRoot)))
+			return name;
+
+		return libraries.importLibrary(name);
 	}
 
 	@Override

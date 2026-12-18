@@ -1,0 +1,23 @@
+package java.awt;
+
+import java.awt.image.BufferedImage;
+import java.platform.WindowSystem;
+
+/**
+ * @author Konloch
+ * @date 12/17/2026
+ */
+public class Canvas extends Component
+{
+	public void setPointerLock(boolean lock)
+	{
+		if (isShowing())
+			WindowSystem.setPointerLock(lock);
+	}
+
+	// Present the entire image scaled to the window's current client area.
+	public void present(BufferedImage image)
+	{
+		showImage(image);
+	}
+}

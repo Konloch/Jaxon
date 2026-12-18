@@ -806,12 +806,14 @@ public class ExBin extends ExCheckType
 		if (stringComparison != 0)
 			return stringComparison > 0 ? 1 : 0;
 
-		if (le.baseType != ri.baseType)
+		opType = op >>> 16;
+
+		if (le.baseType != ri.baseType && (opType != Ops.S_BSH || !ri.isIntType()))
 		{
 			compErr(ctx, INVCALLGETCONST);
 			return 0;
 		}
-		opType = op >>> 16;
+
 		par = op & 0xFFFF;
 		if (opType == Ops.S_CMP)
 		{
@@ -936,7 +938,7 @@ public class ExBin extends ExCheckType
 					case Ops.B_SHL:
 						return checkBits(l << r);
 					case Ops.B_SHRL:
-						return l >>> r;
+						return checkBits(l >>> r);
 					case Ops.B_SHRA:
 						return l >> r;
 				}
@@ -966,10 +968,13 @@ public class ExBin extends ExCheckType
 		switch (baseType)
 		{
 			case T_BYTE:
+				return (byte) v;
 			case T_SHRT:
+				return (short) v;
 			case T_CHAR:
-				return v;
+				return (char) v;
 		}
+
 		return v;
 	}
 	
@@ -1280,6 +1285,14 @@ public class ExBin extends ExCheckType
 				if (baseType == T_INT && riConstType == T_INT || baseType == T_LONG && riConstType == T_LONG)
 				{
 					long value = baseType == T_INT ? ri.getConstIntValue(ctx) : ri.getConstLongValue(ctx);
+
+					if (value == -1 && (opPar == Ops.A_DIV || opPar == Ops.A_MUL) && !genAriCall)
+					{
+						le.genOutputVal(reg, ctx);
+						ctx.arch.genUnaOp(reg, reg, (Ops.S_ARI << 16) | Ops.A_MINUS, baseType);
+						return;
+					}
+
 					if (value == 0 && (opPar == Ops.A_PLUS || opPar == Ops.A_MINUS || opPar == Ops.A_OR || opPar == Ops.A_XOR) ||
 							value == 1 && (opPar == Ops.A_MUL || opPar == Ops.A_DIV) || value == -1 && opPar == Ops.A_AND)
 					{
@@ -1300,6 +1313,17 @@ public class ExBin extends ExCheckType
 
 						return;
 					}
+				}
+
+				if (baseType == T_INT && (opPar == Ops.A_MINUS || opPar == Ops.A_XOR || opPar == Ops.A_AND || opPar == Ops.A_OR) &&
+						sameIntExpression(le, ri, 0))
+				{
+					if (opPar == Ops.A_MINUS || opPar == Ops.A_XOR)
+						ctx.arch.genLoadConstVal(reg, 0, T_INT);
+					else
+						le.genOutputVal(reg, ctx);
+
+					return;
 				}
 
 				restore1 = ctx.arch.prepareFreeReg(0, 0, reg, baseType);
@@ -1421,6 +1445,29 @@ public class ExBin extends ExCheckType
 		return sameIntExpression(a.le, b.le, depth + 1) && sameIntExpression(a.ri, b.ri, depth + 1);
 	}
 
+	private boolean nonNegativeInt(Expr value, Context ctx)
+	{
+		while (value instanceof ExEnc && ((ExEnc) value).convertTo == null)
+			value = ((ExEnc) value).ex;
+
+		if (!(value instanceof ExBin) || !value.isIntType())
+			return false;
+
+		ExBin expression = (ExBin) value;
+
+		if (expression.op == (Ops.S_BSH << 16 | Ops.B_SHRL))
+			return expression.ri.calcConstantType(ctx) == T_INT && expression.shiftDistance(ctx) != 0;
+
+		return expression.op == (Ops.S_ARI << 16 | Ops.A_AND) &&
+				(nonNegativeMask(expression.ri, ctx) || nonNegativeMask(expression.le, ctx));
+	}
+
+	private boolean nonNegativeMask(Expr value, Context ctx)
+	{
+		return (value.calcConstantType(ctx) == T_INT || value instanceof ExVar && ((ExVar) value).propagatedValue() != null) &&
+				value.getConstIntValue(ctx) >= 0;
+	}
+
 	private void genArithmetic(int reg, int reg1, int opPar, int riConstType, Context ctx)
 	{
 		Mthd exception = ctx.rteArithmeticExceptionMd;
@@ -1433,6 +1480,31 @@ public class ExBin extends ExCheckType
 				ctx.arch.genCallConst(exception, exception.parSize);
 
 			return;
+		}
+
+		// Signed division rounds toward zero. Only use a shift when the sign bit is clear.
+		if (baseType == T_INT && riConstType == T_INT && (opPar == Ops.A_DIV || opPar == Ops.A_MOD))
+		{
+			int divisor = ri.getConstIntValue(ctx);
+
+			if (divisor > 1 && (divisor & (divisor - 1)) == 0 && nonNegativeInt(le, ctx))
+			{
+				if (opPar == Ops.A_MOD)
+					ctx.arch.genBinOpConstRi(reg, reg1, divisor - 1, (Ops.S_ARI << 16) | Ops.A_AND, T_INT);
+				else
+				{
+					int distance = 0;
+					while (divisor > 1)
+					{
+						divisor >>>= 1;
+						distance++;
+					}
+
+					ctx.arch.genBinOpConstRi(reg, reg1, distance, (Ops.S_BSH << 16) | Ops.B_SHRL, T_INT);
+				}
+
+				return;
+			}
 		}
 
 		if (opPar == Ops.A_MUL && (baseType == T_INT && riConstType == T_INT || baseType == T_LONG && riConstType == T_LONG))

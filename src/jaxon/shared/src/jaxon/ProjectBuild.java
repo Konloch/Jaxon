@@ -12,8 +12,9 @@ import yaml.Yaml;
 class ProjectBuild
 {
 	static final String DEFAULT_MAIN = "app.Main";
-	private static final String[] PROJECT_FIELDS = {"name", "main", "version", "symbols", "sources", "targets", "dependencies"};
-	private static final String[] TARGET_FIELDS = {"version", "arch", "console", "format", "profile", "backend", "runtime", "bootloader", "output", "native", "bindings"};
+	private static final String[] PROJECT_FIELDS = {"name", "main", "version", "symbols", "sources", "targets", "dependencies", "javascript", "html", "resources"};
+	private static final String[] TARGET_FIELDS = {"version", "arch", "console", "format", "profile", "backend", "runtime", "bootloader", "output", "native", "bindings", "platform", "export", "embed"};
+	private WebExport web;
 	String id, name, version;
 	private String profile, qualified, mainClass, projectVersion;
 	private File output, map, bootloader, header;
@@ -67,7 +68,7 @@ class ProjectBuild
 		return 1;
 	}
 
-	static int single(String path, String target, String[] arguments, boolean analyze)
+	static int single(String path, String target, boolean analyze)
 	{
 		try
 		{
@@ -101,16 +102,12 @@ class ProjectBuild
 				Deploy packages = Deploy.sdk(build.name, build.id);
 				build.sources(packages, null, null, source);
 
-				int code = compile(new ProjectBuild[]{build}, packages);
-				if (code != 0 || arguments == null)
-					return code;
+				return compile(new ProjectBuild[]{build}, packages);
 			}
 			finally
 			{
 				handle.close();
 			}
-
-			return Host.run(build.output, arguments);
 		}
 		catch (IOException e)
 		{
@@ -140,9 +137,6 @@ class ProjectBuild
 				return build;
 
 			int match = build.match(host);
-			if (selection != null && match == 0)
-				throw new IOException("Cannot run " + build.qualified + " on " + host + ". Use jaxon build " + build.id + " to cross-compile.");
-
 			if (match > best)
 			{
 				selected = build;
@@ -164,14 +158,11 @@ class ProjectBuild
 		if (library)
 			return 0;
 
-		boolean gui = qualified.endsWith("-gui");
-		String target = gui ? qualified.substring(0, qualified.length() - 4) : qualified;
+		if (qualified.equals(host))
+			return 2;
 
-		if (target.equals(host))
-			return gui ? 3 : 4;
-
-		if (host.endsWith("-amd64") && target.equals(platform(host) + "-x86"))
-			return gui ? 1 : 2;
+		if (host.endsWith("-amd64") && qualified.equals(platform(host) + "-x86"))
+			return 1;
 
 		return 0;
 	}
@@ -211,6 +202,22 @@ class ProjectBuild
 		for(ProjectBuild build : builds)
 			build.sources(packages, deps, excluded, null);
 
+		for (ProjectBuild build : builds)
+		{
+			if (build.web == null)
+				continue;
+
+			for (ProjectBuild other : builds)
+			{
+				build.web.check(other.output);
+				build.web.check(other.map);
+				build.web.check(other.header);
+
+				if (other.web != null)
+					build.web.check(other.web);
+			}
+		}
+
 		return compile(builds, packages);
 	}
 
@@ -223,6 +230,10 @@ class ProjectBuild
 			File sdk = wasm(build.name) ? null : packages.root(build.id);
 			HostIO host = new HostIO();
 			host.projectVersion = build.projectVersion;
+			host.libraries = build.libraries;
+
+			if (sdk != null && build.libraries != null)
+				host.sdkRoot = sdk.getPath() + Host.separator();
 
 			if (build.analyze)
 				host.analysis = new BinaryAnalysis();
@@ -257,6 +268,9 @@ class ProjectBuild
 
 			if (build.libraries != null)
 				build.libraries.publish();
+
+			if (build.web != null)
+				build.web.publish();
 
 			System.out.println("Built " + build.output.getPath());
 
@@ -325,6 +339,9 @@ class ProjectBuild
 			else
 				build.configure(target.key(), target);
 
+			if (target.type() == Yaml.MAPPING)
+				build.web = WebExport.configure(manifest, target, build.profile, build.output, build.header);
+
 			if (desktop(build.name) || wasm(build.name))
 				build.mainClass = mainClass;
 
@@ -340,7 +357,8 @@ class ProjectBuild
 				if (build.profile.equals(other.profile))
 					throw new IOException("Duplicate target: " + build.qualified);
 
-				if (build.overlaps(other.output) || build.overlaps(other.map) || other.header != null && build.overlaps(other.header))
+				if (build.overlaps(other.output) || build.overlaps(other.map) || other.header != null && build.overlaps(other.header) ||
+						other.web != null && (build.overlaps(other.web.pageFile) || build.overlaps(other.web.scriptFile)))
 					throw new IOException("Overlapping target outputs: " + other.id + " and " + build.id);
 			}
 
@@ -378,8 +396,12 @@ class ProjectBuild
 	static String targetName(String key)
 	{
 		String value = Jaxon.lower(key);
-		if (value.equals("windows-x86-gui") || value.equals("windows-amd64-gui") || value.equals("windows-arm64-gui"))
-			return value;
+
+		if (value.equals("stdlib-windows") || value.equals("stdlib-linux") || value.equals("stdlib-macos"))
+			return value.substring(7);
+
+		if (value.equals("os-baremetal"))
+			return "baremetal";
 
 		String name = platform(value);
 		int dash = value.indexOf('-');
@@ -455,7 +477,7 @@ class ProjectBuild
 		return null;
 	}
 
-	private static void fields(Yaml map, String[] allowed) throws IOException
+	static void fields(Yaml map, String[] allowed) throws IOException
 	{
 		if(map.type() != Yaml.MAPPING)
 			throw new IOException("Expected a mapping in jaxon.yaml");
@@ -510,7 +532,7 @@ class ProjectBuild
 		return start != value.length();
 	}
 
-	private static String option(Yaml map, String key) throws IOException
+	static String option(Yaml map, String key) throws IOException
 	{
 		Yaml field = map == null ? null : map.get(key);
 		if(field == null)
@@ -579,8 +601,11 @@ class ProjectBuild
 		if (runtime != null && !name.equals("atmega") && !name.equals("baremetal"))
 			throw new IOException("runtime is only supported by atmega and baremetal");
 
-		if(console != null && !name.equals("windows"))
+		if (console != null && !name.equals("windows"))
 			throw new IOException("console is only supported by windows");
+
+		if (console != null && console.type() != Yaml.BOOLEAN)
+			throw new IOException("console must be true or false in jaxon.yaml");
 
 		if(arch != null)
 		{
@@ -589,11 +614,10 @@ class ProjectBuild
 				throw new IOException("Unsupported architecture for " + name);
 		}
 
-		boolean gui = id.endsWith("-gui");
 		int dash = id.indexOf('-');
 		if (dash >= 0)
 		{
-			String suffix = gui ? id.substring(dash + 1, id.length() - 4) : id.substring(dash + 1);
+			String suffix = id.substring(dash + 1);
 			if (arch != null && !arch.equals(suffix))
 				throw new IOException("Conflicting arch for " + id);
 
@@ -616,8 +640,8 @@ class ProjectBuild
 			if (arch.equals("arm64") && !name.equals("macos"))
 				throw new IOException("ARM64 shared library output is only supported on macOS");
 
-			if (gui || console != null || backend != null || libs != null)
-				throw new IOException("Shared library targets do not support gui, console, backend or native");
+			if (console != null || backend != null || libs != null)
+				throw new IOException("Shared library targets do not support console, backend or native");
 
 			required = format;
 
@@ -630,16 +654,14 @@ class ProjectBuild
 		}
 		else if (name.equals("windows"))
 		{
-			boolean executable = console == null ? !gui : console.booleanValue();
-			if (gui && executable)
-				throw new IOException("Conflicting console setting for " + id);
+			boolean useConsole = console == null || console.booleanValue();
 
 			if (arch.equals("arm64"))
-				profile = executable ? "win-exe-arm64" : "win-app-arm64";
+				profile = useConsole ? "win-exe-arm64" : "win-app-arm64";
 			else if (arch.equals("amd64"))
-				profile = executable ? "win-exe64" : "win-app64";
+				profile = useConsole ? "win-exe64" : "win-app64";
 			else
-				profile = executable ? "win-exe" : "win-app";
+				profile = useConsole ? "win-exe" : "win-app";
 		}
 		else if (wasm(name))
 		{
@@ -784,7 +806,8 @@ class ProjectBuild
 
 	private boolean overlaps(File file)
 	{
-		return overlap(output, file) || overlap(map, file) || header != null && overlap(header, file);
+		return file != null && (overlap(output, file) || overlap(map, file) || header != null && overlap(header, file) ||
+				web != null && web.overlaps(file));
 	}
 
 	static boolean overlap(File first, File second)
@@ -819,6 +842,11 @@ class ProjectBuild
 		else
 			packages.addSources(id, name, sdk, selected, runtimeArch());
 
+		if (web != null)
+			WebRuntime.sources(inputs, true);
+		else if (backend == null && (profile.equals("win-exe") || profile.equals("win-app")) && packages.windowsFrame(id))
+			WebRuntime.sources(inputs, false);
+
 		if (runtime != null && !atmega)
 			addSourceDirectory(runtime, "Firmware runtime");
 
@@ -849,11 +877,14 @@ class ProjectBuild
 			for(Yaml dependency : deps)
 			{
 				String dep = dependency.key();
-				if(targetName(dep) != null || dep.equals("shared"))
+				if(targetName(dep) != null || SourceCatalog.shared(dep))
 					throw new IOException("Reserved SDK dependency: " + dep);
 
 				packages.addSources(dep, name, inputs, selected, null);
 			}
+
+		if (web != null)
+			web.collect(packages, selected);
 
 		if(name.equals("macos"))
 		{

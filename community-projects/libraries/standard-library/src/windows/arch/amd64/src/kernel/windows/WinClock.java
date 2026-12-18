@@ -10,16 +10,13 @@ public class WinClock implements Clock
 {
 	private static final long FILETIME_UNIX_EPOCH_MILLIS = 11644473600000L;
 
-	private static long GetSystemTimeAsFileTime;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native void GetSystemTimeAsFileTime(long fileTime);
 
-	private static long QueryPerformanceCounter;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int QueryPerformanceCounter(long counter);
 
-	private static long QueryPerformanceFrequency;
-	@SJC.WinDLL
+	@Import("kernel32.dll")
 	private static native int QueryPerformanceFrequency(long frequency);
 
 	private static long ticksPerSecond;
@@ -29,13 +26,6 @@ public class WinClock implements Clock
 	{
 		if (ticksPerSecond == 0)
 		{
-			long kernel = Win64.loadLibrary("kernel32.dll");
-			QueryPerformanceCounter = Win64.loadFunction(kernel, "QueryPerformanceCounter");
-			QueryPerformanceFrequency = Win64.loadFunction(kernel, "QueryPerformanceFrequency");
-
-			if (QueryPerformanceCounter == 0 || QueryPerformanceFrequency == 0)
-				throw new RuntimeException("Windows performance counter unavailable");
-
 			long frequency = 0;
 
 			if (QueryPerformanceFrequency(MAGIC.addr(frequency)) == 0 || frequency <= 0)
@@ -56,14 +46,6 @@ public class WinClock implements Clock
 	@Override
 	public long currentTimeMillis()
 	{
-		if(GetSystemTimeAsFileTime == 0)
-		{
-			long kernel = Win64.loadLibrary("kernel32.dll");
-			GetSystemTimeAsFileTime = Win64.loadFunction(kernel, "GetSystemTimeAsFileTime");
-			if(GetSystemTimeAsFileTime == 0)
-				throw new RuntimeException("Windows wall clock unavailable");
-		}
-
 		long fileTime = 0;
 		GetSystemTimeAsFileTime(MAGIC.addr(fileTime));
 

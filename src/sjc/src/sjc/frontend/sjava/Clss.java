@@ -232,7 +232,8 @@ public class Clss extends JUnit
 	{
 		Unit owner = field.owner;
 
-		if (!(owner instanceof JUnit) || field.type.arrDim != 0 || field.init == null || field.init instanceof ExVal)
+		// Static final fields in a STRUCT have no storage for a runtime initializer.
+		if (!(owner instanceof JUnit) || (owner.modifier & Modifier.M_STRUCT) != 0 || field.type.arrDim != 0 || field.init == null || field.init instanceof ExVal)
 			return field.resolveConstant(owner, ctx);
 
 		boolean scalar = field.type.baseType > 0;

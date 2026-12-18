@@ -1,8 +1,7 @@
 /*
  * Copyright (C) 2026 Konloch
  *
- * This file is part of Jaxon's fork of SJC
- * (Small Java Compiler).
+ * This file is part of the Jaxon project.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -19,17 +18,24 @@ import sjc.compbase.Ops;
 import sjc.compbase.StdTypes;
 import sjc.compbase.StringList;
 
+/**
+ * @author Konloch
+ * @date 12/17/2026
+ */
 public class WASM extends SSA
 {
 	private static final int INVERT_FLOAT = 0x100;
+	private static final int I_FILL = -1000;
 	public final WasmModule module;
 	private final boolean wide;
 	private WasmWriter body;
 	private WasmLocals locals;
 	private WasmFlow flow;
+	private Instruction immediate;
 	private Mthd method;
-	private int depth;
+	private int depth, label;
 	private int[] maps;
+	private int fillScratch;
 
 	public WASM(boolean wide)
 	{
@@ -103,9 +109,14 @@ public class WASM extends SSA
 		first.replaceInt(0, function.index + 1);
 
 		int registers = SSADef.R_PRIR;
+		boolean fills = false;
 		for (Instruction i = first; i != null; i = i.next)
 		{
 			i.iPar3 = 0;
+
+			if (i.type == I_FILL)
+				fills = true;
+
 			if (i.type == SSADef.I_ALLOCREG && i.reg0 > registers)
 				registers = i.reg0;
 		}
@@ -120,6 +131,8 @@ public class WASM extends SSA
 					maps[i.reg0] = ++registers;
 			}
 		}
+
+		fillScratch = fills ? ++registers : 0;
 
 		boolean handlers = false;
 		for (Instruction i = first; i != null; i = i.next)
@@ -151,6 +164,8 @@ public class WASM extends SSA
 		invariant.declare(body);
 
 		depth = labels;
+		label = 0;
+		immediate = null;
 
 		if (flow == null && labels > 0)
 		{
@@ -169,15 +184,22 @@ public class WASM extends SSA
 		for (Instruction i = first; i != null; i = i.next)
 		{
 			if (flow != null)
-				flow.before(body, i);
+				flow.before(body, i, this, frame);
 			else if (i.iPar3 > 0)
 			{
+				label = i.iPar3;
 				body.write(0x0B);
 				depth--;
 			}
 
 			if (invariant.lower(body, i, locals) || frame.lower(body, i, locals))
 				continue;
+
+			if (optimize && (i.type == SSADef.I_LOADim_i || i.type == SSADef.I_LOADim_l || i.type == SSADef.I_LOADnp) && immediateOperand(i))
+			{
+				immediate = i;
+				continue;
+			}
 
 			if (i.type == SSADef.I_CALLim_p && i.refMthd == ctx.rteDoThrowMd)
 				WasmThrow.raise(body);
@@ -200,6 +222,12 @@ public class WASM extends SSA
 
 		body.instruction(0x20, SSADef.R_PRIR);
 		body.write(0x0B);
+	}
+
+	void lowerTest(Instruction i, WasmFrame frame)
+	{
+		if (!frame.lower(body, i, locals))
+			lower(i);
 	}
 
 	private void get(int register, int type)
@@ -271,6 +299,30 @@ public class WASM extends SSA
 		set(i.reg0, to);
 	}
 
+	private boolean immediateOperand(Instruction load)
+	{
+		Instruction use = load.next;
+
+		if (load.reg0 < SSADef.R_GPRS || use == null || use.isDest || use.iPar3 != 0 || use.reg0 == load.reg0 ||
+				use.next == null || use.next.type != SSADef.I_KILLREG || use.next.reg0 != load.reg0)
+			return false;
+
+		if (load.type == SSADef.I_LOADnp)
+			return load.iPar1 == -1 && use.type == SSADef.I_CMP && use.iPar1 == -1 && use.reg1 == load.reg0 &&
+					(use.iPar2 == Ops.C_EQ || use.iPar2 == Ops.C_NE);
+
+		if (load.iPar1 != use.iPar1)
+			return false;
+
+		if (load.type == SSADef.I_LOADim_l ? load.iPar1 != 8 && load.iPar1 != 9 : load.iPar1 != 4 && load.iPar1 != 5)
+			return false;
+
+		if (use.type == SSADef.I_CMP)
+			return use.reg1 == load.reg0;
+
+		return use.reg2 == load.reg0 && use.reg1 != load.reg0 && WasmValues.binary(use.type);
+	}
+
 	private void compare(Instruction i)
 	{
 		int type = i.iPar1;
@@ -280,7 +332,25 @@ public class WASM extends SSA
 
 		int base = floating ? (type == 5 ? 0x5B : 0x61) : (type == 8 ? 0x51 : 0x46);
 		get(i.reg0, type);
-		get(i.reg1, type);
+
+		if (immediate != null && immediate == i.prev)
+		{
+			long value = immediate.type == SSADef.I_LOADnp ? 0 : immediate.type == SSADef.I_LOADim_l ? immediate.lPar : immediate.iPar2;
+
+			if (!floating && value == 0 && (i.iPar2 == Ops.C_EQ || i.iPar2 == Ops.C_NE))
+			{
+				body.write(type == 8 ? 0x50 : 0x45);
+
+				if (i.iPar2 == Ops.C_NE)
+					body.write(0x45);
+
+				return;
+			}
+
+			locals.literal(body, type, value);
+		}
+		else
+			get(i.reg1, type);
 
 		switch (i.iPar2 & ~INVERT_FLOAT)
 		{
@@ -342,7 +412,11 @@ public class WASM extends SSA
 		}
 
 		get(i.reg1, type);
-		get(i.reg2, type);
+
+		if (immediate != null && immediate == i.prev)
+			locals.literal(body, type, immediate.type == SSADef.I_LOADim_l ? immediate.lPar : immediate.iPar2);
+		else
+			get(i.reg2, type);
 
 		switch (i.type)
 		{
@@ -550,6 +624,100 @@ public class WASM extends SSA
 		body.write(0);
 	}
 
+	public void genFill(int address, int count, int color)
+	{
+		Instruction i = getUnlinkedInstruction();
+		i.type = I_FILL;
+		i.reg0 = address;
+		i.reg1 = count;
+		i.reg2 = color;
+		appendInstruction(i);
+	}
+
+	private void fillLoop(Instruction i, int step)
+	{
+		get(i.reg1, 4);
+		body.integer(step);
+		body.write(0x4F);
+		body.instruction(0x04, 0x40);
+
+		if (step > 1)
+		{
+			// Repeat the unsigned int in both halves of a single store.
+			get(i.reg2, 4);
+			body.write(0xAD);
+			body.constant(0x100000001L);
+			body.write(0x7E);
+			set(fillScratch, 8);
+		}
+
+		body.instruction(0x03, 0x40);
+
+		int stride = step > 1 ? 2 : 1;
+		for (int n = 0; n < step; n += stride)
+		{
+			get(i.reg0, -1);
+
+			if (stride == 2)
+			{
+				get(fillScratch, 8);
+				body.instruction(0x37, 2);
+			}
+			else
+			{
+				get(i.reg2, 4);
+				body.instruction(0x36, 0);
+			}
+
+			body.unsigned(n * 4);
+		}
+
+		get(i.reg0, -1);
+		body.pointer(step * 4);
+		body.addPointer();
+		set(i.reg0, -1);
+		get(i.reg1, 4);
+		body.integer(step);
+		body.write(0x6B);
+		set(i.reg1, 4);
+
+		get(i.reg1, 4);
+		body.integer(step);
+		body.write(0x4F);
+		body.instruction(0x0D, 0);
+		body.write(0x0B);
+		body.write(0x0B);
+	}
+
+	private void fill(Instruction i)
+	{
+		// memory.fill repeats a byte, so all four bytes of the value must match.
+		get(i.reg2, 4);
+		body.integer(255);
+		body.write(0x71);
+		body.integer(0x01010101);
+		body.write(0x6C);
+		get(i.reg2, 4);
+		body.write(0x46);
+		body.instruction(0x04, 0x40);
+		get(i.reg0, -1);
+		get(i.reg2, 4);
+		get(i.reg1, 4);
+
+		if (wide)
+			body.write(0xAD);
+
+		body.pointer(2);
+		body.write(wide ? 0x86 : 0x74);
+		body.instruction(0xFC, 11);
+		body.write(0);
+
+		body.write(0x05);
+		fillLoop(i, 4);
+		fillLoop(i, 1);
+		body.write(0x0B);
+	}
+
 	private void lower(Instruction i)
 	{
 		int type = i.iPar1;
@@ -560,6 +728,10 @@ public class WASM extends SSA
 
 		switch (i.type)
 		{
+			case I_FILL:
+				fill(i);
+				break;
+
 			case I_NONE:
 			case SSADef.I_MARKER:
 			case SSADef.I_NFREG:
@@ -583,8 +755,13 @@ public class WASM extends SSA
 
 			case SSADef.I_LEAVE:
 				get(SSADef.R_BASE, -1);
-				body.pointer(i.iPar2);
-				body.addPointer();
+
+				if (i.iPar2 != 0)
+				{
+					body.pointer(i.iPar2);
+					body.addPointer();
+				}
+
 				body.instruction(0x24, 0);
 				break;
 
@@ -602,8 +779,13 @@ public class WASM extends SSA
 
 			case SSADef.I_LOADaddr:
 				get(i.reg1, -1);
-				body.pointer(type);
-				body.addPointer();
+
+				if (type != 0)
+				{
+					body.pointer(type);
+					body.addPointer();
+				}
+
 				set(i.reg0, -1);
 				break;
 
@@ -671,10 +853,16 @@ public class WASM extends SSA
 					break;
 				}
 
-				body.constant(i.type == SSADef.I_NOT ? -1 : i.type == SSADef.I_BINV ? 1 : 0);
-				get(i.reg1, 8);
-				body.write(i.type == SSADef.I_NEG ? 0x7D : 0x85);
-				set(i.reg0, 8);
+				int mask = i.type == SSADef.I_NOT ? -1 : i.type == SSADef.I_BINV ? 1 : 0;
+
+				if (type == 8)
+					body.constant(mask);
+				else
+					body.integer(mask);
+
+				get(i.reg1, raw);
+				body.write((type == 8 ? 0x7D : 0x6B) + (i.type == SSADef.I_NEG ? 0 : 8));
+				set(i.reg0, raw);
 				break;
 
 			case SSADef.I_INCmem:
@@ -700,6 +888,13 @@ public class WASM extends SSA
 				if (flow != null)
 				{
 					flow.jump(body, i);
+					break;
+				}
+
+				// Each remaining forward label already has an enclosing block.
+				if (i.jDest.iPar3 > label)
+				{
+					body.instruction(type == SSADef.CC_AL ? 0x0C : 0x0D, i.jDest.iPar3 - label - 1);
 					break;
 				}
 

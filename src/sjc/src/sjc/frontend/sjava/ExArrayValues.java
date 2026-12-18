@@ -1,8 +1,7 @@
 /*
  * Copyright (C) 2026 Konloch
  *
- * This file is part of Jaxon's fork of SJC
- * (Small Java Compiler).
+ * This file is part of the Jaxon project.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -12,7 +11,12 @@ package sjc.frontend.sjava;
 import sjc.compbase.*;
 import sjc.frontend.ExVal;
 
-// Allocate once and use ordinary array assignments for elements that need runtime evaluation.
+/**
+ * Allocate once and use ordinary array assignments for elements that need runtime evaluation.
+ *
+ * @author Konloch
+ * @date 12/17/2026
+ */
 class ExArrayValues extends ExNew
 {
 	private final ArrayRef array;

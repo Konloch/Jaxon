@@ -135,6 +135,9 @@ public class ATmegaOpti extends ATmega
 					redo |= fixAdd(now);
 					now = now.next; //skip I_IHELPER
 				}
+				else if (now.type == I_STEXreg)
+					redo |= fixStackExtremeAdd(now);
+
 				now = now.next;
 			}
 		} while (redo);
@@ -982,10 +985,14 @@ public class ATmegaOpti extends ATmega
 								ctx.out.println("invalid BSHOPHINT");
 								return;
 						}
-						if ((vInfo = searchValueSetting(now, now.reg1)) != null)
+						if ((vInfo = searchValueSetting(now, now.reg1)) != null && vInfo.type == ValueInfo.VI_ABS)
 						{
-							if (vInfo.type == ValueInfo.VI_ABS && (vInfo.imm & 7) == 0 && (i = vInfo.imm >>> 3) >= 0 && i < 8)
+							i = vInfo.imm & (now.iPar3 == StdTypes.T_LONG ? 63 : 31);
+
+							if ((i & 7) == 0)
 							{ //get register shift
+								i >>>= 3;
+
 								//do complete recode as this shift can be coded as mov
 								tmp = now.next;
 								j = 0;
@@ -1048,7 +1055,7 @@ public class ATmegaOpti extends ATmega
 								kill(now);
 								redo = true;
 							}
-							else if (vInfo.type == ValueInfo.VI_ABS && vInfo.imm == 1)
+							else if (i == 1)
 							{ //get bit shift
 								//remove loop instructions at end of binary shift as it is executed only once
 								tmp = now.jDest;

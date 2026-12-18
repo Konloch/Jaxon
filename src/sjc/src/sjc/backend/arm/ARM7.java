@@ -574,8 +574,9 @@ public class ARM7 extends Architecture
 				switch (fromType)
 				{
 					case StdTypes.T_LONG:
-						if ((dst2Reg = getReg(2, dst, true)) == -1 || (dstReg = getReg(2, dst, true)) == -1 || (src2Reg = getReg(2, src, false)) == -1 || (srcReg = getReg(1, src, false)) == -1)
+						if ((dst2Reg = getReg(2, dst, true)) == -1 || (dstReg = getReg(1, dst, true)) == -1 || (src2Reg = getReg(2, src, false)) == -1 || (srcReg = getReg(1, src, false)) == -1)
 							return;
+
 						if (dstReg != srcReg)
 							insDataReg(IC_AL, IOD_MOV, dstReg, 0, srcReg);
 						if (dst2Reg != src2Reg)
@@ -585,8 +586,9 @@ public class ARM7 extends Architecture
 					case StdTypes.T_SHRT:
 					case StdTypes.T_CHAR:
 					case StdTypes.T_INT:
-						if ((dst2Reg = getReg(2, dst, true)) == -1 || (dstReg = getReg(2, dst, true)) == -1 || (srcReg = getReg(1, src, false)) == -1)
+						if ((dst2Reg = getReg(2, dst, true)) == -1 || (dstReg = getReg(1, dst, true)) == -1 || (srcReg = getReg(1, src, false)) == -1)
 							return;
+
 						if (srcReg != dstReg)
 							insDataReg(IC_AL, IOD_MOV, dstReg, 0, srcReg);
 						insDataReg(IC_AL, IOD_MOV, dst2Reg, 0, srcReg, 31, IOD_M_ASRimm);
@@ -624,7 +626,6 @@ public class ARM7 extends Architecture
 			case StdTypes.T_SHRT:
 				switch (fromType)
 				{
-					case StdTypes.T_LONG:
 					case StdTypes.T_BYTE:
 					case StdTypes.T_SHRT:
 						if ((dstReg = getReg(1, dst, true)) == -1 || (srcReg = getReg(1, src, false)) == -1)
@@ -632,10 +633,12 @@ public class ARM7 extends Architecture
 						if (dstReg != srcReg)
 							insDataReg(IC_AL, IOD_MOV, dstReg, 0, srcReg);
 						return;
+					case StdTypes.T_LONG:
 					case StdTypes.T_CHAR:
 					case StdTypes.T_INT:
 						if ((dstReg = getReg(1, dst, true)) == -1 || (srcReg = getReg(1, src, false)) == -1)
 							return;
+
 						insDataReg(IC_AL, IOD_MOV, dstReg, 0, srcReg, 16, IOD_M_LSLimm);
 						insDataReg(IC_AL, IOD_MOV, dstReg, 0, dstReg, 16, IOD_M_ASRimm);
 						return;
@@ -1486,16 +1489,26 @@ public class ARM7 extends Architecture
 	protected void insSingleReducedTransfer(int cond, int op, int valReg, int memReg, int memOff)
 	{
 		//works with op being IOSR_*
+		if ((memOff < -255 || memOff > 255) && (op == IOSR_LDRSB || op == IOSR_LDRSH || op == IOSR_LDRZH) && memReg != RegHLP)
+		{
+			insMoveConst(cond, RegHLP, memOff, 0);
+			op &= ~0x00400000; //use register offset
+			ins(cond | op | (memReg << 16) | (valReg << 12) | RegHLP);
+			return;
+		}
+
 		if (memOff < 0)
 		{
 			op &= ~0x00800000; //clear flag "add" to get "sub offset"
 			memOff = -memOff; //negate memory offset
 		}
+
 		if ((memOff & 0xFFFFFF00) != 0)
 		{
 			fatalError("memory offset too far away");
 			return;
 		}
+
 		ins(cond | op | (memReg << 16) | (valReg << 12) | ((memOff & 0xF0) << (8 - 4)) | (memOff & 0xF));
 	}
 	

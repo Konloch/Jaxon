@@ -1,8 +1,7 @@
 /*
  * Copyright (C) 2026 Konloch
  *
- * This file is part of Jaxon's fork of SJC
- * (Small Java Compiler).
+ * This file is part of the Jaxon project.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -16,6 +15,10 @@ import sjc.osio.BinWriter;
 import sjc.osio.OsIO;
 import sjc.osio.TextPrinter;
 
+/**
+ * @author Konloch
+ * @date 12/10/2026
+ */
 public class PE32 extends OutputFormat
 {
 	private static final int SECTION = 0x1000, HEADER = 512, ENTRY = 0x3AA;

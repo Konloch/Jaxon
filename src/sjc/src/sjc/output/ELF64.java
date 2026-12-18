@@ -1,8 +1,7 @@
 /*
  * Copyright (C) 2026 Konloch
  *
- * This file is part of Jaxon's fork of SJC
- * (Small Java Compiler).
+ * This file is part of the Jaxon project.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -17,6 +16,7 @@ import sjc.osio.TextPrinter;
 /**
  * @author Konloch
  * @since 12/11/2026
+ * @date 12/11/2026
  */
 public class ELF64 extends OutputFormat
 {

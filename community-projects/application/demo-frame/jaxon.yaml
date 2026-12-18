@@ -1,0 +1,16 @@
+name: demo-frame
+main: app.Main
+version: 1.0.0
+
+sources:
+  - src
+
+targets:
+  windows-x86:
+    version: 1.1.4
+    console: false
+    output: build/windows/demo.exe
+  wasm32:
+    platform: js
+    output: build/web/demo.wasm
+    export: html
