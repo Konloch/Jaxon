@@ -1,5 +1,5 @@
 # Graphical
-Displays a window on Linux and Windows
+Opens an 800 × 600 blue window using the Jaxon 1.1.4 SDK. Both targets compile the settings in `src/app`. Windows adds `windows/app` for AWT and Linux adds `linux/app` for X11 through `@Import`.
 
 # How To Build
 

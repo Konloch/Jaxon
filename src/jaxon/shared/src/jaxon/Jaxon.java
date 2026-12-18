@@ -3,6 +3,8 @@ package jaxon;
 import jaxon.cli.Help;
 import sjc.compbase.Context;
 
+import java.io.File;
+
 /**
  * @author Konloch
  * @since 12/10/2026
@@ -73,10 +75,10 @@ public class Jaxon
 			if (args.length > 1 && args[1].endsWith(".java"))
 			{
 				if (args.length == 2)
-					return ProjectBuild.single(args[1], null, analyze);
+					return ProjectBuild.single(args[1], null, null, analyze);
 
 				if (args.length == 4 && args[2].equals("--target"))
-					return ProjectBuild.single(args[1], args[3], analyze);
+					return ProjectBuild.single(args[1], args[3], null, analyze);
 
 				return error("Usage: jaxon build <file.java> [--target <target>] [--analyze]");
 			}
@@ -89,9 +91,17 @@ public class Jaxon
 
 		if (args[0].equals("run"))
 		{
-			String[] arguments = new String[args.length - 1];
+			boolean project = new File("jaxon.yaml").isFile();
+			if (!project && (args.length < 2 || !args[1].endsWith(".java")))
+				return error("Missing jaxon.yaml. Usage: jaxon run <file.java> [arguments...]");
+
+			int start = project ? 1 : 2;
+			String[] arguments = new String[args.length - start];
 			for (int i = 0; i < arguments.length; i++)
-				arguments[i] = args[i + 1];
+				arguments[i] = args[i + start];
+
+			if (!project)
+				return ProjectBuild.single(args[1], null, arguments, false);
 
 			return ProjectBuild.run(null, arguments, false);
 		}

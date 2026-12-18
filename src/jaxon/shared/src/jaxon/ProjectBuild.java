@@ -13,7 +13,7 @@ class ProjectBuild
 {
 	static final String DEFAULT_MAIN = "app.Main";
 	private static final String[] PROJECT_FIELDS = {"name", "main", "version", "symbols", "sources", "targets", "dependencies", "javascript", "html", "resources"};
-	private static final String[] TARGET_FIELDS = {"version", "arch", "console", "format", "profile", "backend", "runtime", "bootloader", "output", "native", "bindings", "platform", "export", "embed"};
+	private static final String[] TARGET_FIELDS = {"version", "arch", "console", "format", "profile", "backend", "runtime", "bootloader", "output", "native", "bindings", "platform", "export", "embed", "sources"};
 	private WebExport web;
 	String id, name, version;
 	private String profile, qualified, mainClass, projectVersion;
@@ -68,7 +68,7 @@ class ProjectBuild
 		return 1;
 	}
 
-	static int single(String path, String target, boolean analyze)
+	static int single(String path, String target, String[] arguments, boolean analyze)
 	{
 		try
 		{
@@ -102,12 +102,16 @@ class ProjectBuild
 				Deploy packages = Deploy.sdk(build.name, build.id);
 				build.sources(packages, null, null, source);
 
-				return compile(new ProjectBuild[]{build}, packages);
+				int code = compile(new ProjectBuild[]{build}, packages);
+				if (code != 0 || arguments == null)
+					return code;
 			}
 			finally
 			{
 				handle.close();
 			}
+
+			return Host.run(build.output, arguments);
 		}
 		catch (IOException e)
 		{
@@ -298,7 +302,7 @@ class ProjectBuild
 		fields(manifest, PROJECT_FIELDS);
 
 		String mainClass = mainClass(manifest);
-		String[] roots = sourceRoots(manifest.get("sources"));
+		String[] roots = sourceRoots(manifest.get("sources"), null);
 		Yaml symbols = manifest.get("symbols");
 		if(symbols != null && symbols.type() != Yaml.BOOLEAN)
 			throw new IOException("symbols must be true or false in jaxon.yaml");
@@ -575,6 +579,15 @@ class ProjectBuild
 		{
 			fields(options, TARGET_FIELDS);
 			version = option(options, "version");
+
+			Yaml sources = options.get("sources");
+			if (sources != null)
+			{
+				if (sourceRoots == null && new File("src").isDirectory())
+					sourceRoots = new String[]{"src"};
+
+				sourceRoots = sourceRoots(sources, sourceRoots);
+			}
 		}
 
 		String arch = option(options, "arch"), format = option(options, "format");
@@ -971,18 +984,22 @@ class ProjectBuild
 		return current;
 	}
 
-	private static String[] sourceRoots(Yaml sources) throws IOException
+	private static String[] sourceRoots(Yaml sources, String[] shared) throws IOException
 	{
-		if(sources == null)
-			return null;
+		if (sources == null)
+			return shared;
 
-		if(sources.type() != Yaml.SEQUENCE)
+		if (sources.type() != Yaml.SEQUENCE)
 			throw new IOException("sources must be a list of project directories in jaxon.yaml");
 
 		SourcePaths roots = new SourcePaths();
-		for(Yaml item : sources)
+		if (shared != null)
+			for (String root : shared)
+				roots.addDirectory(root);
+
+		for (Yaml item : sources)
 		{
-			if(item.type() != Yaml.STRING)
+			if (item.type() != Yaml.STRING)
 				throw new IOException("Each sources entry must be a project directory");
 
 			roots.addDirectory(projectPath(null, item.stringValue(), "Source directory").getPath());

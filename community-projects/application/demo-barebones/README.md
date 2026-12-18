@@ -1,6 +1,6 @@
 # Barebones
 
-Prints `Hello world` using the bundled minimal runtime.
+Prints `Hello world` using the Jaxon 1.1.4 SDK. Both targets compile the same `src/app/Main.java`.
 
 ## Build and run
 
