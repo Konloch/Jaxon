@@ -20,6 +20,7 @@ package sjc.frontend.sjava;
 
 import sjc.backend.Architecture;
 import sjc.backend.Instruction;
+import sjc.backend.arm.ARM7;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
 import sjc.frontend.ExVal;
@@ -69,6 +70,7 @@ public class StFor extends StLoop
 	private Stmt[] furtherInit, furtherLupd;
 	private boolean reachesUpdate;
 	private int boundOffset;
+	private boolean fill;
 	
 	protected StFor(StBreakable io, StringList ila, int fid, int il, int ic)
 	{
@@ -152,8 +154,10 @@ public class StFor extends StLoop
 		mthdContext.vars = oldVarState;
 
 		boundOffset = 0;
+		fill = reachesUpdate && (mthdContext.marker & Marks.K_NOPT) == 0 && ctx.arch instanceof ARM7 &&
+				!ctx.doBoundCheck && !ctx.runtimeNull && !ctx.indirScalars && intFill(oldVarState);
 
-		if (reachesUpdate && (mthdContext.marker & Marks.K_NOPT) == 0 &&
+		if (!fill && reachesUpdate && (mthdContext.marker & Marks.K_NOPT) == 0 &&
 				(ctx.doBoundCheck && countedArray(oldVarState, ctx) || invariantBound(ctx)))
 		{
 			mthdContext.varSize = (mthdContext.varSize + 4 + ctx.arch.stackClearBits) & ~ctx.arch.stackClearBits;
@@ -161,6 +165,49 @@ public class StFor extends StLoop
 		}
 
 		return flowCode;
+	}
+
+	// for (int i = 0; i < length; i++) array[index++] = value;
+	private boolean intFill(Vrbl oldVarState)
+	{
+		if (!(init instanceof StVrbl) || init.nextStmt != null || !(cond instanceof ExBin) || !(lupd instanceof StExpr) || lupd.nextStmt != null)
+			return false;
+
+		Vrbl counter = ((StVrbl) init).varList;
+		if (counter.nextVrbl != oldVarState || !counter.type.isIntType() || !(counter.init instanceof ExVal) || !counter.init.isConstZero())
+			return false;
+
+		ExBin test = (ExBin) cond;
+		if (test.op != (Ops.S_CMP << 16 | Ops.C_LW) || !(test.le instanceof ExVar) || test.le.getDestVar() != counter ||
+				!(test.ri instanceof ExVar) || !((ExVar) test.ri).isFrameOperand(StdTypes.T_INT) || test.ri.getDestVar() == counter)
+			return false;
+
+		Expr update = ((StExpr) lupd).ex;
+		if (!(update instanceof ExPrePst) || ((ExPrePst) update).op != (Ops.S_PFX << 16 | Ops.P_INC) ||
+				!(((ExPrePst) update).ex instanceof ExVar) || ((ExPrePst) update).ex.getDestVar() != counter)
+			return false;
+
+		Stmt body = loStmt instanceof StBlock ? ((StBlock) loStmt).stmts : loStmt;
+		if (!(body instanceof StExpr) || body.nextStmt != null || !(((StExpr) body).ex instanceof ExBin))
+			return false;
+
+		ExBin store = (ExBin) ((StExpr) body).ex;
+		if (store.op >>> 16 != Ops.S_ASN || !(store.le instanceof ExDeArray) || !store.le.isIntType() ||
+				!(store.ri instanceof ExVar) || !((ExVar) store.ri).isFrameOperand(StdTypes.T_INT) || store.ri.getDestVar() == counter)
+			return false;
+
+		ExDeArray element = (ExDeArray) store.le;
+		if (!(element.le instanceof ExVar) || element.le.typeSpecial != TypeRef.S_NOSPECIAL || element.le.arrDim != 1 ||
+				!(element.ind instanceof ExPrePst) || element.le.getDestVar() == null ||
+				!element.le.isAddrOnStack() && (element.le.getDestVar().modifier & (Modifier.M_FIN | Modifier.M_VOLAT)) != Modifier.M_FIN)
+			return false;
+
+		ExPrePst index = (ExPrePst) element.ind;
+		if (index.pre || index.op != (Ops.S_PFX << 16 | Ops.P_INC) || !(index.ex instanceof ExVar) || !((ExVar) index.ex).isFrameOperand(StdTypes.T_INT))
+			return false;
+
+		AccVar written = index.ex.getDestVar();
+		return written != counter && written != store.ri.getDestVar() && written != test.ri.getDestVar();
 	}
 
 	private boolean countedArray(Vrbl oldVarState, Context ctx)
@@ -336,6 +383,15 @@ public class StFor extends StLoop
 	
 	protected void innerGenOutput(Context ctx)
 	{
+		if (fill)
+		{
+			Stmt body = loStmt instanceof StBlock ? ((StBlock) loStmt).stmts : loStmt;
+			ExBin store = (ExBin) ((StExpr) body).ex;
+			ExDeArray element = (ExDeArray) store.le;
+			if (((ARM7) ctx.arch).genIntFill(element.le, ((ExPrePst) element.ind).ex, ((ExBin) cond).ri, store.ri))
+				return;
+		}
+
 		boolean check = cond != null && cond.calcConstantType(ctx) != StdTypes.T_INT;
 		Instruction loopDest = ctx.arch.getUnlinkedInstruction();
 		Instruction condDest = null;

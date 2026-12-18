@@ -141,6 +141,7 @@ public abstract class Architecture
 	public Context ctx;
 	protected MemoryImage mem;
 	public Real real;
+	public boolean bigEndian;
 	public boolean needsAlignedVrbls;
 	public boolean supportsAsmTextInline;
 	

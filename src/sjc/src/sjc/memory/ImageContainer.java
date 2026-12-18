@@ -39,6 +39,7 @@ import sjc.osio.BinWriter;
 public class ImageContainer extends MemoryImage
 {
 	private long relocation;
+	protected boolean bigEndian;
 	
 	protected static class Location
 	{
@@ -115,8 +116,7 @@ public class ImageContainer extends MemoryImage
 	
 	public void putLong(Object loc, int offset, long val)
 	{
-		putInt(loc, offset, (int) val);
-		putInt(loc, offset + 4, (int) (val >>> 32));
+		putValue(getAddrAsInt(loc, offset) - baseAddress, val, 8);
 	}
 	
 	public int getAddrAsInt(Object loc, int offset)
@@ -181,15 +181,24 @@ public class ImageContainer extends MemoryImage
 		//only for debugging, text out will be done in BootableImage
 	}
 	
-	private void putValue(int index, int value, int bytes)
+	private void putValue(int index, long value, int bytes)
 	{
-		if (index < 0 || index + bytes > memBlockLen)
+		if (index < 0 || index > memBlockLen - bytes)
+		{
 			reportInternalMemoryError();
-		else
-			while (bytes-- > 0)
-			{
-				memBlock[index++] = (byte) value;
-				value = value >>> 8;
-			}
+			return;
+		}
+
+		int step = bigEndian ? -1 : 1;
+
+		if (bigEndian)
+			index += bytes - 1;
+
+		while (bytes-- > 0)
+		{
+			memBlock[index] = (byte) value;
+			index += step;
+			value >>>= 8;
+		}
 	}
 }

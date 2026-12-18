@@ -23,7 +23,7 @@ public class HostIO extends OsIO
 	public File environment;
 	public File output;
 	public BinaryAnalysis analysis;
-	String mainClass, projectVersion, libraryName;
+	String mainClass, projectVersion, libraryName, targetPlatform;
 	SharedLibrary libraryOutput;
 	NativeDependencies libraries;
 	String sdkRoot;
@@ -187,6 +187,9 @@ public class HostIO extends OsIO
 
 	public byte[] readFile(String name)
 	{
+		if (name.startsWith(DevkitARM.PREFIX))
+			return DevkitARM.read(name, mainClass);
+
 		if (name.startsWith(WebRuntime.PREFIX))
 			return WebRuntime.read(name);
 

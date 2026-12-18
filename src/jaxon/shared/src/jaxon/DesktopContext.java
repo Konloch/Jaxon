@@ -19,6 +19,7 @@ public class DesktopContext extends Context
 	{
 		super(host);
 		mainClass = host.mainClass;
+		targetPlatform = host.targetPlatform;
 		projectVersion = host.projectVersion;
 		libraryName = host.libraryName;
 		libraries = host.libraries;

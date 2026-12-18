@@ -77,9 +77,26 @@ class Packages
 	{
 		Yaml project = ProjectBuild.manifest(source);
 		SourcePaths updates = new SourcePaths();
-		for(ProjectBuild target : ProjectBuild.targets(project))
-			if (target.version != null && !ProjectBuild.wasm(target.name))
+		for (ProjectBuild target : ProjectBuild.targets(project))
+		{
+			if (target.version == null)
+				continue;
+
+			if (ProjectBuild.bundled(target.name))
+			{
+				SourceCatalog.checkVersion(target.version);
+
+				if (SourceCatalog.newer(ProjectBuild.BUNDLED_VERSION, target.version))
+				{
+					System.out.println(target.id + " " + target.version + " -> " + ProjectBuild.BUNDLED_VERSION);
+					updates.add(target.id);
+				}
+				else if (!target.version.equals(ProjectBuild.BUNDLED_VERSION))
+					throw new IOException(target.id + " requires a newer bundled SDK " + target.version);
+			}
+			else
 				check(catalog, updates, target.id, target.name, target.version);
+		}
 
 		Yaml dependencies = project.get("dependencies");
 		if(dependencies != null && dependencies.type() == Yaml.MAPPING)

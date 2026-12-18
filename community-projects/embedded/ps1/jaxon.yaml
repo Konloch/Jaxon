@@ -1,0 +1,11 @@
+name: Hello
+main: app.Main
+version: 1.0.0
+
+sources:
+  - src
+
+targets:
+  ps1:
+    version: 1.1.4
+    output: build/Hello.exe

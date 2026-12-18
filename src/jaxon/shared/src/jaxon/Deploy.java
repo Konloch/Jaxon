@@ -105,7 +105,7 @@ class Deploy
 			else
 				selections = selections(args, create ? 2 : 1);
 
-			boolean wasm = true;
+			boolean bundled = true;
 			for (int i = 0; i < selections.length; i++)
 			{
 				if (SourceCatalog.shared(selections[i]))
@@ -113,13 +113,13 @@ class Deploy
 
 				String target = Jaxon.lower(selections[i]);
 
-				if (ProjectBuild.wasm(target) || create && target.equals("html"))
+				if (ProjectBuild.bundled(target) || create && target.equals("html"))
 					selections[i] = target;
 				else
-					wasm = false;
+					bundled = false;
 			}
 
-			if(!remove && !wasm && catalog == null)
+			if(!remove && !bundled && catalog == null)
 				catalog = new SourceCatalog(true);
 
 			File stage = null;
@@ -195,7 +195,7 @@ class Deploy
 
 		if(args.length == first)
 		{
-			System.out.print("Select targets (windows-x86, windows-amd64, windows-arm64, linux-x86, linux-amd64, linux-arm64, macos-amd64, macos-arm64, wasm32, wasm64, html, baremetal-x86, baremetal-amd64, atmega) and optional libraries: ");
+			System.out.print("Select targets (windows-x86, windows-amd64, windows-arm64, linux-x86, linux-amd64, linux-arm64, macos-amd64, macos-arm64, wasm32, wasm64, html, gba, nds, switch, baremetal-x86, baremetal-amd64, atmega) and optional libraries: ");
 
 			String line = Host.readLine();
 			int start = 0;
@@ -239,7 +239,7 @@ class Deploy
 				original = header.toString();
 			}
 
-			boolean desktop = false, wasm32 = false, wasm64 = false, html = false, window = true;
+			boolean desktop = false, wasm32 = false, wasm64 = false, html = false, handheld = false, window = true;
 			for (String selection : selections)
 			{
 				if (selection.equals("wasm32"))
@@ -248,6 +248,8 @@ class Deploy
 					wasm64 = true;
 				else if (selection.equals("html"))
 					html = true;
+				else if (ProjectBuild.handheld(selection))
+					handheld = true;
 				else if (ProjectBuild.desktop(selection))
 				{
 					desktop = true;
@@ -260,7 +262,7 @@ class Deploy
 			if (html && wasm32)
 				throw new IOException("html already selects wasm32");
 
-			original += "\nmain: " + (desktop || wasm32 || wasm64 || html ? ProjectBuild.DEFAULT_MAIN : "kernel.Kernel");
+			original += "\nmain: " + (desktop || wasm32 || wasm64 || html || handheld ? ProjectBuild.DEFAULT_MAIN : "kernel.Kernel");
 
 			String targets = " {}";
 			if (html)
@@ -280,6 +282,9 @@ class Deploy
 					targets = "\n  " + (wasm64 ? "wasm64" : "wasm32") + ":\n    output: build/app.wasm";
 			}
 
+			if (handheld && !desktop && !html && !wasm32 && !wasm64)
+				DevkitARM.starter(files.root);
+
 			original += "\nversion: 1.0.0\n\nsources:\n  - src\n\ntargets:" + targets + "\n\ndependencies: {}\n";
 		}
 
@@ -293,7 +298,13 @@ class Deploy
 				continue;
 			}
 
-			if (ProjectBuild.wasm(selection) || projectName != null && selection.equals("html"))
+			if (ProjectBuild.bundled(selection))
+			{
+				manifest.select(selection, ProjectBuild.BUNDLED_VERSION, true);
+				continue;
+			}
+
+			if (projectName != null && selection.equals("html"))
 				continue;
 
 			String target = ProjectBuild.targetName(selection);
@@ -314,10 +325,12 @@ class Deploy
 			if(selectedTarget != null && !target.id.equals(selectedTarget))
 				continue;
 
-			if (ProjectBuild.wasm(target.name))
+			if (ProjectBuild.bundled(target.name))
 			{
-				if (target.version != null)
-					throw new IOException(target.name + " uses the built-in runtime and has no SDK version");
+				if (target.version == null)
+					manifest.select(target.id, ProjectBuild.BUNDLED_VERSION, true);
+				else if (!target.version.equals(ProjectBuild.BUNDLED_VERSION))
+					throw new IOException(target.id + " requires SDK " + target.version + " but this Jaxon bundles " + ProjectBuild.BUNDLED_VERSION);
 
 				continue;
 			}
@@ -394,7 +407,7 @@ class Deploy
 			}
 	}
 
-	boolean windowsFrame(String target)
+	boolean desktopFrame(String target)
 	{
 		Release sdk = resolved.get(target);
 		return sdk != null && !SourceCatalog.newer("1.1.4", sdk.version);

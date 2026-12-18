@@ -17,6 +17,7 @@ import sjc.compbase.Mthd;
 import sjc.compbase.Ops;
 import sjc.compbase.StdTypes;
 import sjc.osio.TextPrinter;
+import sjc.output.ARM64Object;
 import sjc.output.SharedLibrary;
 
 /**
@@ -160,6 +161,16 @@ public class ARM64 extends SSA implements ImageReferences
 	public void genCallIntCallback(boolean windows)
 	{
 		instruction(CALL_INT_CALLBACK);
+	}
+
+	public void genLinkCall(Mthd target)
+	{
+		Instruction i = getUnlinkedInstruction();
+		i.type = NATIVE_CALL;
+		i.iPar1 = target.retType.baseType;
+		i.iPar2 = target.parSize;
+		i.refMthd = target;
+		appendInstruction(i);
 	}
 
 	private void instruction(int type)
@@ -307,6 +318,29 @@ public class ARM64 extends SSA implements ImageReferences
 	@Override
 	public void finalizeInstructionAddresses(Mthd method, Instruction first, Object loc, int offset)
 	{
+		if (ctx.imgOut instanceof ARM64Object)
+		{
+			ARM64Object object = (ARM64Object) ctx.imgOut;
+			object.method(this, mem.getAddrAsInt(loc, offset), method.codeSize);
+
+			for (Instruction i = first; i != null; i = i.next)
+			{
+				if (i.type == IMAGE_ADDRESS)
+				{
+					int dst = destination(i.reg0);
+					i.replaceInt(0, 0x90000000 | dst);
+					i.replaceInt(4, 0x91000000 | dst << 5 | dst);
+					object.address(mem.getAddrAsInt(loc, offset), (int) i.lPar);
+				}
+				else if (i.type == NATIVE_CALL && i.refMthd != null)
+					object.call(mem.getAddrAsInt(loc, offset + (int) i.lPar), i.refMthd.linkSymbol);
+
+				offset += i.size;
+			}
+
+			return;
+		}
+
 		if (ctx.imgOut instanceof SharedLibrary)
 		{
 			SharedLibrary library = (SharedLibrary) ctx.imgOut;
@@ -1045,6 +1079,21 @@ public class ARM64 extends SSA implements ImageReferences
 					memory(i, 8, true, n, STACK, n * 8);
 
 				address(i, STACK, STACK, skip);
+
+				if (i.refMthd != null)
+				{
+					// The static linker resolves this BL against the SDK function.
+					i.lPar = i.size;
+					i.putInt(0x94000000);
+
+					if (type == StdTypes.T_BOOL)
+						i.putInt(0x53001C00); //uxtb w0,w0
+					else
+						convert(i, 0, type);
+
+					break;
+				}
+
 				immediate(i, LEFT, i.lPar);
 				memory(i, 8, true, LEFT, LEFT, 0);
 				i.putInt(0xD63F0120); //blr x9

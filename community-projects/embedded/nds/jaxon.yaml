@@ -1,0 +1,11 @@
+name: Hello
+main: app.Main
+version: 1.0.0
+
+sources:
+  - src
+
+targets:
+  nds:
+    version: 1.1.4
+    output: build/Hello.nds

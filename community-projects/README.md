@@ -16,10 +16,9 @@ Run `jaxon build` in any application directory with Jaxon built from this checko
 
 + [Console Template](application/demo-console/) - Cross-platform template for printing to console. *(Compiles to Win32 Executable & Linux)*
     + Uses the platform and shared runtime versions pinned by its manifest.
-+ [Frame Demo](application/demo-frame/) - Draw an animated sunset and handle keyboard and mouse input on Windows x86 and in a browser using the same [Java windowing API](../docs/windowing.md).
-+ [Graphical Template](application/demo-graphical/) - Cross-platform template for windowed graphical applications. *(Compiles to Win32 Executable & Linux)*
-    + This contains a proof of concept for shared windowing between Linux and Windows.
-    + The runtime is outdated and is planned to be updated with a windowing API.
++ [Frame Demo](application/demo-frame/) - Play Breakout using the [Java windowing API](../docs/windowing.md).
++ [Game Demo](application/demo-game/) - Play the optimized version using GameCanvas. Both games share their own Java sources across Windows, Linux, browsers, GBA, Nintendo DS and Switch.
++ [Graphical Template](application/demo-graphical/) - Open a blue window with the same AWT code on Windows and Linux.
 + [Graphical Ray Tracer](application/demo-graphical-ray-tracer/) - Renders a ray-traced scene on Windows or Linux with X11.
 + [Barebones Demo](application/demo-barebones/) - A cross-platform barebones version of hello world. *(Compiles to Win32 Executable & Linux)*
     + This contains a very minified runtime which requires the developer to implement the expected features.

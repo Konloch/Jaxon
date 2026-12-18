@@ -417,7 +417,27 @@ public class JMthd extends Mthd
 			a = a.nextAnno;
 		}
 		//for native methods: check if corresponding variable exists and check param types
-		if ((modifier & Modifier.M_NAT) != 0 && !(ctx.imgOut instanceof sjc.backend.wasm.WasmModule))
+		if (linkSymbol != null)
+		{
+			boolean valid;
+
+			if (ctx.imgOut instanceof sjc.output.MIPSObject)
+				valid = ((sjc.output.MIPSObject) ctx.imgOut).valid(this);
+			else if (ctx.imgOut instanceof sjc.output.PPCObject)
+				valid = sjc.output.PPCObject.valid(this);
+			else if (ctx.imgOut instanceof sjc.output.ARM64Object)
+				valid = sjc.output.ARM64Object.valid(this);
+			else
+				valid = sjc.output.ARMObject.valid(this);
+
+			if (!valid)
+			{
+				String limit = ctx.imgOut instanceof sjc.output.ARMObject ? "four" : "eight";
+				printPos(ctx, "@Link requires an ASCII symbol and up to " + limit + " integer arguments with an integer or void result");
+				return false;
+			}
+		}
+		else if ((modifier & Modifier.M_NAT) != 0 && !(ctx.imgOut instanceof sjc.backend.wasm.WasmModule))
 		{
 			if ((modifier & Modifier.M_SYNC) != 0)
 			{

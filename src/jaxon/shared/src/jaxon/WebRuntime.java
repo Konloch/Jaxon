@@ -11,7 +11,167 @@ class WebRuntime
 {
 	static final String PREFIX = "<web>/";
 
-	static void sources(SourcePaths paths, boolean browser)
+	static void handheld(SourcePaths paths, String target)
+	{
+		paths.add(PREFIX + "window/src/java/awt/Dimension.java");
+		paths.add(PREFIX + "window/src/java/awt/Image.java");
+		paths.add(PREFIX + "window/src/java/awt/event/ComponentAdapter.java");
+		paths.add(PREFIX + "window/src/java/awt/event/ComponentListener.java");
+		paths.add(PREFIX + "window/src/java/awt/event/FocusAdapter.java");
+		paths.add(PREFIX + "window/src/java/awt/event/FocusEvent.java");
+		paths.add(PREFIX + "window/src/java/awt/event/FocusListener.java");
+		paths.add(PREFIX + "window/src/java/awt/event/InputEvent.java");
+		paths.add(PREFIX + "window/src/java/awt/event/KeyAdapter.java");
+		paths.add(PREFIX + "window/src/java/awt/event/KeyEvent.java");
+		paths.add(PREFIX + "window/src/java/awt/event/KeyListener.java");
+		paths.add(PREFIX + "window/src/java/awt/event/MouseAdapter.java");
+		paths.add(PREFIX + "window/src/java/awt/event/MouseEvent.java");
+		paths.add(PREFIX + "window/src/java/awt/event/MouseListener.java");
+		paths.add(PREFIX + "window/src/java/awt/event/MouseMotionAdapter.java");
+		paths.add(PREFIX + "window/src/java/awt/event/MouseMotionListener.java");
+		paths.add(PREFIX + "window/src/java/awt/event/WindowAdapter.java");
+		paths.add(PREFIX + "window/src/java/awt/event/WindowEvent.java");
+		paths.add(PREFIX + "window/src/java/awt/event/WindowListener.java");
+		paths.add(PREFIX + "window/src/java/awt/image/DataBuffer.java");
+		paths.add(PREFIX + "window/src/java/awt/image/ImageObserver.java");
+		paths.add(PREFIX + "window/src/java/awt/image/Raster.java");
+		paths.add(PREFIX + "window/src/java/awt/image/WritableRaster.java");
+		paths.add(PREFIX + "gba/src/java/awt/Canvas.java");
+		paths.add(PREFIX + "gba/src/java/awt/Color.java");
+		paths.add(PREFIX + "gba/src/java/awt/Component.java");
+		paths.add(PREFIX + "gba/src/java/awt/Frame.java");
+		paths.add(PREFIX + "gba/src/java/awt/Graphics.java");
+		paths.add(PREFIX + "gba/src/java/awt/Listeners.java");
+		paths.add(PREFIX + "gba/src/java/awt/Window.java");
+		paths.add(PREFIX + "gba/src/java/awt/event/ComponentEvent.java");
+		paths.add(PREFIX + "gba/src/java/awt/image/BufferedImage.java");
+		paths.add(PREFIX + "gba/src/java/awt/image/DataBufferInt.java");
+
+		if (target.equals("switch"))
+		{
+			paths.add(PREFIX + "window/src/java/platform/GameCanvas.java");
+			paths.add(PREFIX + "switch/src/java/lang/Math.java");
+			paths.add(PREFIX + "switch/src/java/lang/System.java");
+			paths.add(PREFIX + "switch/src/java/platform/Screen.java");
+			paths.add(PREFIX + "switch/src/nx/Console.java");
+			paths.add(PREFIX + "switch/src/nx/Input.java");
+			paths.add(PREFIX + "switch/src/rte/DynamicRuntime.java");
+			paths.add(PREFIX + "switch/src/rte/SArray.java");
+			return;
+		}
+
+		paths.add(PREFIX + "gba/src/rte/DynamicRuntime.java");
+
+		if (!target.equals("gba") && !target.equals("nds"))
+		{
+			if (target.equals("ps1") || target.equals("n64"))
+				paths.add(PREFIX + "console/src/java/platform/GameCanvas.java");
+			else
+				paths.add(PREFIX + "window/src/java/platform/GameCanvas.java");
+
+			paths.add(PREFIX + "switch/src/java/lang/Math.java");
+
+			if (target.equals("3ds"))
+			{
+				paths.add(PREFIX + "3ds/src/ctr/Input.java");
+				paths.add(PREFIX + "3ds/src/java/lang/System.java");
+				paths.add(PREFIX + "3ds/src/java/platform/Screen.java");
+				return;
+			}
+
+			if (target.equals("vita"))
+			{
+				paths.add(PREFIX + "vita/src/java/lang/System.java");
+				paths.add(PREFIX + "vita/src/java/platform/Screen.java");
+				paths.add(PREFIX + "vita/src/vita/Input.java");
+				return;
+			}
+
+			if (target.equals("psp"))
+			{
+				paths.add(PREFIX + "psp/src/java/lang/System.java");
+				paths.add(PREFIX + "psp/src/java/platform/Screen.java");
+				paths.add(PREFIX + "psp/src/psp/Console.java");
+				paths.add(PREFIX + "psp/src/psp/Input.java");
+				paths.add(PREFIX + "psp/src/psp/Kernel.java");
+				paths.add(PREFIX + "psp/src/psp/Video.java");
+				return;
+			}
+
+			if (target.equals("n64"))
+			{
+				paths.add(PREFIX + "n64/src/java/lang/System.java");
+				paths.add(PREFIX + "n64/src/java/platform/Handheld.java");
+				paths.add(PREFIX + "n64/src/java/platform/Screen.java");
+				paths.add(PREFIX + "n64/src/n64/Console.java");
+				paths.add(PREFIX + "n64/src/n64/Input.java");
+				return;
+			}
+
+			if (target.equals("ps1"))
+			{
+				paths.add(PREFIX + "ps1/src/java/lang/System.java");
+				paths.add(PREFIX + "ps1/src/java/platform/Handheld.java");
+				paths.add(PREFIX + "ps1/src/java/platform/Screen.java");
+				paths.add(PREFIX + "ps1/src/ps1/Input.java");
+				paths.add(PREFIX + "ps1/src/ps1/Video.java");
+				return;
+			}
+
+			if (target.equals("ps2"))
+			{
+				paths.add(PREFIX + "ps2/src/java/lang/System.java");
+				paths.add(PREFIX + "ps2/src/java/platform/Screen.java");
+				paths.add(PREFIX + "ps2/src/ps2/Input.java");
+				paths.add(PREFIX + "ps2/src/ps2/Video.java");
+				return;
+			}
+
+			if (target.equals("wiiu"))
+			{
+				paths.add(PREFIX + "wiiu/src/java/lang/System.java");
+				paths.add(PREFIX + "wiiu/src/java/platform/Screen.java");
+				paths.add(PREFIX + "wiiu/src/wiiu/GamePad.java");
+				paths.add(PREFIX + "wiiu/src/wiiu/Video.java");
+				return;
+			}
+
+			paths.add(PREFIX + "ppc/src/java/lang/System.java");
+			paths.add(PREFIX + "ppc/src/java/platform/Screen.java");
+			paths.add(PREFIX + "ppc/src/ogc/Console.java");
+			paths.add(PREFIX + "ppc/src/ogc/Input.java");
+			paths.add(PREFIX + "ppc/src/ogc/Video.java");
+
+			if (target.equals("gamecube"))
+			{
+				paths.add(PREFIX + "ppc/gamecube/ogc/Remote.java");
+			}
+			else if (target.equals("wii"))
+			{
+				paths.add(PREFIX + "ppc/wii/ogc/Remote.java");
+			}
+
+			return;
+		}
+
+		paths.add(PREFIX + "gba/src/java/platform/GameCanvas.java");
+		paths.add(PREFIX + "gba/src/java/platform/Screen.java");
+
+		if (target.equals("nds"))
+		{
+			paths.add(PREFIX + "nds/src/java/lang/System.java");
+			paths.add(PREFIX + "nds/src/java/platform/Handheld.java");
+			paths.add(PREFIX + "nds/src/nds/Input.java");
+			paths.add(PREFIX + "nds/src/nds/Video.java");
+		}
+		else
+		{
+			paths.add(PREFIX + "gba/src/java/lang/System.java");
+			paths.add(PREFIX + "gba/src/java/platform/Handheld.java");
+		}
+	}
+
+	static void sources(SourcePaths paths, String platform)
 	{
 		paths.add(PREFIX + "window/src/java/awt/Canvas.java");
 		paths.add(PREFIX + "window/src/java/awt/Color.java");
@@ -45,13 +205,19 @@ class WebRuntime
 		paths.add(PREFIX + "window/src/java/awt/image/ImageObserver.java");
 		paths.add(PREFIX + "window/src/java/awt/image/Raster.java");
 		paths.add(PREFIX + "window/src/java/awt/image/WritableRaster.java");
+		paths.add(PREFIX + "window/src/java/platform/GameCanvas.java");
 		paths.add(PREFIX + "window/src/java/platform/WindowSystem.java");
 
-		if (browser)
+		if (platform.equals("js"))
 		{
 			paths.add(PREFIX + "js/src/java/net/WebSocket.java");
 			paths.add(PREFIX + "js/src/java/net/WebSocketHandle.java");
 			paths.add(PREFIX + "js/src/java/platform/WindowBackend.java");
+		}
+		else if (platform.equals("linux"))
+		{
+			paths.add(PREFIX + "window/linux/java/platform/LinWindow.java");
+			paths.add(PREFIX + "window/linux/java/platform/WindowBackend.java");
 		}
 		else
 		{
@@ -194,14 +360,215 @@ class WebRuntime
 		if (path.equals("window/src/java/awt/image/WritableRaster.java"))
 			return file40();
 
-		if (path.equals("window/src/java/platform/WindowSystem.java"))
+		if (path.equals("window/src/java/platform/GameCanvas.java"))
 			return file41();
 
-		if (path.equals("window/windows/java/platform/WinWindow.java"))
+		if (path.equals("window/src/java/platform/WindowSystem.java"))
 			return file42();
 
-		if (path.equals("window/windows/java/platform/WindowBackend.java"))
+		if (path.equals("window/windows/java/platform/WinWindow.java"))
 			return file43();
+
+		if (path.equals("window/windows/java/platform/WindowBackend.java"))
+			return file44();
+
+		if (path.equals("gba/src/java/awt/Canvas.java"))
+			return file45();
+
+		if (path.equals("gba/src/java/awt/Color.java"))
+			return file46();
+
+		if (path.equals("gba/src/java/awt/Component.java"))
+			return file47();
+
+		if (path.equals("gba/src/java/awt/Frame.java"))
+			return file48();
+
+		if (path.equals("gba/src/java/awt/Graphics.java"))
+			return file49();
+
+		if (path.equals("gba/src/java/awt/Listeners.java"))
+			return file50();
+
+		if (path.equals("gba/src/java/awt/Window.java"))
+			return file51();
+
+		if (path.equals("gba/src/java/awt/event/ComponentEvent.java"))
+			return file52();
+
+		if (path.equals("gba/src/java/awt/image/BufferedImage.java"))
+			return file53();
+
+		if (path.equals("gba/src/java/awt/image/DataBufferInt.java"))
+			return file54();
+
+		if (path.equals("gba/src/java/lang/System.java"))
+			return file55();
+
+		if (path.equals("gba/src/java/platform/GameCanvas.java"))
+			return file56();
+
+		if (path.equals("gba/src/java/platform/Handheld.java"))
+			return file57();
+
+		if (path.equals("gba/src/java/platform/Screen.java"))
+			return file58();
+
+		if (path.equals("gba/src/rte/DynamicRuntime.java"))
+			return file59();
+
+		if (path.equals("nds/src/java/lang/System.java"))
+			return file60();
+
+		if (path.equals("nds/src/java/platform/Handheld.java"))
+			return file61();
+
+		if (path.equals("nds/src/nds/Input.java"))
+			return file62();
+
+		if (path.equals("nds/src/nds/Video.java"))
+			return file63();
+
+		if (path.equals("switch/src/java/lang/Math.java"))
+			return file64();
+
+		if (path.equals("switch/src/java/lang/System.java"))
+			return file65();
+
+		if (path.equals("switch/src/java/platform/Screen.java"))
+			return file66();
+
+		if (path.equals("switch/src/nx/Console.java"))
+			return file67();
+
+		if (path.equals("switch/src/nx/Input.java"))
+			return file68();
+
+		if (path.equals("switch/src/rte/DynamicRuntime.java"))
+			return file69();
+
+		if (path.equals("switch/src/rte/SArray.java"))
+			return file70();
+
+		if (path.equals("window/linux/java/platform/LinWindow.java"))
+			return file71();
+
+		if (path.equals("window/linux/java/platform/WindowBackend.java"))
+			return file72();
+
+		if (path.equals("console/src/java/platform/GameCanvas.java"))
+			return file73();
+
+		if (path.equals("3ds/src/ctr/Input.java"))
+			return file74();
+
+		if (path.equals("3ds/src/java/lang/System.java"))
+			return file75();
+
+		if (path.equals("3ds/src/java/platform/Screen.java"))
+			return file76();
+
+		if (path.equals("vita/src/java/lang/System.java"))
+			return file77();
+
+		if (path.equals("vita/src/java/platform/Screen.java"))
+			return file78();
+
+		if (path.equals("vita/src/vita/Input.java"))
+			return file79();
+
+		if (path.equals("psp/src/java/lang/System.java"))
+			return file80();
+
+		if (path.equals("psp/src/java/platform/Screen.java"))
+			return file81();
+
+		if (path.equals("psp/src/psp/Console.java"))
+			return file82();
+
+		if (path.equals("psp/src/psp/Input.java"))
+			return file83();
+
+		if (path.equals("psp/src/psp/Kernel.java"))
+			return file84();
+
+		if (path.equals("psp/src/psp/Video.java"))
+			return file85();
+
+		if (path.equals("n64/src/java/lang/System.java"))
+			return file86();
+
+		if (path.equals("n64/src/java/platform/Handheld.java"))
+			return file87();
+
+		if (path.equals("n64/src/java/platform/Screen.java"))
+			return file88();
+
+		if (path.equals("n64/src/n64/Console.java"))
+			return file89();
+
+		if (path.equals("n64/src/n64/Input.java"))
+			return file90();
+
+		if (path.equals("ps1/src/java/lang/System.java"))
+			return file91();
+
+		if (path.equals("ps1/src/java/platform/Handheld.java"))
+			return file92();
+
+		if (path.equals("ps1/src/java/platform/Screen.java"))
+			return file93();
+
+		if (path.equals("ps1/src/ps1/Input.java"))
+			return file94();
+
+		if (path.equals("ps1/src/ps1/Video.java"))
+			return file95();
+
+		if (path.equals("ps2/src/java/lang/System.java"))
+			return file96();
+
+		if (path.equals("ps2/src/java/platform/Screen.java"))
+			return file97();
+
+		if (path.equals("ps2/src/ps2/Input.java"))
+			return file98();
+
+		if (path.equals("ps2/src/ps2/Video.java"))
+			return file99();
+
+		if (path.equals("wiiu/src/java/lang/System.java"))
+			return file100();
+
+		if (path.equals("wiiu/src/java/platform/Screen.java"))
+			return file101();
+
+		if (path.equals("wiiu/src/wiiu/GamePad.java"))
+			return file102();
+
+		if (path.equals("wiiu/src/wiiu/Video.java"))
+			return file103();
+
+		if (path.equals("ppc/src/java/lang/System.java"))
+			return file104();
+
+		if (path.equals("ppc/src/java/platform/Screen.java"))
+			return file105();
+
+		if (path.equals("ppc/src/ogc/Console.java"))
+			return file106();
+
+		if (path.equals("ppc/src/ogc/Input.java"))
+			return file107();
+
+		if (path.equals("ppc/src/ogc/Video.java"))
+			return file108();
+
+		if (path.equals("ppc/gamecube/ogc/Remote.java"))
+			return file109();
+
+		if (path.equals("ppc/wii/ogc/Remote.java"))
+			return file110();
 
 		return null;
 	}
@@ -707,6 +1074,29 @@ class WebRuntime
 
 	private static String file41()
 	{
+		StringBuilder source = new StringBuilder(4171);
+		source.append("package java.platform;\n\nimport java.awt.Canvas;\nimport java.awt.Frame;\nimport java.awt.Graphics;\nimport java.awt.event.*;\nimport java.awt.image.BufferedImage;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic abstract class GameCanvas extends Canvas ");
+		source.append("implements KeyListener, MouseListener, MouseMotionListener, FocusListener\n{\n\tpublic static final int LEFT = 37, RIGHT = 39, ACTION = 32, ESCAPE = 27, POINTER_BUTTON = 1;\n\tprotected boolean separatePointer;\n\tprivate static final long STEP = 1000000000L / 6");
+		source.append("0;\n\t@CompileTime\n\tprivate static final boolean POINTER = !MAGIC.getPlatform().equals(\"psp\") && !MAGIC.getPlatform().equals(\"ps2\") &&\n\t\t\t!MAGIC.getPlatform().equals(\"gamecube\") && !MAGIC.getPlatform().equals(\"wii\");\n\tprivate BufferedImage image;\n\tprivate i");
+		source.append("nt[] pixels;\n\tprivate int keys;\n\tprivate long stamp, elapsed;\n\n\tprotected void step()\n\t{\n\t}\n\n\tprotected void draw()\n\t{\n\t}\n\n\tprotected void keyChanged(int key, boolean pressed)\n\t{\n\t}\n\n\tprotected void pointerMoved(int x, int y)\n\t{\n\t}\n\n\tprotected void lostFo");
+		source.append("cus()\n\t{\n\t}\n\n\tpublic static boolean hasPointer()\n\t{\n\t\treturn POINTER;\n\t}\n\n\tpublic final void run(String title, int width, int height)\n\t{\n\t\timage = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);\n\t\tpixels = image.getRaster().getDataBuffer().");
+		source.append("getData();\n\n\t\tFrame frame = new Frame(title);\n\t\tsetSize(width, height);\n\t\taddKeyListener(this);\n\t\taddMouseListener(this);\n\t\taddMouseMotionListener(this);\n\t\taddFocusListener(this);\n\n\t\tframe.add(this);\n\t\tframe.pack();\n\t\tstamp = System.nanoTime();\n\t\tframe.se");
+		source.append("tVisible(true);\n\t\tframe.run();\n\t}\n\n\tpublic final void fillRect(int x, int y, int width, int height, int color)\n\t{\n\t\tif (width <= 0 || height <= 0 || x <= -width || y <= -height || x >= image.getWidth() || y >= image.getHeight())\n\t\t\treturn;\n\n\t\tint stride =");
+		source.append(" image.getWidth();\n\t\tint start = Math.max(0, x), top = Math.max(0, y);\n\t\tint end = start + Math.min(stride - start, width - (start - x));\n\t\tint bottom = top + Math.min(image.getHeight() - top, height - (top - y));\n\n\t\tfor (int row = top; row < bottom; row+");
+		source.append("+)\n\t\t{\n\t\t\tint index = row * stride + start;\n\t\t\tfor (int col = start; col < end; col++)\n\t\t\t\tpixels[index++] = color;\n\t\t}\n\t}\n\n\t@Override\n\tpublic void paint(Graphics graphics)\n\t{\n\t\tlong now = System.nanoTime();\n\t\tlong delta = now - stamp;\n\t\tstamp = now;\n\t\tel");
+		source.append("apsed += delta > 100000000L ? 100000000L : delta;\n\n\t\twhile (elapsed >= STEP)\n\t\t{\n\t\t\tstep();\n\t\t\telapsed -= STEP;\n\t\t}\n\n\t\tdraw();\n\t\tpresent(image);\n\t}\n\n\tprivate void key(int code, boolean pressed)\n\t{\n\t\tint mask;\n\n\t\tif (code == LEFT)\n\t\t\tmask = 1;\n\t\telse if (c");
+		source.append("ode == RIGHT)\n\t\t\tmask = 2;\n\t\telse if (code == ACTION)\n\t\t\tmask = 4;\n\t\telse if (code == ESCAPE)\n\t\t\tmask = 16;\n\t\telse\n\t\t\treturn;\n\n\t\tupdate(code, mask, pressed);\n\t}\n\n\tprivate void update(int code, int mask, boolean pressed)\n\t{\n\t\tint previous = keys;\n\t\tkeys = ");
+		source.append("pressed ? keys | mask : keys & ~mask;\n\n\t\tif (code == ACTION && !separatePointer)\n\t\t\tmask = 12;\n\n\t\tif (((previous & mask) != 0) != ((keys & mask) != 0))\n\t\t\tkeyChanged(code, pressed);\n\t}\n\n\t@Override\n\tpublic void keyPressed(KeyEvent event)\n\t{\n\t\tkey(event.get");
+		source.append("KeyCode(), true);\n\t}\n\n\t@Override\n\tpublic void keyReleased(KeyEvent event)\n\t{\n\t\tkey(event.getKeyCode(), false);\n\t}\n\n\t@Override\n\tpublic void mousePressed(MouseEvent event)\n\t{\n\t\tmouseMoved(event);\n\t\tupdate(separatePointer ? POINTER_BUTTON : ACTION, 8, true);");
+		source.append("\n\t}\n\n\t@Override\n\tpublic void mouseReleased(MouseEvent event)\n\t{\n\t\tupdate(separatePointer ? POINTER_BUTTON : ACTION, 8, false);\n\t}\n\n\t@Override\n\tpublic void mouseMoved(MouseEvent event)\n\t{\n\t\tint width = getWidth(), height = getHeight();\n\t\tif (width <= 0 || ");
+		source.append("height <= 0)\n\t\t\treturn;\n\n\t\tpointerMoved(event.getX() * image.getWidth() / width, event.getY() * image.getHeight() / height);\n\t}\n\n\t@Override\n\tpublic void mouseDragged(MouseEvent event)\n\t{\n\t\tmouseMoved(event);\n\t}\n\n\t@Override\n\tpublic void focusLost(FocusEven");
+		source.append("t event)\n\t{\n\t\tkeys = 0;\n\t\tlostFocus();\n\t}\n\n\t@Override\n\tpublic void focusGained(FocusEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void keyTyped(KeyEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseClicked(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseEnte");
+		source.append("red(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseExited(MouseEvent event)\n\t{\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file42()
+	{
 		StringBuilder source = new StringBuilder(2849);
 		source.append("package java.platform;\n\nimport java.awt.Frame;\n\n/**\n * Routes events and drawing calls for the active frame.\n *\n * @author Konloch\n * @date 12/17/2026\n */\npublic class WindowSystem\n{\n\tprivate static Frame frame;\n\n\tpublic static boolean isOpen()\n\t{\n\t\tretur");
 		source.append("n frame != null;\n\t}\n\n\tpublic static void open(Frame window, String title, int width, int height)\n\t{\n\t\tif (window == null || width <= 0 || height <= 0)\n\t\t\tthrow new IllegalArgumentException(\"Invalid window\");\n\n\t\tif (frame != null)\n\t\t\tthrow new IllegalState");
@@ -723,7 +1113,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file42()
+	private static String file43()
 	{
 		StringBuilder source = new StringBuilder(6463);
 		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\nclass WinWindow\n{\n\tprivate static final int WS_OVERLAPPEDWINDOW = 0x00CF0000;\n\tprivate static final int CW_USEDEFAULT = 0x80000000;\n\tprivate static final int SRCCOPY = 0x00CC0020;\n\tpri");
@@ -755,7 +1145,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file43()
+	private static String file44()
 	{
 		StringBuilder source = new StringBuilder(6928);
 		source.append("package java.platform;\n\nimport java.awt.event.InputEvent;\nimport java.awt.event.KeyEvent;\nimport java.awt.event.MouseEvent;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\nclass WindowBackend\n{\n\tprivate static final int WM_CLOSE = 0x10, WM_QUIT = 0x12;\n\tp");
@@ -786,6 +1176,927 @@ class WebRuntime
 		source.append("\tstatic void run()\n\t{\n\t\tlong next = System.nanoTime();\n\n\t\ttry\n\t\t{\n\t\t\twhile (WindowSystem.isOpen())\n\t\t\t{\n\t\t\t\tpump();\n\n\t\t\t\tif (!WindowSystem.isOpen())\n\t\t\t\t\tbreak;\n\n\t\t\t\tif (width == 0 || height == 0)\n\t\t\t\t{\n\t\t\t\t\tWinWindow.sleep(16);\n\t\t\t\t\tcontinue;\n\t\t\t\t}\n\n\t\t\t\t");
 		source.append("long now = System.nanoTime();\n\n\t\t\t\tif (now < next)\n\t\t\t\t{\n\t\t\t\t\tWinWindow.sleep((int) ((next - now) / 1000000L));\n\t\t\t\t\tcontinue;\n\t\t\t\t}\n\n\t\t\t\tWindowSystem.dispatchFrame();\n\t\t\t\tnext += 16666667L;\n\n\t\t\t\tif (next < now)\n\t\t\t\t\tnext = now + 16666667L;\n\t\t\t}\n\t\t}\n\t\tfin");
 		source.append("ally\n\t\t{\n\t\t\tWindowSystem.close();\n\t\t}\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file45()
+	{
+		StringBuilder source = new StringBuilder(287);
+		source.append("package java.awt;\n\nimport java.awt.image.BufferedImage;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class Canvas extends Component\n{\n\t// Present the entire image scaled to the window's current client area.\n\tpublic void present(BufferedImage ima");
+		source.append("ge)\n\t{\n\t\tshowImage(image);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file46()
+	{
+		StringBuilder source = new StringBuilder(1058);
+		source.append("package java.awt;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class Color\n{\n\tpublic static final Color BLACK = new Color(0);\n\tpublic static final Color WHITE = new Color(0xFFFFFF);\n\tpublic static final Color RED = new Color(0xFF0000);\n\tpublic s");
+		source.append("tatic final Color GREEN = new Color(0x00FF00);\n\tpublic static final Color BLUE = new Color(0x0000FF);\n\tpublic static final Color YELLOW = new Color(0xFFFF00);\n\tpublic static final Color CYAN = new Color(0x00FFFF);\n\tpublic static final Color MAGENTA = new ");
+		source.append("Color(0xFF00FF);\n\tpublic static final Color GRAY = new Color(0x808080);\n\n\tprivate final int value;\n\n\tpublic Color(int rgb)\n\t{\n\t\tvalue = rgb | 0xFF000000;\n\t}\n\n\tpublic Color(int red, int green, int blue)\n\t{\n\t\tif (((red | green | blue) & ~255) != 0)\n\t\t\trte.D");
+		source.append("ynamicRuntime.rtError();\n\n\t\tvalue = 0xFF000000 | red << 16 | green << 8 | blue;\n\t}\n\n\tpublic int getRGB()\n\t{\n\t\treturn value;\n\t}\n\n\tpublic int getRed()\n\t{\n\t\treturn value >> 16 & 255;\n\t}\n\n\tpublic int getGreen()\n\t{\n\t\treturn value >> 8 & 255;\n\t}\n\n\tpublic int ge");
+		source.append("tBlue()\n\t{\n\t\treturn value & 255;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file47()
+	{
+		StringBuilder source = new StringBuilder(5995);
+		source.append("package java.awt;\n\nimport java.awt.event.*;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.ImageObserver;\nimport java.platform.Screen;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class Component implements ImageObserver\n{\n\tWindow pa");
+		source.append("rent;\n\tboolean visible = true;\n\n\tprivate int width, height;\n\tprivate Dimension preferred;\n\tprivate Graphics graphics;\n\tprivate boolean focused;\n\n\tprivate final Listeners keys = new Listeners();\n\tprivate final Listeners buttons = new Listeners();\n\tprivate ");
+		source.append("final Listeners motion = new Listeners();\n\tprivate final Listeners focus = new Listeners();\n\tprivate final Listeners components = new Listeners();\n\n\tprivate final KeyEvent keyEvent = new KeyEvent(this, 0, 0, (char) 0);\n\tprivate final MouseEvent mouseEvent");
+		source.append(" = new MouseEvent(this, 0, 0, 0, 0);\n\tprivate final FocusEvent focusEvent = new FocusEvent(this, 0);\n\tprivate final ComponentEvent componentEvent = new ComponentEvent(this, 0);\n\n\tpublic int getWidth()\n\t{\n\t\treturn width;\n\t}\n\n\tpublic int getHeight()\n\t{\n\t\tre");
+		source.append("turn height;\n\t}\n\n\tpublic Dimension getSize()\n\t{\n\t\treturn new Dimension(width, height);\n\t}\n\n\tpublic void setSize(int width, int height)\n\t{\n\t\tif (width < 0 || height < 0)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tif (this.width == width && this.height == height)\n");
+		source.append("\t\t\treturn;\n\n\t\tthis.width = width;\n\t\tthis.height = height;\n\t\tcomponentChanged(ComponentEvent.COMPONENT_RESIZED);\n\t}\n\n\tpublic void setSize(Dimension size)\n\t{\n\t\tsetSize(size.width, size.height);\n\t}\n\n\tpublic void setPreferredSize(Dimension size)\n\t{\n\t\tpreferre");
+		source.append("d = size;\n\t}\n\n\tpublic Dimension getPreferredSize()\n\t{\n\t\tif (preferred == null)\n\t\t\treturn getSize();\n\n\t\treturn new Dimension(preferred.width, preferred.height);\n\t}\n\n\tpublic boolean isVisible()\n\t{\n\t\treturn visible;\n\t}\n\n\tpublic boolean isShowing()\n\t{\n\t\tretur");
+		source.append("n visible && parent != null && parent.isShowing();\n\t}\n\n\tpublic void setVisible(boolean visible)\n\t{\n\t\tif (this.visible == visible)\n\t\t\treturn;\n\n\t\tthis.visible = visible;\n\t\tcomponentChanged(visible ? ComponentEvent.COMPONENT_SHOWN : ComponentEvent.COMPONENT_");
+		source.append("HIDDEN);\n\t}\n\n\tpublic boolean hasFocus()\n\t{\n\t\treturn focused;\n\t}\n\n\tpublic Graphics getGraphics()\n\t{\n\t\tif (graphics == null)\n\t\t\tgraphics = new Graphics(this);\n\n\t\treturn graphics;\n\t}\n\n\tpublic void paint(Graphics g)\n\t{\n\t}\n\n\tpublic void repaint()\n\t{\n\t\tif (!isS");
+		source.append("howing() || width <= 0 || height <= 0)\n\t\t\treturn;\n\n\t\tGraphics g = getGraphics();\n\t\tpaint(g);\n\t\tg.dispose();\n\t}\n\n\t@Override\n\tpublic boolean imageUpdate(Image image, int flags, int x, int y, int width, int height)\n\t{\n\t\treturn false;\n\t}\n\n\tvoid showImage(Buff");
+		source.append("eredImage image)\n\t{\n\t\tif (isShowing())\n\t\t\tScreen.present(image);\n\t}\n\n\tpublic void addKeyListener(KeyListener listener)\n\t{\n\t\tif (listener != null)\n\t\t\tkeys.add(listener);\n\t}\n\n\tpublic void removeKeyListener(KeyListener listener)\n\t{\n\t\tkeys.remove(listener);\n\t");
+		source.append("}\n\n\tpublic void addMouseListener(MouseListener listener)\n\t{\n\t\tif (listener != null)\n\t\t\tbuttons.add(listener);\n\t}\n\n\tpublic void removeMouseListener(MouseListener listener)\n\t{\n\t\tbuttons.remove(listener);\n\t}\n\n\tpublic void addMouseMotionListener(MouseMotionLi");
+		source.append("stener listener)\n\t{\n\t\tif (listener != null)\n\t\t\tmotion.add(listener);\n\t}\n\n\tpublic void removeMouseMotionListener(MouseMotionListener listener)\n\t{\n\t\tmotion.remove(listener);\n\t}\n\n\tpublic void addFocusListener(FocusListener listener)\n\t{\n\t\tif (listener != null");
+		source.append(")\n\t\t\tfocus.add(listener);\n\t}\n\n\tpublic void removeFocusListener(FocusListener listener)\n\t{\n\t\tfocus.remove(listener);\n\t}\n\n\tpublic void addComponentListener(ComponentListener listener)\n\t{\n\t\tif (listener != null)\n\t\t\tcomponents.add(listener);\n\t}\n\n\tpublic void ");
+		source.append("removeComponentListener(ComponentListener listener)\n\t{\n\t\tcomponents.remove(listener);\n\t}\n\n\tvoid key(int id, int code, int character, int modifiers)\n\t{\n\t\tkeyEvent.reset(id, code, (char) character, modifiers);\n\n\t\tfor (int i = 0; i < keys.size(); i++)\n\t\t{\n\t\t");
+		source.append("\tKeyListener listener = (KeyListener) keys.get(i);\n\n\t\t\tif (id == KeyEvent.KEY_PRESSED)\n\t\t\t\tlistener.keyPressed(keyEvent);\n\t\t\telse if (id == KeyEvent.KEY_RELEASED)\n\t\t\t\tlistener.keyReleased(keyEvent);\n\t\t\telse if (id == KeyEvent.KEY_TYPED)\n\t\t\t\tlistener.keyTy");
+		source.append("ped(keyEvent);\n\t\t}\n\t}\n\n\tvoid mouse(int id, int x, int y, int button, int modifiers, int dx, int dy)\n\t{\n\t\tmouseEvent.reset(id, x, y, button, modifiers, dx, dy);\n\n\t\tif (id == MouseEvent.MOUSE_MOVED || id == MouseEvent.MOUSE_DRAGGED)\n\t\t{\n\t\t\tfor (int i = 0; i");
+		source.append(" < motion.size(); i++)\n\t\t\t{\n\t\t\t\tMouseMotionListener listener = (MouseMotionListener) motion.get(i);\n\n\t\t\t\tif (id == MouseEvent.MOUSE_MOVED)\n\t\t\t\t\tlistener.mouseMoved(mouseEvent);\n\t\t\t\telse\n\t\t\t\t\tlistener.mouseDragged(mouseEvent);\n\t\t\t}\n\n\t\t\treturn;\n\t\t}\n\n\t\tfor (");
+		source.append("int i = 0; i < buttons.size(); i++)\n\t\t{\n\t\t\tMouseListener listener = (MouseListener) buttons.get(i);\n\n\t\t\tif (id == MouseEvent.MOUSE_PRESSED)\n\t\t\t\tlistener.mousePressed(mouseEvent);\n\t\t\telse if (id == MouseEvent.MOUSE_RELEASED)\n\t\t\t\tlistener.mouseReleased(mous");
+		source.append("eEvent);\n\t\t\telse if (id == MouseEvent.MOUSE_CLICKED)\n\t\t\t\tlistener.mouseClicked(mouseEvent);\n\t\t\telse if (id == MouseEvent.MOUSE_ENTERED)\n\t\t\t\tlistener.mouseEntered(mouseEvent);\n\t\t\telse if (id == MouseEvent.MOUSE_EXITED)\n\t\t\t\tlistener.mouseExited(mouseEvent);");
+		source.append("\n\t\t}\n\t}\n\n\tvoid focusChanged(boolean focused)\n\t{\n\t\tif (this.focused == focused)\n\t\t\treturn;\n\n\t\tthis.focused = focused;\n\t\tfocusEvent.reset(focused ? FocusEvent.FOCUS_GAINED : FocusEvent.FOCUS_LOST);\n\n\t\tfor (int i = 0; i < focus.size(); i++)\n\t\t{\n\t\t\tFocusListe");
+		source.append("ner listener = (FocusListener) focus.get(i);\n\n\t\t\tif (focused)\n\t\t\t\tlistener.focusGained(focusEvent);\n\t\t\telse\n\t\t\t\tlistener.focusLost(focusEvent);\n\t\t}\n\t}\n\n\tprivate void componentChanged(int id)\n\t{\n\t\tcomponentEvent.reset(id);\n\n\t\tfor (int i = 0; i < components");
+		source.append(".size(); i++)\n\t\t{\n\t\t\tComponentListener listener = (ComponentListener) components.get(i);\n\n\t\t\tif (id == ComponentEvent.COMPONENT_RESIZED)\n\t\t\t\tlistener.componentResized(componentEvent);\n\t\t\telse if (id == ComponentEvent.COMPONENT_SHOWN)\n\t\t\t\tlistener.componen");
+		source.append("tShown(componentEvent);\n\t\t\telse if (id == ComponentEvent.COMPONENT_HIDDEN)\n\t\t\t\tlistener.componentHidden(componentEvent);\n\t\t}\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file48()
+	{
+		StringBuilder source = new StringBuilder(2540);
+		source.append("package java.awt;\n\nimport java.awt.event.WindowEvent;\nimport java.platform.Screen;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class Frame extends Window\n{\n\tprivate String title;\n\tprivate boolean closing;\n\n\tpublic Frame()\n\t{\n\t\tthis(\"\");\n\t}\n\n\tpu");
+		source.append("blic Frame(String title)\n\t{\n\t\tsetTitle(title);\n\t}\n\n\tpublic String getTitle()\n\t{\n\t\treturn title;\n\t}\n\n\tpublic void setTitle(String title)\n\t{\n\t\tthis.title = title == null ? \"\" : title;\n\t}\n\n\t@Override\n\tpublic void setSize(int width, int height)\n\t{\n\t\tif (getWi");
+		source.append("dth() == width && getHeight() == height)\n\t\t\treturn;\n\n\t\tdispatchResize(width, height);\n\t}\n\n\t@Override\n\tpublic void setVisible(boolean visible)\n\t{\n\t\tif (isVisible() == visible)\n\t\t\treturn;\n\n\t\tif (!visible)\n\t\t{\n\t\t\tdispose();\n\t\t\treturn;\n\t\t}\n\n\t\tif (getWidth() =");
+		source.append("= 0 || getHeight() == 0)\n\t\t\tpack();\n\n\t\tScreen.open(getWidth(), getHeight());\n\t\tsuper.setVisible(true);\n\n\t\tif (isVisible())\n\t\t\twindowChanged(WindowEvent.WINDOW_OPENED);\n\t}\n\n\tpublic void run()\n\t{\n\t\tif (!isVisible())\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tScree");
+		source.append("n.run(this);\n\t}\n\n\t@Override\n\tpublic void dispose()\n\t{\n\t\tif (!isVisible())\n\t\t\treturn;\n\n\t\tsuper.setVisible(false);\n\t\tScreen.close();\n\t\tdispatchFocus(false);\n\t\twindowChanged(WindowEvent.WINDOW_CLOSED);\n\t}\n\n\tpublic void dispatchFrame()\n\t{\n\t\tif (canvas != null");
+		source.append(")\n\t\t\tcanvas.repaint();\n\t\telse\n\t\t\trepaint();\n\t}\n\n\tpublic void dispatchResize(int width, int height)\n\t{\n\t\tsuper.setSize(width, height);\n\n\t\tif (canvas != null)\n\t\t\tcanvas.setSize(width, height);\n\t}\n\n\tpublic void dispatchClose()\n\t{\n\t\tif (closing || !isVisible(");
+		source.append("))\n\t\t\treturn;\n\n\t\tclosing = true;\n\n\t\twindowChanged(WindowEvent.WINDOW_CLOSING);\n\t\tdispose();\n\t\tclosing = false;\n\t}\n\n\tpublic void dispatchFocus(boolean focused)\n\t{\n\t\tif (hasFocus() == focused)\n\t\t\treturn;\n\n\t\tfocusChanged(focused);\n\n\t\tif (canvas != null)\n\t\t\tc");
+		source.append("anvas.focusChanged(focused);\n\n\t\twindowChanged(focused ? WindowEvent.WINDOW_ACTIVATED : WindowEvent.WINDOW_DEACTIVATED);\n\t}\n\n\tpublic void dispatchKey(int id, int code, int character, int modifiers)\n\t{\n\t\tif (canvas != null && canvas.isShowing())\n\t\t\tcanvas.k");
+		source.append("ey(id, code, character, modifiers);\n\n\t\tif (isVisible())\n\t\t\tkey(id, code, character, modifiers);\n\t}\n\n\tpublic void dispatchMouse(int id, int x, int y, int button, int modifiers)\n\t{\n\t\tdispatchMouse(id, x, y, button, modifiers, 0, 0);\n\t}\n\n\tpublic void dispatc");
+		source.append("hMouse(int id, int x, int y, int button, int modifiers, int dx, int dy)\n\t{\n\t\tif (canvas != null && canvas.isShowing())\n\t\t\tcanvas.mouse(id, x, y, button, modifiers, dx, dy);\n\n\t\tif (isVisible())\n\t\t\tmouse(id, x, y, button, modifiers, dx, dy);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file49()
+	{
+		StringBuilder source = new StringBuilder(3190);
+		source.append("package java.awt;\n\nimport java.awt.image.BufferedImage;\nimport java.awt.image.ImageObserver;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class Graphics\n{\n\tprivate Component component;\n\tprivate BufferedImage target, pending;\n\tprivate Color color");
+		source.append(" = Color.WHITE;\n\tprivate boolean dirty;\n\n\tGraphics(Component component)\n\t{\n\t\tthis.component = component;\n\t}\n\n\tpublic Graphics(BufferedImage image)\n\t{\n\t\tif (image == null)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\ttarget = image;\n\t}\n\n\tpublic Color getColor()\n\t{\n");
+		source.append("\t\treturn color;\n\t}\n\n\tpublic void setColor(Color color)\n\t{\n\t\tif (color != null)\n\t\t\tthis.color = color;\n\t}\n\n\t// Keep full-frame draws zero-copy unless another drawing operation follows.\n\tprivate BufferedImage surface()\n\t{\n\t\tif (component == null)\n\t\t\treturn ");
+		source.append("target;\n\n\t\tint width = component.getWidth(), height = component.getHeight();\n\n\t\tif (target == null || target.getWidth() != width || target.getHeight() != height)\n\t\t\ttarget = new BufferedImage(width, height, BufferedImage.TYPE_INT_ABGR);\n\n\t\tif (pending != ");
+		source.append("null)\n\t\t{\n\t\t\tcopy(pending, target, 0, 0);\n\t\t\tpending = null;\n\t\t}\n\n\t\tdirty = true;\n\t\treturn target;\n\t}\n\n\tpublic boolean drawImage(Image image, int x, int y, ImageObserver observer)\n\t{\n\t\tif (!(image instanceof BufferedImage))\n\t\t\treturn false;\n\n\t\tBufferedIma");
+		source.append("ge source = (BufferedImage) image;\n\n\t\tif (component != null && x == 0 && y == 0 && source.getWidth() == component.getWidth() && source.getHeight() == component.getHeight())\n\t\t{\n\t\t\tpending = source;\n\t\t\tdirty = true;\n\t\t}\n\t\telse\n\t\t\tcopy(source, surface(), x,");
+		source.append(" y);\n\n\t\treturn true;\n\t}\n\n\tprivate static void copy(BufferedImage source, BufferedImage dest, int x, int y)\n\t{\n\t\tif (x >= dest.getWidth() || y >= dest.getHeight() || x <= -source.getWidth() || y <= -source.getHeight())\n\t\t\treturn;\n\n\t\tint left = max(0, x), t");
+		source.append("op = max(0, y);\n\t\tint width = min(dest.getWidth() - left, source.getWidth() - (left - x));\n\t\tint height = min(dest.getHeight() - top, source.getHeight() - (top - y));\n\n\t\tfor (int row = top; row < top + height; row++)\n\t\t\tfor (int col = left; col < left + w");
+		source.append("idth; col++)\n\t\t\t\tdest.setRGB(col, row, source.getRGB(col - x, row - y));\n\t}\n\n\tpublic void fillRect(int x, int y, int width, int height)\n\t{\n\t\tif (width <= 0 || height <= 0 || x <= -width || y <= -height)\n\t\t\treturn;\n\n\t\tBufferedImage image = surface();\n\t\tint");
+		source.append(" left = max(0, x), top = max(0, y);\n\t\tint right = left + min(image.getWidth() - left, width - (left - x));\n\t\tint bottom = top + min(image.getHeight() - top, height - (top - y));\n\t\tint rgb = color.getRGB();\n\n\t\tfor (int row = top; row < bottom; row++)\n\t\t\tfo");
+		source.append("r (int col = left; col < right; col++)\n\t\t\t\timage.setRGB(col, row, rgb);\n\t}\n\n\tpublic void drawRect(int x, int y, int width, int height)\n\t{\n\t\tif (width < 0 || height < 0)\n\t\t\treturn;\n\n\t\tfillRect(x, y, width + 1, 1);\n\t\tfillRect(x, y + height, width + 1, 1);\n\t");
+		source.append("\tfillRect(x, y, 1, height + 1);\n\t\tfillRect(x + width, y, 1, height + 1);\n\t}\n\n\tprivate static int max(int a, int b)\n\t{\n\t\treturn a > b ? a : b;\n\t}\n\n\tprivate static int min(int a, int b)\n\t{\n\t\treturn a < b ? a : b;\n\t}\n\n\tpublic void dispose()\n\t{\n\t\tif (componen");
+		source.append("t != null && dirty)\n\t\t{\n\t\t\tcomponent.showImage(pending == null ? target : pending);\n\t\t\tpending = null;\n\t\t\tdirty = false;\n\t\t}\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file50()
+	{
+		StringBuilder source = new StringBuilder(722);
+		source.append("package java.awt;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class Listeners\n{\n\tprivate Object[] entries = new Object[1];\n\tprivate int count;\n\n\tvoid add(Object listener)\n\t{\n\t\tif (count == entries.length)\n\t\t{\n\t\t\tObject[] larger = new Object[coun");
+		source.append("t * 2];\n\t\t\tfor (int i = 0; i < count; i++)\n\t\t\t\tlarger[i] = entries[i];\n\n\t\t\tentries = larger;\n\t\t}\n\n\t\tentries[count++] = listener;\n\t}\n\n\tvoid remove(Object listener)\n\t{\n\t\tfor (int i = 0; i < count; i++)\n\t\t{\n\t\t\tif (entries[i] != listener)\n\t\t\t\tcontinue;\n\n\t\t\tco");
+		source.append("unt--;\n\t\t\tfor (int j = i; j < count; j++)\n\t\t\t\tentries[j] = entries[j + 1];\n\n\t\t\tentries[count] = null;\n\t\t\treturn;\n\t\t}\n\t}\n\n\tint size()\n\t{\n\t\treturn count;\n\t}\n\n\tObject get(int index)\n\t{\n\t\treturn entries[index];\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file51()
+	{
+		StringBuilder source = new StringBuilder(1859);
+		source.append("package java.awt;\n\nimport java.awt.event.WindowEvent;\nimport java.awt.event.WindowListener;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic abstract class Window extends Component\n{\n\tCanvas canvas;\n\tprivate final Listeners listeners = new Listeners");
+		source.append("();\n\tprivate final WindowEvent event = new WindowEvent(this, 0);\n\n\tprotected Window()\n\t{\n\t\tvisible = false;\n\t}\n\n\tpublic Component add(Component component)\n\t{\n\t\tif (!(component instanceof Canvas))\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tif (canvas != null || c");
+		source.append("omponent.parent != null)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tcanvas = (Canvas) component;\n\t\tcanvas.parent = this;\n\n\t\tif (getWidth() > 0 && getHeight() > 0)\n\t\t\tcanvas.setSize(getWidth(), getHeight());\n\n\t\treturn canvas;\n\t}\n\n\tpublic void remove(Component com");
+		source.append("ponent)\n\t{\n\t\tif (canvas != null && component == canvas)\n\t\t{\n\t\t\tcanvas.parent = null;\n\t\t\tcanvas = null;\n\t\t}\n\t}\n\n\tpublic void pack()\n\t{\n\t\tif (canvas != null)\n\t\t\tsetSize(canvas.getPreferredSize());\n\t}\n\n\t@Override\n\tpublic boolean isShowing()\n\t{\n\t\treturn isVis");
+		source.append("ible();\n\t}\n\n\tpublic void addWindowListener(WindowListener listener)\n\t{\n\t\tif (listener != null)\n\t\t\tlisteners.add(listener);\n\t}\n\n\tpublic void removeWindowListener(WindowListener listener)\n\t{\n\t\tlisteners.remove(listener);\n\t}\n\n\tvoid windowChanged(int id)\n\t{\n\t");
+		source.append("\tfor (int i = 0; i < listeners.size(); i++)\n\t\t{\n\t\t\tWindowListener listener = (WindowListener) listeners.get(i);\n\t\t\tevent.reset(id);\n\n\t\t\tif (id == WindowEvent.WINDOW_OPENED)\n\t\t\t\tlistener.windowOpened(event);\n\t\t\telse if (id == WindowEvent.WINDOW_CLOSING)\n\t\t");
+		source.append("\t\tlistener.windowClosing(event);\n\t\t\telse if (id == WindowEvent.WINDOW_CLOSED)\n\t\t\t\tlistener.windowClosed(event);\n\t\t\telse if (id == WindowEvent.WINDOW_ACTIVATED)\n\t\t\t\tlistener.windowActivated(event);\n\t\t\telse if (id == WindowEvent.WINDOW_DEACTIVATED)\n\t\t\t\tlist");
+		source.append("ener.windowDeactivated(event);\n\t\t}\n\t}\n\n\tpublic abstract void dispose();\n}\n");
+		return source.toString();
+	}
+
+	private static String file52()
+	{
+		StringBuilder source = new StringBuilder(796);
+		source.append("package java.awt.event;\n\nimport java.awt.Component;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class ComponentEvent\n{\n\tpublic static final int COMPONENT_MOVED = 100;\n\tpublic static final int COMPONENT_RESIZED = 101;\n\tpublic static final int CO");
+		source.append("MPONENT_SHOWN = 102;\n\tpublic static final int COMPONENT_HIDDEN = 103;\n\n\tprivate final Component source;\n\tprivate int id;\n\n\tpublic ComponentEvent(Component source, int id)\n\t{\n\t\tif (source == null)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tthis.source = source;\n\t");
+		source.append("\tthis.id = id;\n\t}\n\n\tpublic Component getComponent()\n\t{\n\t\treturn source;\n\t}\n\n\tpublic Object getSource()\n\t{\n\t\treturn source;\n\t}\n\n\tpublic int getID()\n\t{\n\t\treturn id;\n\t}\n\n\t//The dispatcher reuses each component's events between callbacks.\n\tpublic void reset(i");
+		source.append("nt id)\n\t{\n\t\tthis.id = id;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file53()
+	{
+		StringBuilder source = new StringBuilder(2511);
+		source.append("package java.awt.image;\n\nimport java.awt.Graphics;\nimport java.awt.Image;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class BufferedImage extends Image\n{\n\tpublic static final int TYPE_INT_RGB = 1;\n\tpublic static final int TYPE_INT_ARGB = 2;\n\tpu");
+		source.append("blic static final int TYPE_INT_BGR = 4;\n\n\t// Packed ABGR integers expose RGBA bytes directly on little-endian hosts.\n\tpublic static final int TYPE_INT_ABGR = 14;\n\n\tprivate final int type;\n\tprivate final WritableRaster raster;\n\n\tpublic BufferedImage(int wi");
+		source.append("dth, int height, int type)\n\t{\n\t\tthis(width, height, type, new DataBufferInt(size(width, height, type)));\n\t}\n\n\tpublic BufferedImage(int width, int height, int type, int[] pixels, int offset)\n\t{\n\t\tthis(width, height, type, new DataBufferInt(pixels, size(wid");
+		source.append("th, height, type), offset));\n\t}\n\n\tprivate BufferedImage(int width, int height, int type, DataBufferInt data)\n\t{\n\t\tthis.type = type;\n\t\traster = new WritableRaster(width, height, data);\n\t}\n\n\tprivate static int size(int width, int height, int type)\n\t{\n\t\tif (");
+		source.append("width <= 0 || height <= 0 || width > DataBufferInt.MAX_SIZE / height)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tif (type != TYPE_INT_RGB && type != TYPE_INT_ARGB && type != TYPE_INT_BGR && type != TYPE_INT_ABGR)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\treturn width ");
+		source.append("* height;\n\t}\n\n\tpublic int getType()\n\t{\n\t\treturn type;\n\t}\n\n\tpublic int getWidth()\n\t{\n\t\treturn raster.getWidth();\n\t}\n\n\tpublic int getHeight()\n\t{\n\t\treturn raster.getHeight();\n\t}\n\n\t@Override\n\tpublic int getWidth(ImageObserver observer)\n\t{\n\t\treturn getWidth();");
+		source.append("\n\t}\n\n\t@Override\n\tpublic int getHeight(ImageObserver observer)\n\t{\n\t\treturn getHeight();\n\t}\n\n\t@Override\n\tpublic Graphics getGraphics()\n\t{\n\t\treturn new Graphics(this);\n\t}\n\n\tpublic WritableRaster getRaster()\n\t{\n\t\treturn raster;\n\t}\n\n\tprivate int index(int x, i");
+		source.append("nt y)\n\t{\n\t\tif (x < 0 || x >= getWidth() || y < 0 || y >= getHeight())\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\treturn y * getWidth() + x;\n\t}\n\n\tprivate int channels(int color)\n\t{\n\t\tif (type == TYPE_INT_BGR || type == TYPE_INT_ABGR)\n\t\t\treturn (color & 0xFF00FF00");
+		source.append(") | (color & 0xFF) << 16 | (color >> 16 & 0xFF);\n\n\t\treturn color;\n\t}\n\n\tpublic int getRGB(int x, int y)\n\t{\n\t\tint color = channels(raster.getDataBuffer().getElem(index(x, y)));\n\n\t\tif (type == TYPE_INT_RGB || type == TYPE_INT_BGR)\n\t\t\treturn color | 0xFF00000");
+		source.append("0;\n\n\t\treturn color;\n\t}\n\n\tpublic void setRGB(int x, int y, int color)\n\t{\n\t\tif (type == TYPE_INT_RGB || type == TYPE_INT_BGR)\n\t\t\tcolor &= 0xFFFFFF;\n\n\t\traster.getDataBuffer().setElem(index(x, y), channels(color));\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file54()
+	{
+		StringBuilder source = new StringBuilder(1139);
+		source.append("package java.awt.image;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class DataBufferInt extends DataBuffer\n{\n\t// Leave room for the array header when converting the pixel count to bytes.\n\tstatic final int MAX_SIZE = 0x7FFFFFFF / 4 - 16;\n\t");
+		source.append("private final int[] data;\n\n\tpublic DataBufferInt(int size)\n\t{\n\t\tsuper(size, 0);\n\n\t\tif (size < 0 || size > MAX_SIZE)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tdata = new int[size];\n\t}\n\n\tpublic DataBufferInt(int[] data, int size)\n\t{\n\t\tthis(data, size, 0);\n\t}\n\n\tpu");
+		source.append("blic DataBufferInt(int[] data, int size, int offset)\n\t{\n\t\tsuper(size, offset);\n\n\t\tif (data == null)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tif (size < 0 || offset < 0 || offset > data.length - size)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tthis.data = data;\n\t}\n\n\tp");
+		source.append("ublic int[] getData()\n\t{\n\t\treturn data;\n\t}\n\n\t@Override\n\tpublic int getElem(int index)\n\t{\n\t\tif (index < 0 || index >= getSize())\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\treturn data[getOffset() + index];\n\t}\n\n\t@Override\n\tpublic void setElem(int index, int value)");
+		source.append("\n\t{\n\t\tif (index < 0 || index >= getSize())\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tdata[getOffset() + index] = value;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file55()
+	{
+		StringBuilder source = new StringBuilder(794);
+		source.append("package java.lang;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class System\n{\n\tprivate static final int TIMER2 = 0x04000108, TIMER3 = 0x0400010C;\n\tprivate static boolean started;\n\tprivate static int previous;\n\tprivate static long epoch;\n\n");
+		source.append("\tprivate System()\n\t{\n\t}\n\n\tpublic static long nanoTime()\n\t{\n\t\tif (!started)\n\t\t{\n\t\t\t// Cascade timer 3 from timer 2 at 16,777,216 / 1024 Hz.\n\t\t\tMAGIC.wMem32(TIMER3, 0x00840000);\n\t\t\tMAGIC.wMem32(TIMER2, 0x00830000);\n\t\t\tstarted = true;\n\t\t}\n\n\t\tint high, low;\n\t");
+		source.append("\tdo\n\t\t{\n\t\t\thigh = MAGIC.rMem16(TIMER3) & 0xFFFF;\n\t\t\tlow = MAGIC.rMem16(TIMER2) & 0xFFFF;\n\t\t}\n\t\twhile (high != (MAGIC.rMem16(TIMER3) & 0xFFFF));\n\n\t\tif (high < previous)\n\t\t\tepoch += 262144000000000L;\n\n\t\tprevious = high;\n\t\treturn epoch + high * 4000000000L +");
+		source.append(" (low * 1953125L >> 5);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file56()
+	{
+		StringBuilder source = new StringBuilder(2632);
+		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic abstract class GameCanvas\n{\n\tpublic static final int LEFT = 37, RIGHT = 39, ACTION = 32, ESCAPE = 27, POINTER_BUTTON = 1;\n\tprotected boolean separatePointer;\n\tprivate int canvas");
+		source.append("Width, canvasHeight;\n\n\tprotected void step()\n\t{\n\t}\n\n\tprotected void draw()\n\t{\n\t}\n\n\tprotected void keyChanged(int key, boolean pressed)\n\t{\n\t}\n\n\tprotected void pointerMoved(int x, int y)\n\t{\n\t}\n\n\tprotected void lostFocus()\n\t{\n\t}\n\n\tpublic static boolean hasPo");
+		source.append("inter()\n\t{\n\t\treturn Handheld.TOUCH != 0;\n\t}\n\n\tpublic final void run(String title, int width, int height)\n\t{\n\t\tif (width <= 0 || height <= 0 || width > 0x7FFFFFFF / Handheld.WIDTH || height > 0x7FFFFFFF / Handheld.CANVAS_HEIGHT)\n\t\t\treturn;\n\n\t\tcanvasWidth =");
+		source.append(" width;\n\t\tcanvasHeight = height;\n\t\tHandheld.initCanvas();\n\t\tdraw();\n\n\t\tint previous = 0, lastX = -1, lastY = -1;\n\t\twhile (true)\n\t\t{\n\t\t\tint keys = Handheld.readKeys();\n\t\t\tint changed = keys ^ previous;\n\t\t\tint mask = separatePointer ? Handheld.ACTION : Hand");
+		source.append("held.ACTION | Handheld.TOUCH;\n\t\t\tboolean action = (keys & mask) != 0;\n\n\t\t\tif ((keys & Handheld.TOUCH) != 0)\n\t\t\t{\n\t\t\t\tint x = Handheld.pointerX() * canvasWidth / Handheld.WIDTH;\n\t\t\t\tint y = Handheld.pointerY() * canvasHeight / Handheld.CANVAS_HEIGHT;\n\n\t\t\t\t");
+		source.append("if ((previous & Handheld.TOUCH) == 0 || x != lastX || y != lastY)\n\t\t\t\t\tpointerMoved(x, y);\n\n\t\t\t\tlastX = x;\n\t\t\t\tlastY = y;\n\t\t\t}\n\n\t\t\tif ((changed & Handheld.LEFT) != 0)\n\t\t\t\tkeyChanged(LEFT, (keys & Handheld.LEFT) != 0);\n\n\t\t\tif ((changed & Handheld.RIGHT) !=");
+		source.append(" 0)\n\t\t\t\tkeyChanged(RIGHT, (keys & Handheld.RIGHT) != 0);\n\n\t\t\tif (separatePointer && (changed & Handheld.TOUCH) != 0)\n\t\t\t\tkeyChanged(POINTER_BUTTON, (keys & Handheld.TOUCH) != 0);\n\n\t\t\tif (action != ((previous & mask) != 0))\n\t\t\t\tkeyChanged(ACTION, action);\n");
+		source.append("\n\t\t\tprevious = keys;\n\t\t\tstep();\n\t\t\tdraw();\n\t\t}\n\t}\n\n\tpublic final void fillRect(int x, int y, int width, int height, int color)\n\t{\n\t\tif (width <= 0 || height <= 0 || x <= -width || y <= -height || x >= canvasWidth || y >= canvasHeight)\n\t\t\treturn;\n\n\t\tint st");
+		source.append("art = x < 0 ? 0 : x, top = y < 0 ? 0 : y;\n\t\tint end = x > canvasWidth - width ? canvasWidth : x + width;\n\t\tint bottom = y > canvasHeight - height ? canvasHeight : y + height;\n\n\t\tstart = start * Handheld.WIDTH / canvasWidth;\n\t\tend = end * Handheld.WIDTH / ");
+		source.append("canvasWidth;\n\t\ttop = top * Handheld.CANVAS_HEIGHT / canvasHeight;\n\t\tbottom = bottom * Handheld.CANVAS_HEIGHT / canvasHeight;\n\n\t\tif (end == start)\n\t\t\tend++;\n\n\t\tif (bottom == top)\n\t\t\tbottom++;\n\n\t\tint rgb = (color >> 19 & 31) | (color >> 6 & 0x3E0) | (color ");
+		source.append("<< 7 & 0x7C00);\n\t\tHandheld.fill(start, top, end - start, bottom - top, rgb);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file57()
+	{
+		StringBuilder source = new StringBuilder(4084);
+		source.append("package java.platform;\n\nimport gba.Input;\nimport gba.Video;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Handheld\n{\n\tpublic static final int WIDTH = 240, HEIGHT = 160, VRAM = 0x06000000;\n\tpublic static final int CANVAS_HEIGHT = HEIGH");
+		source.append("T;\n\tpublic static final int TOUCH = 0;\n\tpublic static final int LEFT = Input.LEFT, RIGHT = Input.RIGHT, ACTION = Input.A | Input.START;\n\n\tpublic static void init()\n\t{\n\t\tVideo.mode3();\n\t}\n\n\tpublic static void initCanvas()\n\t{\n\t\tinit();\n\t}\n\n\tpublic static in");
+		source.append("t readKeys()\n\t{\n\t\tVideo.waitForVBlank();\n\t\tInput.scanKeys();\n\t\treturn Input.keysHeld();\n\t}\n\n\tpublic static int pointerX()\n\t{\n\t\treturn 0;\n\t}\n\n\tpublic static int pointerY()\n\t{\n\t\treturn 0;\n\t}\n\n\tpublic static void fill(int x, int y, int width, int height, int");
+		source.append(" color)\n\t{\n\t\tVideo.fill(x, y, width, height, color);\n\t}\n\n\t// The GBA's 16-bit EWRAM bus stalls every ARM instruction fetch. Run the\n\t// 164-byte conversion loop from the IWRAM stack, then release it on return.\n\t// r0 reads aligned ARGB words, r1 writes pa");
+		source.append("cked RGB555 pairs into mode 3 VRAM.\n\t// r9 caches the last color and r10 its repeated pair for solid spans.\n\tpublic static void presentRGB(int source)\n\t{\n\t\tMAGIC.inline32(0xE59D0008); //ldr r0,[sp,#8]\n\t\tMAGIC.inline32(0xE92D47F0); //push {r4-r10,lr}\n\t\tMAG");
+		source.append("IC.inline32(0xE28F1034); //adr r1,convert\n\t\tMAGIC.inline32(0xE28F20D4); //adr r2,done\n\t\tMAGIC.inline32(0xE0423001); //sub r3,r2,r1\n\t\tMAGIC.inline32(0xE04DD003); //sub sp,sp,r3\n\t\tMAGIC.inline32(0xE1A0400D); //mov r4,sp\n\n\t\t// copy:\n\t\tMAGIC.inline32(0xE49150");
+		source.append("04); //ldr r5,[r1],#4\n\t\tMAGIC.inline32(0xE4845004); //str r5,[r4],#4\n\t\tMAGIC.inline32(0xE1510002); //cmp r1,r2\n\t\tMAGIC.inline32(0x1AFFFFFB); //bne copy\n\t\tMAGIC.inline32(0xE1A0E002); //mov lr,r2\n\t\tMAGIC.inline32(0xE3A01406); //mov r1,#0x06000000\n\t\tMAGIC.in");
+		source.append("line32(0xE3A02C96); //mov r2,#38400\n\t\tMAGIC.inline32(0xE3A09000); //mov r9,#0\n\t\tMAGIC.inline32(0xE3A0A000); //mov r10,#0\n\t\tMAGIC.inline32(0xE1A0F00D); //mov pc,sp\n\n\t\t// convert:\n\t\tMAGIC.inline32(0xE8B00078); //ldmia r0!,{r3-r6}\n\t\tMAGIC.inline32(0xE1530009");
+		source.append("); //cmp r3,r9\n\t\tMAGIC.inline32(0x01540009); //cmpeq r4,r9\n\t\tMAGIC.inline32(0x01550009); //cmpeq r5,r9\n\t\tMAGIC.inline32(0x01560009); //cmpeq r6,r9\n\t\tMAGIC.inline32(0x1A000004); //bne colors\n\t\tMAGIC.inline32(0xE481A004); //str r10,[r1],#4\n\t\tMAGIC.inline32(");
+		source.append("0xE481A004); //str r10,[r1],#4\n\n\t\t// next:\n\t\tMAGIC.inline32(0xE2522004); //subs r2,r2,#4\n\t\tMAGIC.inline32(0x1AFFFFF5); //bne convert\n\t\tMAGIC.inline32(0xE12FFF1E); //bx lr\n\n\t\t// colors:\n\t\tMAGIC.inline32(0xE1A09006); //mov r9,r6\n\t\tMAGIC.inline32(0xE203773E)");
+		source.append("; //and r7,r3,#0xf80000\n\t\tMAGIC.inline32(0xE2038B3E); //and r8,r3,#0xf800\n\t\tMAGIC.inline32(0xE20330F8); //and r3,r3,#0xf8\n\t\tMAGIC.inline32(0xE1A079A7); //mov r7,r7,lsr#19\n\t\tMAGIC.inline32(0xE1877328); //orr r7,r7,r8,lsr#6\n\t\tMAGIC.inline32(0xE1873383); //o");
+		source.append("rr r3,r7,r3,lsl#7\n\t\tMAGIC.inline32(0xE204773E); //and r7,r4,#0xf80000\n\t\tMAGIC.inline32(0xE2048B3E); //and r8,r4,#0xf800\n\t\tMAGIC.inline32(0xE20440F8); //and r4,r4,#0xf8\n\t\tMAGIC.inline32(0xE1A079A7); //mov r7,r7,lsr#19\n\t\tMAGIC.inline32(0xE1877328); //orr r7");
+		source.append(",r7,r8,lsr#6\n\t\tMAGIC.inline32(0xE1874384); //orr r4,r7,r4,lsl#7\n\t\tMAGIC.inline32(0xE205773E); //and r7,r5,#0xf80000\n\t\tMAGIC.inline32(0xE2058B3E); //and r8,r5,#0xf800\n\t\tMAGIC.inline32(0xE20550F8); //and r5,r5,#0xf8\n\t\tMAGIC.inline32(0xE1A079A7); //mov r7,r7");
+		source.append(",lsr#19\n\t\tMAGIC.inline32(0xE1877328); //orr r7,r7,r8,lsr#6\n\t\tMAGIC.inline32(0xE1875385); //orr r5,r7,r5,lsl#7\n\t\tMAGIC.inline32(0xE206773E); //and r7,r6,#0xf80000\n\t\tMAGIC.inline32(0xE2068B3E); //and r8,r6,#0xf800\n\t\tMAGIC.inline32(0xE20660F8); //and r6,r6,#");
+		source.append("0xf8\n\t\tMAGIC.inline32(0xE1A079A7); //mov r7,r7,lsr#19\n\t\tMAGIC.inline32(0xE1877328); //orr r7,r7,r8,lsr#6\n\t\tMAGIC.inline32(0xE1876386); //orr r6,r7,r6,lsl#7\n\t\tMAGIC.inline32(0xE186A806); //orr r10,r6,r6,lsl#16\n\t\tMAGIC.inline32(0xE1833804); //orr r3,r3,r4,l");
+		source.append("sl#16\n\t\tMAGIC.inline32(0xE1854806); //orr r4,r5,r6,lsl#16\n\t\tMAGIC.inline32(0xE8A10018); //stmia r1!,{r3,r4}\n\t\tMAGIC.inline32(0xEAFFFFDE); //b next\n\n\t\t// done:\n\t\tMAGIC.inline32(0xE28DD0A4); //add sp,sp,#164\n\t\tMAGIC.inline32(0xE8BD47F0); //pop {r4-r10,lr}\n\t");
+		source.append("}\n}\n");
+		return source.toString();
+	}
+
+	private static String file58()
+	{
+		StringBuilder source = new StringBuilder(2195);
+		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.KeyEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Screen\n{\n\tpublic static void open(i");
+		source.append("nt width, int height)\n\t{\n\t\tHandheld.init();\n\t}\n\n\tpublic static void close()\n\t{\n\t}\n\n\tpublic static void run(Frame frame)\n\t{\n\t\tframe.dispatchFocus(true);\n\n\t\tint previous = 0;\n\t\twhile (frame.isVisible())\n\t\t{\n\t\t\tint keys = Handheld.readKeys();\n\t\t\tbutton(frame");
+		source.append(", previous, keys, Handheld.LEFT, KeyEvent.VK_LEFT);\n\t\t\tbutton(frame, previous, keys, Handheld.RIGHT, KeyEvent.VK_RIGHT);\n\t\t\tbutton(frame, previous, keys, 64, KeyEvent.VK_UP);\n\t\t\tbutton(frame, previous, keys, 128, KeyEvent.VK_DOWN);\n\t\t\tbutton(frame, previo");
+		source.append("us, keys, Handheld.ACTION, KeyEvent.VK_SPACE);\n\t\t\tbutton(frame, previous, keys, 2, KeyEvent.VK_ESCAPE);\n\t\t\tprevious = keys;\n\t\t\tframe.dispatchFrame();\n\t\t}\n\t}\n\n\tprivate static void button(Frame frame, int previous, int keys, int mask, int code)\n\t{\n\t\tboolean");
+		source.append(" pressed = (keys & mask) != 0;\n\t\tif (pressed != ((previous & mask) != 0))\n\t\t\tframe.dispatchKey(pressed ? KeyEvent.KEY_PRESSED : KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, 0);\n\t}\n\n\tpublic static void present(BufferedImage image)\n\t{\n\t\tDataBufferI");
+		source.append("nt buffer = image.getRaster().getDataBuffer();\n\t\tint[] pixels = buffer.getData();\n\t\tint offset = buffer.getOffset();\n\t\tint type = image.getType();\n\n\t\tint width = image.getWidth(), height = image.getHeight();\n\t\tboolean bgr = type == BufferedImage.TYPE_INT_");
+		source.append("ABGR || type == BufferedImage.TYPE_INT_BGR;\n\n\t\tif (width == Handheld.WIDTH && height == Handheld.HEIGHT && !bgr)\n\t\t{\n\t\t\tHandheld.presentRGB(MAGIC.addr(pixels[offset]));\n\t\t\treturn;\n\t\t}\n\n\t\tint dest = Handheld.VRAM;\n\t\tfor (int y = 0; y < Handheld.HEIGHT; y++");
+		source.append(")\n\t\t{\n\t\t\tint row = offset + y * height / Handheld.HEIGHT * width;\n\t\t\tfor (int x = 0; x < Handheld.WIDTH; x++)\n\t\t\t{\n\t\t\t\tint color = pixels[row + x * width / Handheld.WIDTH];\n\n\t\t\t\tif (bgr)\n\t\t\t\t\tcolor = (color & 0xFF00) | (color & 255) << 16 | (color >> 16 &");
+		source.append(" 255);\n\n\t\t\t\tint rgb = (color >> 19 & 31) | (color >> 6 & 0x3E0) | (color << 7 & 0x7C00);\n\t\t\t\tMAGIC.wMem16(dest, (short) rgb);\n\t\t\t\tdest += 2;\n\t\t\t}\n\t\t}\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file59()
+	{
+		StringBuilder source = new StringBuilder(2465);
+		source.append("package rte;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class DynamicRuntime\n{\n\t@CompileTime\n\tprivate static final int EWRAM = MAGIC.getPlatform().equals(\"gba\") ? 256 * 1024 :\n\t\t\tMAGIC.getPlatform().equals(\"ps1\") ? 2 * 1024 * 1024 :\n\t\t\tMAGIC.g");
+		source.append("etPlatform().equals(\"nds\") || MAGIC.getPlatform().equals(\"n64\") ? 4 * 1024 * 1024 : 16 * 1024 * 1024;\n\n\t@Link\n\tprivate static native int calloc(int count, int size);\n\n\tpublic static Object newInstance(int scalarSize, int relocEntries, SClassDesc type)\n\t{\n");
+		source.append("\t\tif (relocEntries < 1 || relocEntries > EWRAM / MAGIC.ptrSize)\n\t\t\trtError();\n\n\t\tint refs = relocEntries * MAGIC.ptrSize;\n\t\tif (scalarSize < 0 || scalarSize > EWRAM - refs)\n\t\t\trtError();\n\n\t\tint address = calloc(1, refs + scalarSize);\n\t\tif (address == 0)\n\t");
+		source.append("\t\trtError();\n\n\t\tObject instance = MAGIC.cast2Obj(address + refs);\n\t\tinstance._r_type = type;\n\t\treturn instance;\n\t}\n\n\tpublic static SArray newArray(int length, int arrDim, int entrySize, int stdType, Object unitType)\n\t{\n\t\tif (length < 0 || length > EWRAM)\n");
+		source.append("\t\t\trtError();\n\n\t\tint scalarSize = MAGIC.getInstScalarSize(\"SArray\");\n\t\tint relocEntries = MAGIC.getInstRelocEntries(\"SArray\");\n\n\t\t// Reference elements precede the header. Primitive elements follow it.\n\t\tif (arrDim > 1 || entrySize < 0)\n\t\t\trelocEntries +=");
+		source.append(" length;\n\t\telse\n\t\t\tscalarSize += length * entrySize;\n\n\t\tSArray array = (SArray) newInstance(scalarSize, relocEntries, MAGIC.clssDesc(\"SArray\"));\n\t\tarray.length = length;\n\t\tarray._r_dim = arrDim;\n\t\tarray._r_stdType = stdType;\n\t\tarray._r_unitType = unitType");
+		source.append(";\n\t\treturn array;\n\t}\n\n\tpublic static boolean isInstance(Object obj, SClassDesc type, boolean cast)\n\t{\n\t\tif (obj == null)\n\t\t\treturn cast;\n\n\t\tfor (SClassDesc current = obj._r_type; current != null; current = current.parent)\n\t\t\tif (current == type)\n\t\t\t\tretur");
+		source.append("n true;\n\n\t\tif (cast)\n\t\t\trtError();\n\n\t\treturn false;\n\t}\n\n\tpublic static void newMultArray(SArray[] parent, int level, int target, int length, int dim, int size, int kind, Object type)\n\t{\n\t\trtError();\n\t}\n\n\tpublic static SIntfMap isImplementation(Object obj,");
+		source.append(" SIntfDesc type, boolean cast)\n\t{\n\t\tif (obj == null)\n\t\t\treturn null;\n\n\t\tfor (SIntfMap map = obj._r_type.implementations; map != null; map = map.next)\n\t\t\tif (map.owner == type)\n\t\t\t\treturn map;\n\n\t\tif (cast)\n\t\t\trtError();\n\n\t\treturn null;\n\t}\n\n\tpublic static b");
+		source.append("oolean isArray(SArray obj, int kind, Object type, int dim, boolean cast)\n\t{\n\t\trtError();\n\t\treturn false;\n\t}\n\n\tpublic static void rtError()\n\t{\n\t\twhile (true)\n\t\t{\n\t\t}\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file60()
+	{
+		StringBuilder source = new StringBuilder(749);
+		source.append("package java.lang;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class System\n{\n\tprivate static boolean started;\n\tprivate static int previous;\n\tprivate static long nanos;\n\n\tprivate System()\n\t{\n\t}\n\n\t@Link\n\tprivate static native void tickInit");
+		source.append("();\n\n\t// Calico returns a 64-bit counter in r0:r1. Sample the low word at least once per wrap.\n\t@Link(\"tickGetCount\")\n\tprivate static native int ticks();\n\n\tpublic static long nanoTime()\n\t{\n\t\tif (!started)\n\t\t{\n\t\t\ttickInit();\n\t\t\tprevious = ticks();\n\t\t\tstart");
+		source.append("ed = true;\n\t\t}\n\n\t\tint current = ticks();\n\t\tlong elapsed = (current - previous) & 0xFFFFFFFFL;\n\t\tprevious = current;\n\n\t\t// Fixed-point nanoseconds per tick at 33,513,982 / 64 Hz.\n\t\tnanos += elapsed * 2002413918L >> 20;\n\t\treturn nanos;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file61()
+	{
+		StringBuilder source = new StringBuilder(1274);
+		source.append("package java.platform;\n\nimport nds.Input;\nimport nds.Video;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Handheld\n{\n\tpublic static final int WIDTH = Video.WIDTH, HEIGHT = Video.HEIGHT, VRAM = Video.VRAM;\n\tpublic static final int CANV");
+		source.append("AS_HEIGHT = HEIGHT * 2;\n\tpublic static final int TOUCH = Input.TOUCH;\n\tpublic static final int LEFT = Input.LEFT, RIGHT = Input.RIGHT, ACTION = Input.A | Input.START;\n\n\tpublic static void init()\n\t{\n\t\tVideo.init();\n\t}\n\n\tpublic static void initCanvas()\n\t{\n\t");
+		source.append("\tVideo.initStacked();\n\t}\n\n\tpublic static int readKeys()\n\t{\n\t\tVideo.waitForVBlank();\n\t\tInput.scanKeys();\n\t\tint keys = Input.keysHeld() & ~TOUCH;\n\t\treturn Input.readTouch() ? keys | TOUCH : keys;\n\t}\n\n\tpublic static int pointerX()\n\t{\n\t\treturn Input.touchX();");
+		source.append("\n\t}\n\n\tpublic static int pointerY()\n\t{\n\t\treturn HEIGHT + Input.touchY();\n\t}\n\n\tpublic static void fill(int x, int y, int width, int height, int color)\n\t{\n\t\tVideo.fillStacked(x, y, width, height, color);\n\t}\n\n\tpublic static void presentRGB(int source)\n\t{\n\t\tin");
+		source.append("t dest = VRAM;\n\t\tfor (int i = 0; i < WIDTH * HEIGHT; i++)\n\t\t{\n\t\t\tint color = MAGIC.rMem32(source);\n\t\t\tint rgb = (color >> 19 & 31) | (color >> 6 & 0x3E0) | (color << 7 & 0x7C00);\n\t\t\tMAGIC.wMem16(dest, (short) rgb);\n\t\t\tsource += 4;\n\t\t\tdest += 2;\n\t\t}\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file62()
+	{
+		StringBuilder source = new StringBuilder(838);
+		source.append("package nds;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class Input\n{\n\tpublic static final int A = 1, B = 2, SELECT = 4, START = 8;\n\tpublic static final int RIGHT = 16, LEFT = 32, UP = 64, DOWN = 128;\n\tpublic static final int R = 256, L = 512,");
+		source.append(" X = 1024, Y = 2048, LID = 4096, TOUCH = 16384;\n\tprivate static final int[] touch = new int[2];\n\n\t@Link\n\tpublic static native void scanKeys();\n\n\t@Link\n\tpublic static native int keysHeld();\n\n\t@Link\n\tpublic static native int keysDown();\n\n\t@Link\n\tprivate sta");
+		source.append("tic native boolean touchRead(int address);\n\n\t// Calico writes four halfwords. The first word holds calibrated X and Y.\n\tpublic static boolean readTouch()\n\t{\n\t\treturn touchRead(MAGIC.addr(touch[0]));\n\t}\n\n\tpublic static int touchX()\n\t{\n\t\treturn touch[0] & 0");
+		source.append("xFFFF;\n\t}\n\n\tpublic static int touchY()\n\t{\n\t\treturn touch[0] >>> 16;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file63()
+	{
+		StringBuilder source = new StringBuilder(2405);
+		source.append("package nds;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class Video\n{\n\tpublic static final int WIDTH = 256, HEIGHT = 192, VRAM = 0x06800000;\n\tprivate static final int POWCNT1 = 0x04000304, VRAMCNT_A = 0x04000240, DISPCNT = 0x04000000;\n\tprivate");
+		source.append(" static final int DISPCNT_SUB = 0x04001000, BG_PALETTE_SUB = 0x05000400;\n\tprivate static final int VRAMCNT_C = 0x04000242, SUB_BG = 0x06200000;\n\tprivate static final int BG3CNT_SUB = 0x0400100E, BG3PA_SUB = 0x04001030;\n\n\t@Link\n\tprivate static native int t");
+		source.append("hreadIrqWait(boolean next, int mask);\n\n\tpublic static void init()\n\t{\n\t\t// Route engine A to the top screen and display VRAM bank A directly.\n\t\tMAGIC.wMem16(POWCNT1, (short) (MAGIC.rMem16(POWCNT1) | 0x8203));\n\t\tMAGIC.wMem8(VRAMCNT_A, (byte) 0x80);\n\t\tMAGIC.");
+		source.append("wMem32(DISPCNT, 0x00020000);\n\n\t\t// Leave the unused bottom display on its black backdrop.\n\t\tMAGIC.wMem16(BG_PALETTE_SUB, (short) 0);\n\t\tMAGIC.wMem32(DISPCNT_SUB, 0x00010000);\n\t}\n\n\tpublic static void initStacked()\n\t{\n\t\tinit();\n\n\t\t// Bank C backs a 256 x 256");
+		source.append(" direct-color bitmap on engine B.\n\t\tMAGIC.wMem8(VRAMCNT_C, (byte) 0x84);\n\t\tMAGIC.wMem16(BG3CNT_SUB, (short) 0x4084);\n\t\tMAGIC.wMem32(BG3PA_SUB, 0x00000100);\n\t\tMAGIC.wMem32(BG3PA_SUB + 4, 0x01000000);\n\t\tMAGIC.wMem32(BG3PA_SUB + 8, 0);\n\t\tMAGIC.wMem32(BG3PA_S");
+		source.append("UB + 12, 0);\n\t\tMAGIC.wMem32(DISPCNT_SUB, 0x00010805);\n\t}\n\n\tpublic static void waitForVBlank()\n\t{\n\t\tthreadIrqWait(true, 1);\n\t}\n\n\tpublic static void fill(int x, int y, int width, int height, int color)\n\t{\n\t\tif (x < 0 || y < 0 || width <= 0 || height <= 0 ||");
+		source.append(" x > WIDTH - width || y > HEIGHT - height)\n\t\t\treturn;\n\n\t\tdraw(VRAM, x, y, width, height, color);\n\t}\n\n\tpublic static void fillStacked(int x, int y, int width, int height, int color)\n\t{\n\t\tif (x < 0 || y < 0 || width <= 0 || height <= 0 || x > WIDTH - width ");
+		source.append("|| y > HEIGHT * 2 - height)\n\t\t\treturn;\n\n\t\tif (y < HEIGHT)\n\t\t{\n\t\t\tint rows = height > HEIGHT - y ? HEIGHT - y : height;\n\t\t\tdraw(VRAM, x, y, width, rows, color);\n\t\t\ty += rows;\n\t\t\theight -= rows;\n\t\t}\n\n\t\t// Bitmap backgrounds need bit 15 set for opaque pixels");
+		source.append(".\n\t\tif (height > 0)\n\t\t\tdraw(SUB_BG, x, y - HEIGHT, width, height, color | 0x8000);\n\t}\n\n\tprivate static void draw(int base, int x, int y, int width, int height, int color)\n\t{\n\t\tint row = base + (y * WIDTH + x) * 2;\n\t\tfor (int i = 0; i < height; i++)\n\t\t{\n\t\t");
+		source.append("\tfor (int j = 0; j < width; j++)\n\t\t\t\tMAGIC.wMem16(row + j * 2, (short) color);\n\n\t\t\trow += WIDTH * 2;\n\t\t}\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file64()
+	{
+		StringBuilder source = new StringBuilder(253);
+		source.append("package java.lang;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Math\n{\n\tprivate Math()\n\t{\n\t}\n\n\tpublic static int min(int a, int b)\n\t{\n\t\treturn a < b ? a : b;\n\t}\n\n\tpublic static int max(int a, int b)\n\t{\n\t\treturn a > b ? a : b;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file65()
+	{
+		StringBuilder source = new StringBuilder(386);
+		source.append("package java.lang;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class System\n{\n\tprivate System()\n\t{\n\t}\n\n\t@Link\n\tprivate static native long svcGetSystemTick();\n\n\tpublic static long nanoTime()\n\t{\n\t\t// The system timer runs at 19.2 MHz. Divid");
+		source.append("e before multiplying to avoid overflow.\n\t\tlong ticks = svcGetSystemTick();\n\t\treturn ticks / 12 * 625 + ticks % 12 * 625 / 12;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file66()
+	{
+		StringBuilder source = new StringBuilder(4602);
+		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.InputEvent;\nimport java.awt.event.KeyEvent;\nimport java.awt.event.MouseEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\nimport nx.Input;\n\n/**\n * @author K");
+		source.append("onloch\n * @date 12/18/2026\n */\npublic final class Screen\n{\n\tprivate static final int BGRA_8888 = 5;\n\tprivate static final long[] framebuffer = new long[10];\n\tprivate static final int[] stride = new int[1];\n\tprivate static int width, height, lastX, lastY;\n");
+		source.append("\tprivate static boolean opened, touching;\n\n\t@Link\n\tprivate static native long nwindowGetDefault();\n\n\t@Link\n\tprivate static native int framebufferCreate(long fb, long window, int width, int height, int format, int buffers);\n\n\t@Link\n\tprivate static native i");
+		source.append("nt framebufferMakeLinear(long fb);\n\n\t@Link\n\tprivate static native long framebufferBegin(long fb, long stride);\n\n\t@Link\n\tprivate static native void framebufferEnd(long fb);\n\n\t@Link\n\tprivate static native void framebufferClose(long fb);\n\n\t@Link\n\tprivate sta");
+		source.append("tic native long memcpy(long dest, long source, long size);\n\n\tpublic static void open(int width, int height)\n\t{\n\t\tif (opened || width <= 0 || height <= 0)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tlong fb = MAGIC.addr(framebuffer[0]);\n\t\tif (framebufferCreate(fb,");
+		source.append(" nwindowGetDefault(), width, height, BGRA_8888, 2) != 0)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tif (framebufferMakeLinear(fb) != 0)\n\t\t{\n\t\t\tframebufferClose(fb);\n\t\t\trte.DynamicRuntime.rtError();\n\t\t}\n\n\t\tScreen.width = width;\n\t\tScreen.height = height;\n\t\topened ");
+		source.append("= true;\n\t\tInput.init();\n\t\tInput.hidInitializeTouchScreen();\n\t}\n\n\tpublic static void close()\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tframebufferClose(MAGIC.addr(framebuffer[0]));\n\t\ttouching = false;\n\t\topened = false;\n\t}\n\n\tpublic static void run(Frame frame)\n\t{\n\t\ti");
+		source.append("nt previous = 0;\n\t\twhile (frame.isVisible() && Input.appletMainLoop())\n\t\t{\n\t\t\tInput.update();\n\t\t\tif ((Input.pressed() & Input.PLUS) != 0)\n\t\t\t\tbreak;\n\n\t\t\tboolean focused = Input.appletGetFocusState() == 1;\n\t\t\tframe.dispatchFocus(focused);\n\n\t\t\tint keys = fo");
+		source.append("cused ? (int) Input.held() : 0;\n\t\t\tbutton(frame, previous, keys, Input.LEFT, KeyEvent.VK_LEFT);\n\t\t\tbutton(frame, previous, keys, Input.RIGHT, KeyEvent.VK_RIGHT);\n\t\t\tbutton(frame, previous, keys, Input.UP, KeyEvent.VK_UP);\n\t\t\tbutton(frame, previous, keys, ");
+		source.append("Input.DOWN, KeyEvent.VK_DOWN);\n\t\t\tbutton(frame, previous, keys, Input.A, KeyEvent.VK_SPACE);\n\t\t\tbutton(frame, previous, keys, Input.B, KeyEvent.VK_ESCAPE);\n\t\t\tprevious = keys;\n\n\t\t\tpointer(frame, focused && Input.readTouch());\n\t\t\tif (frame.isVisible())\n\t\t\t");
+		source.append("\tframe.dispatchFrame();\n\t\t}\n\n\t\tif (frame.isVisible())\n\t\t\tframe.dispatchClose();\n\t}\n\n\tprivate static void button(Frame frame, int previous, int keys, int mask, int code)\n\t{\n\t\tboolean pressed = (keys & mask) != 0;\n\t\tif (pressed != ((previous & mask) != 0))\n");
+		source.append("\t\t\tframe.dispatchKey(pressed ? KeyEvent.KEY_PRESSED : KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, 0);\n\t}\n\n\tprivate static void pointer(Frame frame, boolean pressed)\n\t{\n\t\tif (pressed)\n\t\t{\n\t\t\tint x = Input.touchX() * frame.getWidth() / 1280;\n\t\t\tin");
+		source.append("t y = Input.touchY() * frame.getHeight() / 720;\n\n\t\t\tif (!touching)\n\t\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_PRESSED, x, y, MouseEvent.BUTTON1, InputEvent.BUTTON1_DOWN_MASK);\n\t\t\telse if (x != lastX || y != lastY)\n\t\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_DR");
+		source.append("AGGED, x, y, MouseEvent.NOBUTTON, InputEvent.BUTTON1_DOWN_MASK, x - lastX, y - lastY);\n\n\t\t\tlastX = x;\n\t\t\tlastY = y;\n\t\t}\n\t\telse if (touching)\n\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_RELEASED, lastX, lastY, MouseEvent.BUTTON1, 0);\n\n\t\ttouching = pressed;\n\t}\n");
+		source.append("\n\tpublic static void present(BufferedImage image)\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tlong fb = MAGIC.addr(framebuffer[0]);\n\t\tlong dest = framebufferBegin(fb, MAGIC.addr(stride[0]));\n\t\tint pitch = stride[0];\n\n\t\tif (image.getType() == BufferedImage.TYPE_INT_AR");
+		source.append("GB && image.getWidth() == width && image.getHeight() == height)\n\t\t{\n\t\t\t// Packed Java ARGB is BGRA in little-endian memory.\n\t\t\tDataBufferInt buffer = image.getRaster().getDataBuffer();\n\t\t\tint[] pixels = buffer.getData();\n\t\t\tlong source = MAGIC.addr(pixels");
+		source.append("[buffer.getOffset()]);\n\t\t\tint bytes = width * 4;\n\n\t\t\tif (pitch == bytes)\n\t\t\t\tmemcpy(dest, source, bytes * (long) height);\n\t\t\telse\n\t\t\t{\n\t\t\t\tfor (int row = 0; row < height; row++)\n\t\t\t\t\tmemcpy(dest + row * pitch, source + row * bytes, bytes);\n\t\t\t}\n\t\t}\n\t\telse");
+		source.append("\n\t\t{\n\t\t\tfor (int y = 0; y < height; y++)\n\t\t\t{\n\t\t\t\tint row = y * image.getHeight() / height;\n\t\t\t\tfor (int x = 0; x < width; x++)\n\t\t\t\t\tMAGIC.wMem32(dest + x * 4, image.getRGB(x * image.getWidth() / width, row));\n\n\t\t\t\tdest += pitch;\n\t\t\t}\n\t\t}\n\n\t\tframebufferEn");
+		source.append("d(fb);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file67()
+	{
+		StringBuilder source = new StringBuilder(698);
+		source.append("package nx;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Console\n{\n\t@Link\n\tprivate static native long consoleInit(long console);\n\n\t@Link\n\tprivate static native void consoleUpdate(long console);\n\n\t@Link\n\tprivate static native void con");
+		source.append("soleExit(long console);\n\n\t@Link\n\tprivate static native int puts(long text);\n\n\tpublic static void init()\n\t{\n\t\tconsoleInit(0);\n\t}\n\n\tpublic static void println(String text)\n\t{\n\t\tbyte[] bytes = new byte[text.length() + 1];\n\t\tfor (int i = 0; i < text.length();");
+		source.append(" i++)\n\t\t\tbytes[i] = (byte) text.charAt(i);\n\n\t\tputs(MAGIC.addr(bytes[0]));\n\t}\n\n\tpublic static void update()\n\t{\n\t\tconsoleUpdate(0);\n\t}\n\n\tpublic static void close()\n\t{\n\t\tconsoleExit(0);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file68()
+	{
+		StringBuilder source = new StringBuilder(1617);
+		source.append("package nx;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Input\n{\n\tpublic static final int A = 1, B = 2, PLUS = 1 << 10;\n\tpublic static final int LEFT = 0x111000, UP = 0x222000, RIGHT = 0x444000, DOWN = 0x888000;\n\n\t// PadState stores ");
+		source.append("buttons_cur and buttons_old at byte offsets 16 and 24.\n\tprivate static final long[] pad = new long[7];\n\tprivate static final long[] touch = new long[82];\n\n\t@Link\n\tpublic static native boolean appletMainLoop();\n\n\t@Link\n\tpublic static native int appletGetFo");
+		source.append("cusState();\n\n\t@Link\n\tprivate static native void padConfigureInput(int players, int styles);\n\n\t@Link\n\tprivate static native void padInitializeWithMask(long state, long mask);\n\n\t@Link\n\tprivate static native void padUpdate(long state);\n\n\t@Link\n\tpublic static");
+		source.append(" native void hidInitializeTouchScreen();\n\n\t@Link\n\tprivate static native long hidGetTouchScreenStates(long states, long count);\n\n\tpublic static void init()\n\t{\n\t\t// All standard controller styles, player one and the handheld controller.\n\t\tpadConfigureInput(");
+		source.append("1, 31);\n\t\tpadInitializeWithMask(MAGIC.addr(pad[0]), 0x100000001L);\n\t}\n\n\tpublic static void update()\n\t{\n\t\tpadUpdate(MAGIC.addr(pad[0]));\n\t}\n\n\tpublic static long held()\n\t{\n\t\treturn pad[2];\n\t}\n\n\tpublic static long pressed()\n\t{\n\t\treturn pad[2] & ~pad[3];\n\t}\n\n");
+		source.append("\tpublic static boolean readTouch()\n\t{\n\t\t// HidTouchScreenState contains a 16-byte header followed by 16 40-byte contacts.\n\t\treturn hidGetTouchScreenStates(MAGIC.addr(touch[0]), 1) != 0 && (int) touch[1] > 0;\n\t}\n\n\tpublic static int touchX()\n\t{\n\t\treturn (in");
+		source.append("t) touch[4];\n\t}\n\n\tpublic static int touchY()\n\t{\n\t\treturn (int) (touch[4] >>> 32);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file69()
+	{
+		StringBuilder source = new StringBuilder(2188);
+		source.append("package rte;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class DynamicRuntime\n{\n\t@Link\n\tprivate static native long calloc(long count, long size);\n\n\t@Link(\"abort\")\n\tpublic static native void rtError();\n\n\tpublic static Object newInstance(int scal");
+		source.append("arSize, int relocEntries, SClassDesc type)\n\t{\n\t\tif (scalarSize < 0 || relocEntries < 1)\n\t\t\trtError();\n\n\t\tlong refs = (long) relocEntries * MAGIC.ptrSize;\n\t\tlong address = calloc(1, refs + scalarSize);\n\t\tif (address == 0)\n\t\t\trtError();\n\n\t\tObject instance =");
+		source.append(" MAGIC.cast2Obj(address + refs);\n\t\tinstance._r_type = type;\n\t\treturn instance;\n\t}\n\n\tpublic static SArray newArray(int length, int arrDim, int entrySize, int stdType, Object unitType)\n\t{\n\t\tif (length < 0)\n\t\t\trtError();\n\n\t\tint scalarSize = MAGIC.getInstScal");
+		source.append("arSize(\"SArray\");\n\t\tint relocEntries = MAGIC.getInstRelocEntries(\"SArray\");\n\n\t\tif (arrDim > 1 || entrySize < 0)\n\t\t{\n\t\t\tif (length > 0x7FFFFFFF - relocEntries)\n\t\t\t\trtError();\n\n\t\t\trelocEntries += length;\n\t\t}\n\t\telse\n\t\t{\n\t\t\tlong size = scalarSize + (long) len");
+		source.append("gth * entrySize;\n\t\t\tif (size > 0x7FFFFFFF)\n\t\t\t\trtError();\n\n\t\t\tscalarSize = (int) size;\n\t\t}\n\n\t\tSArray array = (SArray) newInstance(scalarSize, relocEntries, MAGIC.clssDesc(\"SArray\"));\n\t\tarray.length = length;\n\t\tarray._r_dim = arrDim;\n\t\tarray._r_stdType = s");
+		source.append("tdType;\n\t\tarray._r_unitType = unitType;\n\t\treturn array;\n\t}\n\n\tpublic static boolean isInstance(Object obj, SClassDesc type, boolean cast)\n\t{\n\t\tif (obj == null)\n\t\t\treturn cast;\n\n\t\tfor (SClassDesc current = obj._r_type; current != null; current = current.par");
+		source.append("ent)\n\t\t\tif (current == type)\n\t\t\t\treturn true;\n\n\t\tif (cast)\n\t\t\trtError();\n\n\t\treturn false;\n\t}\n\n\tpublic static void newMultArray(SArray[] parent, int level, int target, int length, int dim, int size, int kind, Object type)\n\t{\n\t\trtError();\n\t}\n\n\tpublic static");
+		source.append(" SIntfMap isImplementation(Object obj, SIntfDesc type, boolean cast)\n\t{\n\t\tif (obj == null)\n\t\t\treturn null;\n\n\t\tfor (SIntfMap map = obj._r_type.implementations; map != null; map = map.next)\n\t\t\tif (map.owner == type)\n\t\t\t\treturn map;\n\n\t\tif (cast)\n\t\t\trtError()");
+		source.append(";\n\n\t\treturn null;\n\t}\n\n\tpublic static boolean isArray(SArray obj, int kind, Object type, int dim, boolean cast)\n\t{\n\t\trtError();\n\t\treturn false;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file70()
+	{
+		StringBuilder source = new StringBuilder(256);
+		source.append("package rte;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class SArray\n{\n\tpublic int length, _r_dim, _r_stdType;\n\t// Keep the first scalar element aligned for AAPCS64 long and pointer accesses.\n\tprivate int padding;\n\tpublic Object _r_unitType;\n}");
+		source.append("\n");
+		return source.toString();
+	}
+
+	private static String file71()
+	{
+		StringBuilder source = new StringBuilder(7388);
+		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nclass LinWindow\n{\n\tprivate static final int Z_PIXMAP = 2, GRAB_MODE_ASYNC = 1;\n\tprivate static final int POINTER_MASK = 4 | 8 | 64;\n\tprivate static final int EVENT_MASK = 1 | 2 | POINT");
+		source.append("ER_MASK | 16 | 32 | 1 << 17 | 1 << 21;\n\tprivate static int display, window, screen, gc, protocol, delete;\n\tprivate static int image, buffer, width, height;\n\n\tstatic void open(String title, int w, int h)\n\t{\n\t\tdisplay = XOpenDisplay(0);\n\t\tif (display == 0)\n");
+		source.append("\t\t\tthrow new RuntimeException(\"Could not open the X11 display\");\n\n\t\ttry\n\t\t{\n\t\t\tscreen = XDefaultScreen(display);\n\t\t\tgc = XDefaultGC(display, screen);\n\t\t\twindow = XCreateSimpleWindow(display, XDefaultRootWindow(display), 0, 0, w, h, 0, 0, 0);\n\t\t\tif (window");
+		source.append(" == 0)\n\t\t\t\tthrow new RuntimeException(\"Could not create the X11 window\");\n\n\t\t\tbyte[] protocols = MAGIC.toByteArray(\"WM_PROTOCOLS\", true);\n\t\t\tbyte[] close = MAGIC.toByteArray(\"WM_DELETE_WINDOW\", true);\n\t\t\tprotocol = XInternAtom(display, MAGIC.addr(protocol");
+		source.append("s[0]), 0);\n\t\t\tdelete = XInternAtom(display, MAGIC.addr(close[0]), 0);\n\t\t\tXSetWMProtocols(display, window, MAGIC.addr(delete), 1);\n\n\t\t\tint supported = 0;\n\t\t\tXkbSetDetectableAutoRepeat(display, 1, MAGIC.addr(supported));\n\t\t\tsetTitle(title);\n\t\t\tXSelectInput(");
+		source.append("display, window, EVENT_MASK);\n\t\t\tXMapWindow(display, window);\n\t\t\tXFlush(display);\n\t\t}\n\t\tcatch (RuntimeException e)\n\t\t{\n\t\t\tclose();\n\t\t\tthrow e;\n\t\t}\n\t}\n\n\tstatic void close()\n\t{\n\t\tif (image != 0)\n\t\t\tXDestroyImage(image);\n\n\t\tif (display != 0)\n\t\t\tXCloseDisplay");
+		source.append("(display);\n\n\t\timage = 0;\n\t\tdisplay = 0;\n\t\twindow = 0;\n\t}\n\n\tstatic void setTitle(String title)\n\t{\n\t\tbyte[] caption = (title + (char) 0).toByteArray();\n\t\tXStoreName(display, window, MAGIC.addr(caption[0]));\n\t}\n\n\tstatic void resize(int w, int h)\n\t{\n\t\tXResize");
+		source.append("Window(display, window, w, h);\n\t\tXFlush(display);\n\t}\n\n\tstatic boolean poll(int[] event)\n\t{\n\t\tif (XPending(display) == 0)\n\t\t\treturn false;\n\n\t\tXNextEvent(display, MAGIC.addr(event[0]));\n\t\treturn true;\n\t}\n\n\tstatic boolean closing(int[] event)\n\t{\n\t\treturn eve");
+		source.append("nt[5] == protocol && event[6] == 32 && event[7] == delete;\n\t}\n\n\tstatic int symbol(int[] event)\n\t{\n\t\treturn XLookupKeysym(MAGIC.addr(event[0]), 0);\n\t}\n\n\tstatic int character(int[] event)\n\t{\n\t\tbyte value = 0;\n\t\treturn XLookupString(MAGIC.addr(event[0]), MAG");
+		source.append("IC.addr(value), 1, 0, 0) == 1 ? value & 255 : -1;\n\t}\n\n\tstatic boolean grab(boolean lock)\n\t{\n\t\tif (lock)\n\t\t\treturn XGrabPointer(display, window, 0, POINTER_MASK, GRAB_MODE_ASYNC, GRAB_MODE_ASYNC, window, 0, 0) == 0;\n\n\t\tXUngrabPointer(display, 0);\n\t\treturn ");
+		source.append("false;\n\t}\n\n\tstatic void center(int x, int y)\n\t{\n\t\tXWarpPointer(display, 0, window, 0, 0, 0, 0, x, y);\n\t}\n\n\tprivate static void createImage(int w, int h)\n\t{\n\t\tif (w <= 0 || h <= 0 || w > 32767 || h > 32767 || w > 0x1FFFFFFF / h)\n\t\t\tthrow new IllegalArgumen");
+		source.append("tException(\"Invalid X11 image size\");\n\n\t\tint depth = XDefaultDepth(display, screen);\n\t\tif (depth != 24 && depth != 32)\n\t\t\tthrow new RuntimeException(\"Expected a 24 or 32 bit X11 display\");\n\n\t\t// XDestroyImage owns and frees the pixel buffer, including on ");
+		source.append("resize.\n\t\tint data = malloc(w * h * 4);\n\t\tif (data == 0)\n\t\t\tthrow new RuntimeException(\"Could not allocate the X11 framebuffer\");\n\n\t\tint next = XCreateImage(display, XDefaultVisual(display, screen), depth, Z_PIXMAP, 0, data, w, h, 32, w * 4);\n\t\tif (next =");
+		source.append("= 0)\n\t\t{\n\t\t\tfree(data);\n\t\t\tthrow new RuntimeException(\"Could not create the X11 image\");\n\t\t}\n\n\t\tif (image != 0)\n\t\t\tXDestroyImage(image);\n\n\t\timage = next;\n\t\tbuffer = data;\n\t\twidth = w;\n\t\theight = h;\n\t}\n\n\tstatic void present(int[] pixels, int offset, int w,");
+		source.append(" int h, int targetWidth, int targetHeight)\n\t{\n\t\tif (image == 0 || width != targetWidth || height != targetHeight)\n\t\t\tcreateImage(targetWidth, targetHeight);\n\n\t\t// Convert the shared ABGR surface to the default X11 TrueColor pixel order.\n\t\tint dest = buffe");
+		source.append("r;\n\t\tfor (int y = 0; y < height; y++)\n\t\t{\n\t\t\tint row = offset + y * h / height * w;\n\t\t\tfor (int x = 0; x < width; x++)\n\t\t\t{\n\t\t\t\tint color = pixels[row + (width == w ? x : x * w / width)];\n\t\t\t\tMAGIC.wMem32(dest, (color & 255) << 16 | color & 0xFF00 | color");
+		source.append(" >> 16 & 255);\n\t\t\t\tdest += 4;\n\t\t\t}\n\t\t}\n\n\t\tXPutImage(display, window, gc, image, 0, 0, 0, 0, width, height);\n\t\tXFlush(display);\n\t}\n\n\tstatic void sleep(int microseconds)\n\t{\n\t\tif (microseconds > 0)\n\t\t\tusleep(microseconds);\n\t}\n\n\t@Import(\"libX11.so.6\")\n\tprivat");
+		source.append("e static native int XOpenDisplay(int name);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XCloseDisplay(int display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDefaultScreen(int display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native in");
+		source.append("t XDefaultRootWindow(int display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDefaultDepth(int display, int screen);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDefaultVisual(int display, int screen);\n\n\t@Import(\"libX11.so.6\")\n\tprivate s");
+		source.append("tatic native int XDefaultGC(int display, int screen);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XCreateSimpleWindow(int display, int parent, int x, int y, int width, int height,\n\t\t\tint borderWidth, int border, int background);\n\n\t@Import(\"libX11.");
+		source.append("so.6\")\n\tprivate static native int XInternAtom(int display, int name, int onlyIfExists);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XSetWMProtocols(int display, int window, int protocols, int count);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native");
+		source.append(" int XStoreName(int display, int window, int title);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XSelectInput(int display, int window, int mask);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XMapWindow(int display, int window);\n\n\t@Import(\"l");
+		source.append("ibX11.so.6\")\n\tprivate static native int XResizeWindow(int display, int window, int width, int height);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XPending(int display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XNextEvent(int display, i");
+		source.append("nt event);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XLookupKeysym(int event, int index);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XLookupString(int event, int buffer, int length, int symbol, int status);\n\n\t@Import(\"libX11.so.6\")\n\tpri");
+		source.append("vate static native int XkbSetDetectableAutoRepeat(int display, int enabled, int supported);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XWarpPointer(int display, int source, int target, int sourceX, int sourceY,\n\t\t\tint width, int height, int x, in");
+		source.append("t y);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XGrabPointer(int display, int window, int ownerEvents, int mask, int pointerMode,\n\t\t\tint keyboardMode, int confineTo, int cursor, int time);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XUng");
+		source.append("rabPointer(int display, int time);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XCreateImage(int display, int visual, int depth, int format, int offset,\n\t\t\tint data, int width, int height, int pad, int stride);\n\n\t@Import(\"libX11.so.6\")\n\tprivate sta");
+		source.append("tic native int XDestroyImage(int image);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XPutImage(int display, int window, int gc, int image, int sourceX, int sourceY,\n\t\t\tint x, int y, int width, int height);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static ");
+		source.append("native int XFlush(int display);\n\n\t@Import(\"libc.so.6\")\n\tprivate static native int malloc(int size);\n\n\t@Import(\"libc.so.6\")\n\tprivate static native void free(int address);\n\n\t@Import(\"libc.so.6\")\n\tprivate static native int usleep(int microseconds);\n}\n");
+		return source.toString();
+	}
+
+	private static String file72()
+	{
+		StringBuilder source = new StringBuilder(6813);
+		source.append("package java.platform;\n\nimport java.awt.event.InputEvent;\nimport java.awt.event.KeyEvent;\nimport java.awt.event.MouseEvent;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nclass WindowBackend\n{\n\tprivate static final int KEY_PRESS = 2, KEY_RELEASE = 3, BUT");
+		source.append("TON_PRESS = 4, BUTTON_RELEASE = 5;\n\tprivate static final int MOTION = 6, ENTER = 7, LEAVE = 8, FOCUS_IN = 9, FOCUS_OUT = 10;\n\tprivate static final int DESTROY = 17, CONFIGURE = 22, CLIENT_MESSAGE = 33;\n\tprivate static int width, height, buttons;\n\tprivate ");
+		source.append("static int[] event;\n\tprivate static boolean focused, locked;\n\n\tstatic void open(String title, int w, int h)\n\t{\n\t\t// XEvent occupies 24 native longs on Linux x86.\n\t\tif (event == null)\n\t\t\tevent = new int[24];\n\n\t\tLinWindow.open(title, w, h);\n\t\twidth = w;\n\t\th");
+		source.append("eight = h;\n\t}\n\n\tstatic void close()\n\t{\n\t\tLinWindow.close();\n\t\tbuttons = 0;\n\t\tfocused = false;\n\t\tlocked = false;\n\t}\n\n\tstatic void setTitle(String title)\n\t{\n\t\tLinWindow.setTitle(title);\n\t}\n\n\tstatic void resize(int w, int h)\n\t{\n\t\tLinWindow.resize(w, h);\n\t}\n\n");
+		source.append("\tstatic void present(int[] pixels, int offset, int w, int h)\n\t{\n\t\tLinWindow.present(pixels, offset, w, h, width, height);\n\t}\n\n\tstatic void setPointerLock(boolean lock)\n\t{\n\t\tif (locked == lock || lock && !focused)\n\t\t\treturn;\n\n\t\tlocked = LinWindow.grab(lock");
+		source.append(");\n\n\t\tif (locked)\n\t\t\tLinWindow.center(width / 2, height / 2);\n\t}\n\n\tprivate static int modifiers(int state)\n\t{\n\t\tint flags = buttons;\n\n\t\tif ((state & 1) != 0)\n\t\t\tflags |= InputEvent.SHIFT_DOWN_MASK;\n\n\t\tif ((state & 4) != 0)\n\t\t\tflags |= InputEvent.CTRL_DOWN");
+		source.append("_MASK;\n\n\t\tif ((state & 8) != 0)\n\t\t\tflags |= InputEvent.ALT_DOWN_MASK;\n\n\t\tif ((state & 64) != 0)\n\t\t\tflags |= InputEvent.META_DOWN_MASK;\n\n\t\treturn flags;\n\t}\n\n\tprivate static int keyCode(int key)\n\t{\n\t\tif (key >= 'a' && key <= 'z')\n\t\t\treturn key - 'a' + KeyEv");
+		source.append("ent.VK_A;\n\n\t\tif (key >= 0xFFBE && key <= 0xFFC9)\n\t\t\treturn key - 0xFFBE + KeyEvent.VK_F1;\n\n\t\tif (key >= 0xFFB0 && key <= 0xFFB9)\n\t\t\treturn key - 0xFFB0 + KeyEvent.VK_NUMPAD0;\n\n\t\tswitch (key)\n\t\t{\n\t\t\tcase 0x27:\n\t\t\t\treturn KeyEvent.VK_QUOTE;\n\t\t\tcase 0x60:\n\t\t");
+		source.append("\t\treturn KeyEvent.VK_BACK_QUOTE;\n\t\t\tcase 0xFF08:\n\t\t\t\treturn KeyEvent.VK_BACK_SPACE;\n\t\t\tcase 0xFF09:\n\t\t\t\treturn KeyEvent.VK_TAB;\n\t\t\tcase 0xFF0B:\n\t\t\t\treturn KeyEvent.VK_CLEAR;\n\t\t\tcase 0xFF0D:\n\t\t\t\treturn KeyEvent.VK_ENTER;\n\t\t\tcase 0xFF13:\n\t\t\t\treturn KeyEvent");
+		source.append(".VK_PAUSE;\n\t\t\tcase 0xFF14:\n\t\t\t\treturn KeyEvent.VK_SCROLL_LOCK;\n\t\t\tcase 0xFF1B:\n\t\t\t\treturn KeyEvent.VK_ESCAPE;\n\t\t\tcase 0xFF50:\n\t\t\t\treturn KeyEvent.VK_HOME;\n\t\t\tcase 0xFF51:\n\t\t\t\treturn KeyEvent.VK_LEFT;\n\t\t\tcase 0xFF52:\n\t\t\t\treturn KeyEvent.VK_UP;\n\t\t\tcase 0xFF");
+		source.append("53:\n\t\t\t\treturn KeyEvent.VK_RIGHT;\n\t\t\tcase 0xFF54:\n\t\t\t\treturn KeyEvent.VK_DOWN;\n\t\t\tcase 0xFF55:\n\t\t\t\treturn KeyEvent.VK_PAGE_UP;\n\t\t\tcase 0xFF56:\n\t\t\t\treturn KeyEvent.VK_PAGE_DOWN;\n\t\t\tcase 0xFF57:\n\t\t\t\treturn KeyEvent.VK_END;\n\t\t\tcase 0xFF61:\n\t\t\t\treturn KeyEven");
+		source.append("t.VK_PRINTSCREEN;\n\t\t\tcase 0xFF63:\n\t\t\t\treturn KeyEvent.VK_INSERT;\n\t\t\tcase 0xFF67:\n\t\t\t\treturn KeyEvent.VK_CONTEXT_MENU;\n\t\t\tcase 0xFF6A:\n\t\t\t\treturn KeyEvent.VK_HELP;\n\t\t\tcase 0xFF7F:\n\t\t\t\treturn KeyEvent.VK_NUM_LOCK;\n\t\t\tcase 0xFF8D:\n\t\t\t\treturn KeyEvent.VK_ENTE");
+		source.append("R;\n\t\t\tcase 0xFFE1:\n\t\t\tcase 0xFFE2:\n\t\t\t\treturn KeyEvent.VK_SHIFT;\n\t\t\tcase 0xFFE3:\n\t\t\tcase 0xFFE4:\n\t\t\t\treturn KeyEvent.VK_CONTROL;\n\t\t\tcase 0xFFE5:\n\t\t\t\treturn KeyEvent.VK_CAPS_LOCK;\n\t\t\tcase 0xFFE7:\n\t\t\tcase 0xFFE8:\n\t\t\t\treturn KeyEvent.VK_META;\n\t\t\tcase 0xFFE9:");
+		source.append("\n\t\t\tcase 0xFFEA:\n\t\t\t\treturn KeyEvent.VK_ALT;\n\t\t\tcase 0xFFEB:\n\t\t\tcase 0xFFEC:\n\t\t\t\treturn KeyEvent.VK_WINDOWS;\n\t\t\tcase 0xFFFF:\n\t\t\t\treturn KeyEvent.VK_DELETE;\n\t\t\tdefault:\n\t\t\t\treturn key >= 32 && key <= 126 ? key : KeyEvent.VK_UNDEFINED;\n\t\t}\n\t}\n\n\tprivate stat");
+		source.append("ic void key(int type)\n\t{\n\t\tint code = keyCode(LinWindow.symbol(event));\n\t\tint flags = modifiers(event[12]);\n\n\t\tif (type == KEY_RELEASE)\n\t\t{\n\t\t\tWindowSystem.dispatchKey(KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, flags);\n\t\t\treturn;\n\t\t}\n\n\t\tint cha");
+		source.append("racter = LinWindow.character(event);\n\t\tWindowSystem.dispatchKey(KeyEvent.KEY_PRESSED, code, KeyEvent.CHAR_UNDEFINED, flags);\n\n\t\tif (character >= 0)\n\t\t\tWindowSystem.dispatchKey(KeyEvent.KEY_TYPED, KeyEvent.VK_UNDEFINED, character == 13 ? 10 : character, fl");
+		source.append("ags);\n\t}\n\n\tprivate static void mouse(int type)\n\t{\n\t\tint x = event[8], y = event[9], state = event[12];\n\n\t\tif (type == ENTER || type == LEAVE)\n\t\t{\n\t\t\tint id = type == ENTER ? MouseEvent.MOUSE_ENTERED : MouseEvent.MOUSE_EXITED;\n\t\t\tWindowSystem.dispatchMouse");
+		source.append("(id, x, y, MouseEvent.NOBUTTON, modifiers(event[16]));\n\t\t\treturn;\n\t\t}\n\n\t\tif (type == MOTION)\n\t\t{\n\t\t\tint id = buttons == 0 ? MouseEvent.MOUSE_MOVED : MouseEvent.MOUSE_DRAGGED;\n\n\t\t\tif (locked)\n\t\t\t{\n\t\t\t\tint dx = x - width / 2;\n\t\t\t\tint dy = y - height / 2;\n\t\t");
+		source.append("\t\tif (dx == 0 && dy == 0)\n\t\t\t\t\treturn;\n\n\t\t\t\tLinWindow.center(width / 2, height / 2);\n\t\t\t\tWindowSystem.dispatchMouse(id, x, y, MouseEvent.NOBUTTON, modifiers(state), dx, dy);\n\t\t\t}\n\t\t\telse\n\t\t\t\tWindowSystem.dispatchMouse(id, x, y, MouseEvent.NOBUTTON, modifi");
+		source.append("ers(state));\n\n\t\t\treturn;\n\t\t}\n\n\t\tint button = event[13];\n\t\tif (button < MouseEvent.BUTTON1 || button > MouseEvent.BUTTON3)\n\t\t\treturn;\n\n\t\tint mask = InputEvent.BUTTON1_DOWN_MASK << (button - 1);\n\n\t\tif (type == BUTTON_PRESS)\n\t\t{\n\t\t\tbuttons |= mask;\n\t\t\tWindow");
+		source.append("System.dispatchMouse(MouseEvent.MOUSE_PRESSED, x, y, button, modifiers(state));\n\t\t}\n\t\telse\n\t\t{\n\t\t\tboolean pressed = (buttons & mask) != 0;\n\t\t\tbuttons &= ~mask;\n\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_RELEASED, x, y, button, modifiers(state));\n\n\t\t\ti");
+		source.append("f (pressed && x >= 0 && y >= 0 && x < width && y < height)\n\t\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_CLICKED, x, y, button, modifiers(state));\n\t\t}\n\t}\n\n\tprivate static void pump()\n\t{\n\t\tfor (int i = 0; i < 256 && WindowSystem.isOpen() && LinWindow.pol");
+		source.append("l(event); i++)\n\t\t{\n\t\t\tint type = event[0];\n\n\t\t\tif (type == DESTROY || type == CLIENT_MESSAGE && LinWindow.closing(event))\n\t\t\t{\n\t\t\t\tWindowSystem.dispatchClose();\n\t\t\t\treturn;\n\t\t\t}\n\n\t\t\tif (type == KEY_PRESS || type == KEY_RELEASE)\n\t\t\t\tkey(type);\n\t\t\telse if (");
+		source.append("type >= BUTTON_PRESS && type <= LEAVE)\n\t\t\t\tmouse(type);\n\t\t\telse if (type == CONFIGURE && event[8] > 0 && event[9] > 0 && (width != event[8] || height != event[9]))\n\t\t\t{\n\t\t\t\twidth = event[8];\n\t\t\t\theight = event[9];\n\t\t\t\tWindowSystem.dispatchResize(width, he");
+		source.append("ight);\n\t\t\t}\n\t\t\telse if (type == FOCUS_IN || type == FOCUS_OUT)\n\t\t\t{\n\t\t\t\tfocused = type == FOCUS_IN;\n\n\t\t\t\tif (!focused)\n\t\t\t\t{\n\t\t\t\t\tsetPointerLock(false);\n\t\t\t\t\tbuttons = 0;\n\t\t\t\t}\n\n\t\t\t\tWindowSystem.dispatchFocus(focused);\n\t\t\t}\n\t\t}\n\t}\n\n\tstatic void run()\n\t{\n\t");
+		source.append("\tlong next = System.nanoTime();\n\n\t\ttry\n\t\t{\n\t\t\twhile (WindowSystem.isOpen())\n\t\t\t{\n\t\t\t\tpump();\n\n\t\t\t\tif (!WindowSystem.isOpen())\n\t\t\t\t\tbreak;\n\n\t\t\t\tlong now = System.nanoTime();\n\n\t\t\t\tif (now < next)\n\t\t\t\t{\n\t\t\t\t\tLinWindow.sleep((int) ((next - now) / 1000L));\n\t\t\t");
+		source.append("\t\tcontinue;\n\t\t\t\t}\n\n\t\t\t\tWindowSystem.dispatchFrame();\n\t\t\t\tnext += 16666667L;\n\n\t\t\t\tif (next < now)\n\t\t\t\t\tnext = now + 16666667L;\n\t\t\t}\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tWindowSystem.close();\n\t\t}\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file73()
+	{
+		StringBuilder source = new StringBuilder(2548);
+		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic abstract class GameCanvas\n{\n\tpublic static final int LEFT = 37, RIGHT = 39, ACTION = 32, ESCAPE = 27, POINTER_BUTTON = 1;\n\tprotected boolean separatePointer;\n\tprivate static fin");
+		source.append("al long STEP = 1000000000L / 60;\n\tprivate int canvasWidth, canvasHeight;\n\n\tprotected void step()\n\t{\n\t}\n\n\tprotected void draw()\n\t{\n\t}\n\n\tprotected void keyChanged(int key, boolean pressed)\n\t{\n\t}\n\n\tprotected void pointerMoved(int x, int y)\n\t{\n\t}\n\n\tprotected ");
+		source.append("void lostFocus()\n\t{\n\t}\n\n\tpublic static boolean hasPointer()\n\t{\n\t\treturn false;\n\t}\n\n\tpublic final void run(String title, int width, int height)\n\t{\n\t\tif (width <= 0 || height <= 0 || width > 0x7FFFFFFF / (Handheld.WIDTH + 1) || height > 0x7FFFFFFF / (Handhe");
+		source.append("ld.HEIGHT + 1))\n\t\t\treturn;\n\n\t\tcanvasWidth = width;\n\t\tcanvasHeight = height;\n\t\tScreen.open(width, height);\n\t\tdraw();\n\n\t\tlong stamp = System.nanoTime(), elapsed = 0;\n\t\tint previous = 0;\n\t\twhile (true)\n\t\t{\n\t\t\tHandheld.present();\n\n\t\t\tint keys = Handheld.readK");
+		source.append("eys();\n\t\t\tif ((keys & Handheld.EXIT) != 0)\n\t\t\t\tbreak;\n\n\t\t\tbutton(previous, keys, Handheld.LEFT, LEFT);\n\t\t\tbutton(previous, keys, Handheld.RIGHT, RIGHT);\n\t\t\tbutton(previous, keys, Handheld.ACTION, ACTION);\n\t\t\tprevious = keys;\n\n\t\t\tlong now = System.nanoTime");
+		source.append("();\n\t\t\tlong delta = now - stamp;\n\t\t\tstamp = now;\n\t\t\telapsed += delta > 100000000L ? 100000000L : delta;\n\n\t\t\twhile (elapsed >= STEP)\n\t\t\t{\n\t\t\t\tstep();\n\t\t\t\telapsed -= STEP;\n\t\t\t}\n\n\t\t\tdraw();\n\t\t}\n\n\t\tlostFocus();\n\t\tScreen.close();\n\t}\n\n\tprivate void button(int p");
+		source.append("revious, int keys, int mask, int code)\n\t{\n\t\tboolean pressed = (keys & mask) != 0;\n\t\tif (pressed != ((previous & mask) != 0))\n\t\t\tkeyChanged(code, pressed);\n\t}\n\n\tpublic final void fillRect(int x, int y, int width, int height, int color)\n\t{\n\t\tif (width <= 0 ");
+		source.append("|| height <= 0 || x <= -width || y <= -height || x >= canvasWidth || y >= canvasHeight)\n\t\t\treturn;\n\n\t\tint start = x < 0 ? 0 : x, top = y < 0 ? 0 : y;\n\t\tint end = x > canvasWidth - width ? canvasWidth : x + width;\n\t\tint bottom = y > canvasHeight - height ?");
+		source.append(" canvasHeight : y + height;\n\n\t\t// Round both edges up to select the same pixels as Screen's nearest-neighbor sampler.\n\t\tstart = (start * Handheld.WIDTH + canvasWidth - 1) / canvasWidth;\n\t\tend = (end * Handheld.WIDTH + canvasWidth - 1) / canvasWidth;\n\t\ttop");
+		source.append(" = (top * Handheld.HEIGHT + canvasHeight - 1) / canvasHeight;\n\t\tbottom = (bottom * Handheld.HEIGHT + canvasHeight - 1) / canvasHeight;\n\n\t\tif (start == end || top == bottom)\n\t\t\treturn;\n\n\t\tHandheld.fill(start, top, end - start, bottom - top, color);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file74()
+	{
+		StringBuilder source = new StringBuilder(894);
+		source.append("package ctr;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Input\n{\n\tpublic static final int A = 1, B = 2, SELECT = 4, START = 8, TOUCH = 1 << 20;\n\tpublic static final int RIGHT = 16 | 1 << 28, LEFT = 32 | 1 << 29;\n\tpublic static final");
+		source.append(" int UP = 64 | 1 << 30, DOWN = 128 | 1 << 31;\n\tprivate static final int[] touch = new int[1];\n\n\t@Link\n\tpublic static native boolean aptMainLoop();\n\n\t@Link\n\tpublic static native boolean aptIsActive();\n\n\t@Link\n\tpublic static native void hidScanInput();\n\n\t@L");
+		source.append("ink\n\tpublic static native int hidKeysHeld();\n\n\t@Link\n\tprivate static native void hidTouchRead(int address);\n\n\t// libctru stores calibrated X and Y in consecutive unsigned halfwords.\n\tpublic static void readTouch()\n\t{\n\t\thidTouchRead(MAGIC.addr(touch[0]));\n");
+		source.append("\t}\n\n\tpublic static int touchX()\n\t{\n\t\treturn touch[0] & 0xFFFF;\n\t}\n\n\tpublic static int touchY()\n\t{\n\t\treturn touch[0] >>> 16;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file75()
+	{
+		StringBuilder source = new StringBuilder(470);
+		source.append("package java.lang;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class System\n{\n\t// libctru's SYSCLOCK_ARM11 is 268,111,856 Hz. Scale in blocks of 2^30 ticks.\n\tprivate static final long BLOCK_NANOS = 4004827836L;\n\n\tprivate System()\n\t{\n\t}\n\n\t");
+		source.append("@Link\n\tprivate static native long svcGetSystemTick();\n\n\tpublic static long nanoTime()\n\t{\n\t\tlong ticks = svcGetSystemTick();\n\t\treturn (ticks >>> 30) * BLOCK_NANOS + ((ticks & 0x3FFFFFFFL) * BLOCK_NANOS >>> 30);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file76()
+	{
+		StringBuilder source = new StringBuilder(4771);
+		source.append("package java.platform;\n\nimport ctr.Input;\nimport java.awt.Frame;\nimport java.awt.event.InputEvent;\nimport java.awt.event.KeyEvent;\nimport java.awt.event.MouseEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\n\n/**\n * @author ");
+		source.append("Konloch\n * @date 12/18/2026\n */\npublic final class Screen\n{\n\tprivate static final int TOP = 0, BOTTOM = 1, LEFT = 0, RGBA8 = 0, VBLANK = 2;\n\tprivate static final int WIDTH = 320, HEIGHT = 240, TOP_WIDTH = 400;\n\tprivate static final int MARGIN = (TOP_WIDTH");
+		source.append(" - WIDTH) / 2 * HEIGHT * 4;\n\tprivate static final int[] rows = new int[HEIGHT];\n\tprivate static int lastX, lastY, clear;\n\tprivate static boolean opened, touching;\n\n\t@Link\n\tprivate static native void gfxInit(int topFormat, int bottomFormat, boolean vram);\n");
+		source.append("\n\t@Link\n\tprivate static native void gfxExit();\n\n\t@Link\n\tprivate static native int gfxGetFramebuffer(int screen, int side, int width, int height);\n\n\t@Link\n\tprivate static native void gfxFlushBuffers();\n\n\t@Link\n\tprivate static native void gfxSwapBuffers();\n");
+		source.append("\n\t@Link\n\tprivate static native void gspWaitForEvent(int event, boolean next);\n\n\t@Link\n\tprivate static native int memset(int dest, int value, int bytes);\n\n\tpublic static void open(int width, int height)\n\t{\n\t\tif (opened || width <= 0 || height <= 0)\n\t\t\trte.");
+		source.append("DynamicRuntime.rtError();\n\n\t\tgfxInit(RGBA8, RGBA8, false);\n\t\tclear = 2;\n\t\topened = true;\n\t}\n\n\tpublic static void close()\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tgfxExit();\n\t\ttouching = false;\n\t\topened = false;\n\t}\n\n\tpublic static void run(Frame frame)\n\t{\n\t\tint pre");
+		source.append("vious = 0;\n\t\twhile (frame.isVisible() && Input.aptMainLoop())\n\t\t{\n\t\t\tInput.hidScanInput();\n\t\t\tboolean focused = Input.aptIsActive();\n\t\t\tframe.dispatchFocus(focused);\n\n\t\t\tint keys = focused ? Input.hidKeysHeld() : 0;\n\t\t\tif ((keys & Input.START) != 0)\n\t\t\t\tb");
+		source.append("reak;\n\n\t\t\tbutton(frame, previous, keys, Input.LEFT, KeyEvent.VK_LEFT);\n\t\t\tbutton(frame, previous, keys, Input.RIGHT, KeyEvent.VK_RIGHT);\n\t\t\tbutton(frame, previous, keys, Input.UP, KeyEvent.VK_UP);\n\t\t\tbutton(frame, previous, keys, Input.DOWN, KeyEvent.VK_D");
+		source.append("OWN);\n\t\t\tbutton(frame, previous, keys, Input.A, KeyEvent.VK_SPACE);\n\t\t\tbutton(frame, previous, keys, Input.B, KeyEvent.VK_ESCAPE);\n\t\t\tprevious = keys;\n\n\t\t\tpointer(frame, (keys & Input.TOUCH) != 0);\n\t\t\tif (frame.isVisible())\n\t\t\t\tframe.dispatchFrame();\n\n\t\t\t");
+		source.append("if (frame.isVisible())\n\t\t\t\tgspWaitForEvent(VBLANK, true);\n\t\t}\n\n\t\tif (frame.isVisible())\n\t\t\tframe.dispatchClose();\n\t}\n\n\tprivate static void button(Frame frame, int previous, int keys, int mask, int code)\n\t{\n\t\tboolean pressed = (keys & mask) != 0;\n\t\tif (pre");
+		source.append("ssed != ((previous & mask) != 0))\n\t\t\tframe.dispatchKey(pressed ? KeyEvent.KEY_PRESSED : KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, 0);\n\t}\n\n\tprivate static void pointer(Frame frame, boolean pressed)\n\t{\n\t\tif (pressed)\n\t\t{\n\t\t\tInput.readTouch();\n\t\t");
+		source.append("\tint x = Input.touchX() * frame.getWidth() / WIDTH;\n\t\t\tint y = (HEIGHT + Input.touchY()) * frame.getHeight() / (HEIGHT * 2);\n\n\t\t\tif (!touching)\n\t\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_PRESSED, x, y, MouseEvent.BUTTON1, InputEvent.BUTTON1_DOWN_MASK);\n\t\t\te");
+		source.append("lse if (x != lastX || y != lastY)\n\t\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_DRAGGED, x, y, MouseEvent.NOBUTTON, InputEvent.BUTTON1_DOWN_MASK, x - lastX, y - lastY);\n\n\t\t\tlastX = x;\n\t\t\tlastY = y;\n\t\t}\n\t\telse if (touching)\n\t\t\tframe.dispatchMouse(MouseEvent.MOU");
+		source.append("SE_RELEASED, lastX, lastY, MouseEvent.BUTTON1, 0);\n\n\t\ttouching = pressed;\n\t}\n\n\tpublic static void present(BufferedImage image)\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tint top = gfxGetFramebuffer(TOP, LEFT, 0, 0);\n\t\tint bottom = gfxGetFramebuffer(BOTTOM, LEFT, 0, ");
+		source.append("0);\n\n\t\t// Clear the side borders once for each of the two top buffers.\n\t\tif (clear > 0)\n\t\t{\n\t\t\tmemset(top, 0, MARGIN);\n\t\t\tmemset(top + MARGIN + WIDTH * HEIGHT * 4, 0, MARGIN);\n\t\t\tclear--;\n\t\t}\n\n\t\tdraw(image, top + MARGIN, 0);\n\t\tdraw(image, bottom, HEIGHT);");
+		source.append("\n\t\tgfxFlushBuffers();\n\t\tgfxSwapBuffers();\n\t}\n\n\tprivate static void draw(BufferedImage image, int dest, int firstRow)\n\t{\n\t\tDataBufferInt buffer = image.getRaster().getDataBuffer();\n\t\tint[] pixels = buffer.getData();\n\t\tint offset = buffer.getOffset();\n\t\tint");
+		source.append(" width = image.getWidth(), height = image.getHeight();\n\t\tint type = image.getType();\n\t\tboolean bgr = type == BufferedImage.TYPE_INT_ABGR || type == BufferedImage.TYPE_INT_BGR;\n\n\t\t// Both LCDs are rotated. Each column starts at the bottom and runs upward.\n");
+		source.append("\t\tfor (int y = 0; y < HEIGHT; y++)\n\t\t\trows[y] = offset + (firstRow + HEIGHT - 1 - y) * height / (HEIGHT * 2) * width;\n\n\t\tfor (int x = 0; x < WIDTH; x++)\n\t\t{\n\t\t\tint column = x * width / WIDTH;\n\t\t\tfor (int y = 0; y < HEIGHT; y++)\n\t\t\t{\n\t\t\t\tint color = pixels");
+		source.append("[rows[y] + column];\n\n\t\t\t\tif (bgr)\n\t\t\t\t\tcolor = (color & 0xFF00) | (color & 255) << 16 | (color >> 16 & 255);\n\n\t\t\t\tMAGIC.wMem32(dest, color << 8 | 255);\n\t\t\t\tdest += 4;\n\t\t\t}\n\t\t}\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file77()
+	{
+		StringBuilder source = new StringBuilder(274);
+		source.append("package java.lang;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class System\n{\n\tprivate System()\n\t{\n\t}\n\n\t@Link\n\tprivate static native long sceKernelGetProcessTimeWide();\n\n\tpublic static long nanoTime()\n\t{\n\t\treturn sceKernelGetProcessTimeWi");
+		source.append("de() * 1000L;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file78()
+	{
+		StringBuilder source = new StringBuilder(5886);
+		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.InputEvent;\nimport java.awt.event.KeyEvent;\nimport java.awt.event.MouseEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\nimport vita.Input;\n\n/**\n * @author");
+		source.append(" Konloch\n * @date 12/18/2026\n */\npublic final class Screen\n{\n\tprivate static final int WIDTH = 960, HEIGHT = 544;\n\tprivate static final int USER_CDRAM_RW = 0x09408060, NEXT_FRAME = 1;\n\t// Round each scanout buffer up to the 256 KiB CDRAM allocation granul");
+		source.append("arity.\n\tprivate static final int SIZE = (WIDTH * HEIGHT * 4 + 0x3FFFF) & ~0x3FFFF;\n\tprivate static final byte[] name = {(byte) 'J', (byte) 'a', (byte) 'x', (byte) 'o', (byte) 'n', (byte) 0};\n\tprivate static final int[] framebuffer = new int[6];\n\tprivate s");
+		source.append("tatic final int[] columns = new int[WIDTH];\n\tprivate static int block, base, page, left, top, width, height, lastX, lastY;\n\tprivate static boolean opened, touching;\n\n\t@Link\n\tprivate static native int sceKernelAllocMemBlock(int name, int type, int size, in");
+		source.append("t options);\n\n\t@Link\n\tprivate static native int sceKernelGetMemBlockBase(int block, int address);\n\n\t@Link\n\tprivate static native int sceKernelFreeMemBlock(int block);\n\n\t@Link\n\tprivate static native int sceDisplaySetFrameBuf(int buffer, int sync);\n\n\t@Link\n\t");
+		source.append("private static native int sceDisplayWaitVblankStart();\n\n\t@Link\n\tprivate static native int memset(int dest, int value, int size);\n\n\tpublic static void open(int canvasWidth, int canvasHeight)\n\t{\n\t\tif (opened || canvasWidth <= 0 || canvasHeight <= 0 || canva");
+		source.append("sWidth > 0x7FFFFFFF / WIDTH || canvasHeight > 0x7FFFFFFF / WIDTH)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\twidth = WIDTH;\n\t\theight = HEIGHT;\n\n\t\tif (canvasWidth * HEIGHT > canvasHeight * WIDTH)\n\t\t\theight = Math.max(1, canvasHeight * WIDTH / canvasWidth);\n\t\telse");
+		source.append("\n\t\t\twidth = Math.max(1, canvasWidth * HEIGHT / canvasHeight);\n\n\t\tleft = (WIDTH - width) / 2;\n\t\ttop = (HEIGHT - height) / 2;\n\n\t\tblock = sceKernelAllocMemBlock(MAGIC.addr(name[0]), USER_CDRAM_RW, SIZE * 2, 0);\n\t\tif (block < 0)\n\t\t\trte.DynamicRuntime.rtError(");
+		source.append(");\n\n\t\tif (sceKernelGetMemBlockBase(block, MAGIC.addr(framebuffer[1])) < 0)\n\t\t{\n\t\t\tsceKernelFreeMemBlock(block);\n\t\t\trte.DynamicRuntime.rtError();\n\t\t}\n\n\t\tbase = framebuffer[1];\n\t\tmemset(base, 0, SIZE * 2);\n\t\tpage = 0;\n\n\t\t// SceDisplayFrameBuf uses a pitch i");
+		source.append("n pixels and format zero for A8B8G8R8.\n\t\tframebuffer[0] = 24;\n\t\tframebuffer[2] = WIDTH;\n\t\tframebuffer[3] = 0;\n\t\tframebuffer[4] = WIDTH;\n\t\tframebuffer[5] = HEIGHT;\n\t\tInput.sampleTouch(true);\n\t\topened = true;\n\t}\n\n\tpublic static void close()\n\t{\n\t\tif (!opened");
+		source.append(")\n\t\t\treturn;\n\n\t\tInput.sampleTouch(false);\n\t\tsceDisplaySetFrameBuf(0, NEXT_FRAME);\n\t\tsceDisplayWaitVblankStart();\n\t\tsceKernelFreeMemBlock(block);\n\t\ttouching = false;\n\t\topened = false;\n\t}\n\n\tpublic static void run(Frame frame)\n\t{\n\t\tint previous = 0;\n\t\twhile ");
+		source.append("(frame.isVisible())\n\t\t{\n\t\t\tsceDisplayWaitVblankStart();\n\n\t\t\tint keys = Input.held();\n\t\t\tboolean focused = (keys & Input.INTERCEPTED) == 0;\n\t\t\tframe.dispatchFocus(focused);\n\n\t\t\tif (!focused)\n\t\t\t\tkeys = 0;\n\n\t\t\tif ((keys & Input.SELECT) != 0)\n\t\t\t\tbreak;\n\n\t\t\t");
+		source.append("button(frame, previous, keys, Input.LEFT, KeyEvent.VK_LEFT);\n\t\t\tbutton(frame, previous, keys, Input.RIGHT, KeyEvent.VK_RIGHT);\n\t\t\tbutton(frame, previous, keys, Input.UP, KeyEvent.VK_UP);\n\t\t\tbutton(frame, previous, keys, Input.DOWN, KeyEvent.VK_DOWN);\n\t\t\tb");
+		source.append("utton(frame, previous, keys, Input.CROSS | Input.START, KeyEvent.VK_SPACE);\n\t\t\tbutton(frame, previous, keys, Input.CIRCLE, KeyEvent.VK_ESCAPE);\n\t\t\tprevious = keys;\n\n\t\t\tpointer(frame, focused && Input.readTouch());\n\n\t\t\tif (frame.isVisible())\n\t\t\t\tframe.disp");
+		source.append("atchFrame();\n\t\t}\n\n\t\tif (frame.isVisible())\n\t\t\tframe.dispatchClose();\n\t}\n\n\tprivate static void button(Frame frame, int previous, int keys, int mask, int code)\n\t{\n\t\tboolean pressed = (keys & mask) != 0;\n\t\tif (pressed != ((previous & mask) != 0))\n\t\t\tframe.di");
+		source.append("spatchKey(pressed ? KeyEvent.KEY_PRESSED : KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, 0);\n\t}\n\n\tprivate static void pointer(Frame frame, boolean pressed)\n\t{\n\t\tif (pressed)\n\t\t{\n\t\t\tint x = Input.touchX() - left;\n\t\t\tint y = Input.touchY() - top;\n\n\t");
+		source.append("\t\tif (!touching && (x < 0 || x >= width || y < 0 || y >= height))\n\t\t\t\treturn;\n\n\t\t\tx = Math.max(0, Math.min(width - 1, x)) * frame.getWidth() / width;\n\t\t\ty = Math.max(0, Math.min(height - 1, y)) * frame.getHeight() / height;\n\n\t\t\tif (!touching)\n\t\t\t\tframe.di");
+		source.append("spatchMouse(MouseEvent.MOUSE_PRESSED, x, y, MouseEvent.BUTTON1, InputEvent.BUTTON1_DOWN_MASK);\n\t\t\telse if (x != lastX || y != lastY)\n\t\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_DRAGGED, x, y, MouseEvent.NOBUTTON, InputEvent.BUTTON1_DOWN_MASK, x - lastX, y - ");
+		source.append("lastY);\n\n\t\t\tlastX = x;\n\t\t\tlastY = y;\n\t\t}\n\t\telse if (touching)\n\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_RELEASED, lastX, lastY, MouseEvent.BUTTON1, 0);\n\n\t\ttouching = pressed;\n\t}\n\n\tpublic static void present(BufferedImage image)\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n");
+		source.append("\n\t\tDataBufferInt buffer = image.getRaster().getDataBuffer();\n\t\tint[] pixels = buffer.getData();\n\t\tint offset = buffer.getOffset(), stride = image.getWidth(), rows = image.getHeight();\n\t\tint type = image.getType();\n\t\tboolean rgb = type == BufferedImage.TYP");
+		source.append("E_INT_ARGB || type == BufferedImage.TYPE_INT_RGB;\n\n\t\tif (stride > 0x7FFFFFFF / width || rows > 0x7FFFFFFF / height)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tfor (int x = 0; x < width; x++)\n\t\t\tcolumns[x] = x * stride / width;\n\n\t\tint dest = base + page + (top * ");
+		source.append("WIDTH + left) * 4;\n\t\tfor (int y = 0; y < height; y++)\n\t\t{\n\t\t\tint row = offset + y * rows / height * stride;\n\t\t\tfor (int x = 0; x < width; x++)\n\t\t\t{\n\t\t\t\tint color = pixels[row + columns[x]];\n\n\t\t\t\tif (rgb)\n\t\t\t\t\tcolor = (color & 0xFF00) | (color & 255) << 16");
+		source.append(" | (color >> 16 & 255);\n\n\t\t\t\tMAGIC.wMem32(dest + x * 4, color | 0xFF000000);\n\t\t\t}\n\n\t\t\tdest += WIDTH * 4;\n\t\t}\n\n\t\tframebuffer[1] = base + page;\n\t\tif (sceDisplaySetFrameBuf(MAGIC.addr(framebuffer[0]), NEXT_FRAME) < 0)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tpage");
+		source.append(" = SIZE - page;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file79()
+	{
+		StringBuilder source = new StringBuilder(1253);
+		source.append("package vita;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Input\n{\n\tpublic static final int SELECT = 1, START = 8, UP = 16, RIGHT = 32, DOWN = 64, LEFT = 128;\n\tpublic static final int CIRCLE = 0x2000, CROSS = 0x4000, INTERCEPTED = 0x");
+		source.append("10000;\n\n\t// SceCtrlData and SceTouchData each begin with a 64-bit timestamp.\n\tprivate static final int[] pad = new int[8];\n\tprivate static final int[] touch = new int[36];\n\n\t@Link\n\tprivate static native int sceCtrlPeekBufferPositive(int port, int data, in");
+		source.append("t count);\n\n\t@Link\n\tprivate static native int sceTouchSetSamplingState(int port, int state);\n\n\t@Link\n\tprivate static native int sceTouchPeek(int port, int data, int count);\n\n\tpublic static int held()\n\t{\n\t\treturn sceCtrlPeekBufferPositive(0, MAGIC.addr(pad[");
+		source.append("0]), 1) > 0 ? pad[2] : 0;\n\t}\n\n\tpublic static void sampleTouch(boolean enabled)\n\t{\n\t\tsceTouchSetSamplingState(0, enabled ? 1 : 0);\n\t}\n\n\tpublic static boolean readTouch()\n\t{\n\t\treturn sceTouchPeek(0, MAGIC.addr(touch[0]), 1) > 0 && touch[3] > 0;\n\t}\n\n\t// The ");
+		source.append("first front-panel contact stores X and Y at offsets 18 and 20,\n\t// in units of half a display pixel.\n\tpublic static int touchX()\n\t{\n\t\treturn touch[4] >>> 17;\n\t}\n\n\tpublic static int touchY()\n\t{\n\t\treturn (touch[5] & 0xFFFF) >> 1;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file80()
+	{
+		StringBuilder source = new StringBuilder(475);
+		source.append("package java.lang;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class System\n{\n\tprivate static final long[] clock = new long[1];\n\n\tprivate System()\n\t{\n\t}\n\n\t@Link\n\tprivate static native int sceKernelGetSystemTime(int time);\n\n\tpublic static ");
+		source.append("long nanoTime()\n\t{\n\t\t// SceKernelSysClock stores the low and high words of a microsecond counter.\n\t\tif (sceKernelGetSystemTime(MAGIC.addr(clock[0])) < 0)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\treturn clock[0] * 1000L;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file81()
+	{
+		StringBuilder source = new StringBuilder(2802);
+		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.KeyEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\nimport psp.Input;\nimport psp.Kernel;\nimport psp.Video;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */");
+		source.append("\npublic final class Screen\n{\n\tprivate static final int[] columns = new int[Video.WIDTH];\n\tprivate static int sourceWidth;\n\tprivate static boolean opened, presented;\n\n\tpublic static void open(int width, int height)\n\t{\n\t\tif (opened || width <= 0 || height <");
+		source.append("= 0)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tVideo.init();\n\t\tInput.init();\n\t\topened = true;\n\t}\n\n\tpublic static void close()\n\t{\n\t\topened = false;\n\t}\n\n\tpublic static void run(Frame frame)\n\t{\n\t\tframe.dispatchFocus(true);\n\n\t\tint previous = 0;\n\t\twhile (frame.isVis");
+		source.append("ible())\n\t\t{\n\t\t\tint keys = Input.readKeys();\n\t\t\tif ((keys & Input.SELECT) != 0)\n\t\t\t{\n\t\t\t\tframe.dispatchClose();\n\t\t\t\tKernel.exit();\n\t\t\t\treturn;\n\t\t\t}\n\n\t\t\tbutton(frame, previous, keys, Input.LEFT, KeyEvent.VK_LEFT);\n\t\t\tbutton(frame, previous, keys, Input.RIGH");
+		source.append("T, KeyEvent.VK_RIGHT);\n\t\t\tbutton(frame, previous, keys, Input.UP, KeyEvent.VK_UP);\n\t\t\tbutton(frame, previous, keys, Input.DOWN, KeyEvent.VK_DOWN);\n\t\t\tbutton(frame, previous, keys, Input.CROSS | Input.START, KeyEvent.VK_SPACE);\n\t\t\tbutton(frame, previous, k");
+		source.append("eys, Input.CIRCLE, KeyEvent.VK_ESCAPE);\n\t\t\tprevious = keys;\n\n\t\t\tpresented = false;\n\t\t\tif (frame.isVisible())\n\t\t\t\tframe.dispatchFrame();\n\n\t\t\tif (!presented)\n\t\t\t\tVideo.waitForVBlank();\n\t\t}\n\t}\n\n\tprivate static void button(Frame frame, int previous, int keys,");
+		source.append(" int mask, int code)\n\t{\n\t\tboolean pressed = (keys & mask) != 0;\n\t\tif (pressed != ((previous & mask) != 0))\n\t\t\tframe.dispatchKey(pressed ? KeyEvent.KEY_PRESSED : KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, 0);\n\t}\n\n\tpublic static void present(Buff");
+		source.append("eredImage image)\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tint width = image.getWidth(), height = image.getHeight();\n\t\tif (width != sourceWidth)\n\t\t{\n\t\t\tfor (int x = 0; x < Video.WIDTH; x++)\n\t\t\t\tcolumns[x] = x * width / Video.WIDTH;\n\n\t\t\tsourceWidth = width;\n\t\t}\n\n\t\tD");
+		source.append("ataBufferInt buffer = image.getRaster().getDataBuffer();\n\t\tint[] pixels = buffer.getData();\n\t\tint offset = buffer.getOffset();\n\t\tint type = image.getType();\n\t\tboolean rgb = type == BufferedImage.TYPE_INT_ARGB || type == BufferedImage.TYPE_INT_RGB;\n\n\t\t// T");
+		source.append("he PSP reads 512 pixels per line with the red channel in the low byte.\n\t\tint dest = Video.backBuffer();\n\t\tfor (int y = 0; y < Video.HEIGHT; y++)\n\t\t{\n\t\t\tint row = offset + y * height / Video.HEIGHT * width;\n\t\t\tfor (int x = 0; x < Video.WIDTH; x++)\n\t\t\t{\n\t\t\t");
+		source.append("\tint color = pixels[row + columns[x]];\n\t\t\t\tif (rgb)\n\t\t\t\t\tcolor = (color & 0xFF00FF00) | (color & 255) << 16 | (color >> 16 & 255);\n\n\t\t\t\tMAGIC.wMem32(dest + x * 4, color);\n\t\t\t}\n\n\t\t\tdest += Video.STRIDE * 4;\n\t\t}\n\n\t\tVideo.swap();\n\t\tpresented = true;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file82()
+	{
+		StringBuilder source = new StringBuilder(486);
+		source.append("package psp;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Console\n{\n\t@Link(\"pspDebugScreenInit\")\n\tpublic static native void init();\n\n\t@Link\n\tprivate static native int pspDebugScreenPuts(int text);\n\n\tpublic static void println(String ");
+		source.append("text)\n\t{\n\t\tint length = text.length();\n\t\tbyte[] bytes = new byte[length + 2];\n\t\tfor (int i = 0; i < length; i++)\n\t\t\tbytes[i] = (byte) text.charAt(i);\n\n\t\tbytes[length] = (byte) '\\n';\n\t\tpspDebugScreenPuts(MAGIC.addr(bytes[0]));\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file83()
+	{
+		StringBuilder source = new StringBuilder(1049);
+		source.append("package psp;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Input\n{\n\tpublic static final int SELECT = 1, START = 8, UP = 16, RIGHT = 32, DOWN = 64, LEFT = 128;\n\tpublic static final int TRIANGLE = 0x1000, CIRCLE = 0x2000, CROSS = 0x4000");
+		source.append(", SQUARE = 0x8000;\n\tprivate static final int[] pad = new int[4];\n\n\t@Link\n\tprivate static native int sceCtrlSetSamplingCycle(int cycle);\n\n\t@Link\n\tprivate static native int sceCtrlSetSamplingMode(int mode);\n\n\t@Link\n\tprivate static native int sceCtrlPeekBuff");
+		source.append("erPositive(int data, int count);\n\n\tpublic static void init()\n\t{\n\t\tsceCtrlSetSamplingCycle(0);\n\t\tsceCtrlSetSamplingMode(1);\n\t}\n\n\tpublic static int readKeys()\n\t{\n\t\tif (sceCtrlPeekBufferPositive(MAGIC.addr(pad[0]), 1) <= 0)\n\t\t\treturn 0;\n\n\t\t// SceCtrlData beg");
+		source.append("ins with a timestamp, the button mask and the two stick axes.\n\t\tint keys = pad[1], x = pad[2] & 255, y = pad[2] >> 8 & 255;\n\n\t\tif (x < 64)\n\t\t\tkeys |= LEFT;\n\t\telse if (x >= 192)\n\t\t\tkeys |= RIGHT;\n\n\t\tif (y < 64)\n\t\t\tkeys |= UP;\n\t\telse if (y >= 192)\n\t\t\tkeys |");
+		source.append("= DOWN;\n\n\t\treturn keys;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file84()
+	{
+		StringBuilder source = new StringBuilder(154);
+		source.append("package psp;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Kernel\n{\n\t@Link(\"sceKernelExitGame\")\n\tpublic static native void exit();\n}\n");
+		return source.toString();
+	}
+
+	private static String file85()
+	{
+		StringBuilder source = new StringBuilder(1168);
+		source.append("package psp;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Video\n{\n\tpublic static final int WIDTH = 480, HEIGHT = 272, STRIDE = 512;\n\tprivate static final int FRAME_SIZE = STRIDE * HEIGHT * 4;\n\tprivate static int base, offset;\n\n\t@Link");
+		source.append("\n\tprivate static native int sceGeEdramGetAddr();\n\n\t@Link\n\tprivate static native int sceDisplaySetMode(int mode, int width, int height);\n\n\t@Link\n\tprivate static native int sceDisplaySetFrameBuf(int address, int stride, int format, int sync);\n\n\t@Link(\"sceDi");
+		source.append("splayWaitVblankStart\")\n\tpublic static native int waitForVBlank();\n\n\tpublic static void init()\n\t{\n\t\tif (sceDisplaySetMode(0, WIDTH, HEIGHT) < 0)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tbase = sceGeEdramGetAddr();\n\t\toffset = FRAME_SIZE;\n\t}\n\n\tpublic static int b");
+		source.append("ackBuffer()\n\t{\n\t\t// CPU writes through the uncached alias of the GE's video memory.\n\t\treturn (base + offset) | 0x40000000;\n\t}\n\n\tpublic static void swap()\n\t{\n\t\t// Queue the 8888 surface for the next vertical blank before reusing the old page.\n\t\tif (sceDisp");
+		source.append("laySetFrameBuf(base + offset, STRIDE, 3, 1) < 0)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\twaitForVBlank();\n\t\toffset = offset == 0 ? FRAME_SIZE : 0;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file86()
+	{
+		StringBuilder source = new StringBuilder(244);
+		source.append("package java.lang;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class System\n{\n\tprivate System()\n\t{\n\t}\n\n\t@Link\n\tprivate static native long get_ticks_us();\n\n\tpublic static long nanoTime()\n\t{\n\t\treturn get_ticks_us() * 1000L;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file87()
+	{
+		StringBuilder source = new StringBuilder(1258);
+		source.append("package java.platform;\n\nimport n64.Input;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class Handheld\n{\n\tstatic final int WIDTH = Screen.WIDTH, HEIGHT = Screen.HEIGHT;\n\tstatic final int LEFT = Input.LEFT, RIGHT = Input.RIGHT, ACTION = Input.A | I");
+		source.append("nput.START, EXIT = 0;\n\tprivate static final int FMT_RGBA32 = 3;\n\tprivate static final int[] surface = new int[3];\n\tprivate static final int[] pixels = new int[WIDTH * HEIGHT];\n\tprivate static boolean dirty;\n\n\t@Link\n\tprivate static native void graphics_dra");
+		source.append("w_box(int surface, int x, int y, int width, int height, int color);\n\n\t@Link\n\tprivate static native void wait_ms(int millis);\n\n\tstatic int readKeys()\n\t{\n\t\tInput.update();\n\t\treturn Input.held();\n\t}\n\n\tstatic void fill(int x, int y, int width, int height, int");
+		source.append(" color)\n\t{\n\t\tif (surface[2] == 0)\n\t\t{\n\t\t\t// libdragon surface_make_linear packs flags, width, height and stride as big-endian halfwords.\n\t\t\tsurface[0] = FMT_RGBA32 << 16 | WIDTH;\n\t\t\tsurface[1] = HEIGHT << 16 | WIDTH * 4;\n\t\t\tsurface[2] = MAGIC.addr(pixels[");
+		source.append("0]);\n\t\t}\n\n\t\tgraphics_draw_box(MAGIC.addr(surface[0]), x, y, width, height, color << 8 | 255);\n\t\tdirty = true;\n\t}\n\n\tstatic void present()\n\t{\n\t\tif (dirty)\n\t\t{\n\t\t\tScreen.present(surface[2]);\n\t\t\tdirty = false;\n\t\t}\n\t\telse\n\t\t\twait_ms(16);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file88()
+	{
+		StringBuilder source = new StringBuilder(3543);
+		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.KeyEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\nimport n64.Input;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Screen\n{\n\tstatic ");
+		source.append("final int WIDTH = 320, HEIGHT = 240;\n\tprivate static final int DEPTH_32_BPP = 1, GAMMA_NONE = 0, FILTERS_RESAMPLE = 1;\n\tprivate static final int[] columns = new int[WIDTH];\n\tprivate static int sourceWidth;\n\tprivate static boolean opened;\n\n\t// The first o6");
+		source.append("4 argument packs the width and height of resolution_t.\n\t@Link\n\tprivate static native void display_init(long size, int interlaced, int depth, int buffers, int gamma, int filters);\n\n\t@Link\n\tprivate static native int display_get();\n\n\t@Link\n\tprivate static na");
+		source.append("tive void display_show(int surface);\n\n\t@Link\n\tprivate static native void display_close();\n\n\t@Link\n\tprivate static native int memcpy(int dest, int source, int size);\n\n\tpublic static void open(int width, int height)\n\t{\n\t\tif (opened || width <= 0 || height <");
+		source.append("= 0)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tdisplay_init((long) WIDTH << 32 | HEIGHT, 0, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);\n\t\tInput.init();\n\t\topened = true;\n\t}\n\n\tpublic static void close()\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tInput.close();\n\t\tdisplay");
+		source.append("_close();\n\t\topened = false;\n\t}\n\n\tpublic static void run(Frame frame)\n\t{\n\t\tframe.dispatchFocus(true);\n\n\t\tint previous = 0;\n\t\twhile (frame.isVisible())\n\t\t{\n\t\t\tInput.update();\n\t\t\tint keys = Input.held();\n\t\t\tbutton(frame, previous, keys, Input.LEFT, KeyEvent.");
+		source.append("VK_LEFT);\n\t\t\tbutton(frame, previous, keys, Input.RIGHT, KeyEvent.VK_RIGHT);\n\t\t\tbutton(frame, previous, keys, Input.UP, KeyEvent.VK_UP);\n\t\t\tbutton(frame, previous, keys, Input.DOWN, KeyEvent.VK_DOWN);\n\t\t\tbutton(frame, previous, keys, Input.A | Input.START,");
+		source.append(" KeyEvent.VK_SPACE);\n\t\t\tbutton(frame, previous, keys, Input.B, KeyEvent.VK_ESCAPE);\n\t\t\tprevious = keys;\n\n\t\t\tif (frame.isVisible())\n\t\t\t\tframe.dispatchFrame();\n\t\t}\n\t}\n\n\tprivate static void button(Frame frame, int previous, int keys, int mask, int code)\n\t{\n\t");
+		source.append("\tboolean pressed = (keys & mask) != 0;\n\t\tif (pressed != ((previous & mask) != 0))\n\t\t\tframe.dispatchKey(pressed ? KeyEvent.KEY_PRESSED : KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, 0);\n\t}\n\n\tstatic void present(int source)\n\t{\n\t\tint surface = displ");
+		source.append("ay_get();\n\t\tint dest = MAGIC.rMem32(surface + 8);\n\t\tmemcpy(dest, source, WIDTH * HEIGHT * 4);\n\t\tdisplay_show(surface);\n\t}\n\n\tpublic static void present(BufferedImage image)\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tint width = image.getWidth(), height = image.getHei");
+		source.append("ght();\n\n\t\tif (sourceWidth != width)\n\t\t{\n\t\t\tsourceWidth = width;\n\t\t\tfor (int x = 0; x < WIDTH; x++)\n\t\t\t\tcolumns[x] = x * width / WIDTH;\n\t\t}\n\n\t\tint surface = display_get();\n\t\tint dest = MAGIC.rMem32(surface + 8);\n\t\tint stride = MAGIC.rMem16(surface + 6) & 0");
+		source.append("xFFFF;\n\t\tDataBufferInt buffer = image.getRaster().getDataBuffer();\n\t\tint[] pixels = buffer.getData();\n\t\tboolean rgb = image.getType() == BufferedImage.TYPE_INT_ARGB || image.getType() == BufferedImage.TYPE_INT_RGB;\n\n\t\tfor (int y = 0; y < HEIGHT; y++)\n\t\t{\n");
+		source.append("\t\t\tint row = y * height / HEIGHT;\n\n\t\t\tif (rgb)\n\t\t\t{\n\t\t\t\t// The VI expects RGBA in big-endian memory. Make every displayed pixel opaque.\n\t\t\t\tint start = buffer.getOffset() + row * width;\n\t\t\t\tfor (int x = 0; x < WIDTH; x++)\n\t\t\t\t\tMAGIC.wMem32(dest + x * 4, p");
+		source.append("ixels[start + columns[x]] << 8 | 255);\n\t\t\t}\n\t\t\telse\n\t\t\t{\n\t\t\t\tfor (int x = 0; x < WIDTH; x++)\n\t\t\t\t\tMAGIC.wMem32(dest + x * 4, image.getRGB(columns[x], row) << 8 | 255);\n\t\t\t}\n\n\t\t\tdest += stride;\n\t\t}\n\n\t\tdisplay_show(surface);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file89()
+	{
+		StringBuilder source = new StringBuilder(557);
+		source.append("package n64;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Console\n{\n\t@Link\n\tprivate static native void console_init();\n\n\t@Link\n\tprivate static native void console_close();\n\n\t@Link\n\tprivate static native int puts(int text);\n\n\tpublic s");
+		source.append("tatic void init()\n\t{\n\t\tconsole_init();\n\t}\n\n\tpublic static void println(String text)\n\t{\n\t\tbyte[] bytes = new byte[text.length() + 1];\n\t\tfor (int i = 0; i < text.length(); i++)\n\t\t\tbytes[i] = (byte) text.charAt(i);\n\n\t\tputs(MAGIC.addr(bytes[0]));\n\t}\n\n\tpublic ");
+		source.append("static void close()\n\t{\n\t\tconsole_close();\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file90()
+	{
+		StringBuilder source = new StringBuilder(1279);
+		source.append("package n64;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Input\n{\n\tpublic static final int A = 0x8000, B = 0x4000, Z = 0x2000, START = 0x1000;\n\tpublic static final int UP = 0x0800, DOWN = 0x0400, LEFT = 0x0200, RIGHT = 0x0100;\n\tpriva");
+		source.append("te static final int[] pad = new int[2];\n\tprivate static int keys, previous;\n\n\t@Link\n\tprivate static native void joypad_init();\n\n\t@Link\n\tprivate static native void joypad_close();\n\n\t@Link\n\tprivate static native void joypad_poll();\n\n\t// The o64 ABI passes t");
+		source.append("he address of the returned joypad_inputs_t before the port.\n\t@Link\n\tprivate static native void joypad_get_inputs(int inputs, int port);\n\n\tpublic static void init()\n\t{\n\t\tjoypad_init();\n\t\tkeys = previous = 0;\n\t}\n\n\tpublic static void close()\n\t{\n\t\tjoypad_clos");
+		source.append("e();\n\t}\n\n\tpublic static void update()\n\t{\n\t\tjoypad_poll();\n\t\tjoypad_get_inputs(MAGIC.addr(pad[0]), 0);\n\n\t\tprevious = keys;\n\t\tkeys = pad[0] >>> 16;\n\t\tint x = (byte) (pad[0] >> 8), y = (byte) pad[0];\n\n\t\tif (x < -32)\n\t\t\tkeys |= LEFT;\n\t\telse if (x > 32)\n\t\t\tkey");
+		source.append("s |= RIGHT;\n\n\t\tif (y < -32)\n\t\t\tkeys |= DOWN;\n\t\telse if (y > 32)\n\t\t\tkeys |= UP;\n\t}\n\n\tpublic static int held()\n\t{\n\t\treturn keys;\n\t}\n\n\tpublic static int pressed()\n\t{\n\t\treturn keys & ~previous;\n\t}\n\n\tpublic static int released()\n\t{\n\t\treturn previous & ~keys;\n\t");
+		source.append("}\n}\n");
+		return source.toString();
+	}
+
+	private static String file91()
+	{
+		StringBuilder source = new StringBuilder(313);
+		source.append("package java.lang;\n\nimport ps1.Video;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class System\n{\n\tprivate System()\n\t{\n\t}\n\n\tpublic static long nanoTime()\n\t{\n\t\t// PSn00bSDK returns the VBlank counter without waiting when mode is negative.\n\t");
+		source.append("\treturn (Video.VSync(-1) & 0xFFFFFFFFL) * 16666667L;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file92()
+	{
+		StringBuilder source = new StringBuilder(1339);
+		source.append("package java.platform;\n\nimport ps1.Input;\nimport ps1.Video;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Handheld\n{\n\tpublic static final int WIDTH = Video.WIDTH, HEIGHT = Video.HEIGHT;\n\tpublic static final int LEFT = Input.LEFT, RIGH");
+		source.append("T = Input.RIGHT, ACTION = Input.CROSS | Input.START, EXIT = Input.SELECT;\n\tprivate static boolean dirty;\n\n\tpublic static int readKeys()\n\t{\n\t\treturn Input.held();\n\t}\n\n\tpublic static void present()\n\t{\n\t\tif (dirty)\n\t\t{\n\t\t\tVideo.swap();\n\t\t\tdirty = false;\n\t\t}\n");
+		source.append("\t\telse\n\t\t\tVideo.VSync(0);\n\t}\n\n\tpublic static void fill(int x, int y, int width, int height, int color)\n\t{\n\t\tif (x < 0 || y < 0 || width <= 0 || height <= 0 || x > WIDTH - width || y > HEIGHT - height)\n\t\t\treturn;\n\n\t\tint rgb = (color >> 19 & 31) | (color >>");
+		source.append(" 6 & 0x3E0) | (color << 7 & 0x7C00);\n\t\tint pair = rgb | rgb << 16;\n\t\tint address = Video.buffer() + (y * WIDTH + x) * 2;\n\t\tfor (int row = 0; row < height; row++)\n\t\t{\n\t\t\tint dest = address, limit = address + width * 2;\n\n\t\t\t// R3000 word stores require alig");
+		source.append("nment. Handle odd edges as halfwords.\n\t\t\tif ((dest & 2) != 0)\n\t\t\t{\n\t\t\t\tMAGIC.wMem16(dest, (short) rgb);\n\t\t\t\tdest += 2;\n\t\t\t}\n\n\t\t\twhile (dest < limit - 2)\n\t\t\t{\n\t\t\t\tMAGIC.wMem32(dest, pair);\n\t\t\t\tdest += 4;\n\t\t\t}\n\n\t\t\tif (dest < limit)\n\t\t\t\tMAGIC.wMem16(dest, (s");
+		source.append("hort) rgb);\n\n\t\t\taddress += WIDTH * 2;\n\t\t}\n\n\t\tdirty = true;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file93()
+	{
+		StringBuilder source = new StringBuilder(3076);
+		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.KeyEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\nimport ps1.Input;\nimport ps1.Video;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class");
+		source.append(" Screen\n{\n\tprivate static final int[] columns = new int[Video.WIDTH];\n\tprivate static int sourceWidth;\n\tprivate static boolean opened, presented;\n\n\tpublic static void open(int width, int height)\n\t{\n\t\tif (opened || width <= 0 || height <= 0)\n\t\t\trte.Dynamic");
+		source.append("Runtime.rtError();\n\n\t\tVideo.init();\n\t\tInput.init();\n\t\topened = true;\n\t}\n\n\tpublic static void close()\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tInput.close();\n\t\tVideo.close();\n\t\topened = false;\n\t}\n\n\tpublic static void run(Frame frame)\n\t{\n\t\tframe.dispatchFocus(true);");
+		source.append("\n\n\t\tint previous = 0;\n\t\twhile (frame.isVisible())\n\t\t{\n\t\t\tint keys = Input.held();\n\t\t\tif ((keys & Input.SELECT) != 0)\n\t\t\t{\n\t\t\t\tframe.dispatchClose();\n\t\t\t\treturn;\n\t\t\t}\n\n\t\t\tbutton(frame, previous, keys, Input.LEFT, KeyEvent.VK_LEFT);\n\t\t\tbutton(frame, previou");
+		source.append("s, keys, Input.RIGHT, KeyEvent.VK_RIGHT);\n\t\t\tbutton(frame, previous, keys, Input.UP, KeyEvent.VK_UP);\n\t\t\tbutton(frame, previous, keys, Input.DOWN, KeyEvent.VK_DOWN);\n\t\t\tbutton(frame, previous, keys, Input.CROSS | Input.START, KeyEvent.VK_SPACE);\n\t\t\tbutton");
+		source.append("(frame, previous, keys, Input.CIRCLE, KeyEvent.VK_ESCAPE);\n\t\t\tprevious = keys;\n\n\t\t\tpresented = false;\n\t\t\tif (frame.isVisible())\n\t\t\t\tframe.dispatchFrame();\n\n\t\t\tif (frame.isVisible() && !presented)\n\t\t\t\tVideo.VSync(0);\n\t\t}\n\t}\n\n\tprivate static void button(Fra");
+		source.append("me frame, int previous, int keys, int mask, int code)\n\t{\n\t\tboolean pressed = (keys & mask) != 0;\n\t\tif (pressed != ((previous & mask) != 0))\n\t\t\tframe.dispatchKey(pressed ? KeyEvent.KEY_PRESSED : KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, 0);\n\t}\n");
+		source.append("\n\tpublic static void present(BufferedImage image)\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tint width = image.getWidth(), height = image.getHeight();\n\t\tif (width != sourceWidth)\n\t\t{\n\t\t\tfor (int x = 0; x < Video.WIDTH; x++)\n\t\t\t\tcolumns[x] = x * width / Video.WIDTH;\n");
+		source.append("\n\t\t\tsourceWidth = width;\n\t\t}\n\n\t\tDataBufferInt buffer = image.getRaster().getDataBuffer();\n\t\tint[] pixels = buffer.getData();\n\t\tint offset = buffer.getOffset();\n\t\tint type = image.getType();\n\t\tboolean rgb = type == BufferedImage.TYPE_INT_ARGB || type == Bu");
+		source.append("fferedImage.TYPE_INT_RGB;\n\t\tint dest = Video.buffer();\n\t\tfor (int y = 0; y < Video.HEIGHT; y++)\n\t\t{\n\t\t\tint row = offset + y * height / Video.HEIGHT * width;\n\n\t\t\t// PS1 VRAM uses 15-bit color with red in the low five bits.\n\t\t\tif (rgb)\n\t\t\t{\n\t\t\t\tfor (int x =");
+		source.append(" 0; x < Video.WIDTH; x++)\n\t\t\t\t{\n\t\t\t\t\tint color = pixels[row + columns[x]];\n\t\t\t\t\tint value = (color >> 19 & 31) | (color >> 6 & 0x3E0) | (color << 7 & 0x7C00);\n\t\t\t\t\tMAGIC.wMem16(dest, (short) value);\n\t\t\t\t\tdest += 2;\n\t\t\t\t}\n\t\t\t}\n\t\t\telse\n\t\t\t{\n\t\t\t\tfor (int x =");
+		source.append(" 0; x < Video.WIDTH; x++)\n\t\t\t\t{\n\t\t\t\t\tint color = pixels[row + columns[x]];\n\t\t\t\t\tint value = (color >> 3 & 31) | (color >> 6 & 0x3E0) | (color >> 9 & 0x7C00);\n\t\t\t\t\tMAGIC.wMem16(dest, (short) value);\n\t\t\t\t\tdest += 2;\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\n\t\tVideo.swap();\n\t\tpresent");
+		source.append("ed = true;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file94()
+	{
+		StringBuilder source = new StringBuilder(1151);
+		source.append("package ps1;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Input\n{\n\tpublic static final int SELECT = 1, START = 8, UP = 16, RIGHT = 32, DOWN = 64, LEFT = 128;\n\tpublic static final int CIRCLE = 1 << 13, CROSS = 1 << 14;\n\tprivate static");
+		source.append(" final int[] first = new int[9], second = new int[9];\n\n\t@Link\n\tprivate static native void InitPAD(int first, int firstLength, int second, int secondLength);\n\n\t@Link\n\tprivate static native void StartPAD();\n\n\t@Link\n\tprivate static native void ChangeClearPAD");
+		source.append("(int mode);\n\n\t@Link\n\tprivate static native void StopPAD();\n\n\tpublic static void init()\n\t{\n\t\t// The BIOS writes a 34-byte response for each controller port at VBlank.\n\t\tfirst[0] = -1;\n\t\tsecond[0] = -1;\n\t\tInitPAD(MAGIC.addr(first[0]), 34, MAGIC.addr(second[");
+		source.append("0]), 34);\n\t\tStartPAD();\n\t\tChangeClearPAD(0);\n\t}\n\n\tpublic static void close()\n\t{\n\t\tStopPAD();\n\t}\n\n\tpublic static int held()\n\t{\n\t\tint state = first[0];\n\t\tif ((state & 255) != 0)\n\t\t\treturn 0;\n\n\t\t// Digital pads, analog joysticks and DualShock pads use active");
+		source.append("-low buttons.\n\t\tint type = state >> 12 & 15;\n\t\tif (type != 4 && type != 5 && type != 7)\n\t\t\treturn 0;\n\n\t\treturn ~state >>> 16;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file95()
+	{
+		StringBuilder source = new StringBuilder(1335);
+		source.append("package ps1;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Video\n{\n\tpublic static final int WIDTH = 320, HEIGHT = 240;\n\tprivate static final int NTSC = 0;\n\tprivate static final int[] display = new int[5];\n\tprivate static final int[] p");
+		source.append("ixels = new int[WIDTH * HEIGHT / 2];\n\n\t@Link\n\tprivate static native void ResetGraph(int mode);\n\n\t@Link\n\tprivate static native void SetVideoMode(int mode);\n\n\t@Link\n\tprivate static native void SetDispMask(int mask);\n\n\t@Link\n\tprivate static native void PutDi");
+		source.append("spEnv(int address);\n\n\t@Link\n\tprivate static native int LoadImage(int rect, int data);\n\n\t@Link\n\tprivate static native int DrawSync(int mode);\n\n\t@Link\n\tpublic static native int VSync(int mode);\n\n\tpublic static void init()\n\t{\n\t\tResetGraph(0);\n\t\tSetVideoMode(");
+		source.append("NTSC);\n\t\tSetDispMask(0);\n\n\t\t// DISPENV starts with a RECT of four halfwords. Use the default NTSC display range.\n\t\tdisplay[0] = 0;\n\t\tdisplay[1] = WIDTH | HEIGHT << 16;\n\t}\n\n\tpublic static int buffer()\n\t{\n\t\treturn MAGIC.addr(pixels[0]);\n\t}\n\n\tpublic static v");
+		source.append("oid swap()\n\t{\n\t\t// Alternate the two VRAM pages while reusing one CPU-side DMA buffer.\n\t\tint address = MAGIC.addr(display[0]);\n\t\tLoadImage(address, buffer());\n\t\tDrawSync(0);\n\t\tVSync(0);\n\t\tPutDispEnv(address);\n\t\tSetDispMask(1);\n\t\tdisplay[0] ^= HEIGHT << 16");
+		source.append(";\n\t}\n\n\tpublic static void close()\n\t{\n\t\tSetDispMask(0);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file96()
+	{
+		StringBuilder source = new StringBuilder(369);
+		source.append("package java.lang;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class System\n{\n\tprivate System()\n\t{\n\t}\n\n\t@Link\n\tprivate static native long GetTimerSystemTime();\n\n\tpublic static long nanoTime()\n\t{\n\t\t// PS2SDK reports 147,456,000 bus ticks p");
+		source.append("er second.\n\t\tlong ticks = GetTimerSystemTime();\n\t\treturn ticks / 2304 * 15625 + ticks % 2304 * 15625 / 2304;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file97()
+	{
+		StringBuilder source = new StringBuilder(2916);
+		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.KeyEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\nimport ps2.Input;\nimport ps2.Video;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class");
+		source.append(" Screen\n{\n\tprivate static final int[] columns = new int[Video.WIDTH];\n\tprivate static int sourceWidth;\n\tprivate static boolean opened, presented;\n\n\tpublic static void open(int width, int height)\n\t{\n\t\tif (opened || width <= 0 || height <= 0)\n\t\t\trte.Dynamic");
+		source.append("Runtime.rtError();\n\n\t\tVideo.init();\n\t\tInput.init();\n\t\topened = true;\n\t}\n\n\tpublic static void close()\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tInput.close();\n\t\tVideo.close();\n\t\topened = false;\n\t}\n\n\tpublic static void run(Frame frame)\n\t{\n\t\tframe.dispatchFocus(true);");
+		source.append("\n\n\t\tint previous = 0;\n\t\twhile (frame.isVisible())\n\t\t{\n\t\t\tint keys = Input.held();\n\t\t\tif ((keys & Input.SELECT) != 0)\n\t\t\t{\n\t\t\t\tframe.dispatchClose();\n\t\t\t\treturn;\n\t\t\t}\n\n\t\t\tbutton(frame, previous, keys, Input.LEFT, KeyEvent.VK_LEFT);\n\t\t\tbutton(frame, previou");
+		source.append("s, keys, Input.RIGHT, KeyEvent.VK_RIGHT);\n\t\t\tbutton(frame, previous, keys, Input.UP, KeyEvent.VK_UP);\n\t\t\tbutton(frame, previous, keys, Input.DOWN, KeyEvent.VK_DOWN);\n\t\t\tbutton(frame, previous, keys, Input.CROSS | Input.START, KeyEvent.VK_SPACE);\n\t\t\tbutton");
+		source.append("(frame, previous, keys, Input.CIRCLE, KeyEvent.VK_ESCAPE);\n\t\t\tprevious = keys;\n\n\t\t\tpresented = false;\n\n\t\t\tif (frame.isVisible())\n\t\t\t\tframe.dispatchFrame();\n\n\t\t\tif (!presented && frame.isVisible())\n\t\t\t\tVideo.waitForVBlank();\n\t\t}\n\t}\n\n\tprivate static void bu");
+		source.append("tton(Frame frame, int previous, int keys, int mask, int code)\n\t{\n\t\tboolean pressed = (keys & mask) != 0;\n\t\tif (pressed != ((previous & mask) != 0))\n\t\t\tframe.dispatchKey(pressed ? KeyEvent.KEY_PRESSED : KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED,");
+		source.append(" 0);\n\t}\n\n\tpublic static void present(BufferedImage image)\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tint width = image.getWidth(), height = image.getHeight();\n\t\tif (width > 0x7FFFFFFF / Video.WIDTH || height > 0x7FFFFFFF / Video.HEIGHT)\n\t\t\trte.DynamicRuntime.rtError");
+		source.append("();\n\n\t\tif (width != sourceWidth)\n\t\t{\n\t\t\tfor (int x = 0; x < Video.WIDTH; x++)\n\t\t\t\tcolumns[x] = x * width / Video.WIDTH;\n\n\t\t\tsourceWidth = width;\n\t\t}\n\n\t\tDataBufferInt buffer = image.getRaster().getDataBuffer();\n\t\tint[] pixels = buffer.getData();\n\t\tint offs");
+		source.append("et = buffer.getOffset(), type = image.getType();\n\t\tboolean rgb = type == BufferedImage.TYPE_INT_ARGB || type == BufferedImage.TYPE_INT_RGB;\n\n\t\t// GS PSMCT32 stores red in the low byte.\n\t\tint dest = Video.backBuffer();\n\t\tfor (int y = 0; y < Video.HEIGHT; y");
+		source.append("++)\n\t\t{\n\t\t\tint row = offset + y * height / Video.HEIGHT * width;\n\t\t\tfor (int x = 0; x < Video.WIDTH; x++)\n\t\t\t{\n\t\t\t\tint color = pixels[row + columns[x]];\n\n\t\t\t\tif (rgb)\n\t\t\t\t\tcolor = (color & 0xFF00FF00) | (color & 255) << 16 | (color >> 16 & 255);\n\n\t\t\t\tMAGI");
+		source.append("C.wMem32(dest + x * 4, color);\n\t\t\t}\n\n\t\t\tdest += Video.WIDTH * 4;\n\t\t}\n\n\t\tVideo.swap();\n\t\tpresented = true;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file98()
+	{
+		StringBuilder source = new StringBuilder(1922);
+		source.append("package ps2;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Input\n{\n\tpublic static final int SELECT = 1, START = 8, UP = 16, RIGHT = 32, DOWN = 64, LEFT = 128;\n\tpublic static final int CIRCLE = 0x2000, CROSS = 0x4000;\n\tprivate static f");
+		source.append("inal int STABLE = 6, FINDCTP1 = 2;\n\n\t// libpad writes two status blocks to a 64-byte aligned 256-byte area.\n\tprivate static final byte[] area = new byte[256 + 63];\n\tprivate static final int[] buttons = new int[8];\n\tprivate static boolean initialized, open");
+		source.append("ed;\n\n\t@Link\n\tprivate static native void sceSifInitRpc(int mode);\n\n\t@Link\n\tprivate static native int SifLoadModule(int path, int length, int args);\n\n\t@Link\n\tprivate static native int padInit(int mode);\n\n\t@Link\n\tprivate static native int padPortOpen(int por");
+		source.append("t, int slot, int area);\n\n\t@Link\n\tprivate static native int padPortClose(int port, int slot);\n\n\t@Link\n\tprivate static native int padGetState(int port, int slot);\n\n\t@Link\n\tprivate static native int padRead(int port, int slot, int data);\n\n\tprivate static int");
+		source.append(" load(String name)\n\t{\n\t\tbyte[] path = new byte[name.length() + 1];\n\t\tfor (int i = 0; i < name.length(); i++)\n\t\t\tpath[i] = (byte) name.charAt(i);\n\n\t\treturn SifLoadModule(MAGIC.addr(path[0]), 0, 0);\n\t}\n\n\tpublic static void init()\n\t{\n\t\tif (!initialized)\n\t\t{\n");
+		source.append("\t\t\tsceSifInitRpc(0);\n\t\t\tload(\"rom0:SIO2MAN\");\n\n\t\t\tif (load(\"rom0:PADMAN\") < 0 || padInit(0) < 0)\n\t\t\t\treturn;\n\n\t\t\tinitialized = true;\n\t\t}\n\n\t\tif (!opened)\n\t\t\topened = padPortOpen(0, 0, (MAGIC.addr(area[0]) + 63) & ~63) != 0;\n\t}\n\n\tpublic static int held()\n\t{");
+		source.append("\n\t\tif (!opened)\n\t\t\treturn 0;\n\n\t\tint state = padGetState(0, 0);\n\t\tif (state != STABLE && state != FINDCTP1)\n\t\t\treturn 0;\n\n\t\t// padButtonStatus begins with two status bytes followed by active-low buttons.\n\t\tif (padRead(0, 0, MAGIC.addr(buttons[0])) == 0)\n\t\t");
+		source.append("\treturn 0;\n\n\t\treturn ~buttons[0] >>> 16;\n\t}\n\n\tpublic static void close()\n\t{\n\t\tif (opened)\n\t\t\tpadPortClose(0, 0);\n\n\t\topened = false;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file99()
+	{
+		StringBuilder source = new StringBuilder(2439);
+		source.append("package ps2;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Video\n{\n\tpublic static final int WIDTH = 640, HEIGHT = 448;\n\tprivate static final int PIXELS = WIDTH * HEIGHT, GIF = 2, PSM_32 = 0;\n\tprivate static final int[] pixels = new in");
+		source.append("t[PIXELS + 16];\n\tprivate static final int[] packet = new int[128];\n\tprivate static int source, chain, page;\n\n\t@Link\n\tprivate static native int graph_initialize(int address, int width, int height, int format, int x, int y);\n\n\t@Link\n\tprivate static native v");
+		source.append("oid graph_set_framebuffer_filtered(int address, int width, int format, int x, int y);\n\n\t@Link\n\tprivate static native void graph_disable_output();\n\n\t@Link(\"graph_wait_vsync\")\n\tpublic static native void waitForVBlank();\n\n\t@Link\n\tprivate static native int dm");
+		source.append("a_channel_initialize(int channel, int handler, int flags);\n\n\t@Link\n\tprivate static native int dma_channel_send_chain(int channel, int data, int count, int flags, int scratchpad);\n\n\t@Link\n\tprivate static native int dma_channel_wait(int channel, int timeout");
+		source.append(");\n\n\t@Link\n\tprivate static native int dma_channel_shutdown(int channel, int flags);\n\n\t@Link\n\tprivate static native int draw_texture_transfer(int packet, int data, int width, int height, int format, int address, int stride);\n\n\t@Link\n\tprivate static native ");
+		source.append("int draw_texture_flush(int packet);\n\n\t@Link\n\tprivate static native void SyncDCache(int start, int end);\n\n\tpublic static void init()\n\t{\n\t\t// Keep both DMA ranges on whole EE cache lines.\n\t\tsource = (MAGIC.addr(pixels[0]) + 63) & ~63;\n\t\tchain = (MAGIC.addr(");
+		source.append("packet[0]) + 63) & ~63;\n\t\tpage = PIXELS;\n\n\t\tif (dma_channel_initialize(GIF, 0, 0) < 0 || graph_initialize(0, WIDTH, HEIGHT, PSM_32, 0, 0) < 0)\n\t\t\trte.DynamicRuntime.rtError();\n\t}\n\n\tpublic static int backBuffer()\n\t{\n\t\treturn source;\n\t}\n\n\tpublic static void");
+		source.append(" swap()\n\t{\n\t\t// The chain references the pixel data, so flush it separately from the tags.\n\t\tint end = draw_texture_transfer(chain, source, WIDTH, HEIGHT, PSM_32, page, WIDTH);\n\t\tend = draw_texture_flush(end);\n\t\tSyncDCache(source, source + PIXELS * 4);\n\n\t");
+		source.append("\tif (dma_channel_send_chain(GIF, chain, (end - chain) >> 4, 0, 0) < 0 || dma_channel_wait(GIF, 0) < 0)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\t// PS2SDK takes GS framebuffer addresses in 32-bit words.\n\t\twaitForVBlank();\n\t\tgraph_set_framebuffer_filtered(page, ");
+		source.append("WIDTH, PSM_32, 0, 0);\n\t\tpage = PIXELS - page;\n\t}\n\n\tpublic static void close()\n\t{\n\t\tgraph_disable_output();\n\t\tdma_channel_shutdown(GIF, 0);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file100()
+	{
+		StringBuilder source = new StringBuilder(591);
+		source.append("package java.lang;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class System\n{\n\tprivate static int frequency;\n\n\tprivate System()\n\t{\n\t}\n\n\t@Link\n\tprivate static native long OSGetSystemTime();\n\n\t@Link\n\tprivate static native int OSGetSystemInf");
+		source.append("o();\n\n\tpublic static long nanoTime()\n\t{\n\t\t// The first field of OSSystemInfo is the bus clock. The time base runs at a quarter of it.\n\t\tif (frequency == 0)\n\t\t\tfrequency = MAGIC.rMem32(OSGetSystemInfo()) / 4;\n\n\t\tlong ticks = OSGetSystemTime();\n\t\treturn tic");
+		source.append("ks / frequency * 1000000000L + ticks % frequency * 1000000000L / frequency;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file101()
+	{
+		StringBuilder source = new StringBuilder(5389);
+		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.InputEvent;\nimport java.awt.event.KeyEvent;\nimport java.awt.event.MouseEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\nimport wiiu.GamePad;\nimport wiiu.V");
+		source.append("ideo;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Screen\n{\n\tprivate static boolean opened, touching;\n\tprivate static int lastX, lastY;\n\tprivate static int sourceWidth, sourceHeight, width, height, offset;\n\tprivate static int[] colum");
+		source.append("ns;\n\n\t@Link\n\tprivate static native int memcpy(int dest, int source, int size);\n\n\tpublic static void open(int width, int height)\n\t{\n\t\tif (opened || width <= 0 || height <= 0)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tVideo.init();\n\t\tsourceWidth = 0;\n\t\topened = t");
+		source.append("rue;\n\t}\n\n\tpublic static void close()\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tVideo.close();\n\t\ttouching = false;\n\t\topened = false;\n\t}\n\n\tpublic static void run(Frame frame)\n\t{\n\t\tframe.dispatchFocus(true);\n\n\t\tint previous = 0, status = -1;\n\t\twhile (frame.isVisible()");
+		source.append(" && Video.running())\n\t\t{\n\t\t\tint keys = GamePad.read();\n\t\t\tif ((keys & GamePad.MINUS) != 0)\n\t\t\t\tbreak;\n\n\t\t\tbutton(frame, previous, keys, GamePad.LEFT, KeyEvent.VK_LEFT);\n\t\t\tbutton(frame, previous, keys, GamePad.RIGHT, KeyEvent.VK_RIGHT);\n\t\t\tbutton(frame, p");
+		source.append("revious, keys, GamePad.UP, KeyEvent.VK_UP);\n\t\t\tbutton(frame, previous, keys, GamePad.DOWN, KeyEvent.VK_DOWN);\n\t\t\tbutton(frame, previous, keys, GamePad.A | GamePad.PLUS, KeyEvent.VK_SPACE);\n\t\t\tbutton(frame, previous, keys, GamePad.B, KeyEvent.VK_ESCAPE);\n\t");
+		source.append("\t\tprevious = keys;\n\n\t\t\tpointer(frame, GamePad.isTouched());\n\t\t\tif (!frame.isVisible())\n\t\t\t\tbreak;\n\n\t\t\tint current = keys & (GamePad.LEFT | GamePad.RIGHT | GamePad.A | GamePad.PLUS);\n\t\t\tif (touching)\n\t\t\t\tcurrent |= 1;\n\n\t\t\tif (current != status)\n\t\t\t{\n\t\t\t\tco");
+		source.append("ntrols(current);\n\t\t\t\tstatus = current;\n\t\t\t}\n\n\t\t\tframe.dispatchFrame();\n\t\t}\n\n\t\tif (frame.isVisible())\n\t\t\tframe.dispatchClose();\n\t}\n\n\tprivate static void controls(int keys)\n\t{\n\t\tVideo.clear(Video.GAMEPAD, 0x102038FF);\n\t\tVideo.print(Video.GAMEPAD, 4, 2, \"JAX");
+		source.append("ON     /     GAMEPAD\");\n\t\tVideo.print(Video.GAMEPAD, 4, 5, \"D-pad or left stick    Arrow keys\");\n\t\tVideo.print(Video.GAMEPAD, 4, 7, \"A or Plus              Space\");\n\t\tVideo.print(Video.GAMEPAD, 4, 9, \"Touch or drag          Mouse\");\n\t\tVideo.print(Video.GA");
+		source.append("MEPAD, 4, 11, \"Minus                  Exit\");\n\t\tVideo.print(Video.GAMEPAD, 4, 15, (keys & GamePad.LEFT) != 0 ? \"[ LEFT ]\" : \"  LEFT\");\n\t\tVideo.print(Video.GAMEPAD, 15, 15, (keys & GamePad.RIGHT) != 0 ? \"[ RIGHT ]\" : \"  RIGHT\");\n\t\tVideo.print(Video.GAMEPAD");
+		source.append(", 27, 15, (keys & (GamePad.A | GamePad.PLUS)) != 0 ? \"[ A ]\" : \"  A\");\n\t\tVideo.print(Video.GAMEPAD, 36, 15, touching ? \"[ TOUCH ]\" : \"  TOUCH\");\n\t\tVideo.flip(Video.GAMEPAD);\n\t}\n\n\tprivate static void button(Frame frame, int previous, int keys, int mask, in");
+		source.append("t code)\n\t{\n\t\tboolean pressed = (keys & mask) != 0;\n\t\tif (pressed != ((previous & mask) != 0))\n\t\t\tframe.dispatchKey(pressed ? KeyEvent.KEY_PRESSED : KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, 0);\n\t}\n\n\tprivate static void pointer(Frame frame, boo");
+		source.append("lean pressed)\n\t{\n\t\tif (pressed)\n\t\t{\n\t\t\tint x = GamePad.getX() * frame.getWidth() / GamePad.WIDTH;\n\t\t\tint y = GamePad.getY() * frame.getHeight() / GamePad.HEIGHT;\n\n\t\t\tif (!touching)\n\t\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_PRESSED, x, y, MouseEvent.BUTTON1");
+		source.append(", InputEvent.BUTTON1_DOWN_MASK);\n\t\t\telse if (x != lastX || y != lastY)\n\t\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_DRAGGED, x, y, MouseEvent.NOBUTTON, InputEvent.BUTTON1_DOWN_MASK, x - lastX, y - lastY);\n\n\t\t\tlastX = x;\n\t\t\tlastY = y;\n\t\t}\n\t\telse if (touching)\n");
+		source.append("\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_RELEASED, lastX, lastY, MouseEvent.BUTTON1, 0);\n\n\t\ttouching = pressed;\n\t}\n\n\tprivate static void resize(int imageWidth, int imageHeight)\n\t{\n\t\tsourceWidth = imageWidth;\n\t\tsourceHeight = imageHeight;\n\t\tint screenWidth ");
+		source.append("= Video.getWidth(), screenHeight = Video.getHeight();\n\t\twidth = Math.min(screenWidth, screenHeight * imageWidth / imageHeight);\n\t\theight = Math.min(screenHeight, screenWidth * imageHeight / imageWidth);\n\t\toffset = (screenHeight - height) / 2 * Video.getSt");
+		source.append("ride() + (screenWidth - width) / 2 * 4;\n\n\t\tif (columns == null || columns.length < screenWidth)\n\t\t\tcolumns = new int[screenWidth];\n\n\t\tfor (int x = 0; x < width; x++)\n\t\t\tcolumns[x] = x * imageWidth / width;\n\t}\n\n\tpublic static void present(BufferedImage ima");
+		source.append("ge)\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tif (sourceWidth != image.getWidth() || sourceHeight != image.getHeight())\n\t\t\tresize(image.getWidth(), image.getHeight());\n\n\t\tDataBufferInt buffer = image.getRaster().getDataBuffer();\n\t\tint[] pixels = buffer.getData();\n\t");
+		source.append("\tint start = buffer.getOffset();\n\t\tboolean rgb = image.getType() == BufferedImage.TYPE_INT_ARGB || image.getType() == BufferedImage.TYPE_INT_RGB;\n\n\t\tVideo.clear(Video.TV, 0x000000FF);\n\t\tint dest = Video.getBuffer() + offset, pitch = Video.getStride();\n\t\ti");
+		source.append("nt previous = -1;\n\t\tfor (int y = 0; y < height; y++)\n\t\t{\n\t\t\tint line = y * sourceHeight / height;\n\t\t\tif (line == previous)\n\t\t\t\tmemcpy(dest, dest - pitch, width * 4);\n\t\t\telse if (rgb)\n\t\t\t{\n\t\t\t\tint row = start + line * sourceWidth;\n\t\t\t\tfor (int x = 0; x < w");
+		source.append("idth; x++)\n\t\t\t\t\tMAGIC.wMem32(dest + x * 4, pixels[row + columns[x]] << 8 | 255);\n\t\t\t}\n\t\t\telse\n\t\t\t{\n\t\t\t\tfor (int x = 0; x < width; x++)\n\t\t\t\t\tMAGIC.wMem32(dest + x * 4, image.getRGB(columns[x], line) << 8 | 255);\n\t\t\t}\n\n\t\t\tprevious = line;\n\t\t\tdest += pitch;\n");
+		source.append("\t\t}\n\n\t\tVideo.flip(Video.TV);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file102()
+	{
+		StringBuilder source = new StringBuilder(1580);
+		source.append("package wiiu;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class GamePad\n{\n\tpublic static final int A = 0x8000, B = 0x4000, PLUS = 8, MINUS = 4;\n\tpublic static final int LEFT = 0x40000800, RIGHT = 0x20000400, UP = 0x10000200, DOWN = 0x0800");
+		source.append("0100;\n\tpublic static final int WIDTH = 854, HEIGHT = 480;\n\tprivate static final int TP_NORMAL = 0x52, TP_854_480 = 2;\n\tprivate static final int[] status = new int[0xAC / 4];\n\tprivate static final int[] point = new int[2];\n\tprivate static final int[] error");
+		source.append(" = new int[1];\n\tprivate static boolean touching;\n\tprivate static int keys;\n\n\t@Link\n\tprivate static native int VPADRead(int channel, int status, int count, int error);\n\n\t@Link\n\tprivate static native void VPADGetTPCalibratedPointEx(int channel, int resoluti");
+		source.append("on, int dest, int source);\n\n\tpublic static int read()\n\t{\n\t\tint address = MAGIC.addr(status[0]);\n\t\tif (VPADRead(0, address, 1, MAGIC.addr(error[0])) <= 0)\n\t\t{\n\t\t\t// Preserve the previous state between samples and while the channel is busy.\n\t\t\tif (error[0] ");
+		source.append("!= -1 && error[0] != -4)\n\t\t\t{\n\t\t\t\tkeys = 0;\n\t\t\t\ttouching = false;\n\t\t\t}\n\n\t\t\treturn keys;\n\t\t}\n\n\t\tkeys = status[0];\n\t\tint touch = address + TP_NORMAL;\n\t\ttouching = MAGIC.rMem16(touch + 4) != 0 && MAGIC.rMem16(touch + 6) == 0;\n\n\t\tif (touching)\n\t\t\tVPADGetTPCal");
+		source.append("ibratedPointEx(0, TP_854_480, MAGIC.addr(point[0]), touch);\n\n\t\treturn keys;\n\t}\n\n\tpublic static boolean isTouched()\n\t{\n\t\treturn touching;\n\t}\n\n\tpublic static int getX()\n\t{\n\t\treturn Math.min(point[0] >>> 16, WIDTH - 1);\n\t}\n\n\tpublic static int getY()\n\t{\n\t\tret");
+		source.append("urn Math.min(point[0] & 0xFFFF, HEIGHT - 1);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file103()
+	{
+		StringBuilder source = new StringBuilder(3167);
+		source.append("package wiiu;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Video\n{\n\tpublic static final int TV = 0, GAMEPAD = 1;\n\tprivate static final byte[] text = new byte[96];\n\tprivate static int tv, pad, tvSize, padSize, width, height, stride, w");
+		source.append("ork;\n\n\t@Link\n\tprivate static native void WHBProcInit();\n\n\t@Link(\"WHBProcIsRunning\")\n\tpublic static native boolean running();\n\n\t@Link\n\tprivate static native void WHBProcShutdown();\n\n\t@Link\n\tprivate static native void OSScreenInit();\n\n\t@Link\n\tprivate static");
+		source.append(" native int OSScreenGetBufferSizeEx(int screen);\n\n\t@Link\n\tprivate static native void OSScreenSetBufferEx(int screen, int address);\n\n\t@Link\n\tprivate static native void OSScreenEnableEx(int screen, boolean enable);\n\n\t@Link(\"OSScreenClearBufferEx\")\n\tpublic s");
+		source.append("tatic native void clear(int screen, int color);\n\n\t@Link\n\tprivate static native void OSScreenPutPixelEx(int screen, int x, int y, int color);\n\n\t@Link\n\tprivate static native void OSScreenPutFontEx(int screen, int column, int row, int message);\n\n\t@Link\n\tpriv");
+		source.append("ate static native void OSScreenFlipBuffersEx(int screen);\n\n\t@Link\n\tprivate static native void DCFlushRange(int address, int length);\n\n\t@Link\n\tprivate static native int memalign(int alignment, int size);\n\n\t@Link\n\tprivate static native void free(int address");
+		source.append(");\n\n\tpublic static void init()\n\t{\n\t\tWHBProcInit();\n\t\tOSScreenInit();\n\t\ttvSize = OSScreenGetBufferSizeEx(TV);\n\t\tpadSize = OSScreenGetBufferSizeEx(GAMEPAD);\n\t\ttv = memalign(256, tvSize);\n\t\tpad = memalign(256, padSize);\n\n\t\tif (tv == 0 || pad == 0)\n\t\t\trte.Dyn");
+		source.append("amicRuntime.rtError();\n\n\t\tOSScreenSetBufferEx(TV, tv);\n\t\tOSScreenSetBufferEx(GAMEPAD, pad);\n\t\tOSScreenEnableEx(TV, true);\n\t\tOSScreenEnableEx(GAMEPAD, true);\n\n\t\t// Each allocation holds two RGBX8 frames. SD rows are padded to 64 pixels.\n\t\tif (tvSize == 128");
+		source.append("0 * 720 * 8)\n\t\t{\n\t\t\twidth = 1280;\n\t\t\theight = 720;\n\t\t}\n\t\telse if (tvSize == 1920 * 1080 * 8)\n\t\t{\n\t\t\twidth = 1920;\n\t\t\theight = 1080;\n\t\t}\n\t\telse if (tvSize == 896 * 480 * 8)\n\t\t{\n\t\t\twidth = 854;\n\t\t\theight = 480;\n\t\t}\n\t\telse\n\t\t\trte.DynamicRuntime.rtError();\n\n\t");
+		source.append("\tstride = tvSize / (height * 2);\n\n\t\t// Ask OSScreen which half is writable, including after an application restart.\n\t\tMAGIC.wMem32(tv, 0);\n\t\tOSScreenPutPixelEx(TV, 0, 0, 0xFFFFFFFF);\n\t\twork = MAGIC.rMem32(tv) == 0 ? tv + tvSize / 2 : tv;\n\t}\n\n\tpublic stati");
+		source.append("c int getWidth()\n\t{\n\t\treturn width;\n\t}\n\n\tpublic static int getHeight()\n\t{\n\t\treturn height;\n\t}\n\n\tpublic static int getStride()\n\t{\n\t\treturn stride;\n\t}\n\n\tpublic static int getBuffer()\n\t{\n\t\treturn work;\n\t}\n\n\tpublic static void print(int screen, int x, int y, ");
+		source.append("String message)\n\t{\n\t\tint count = Math.min(message.length(), text.length - 1);\n\t\tfor (int i = 0; i < count; i++)\n\t\t\ttext[i] = (byte) message.charAt(i);\n\n\t\ttext[count] = 0;\n\t\tOSScreenPutFontEx(screen, x, y, MAGIC.addr(text[0]));\n\t}\n\n\tpublic static void flip");
+		source.append("(int screen)\n\t{\n\t\tif (screen == TV)\n\t\t\tDCFlushRange(work, tvSize / 2);\n\t\telse\n\t\t\tDCFlushRange(pad, padSize);\n\n\t\tOSScreenFlipBuffersEx(screen);\n\n\t\tif (screen == TV)\n\t\t\twork = work == tv ? tv + tvSize / 2 : tv;\n\t}\n\n\tpublic static void close()\n\t{\n\t\tOSScreenE");
+		source.append("nableEx(TV, false);\n\t\tOSScreenEnableEx(GAMEPAD, false);\n\t\tfree(tv);\n\t\tfree(pad);\n\t\tWHBProcShutdown();\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file104()
+	{
+		StringBuilder source = new StringBuilder(693);
+		source.append("package java.lang;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class System\n{\n\tprivate static final int CLOCK_MONOTONIC = 4;\n\tprivate static final int[] time = new int[6];\n\n\tprivate System()\n\t{\n\t}\n\n\t@Link\n\tprivate static native int clock_");
+		source.append("gettime(int clock, int result);\n\n\tpublic static long nanoTime()\n\t{\n\t\t// devkitPPC uses an eight-byte aligned timespec with a 64-bit time_t.\n\t\tint address = (MAGIC.addr(time[0]) + 7) & -8;\n\t\tif (clock_gettime(CLOCK_MONOTONIC, address) != 0)\n\t\t\trte.DynamicR");
+		source.append("untime.rtError();\n\n\t\tlong seconds = ((long) MAGIC.rMem32(address) << 32) | (MAGIC.rMem32(address + 4) & 0xFFFFFFFFL);\n\t\treturn seconds * 1000000000L + MAGIC.rMem32(address + 8);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file105()
+	{
+		StringBuilder source = new StringBuilder(3650);
+		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.KeyEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\nimport ogc.Input;\nimport ogc.Video;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class");
+		source.append(" Screen\n{\n\tprivate static boolean opened;\n\tprivate static int[] columns;\n\tprivate static int sourceWidth;\n\n\tpublic static void open(int width, int height)\n\t{\n\t\tif (opened || width <= 0 || height <= 0)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tVideo.init();\n\t\tIn");
+		source.append("put.init();\n\t\topened = true;\n\t}\n\n\tpublic static void close()\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tInput.close();\n\t\topened = false;\n\t}\n\n\tpublic static void run(Frame frame)\n\t{\n\t\tframe.dispatchFocus(true);\n\n\t\tint previous = 0;\n\t\twhile (frame.isVisible())\n\t\t{\n\t\t\t");
+		source.append("int keys = Input.read();\n\t\t\tif ((keys & Input.Z) != 0)\n\t\t\t\tbreak;\n\n\t\t\tbutton(frame, previous, keys, Input.LEFT, KeyEvent.VK_LEFT);\n\t\t\tbutton(frame, previous, keys, Input.RIGHT, KeyEvent.VK_RIGHT);\n\t\t\tbutton(frame, previous, keys, Input.UP, KeyEvent.VK_UP)");
+		source.append(";\n\t\t\tbutton(frame, previous, keys, Input.DOWN, KeyEvent.VK_DOWN);\n\t\t\tbutton(frame, previous, keys, Input.A | Input.START, KeyEvent.VK_SPACE);\n\t\t\tbutton(frame, previous, keys, Input.B, KeyEvent.VK_ESCAPE);\n\t\t\tprevious = keys;\n\n\t\t\tif (frame.isVisible())\n\t\t\t");
+		source.append("\tframe.dispatchFrame();\n\t\t}\n\n\t\tif (frame.isVisible())\n\t\t\tframe.dispatchClose();\n\t}\n\n\tprivate static void button(Frame frame, int previous, int keys, int mask, int code)\n\t{\n\t\tboolean pressed = (keys & mask) != 0;\n\t\tif (pressed != ((previous & mask) != 0))\n");
+		source.append("\t\t\tframe.dispatchKey(pressed ? KeyEvent.KEY_PRESSED : KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, 0);\n\t}\n\n\t// One big-endian XFB word contains Y0, Cb, Y1, Cr. Average the chroma of each pair.\n\tprivate static int pair(int first, int second)\n\t{\n\t\t");
+		source.append("int r = first >> 16 & 255, g = first >> 8 & 255, b = first & 255;\n\t\tint r2 = second >> 16 & 255, g2 = second >> 8 & 255, b2 = second & 255;\n\t\tint y = 16 + ((66 * r + 129 * g + 25 * b + 128) >> 8);\n\t\tint y2 = 16 + ((66 * r2 + 129 * g2 + 25 * b2 + 128) >> 8");
+		source.append(");\n\n\t\tr += r2;\n\t\tg += g2;\n\t\tb += b2;\n\t\tint cb = 128 + ((112 * b - 38 * r - 74 * g + 256) >> 9);\n\t\tint cr = 128 + ((112 * r - 94 * g - 18 * b + 256) >> 9);\n\t\treturn y << 24 | cb << 16 | y2 << 8 | cr;\n\t}\n\n\tpublic static void present(BufferedImage image)\n\t{\n");
+		source.append("\t\tif (!opened)\n\t\t\treturn;\n\n\t\tint width = Video.getWidth(), height = Video.getHeight();\n\t\tint stride = Video.getStride(), dest = Video.getBackBuffer();\n\t\tint imageWidth = image.getWidth(), imageHeight = image.getHeight();\n\t\tDataBufferInt buffer = image.get");
+		source.append("Raster().getDataBuffer();\n\t\tint[] pixels = buffer.getData();\n\t\tint offset = buffer.getOffset();\n\t\tboolean rgb = image.getType() == BufferedImage.TYPE_INT_ARGB || image.getType() == BufferedImage.TYPE_INT_RGB;\n\n\t\tif (columns == null)\n\t\t\tcolumns = new int[w");
+		source.append("idth];\n\n\t\tif (sourceWidth != imageWidth)\n\t\t{\n\t\t\tfor (int x = 0; x < width; x++)\n\t\t\t\tcolumns[x] = x * imageWidth / width;\n\n\t\t\tsourceWidth = imageWidth;\n\t\t}\n\n\t\tint last = 0, previous = 0, packed = 0x10801080;\n\t\tfor (int y = 0; y < height; y++)\n\t\t{\n\t\t\tint li");
+		source.append("ne = y * imageHeight / height;\n\t\t\tint row = offset + line * imageWidth;\n\t\t\tfor (int x = 0; x < width; x += 2)\n\t\t\t{\n\t\t\t\tint first, second;\n\t\t\t\tif (rgb)\n\t\t\t\t{\n\t\t\t\t\tfirst = pixels[row + columns[x]];\n\t\t\t\t\tsecond = pixels[row + columns[x + 1]];\n\t\t\t\t}\n\t\t\t\telse\n");
+		source.append("\t\t\t\t{\n\t\t\t\t\tfirst = image.getRGB(columns[x], line);\n\t\t\t\t\tsecond = image.getRGB(columns[x + 1], line);\n\t\t\t\t}\n\n\t\t\t\tif (first != last || second != previous)\n\t\t\t\t{\n\t\t\t\t\tpacked = pair(first, second);\n\t\t\t\t\tlast = first;\n\t\t\t\t\tprevious = second;\n\t\t\t\t}\n\n\t\t\t\tMAGIC.w");
+		source.append("Mem32(dest + x * 2, packed);\n\t\t\t}\n\n\t\t\tdest += stride;\n\t\t}\n\n\t\tVideo.swap();\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file106()
+	{
+		StringBuilder source = new StringBuilder(613);
+		source.append("package ogc;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Console\n{\n\t@Link\n\tprivate static native void CON_Init(int buffer, int x, int y, int width, int height, int stride);\n\n\t@Link\n\tprivate static native int puts(int text);\n\n\tpublic");
+		source.append(" static void init()\n\t{\n\t\tVideo.init();\n\t\tCON_Init(Video.getFrontBuffer(), 20, 20, Video.getWidth() - 40, Video.getHeight() - 40, Video.getStride());\n\t}\n\n\tpublic static void println(String text)\n\t{\n\t\tbyte[] bytes = new byte[text.length() + 1];\n\t\tfor (int i");
+		source.append(" = 0; i < text.length(); i++)\n\t\t\tbytes[i] = (byte) text.charAt(i);\n\n\t\tputs(MAGIC.addr(bytes[0]));\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file107()
+	{
+		StringBuilder source = new StringBuilder(772);
+		source.append("package ogc;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Input\n{\n\tpublic static final int LEFT = 1, RIGHT = 2, DOWN = 4, UP = 8;\n\tpublic static final int Z = 16, A = 256, B = 512, START = 4096;\n\n\t@Link\n\tprivate static native int PAD");
+		source.append("_Init();\n\n\t@Link\n\tprivate static native int PAD_ScanPads();\n\n\t@Link\n\tprivate static native int PAD_ButtonsHeld(int port);\n\n\t@Link\n\tprivate static native int PAD_StickX(int port);\n\n\tpublic static void init()\n\t{\n\t\tPAD_Init();\n\t\tRemote.init();\n\t}\n\n\tpublic st");
+		source.append("atic int read()\n\t{\n\t\tPAD_ScanPads();\n\t\tint keys = PAD_ButtonsHeld(0) | Remote.read();\n\t\tint x = (byte) PAD_StickX(0);\n\n\t\tif (x < -24)\n\t\t\tkeys |= LEFT;\n\t\telse if (x > 24)\n\t\t\tkeys |= RIGHT;\n\n\t\treturn keys;\n\t}\n\n\tpublic static void close()\n\t{\n\t\tRemote.close()");
+		source.append(";\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file108()
+	{
+		StringBuilder source = new StringBuilder(2231);
+		source.append("package ogc;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Video\n{\n\tprivate static int mode, front, back, width, height, stride;\n\n\t@Link\n\tprivate static native void VIDEO_Init();\n\n\t@Link\n\tprivate static native int VIDEO_GetPreferredMo");
+		source.append("de(int mode);\n\n\t@Link\n\tprivate static native int SYS_AllocateFramebuffer(int mode);\n\n\t@Link\n\tprivate static native void VIDEO_Configure(int mode);\n\n\t@Link\n\tprivate static native void VIDEO_ClearFrameBuffer(int mode, int buffer, int color);\n\n\t@Link\n\tprivat");
+		source.append("e static native void VIDEO_SetNextFramebuffer(int buffer);\n\n\t@Link\n\tprivate static native void VIDEO_SetBlack(boolean black);\n\n\t@Link\n\tprivate static native void VIDEO_Flush();\n\n\t@Link(\"VIDEO_WaitVSync\")\n\tpublic static native void waitForVBlank();\n\n\tpriva");
+		source.append("te static int allocate()\n\t{\n\t\tint address = SYS_AllocateFramebuffer(mode);\n\t\tif (address == 0)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\t// MEM_K0_TO_K1 gives the uncached alias used by the video interface.\n\t\tint buffer = address | 0x40000000;\n\t\tVIDEO_ClearFram");
+		source.append("eBuffer(mode, buffer, 0x10801080);\n\t\treturn buffer;\n\t}\n\n\tpublic static void init()\n\t{\n\t\tif (mode == 0)\n\t\t{\n\t\t\tVIDEO_Init();\n\t\t\tmode = VIDEO_GetPreferredMode(0);\n\t\t\tif (mode == 0)\n\t\t\t\trte.DynamicRuntime.rtError();\n\n\t\t\t// GXRModeObj starts with viTVMode, fb");
+		source.append("Width, efbHeight and xfbHeight.\n\t\t\twidth = MAGIC.rMem16(mode + 4) & 0xFFFF;\n\t\t\theight = MAGIC.rMem16(mode + 8) & 0xFFFF;\n\t\t\tstride = ((width + 15) & -16) * 2;\n\n\t\t\tif (width == 0 || (width & 1) != 0 || height == 0)\n\t\t\t\trte.DynamicRuntime.rtError();\n\n\t\t\tfro");
+		source.append("nt = allocate();\n\t\t\tVIDEO_Configure(mode);\n\t\t}\n\n\t\tVIDEO_SetNextFramebuffer(front);\n\t\tVIDEO_SetBlack(false);\n\t\tVIDEO_Flush();\n\t\twaitForVBlank();\n\n\t\tif ((MAGIC.rMem32(mode) & 1) != 0)\n\t\t\twaitForVBlank();\n\t}\n\n\tpublic static int getWidth()\n\t{\n\t\treturn width;\n");
+		source.append("\t}\n\n\tpublic static int getHeight()\n\t{\n\t\treturn height;\n\t}\n\n\tpublic static int getStride()\n\t{\n\t\treturn stride;\n\t}\n\n\tpublic static int getFrontBuffer()\n\t{\n\t\treturn front;\n\t}\n\n\tpublic static int getBackBuffer()\n\t{\n\t\tif (back == 0)\n\t\t\tback = allocate();\n\n\t\tre");
+		source.append("turn back;\n\t}\n\n\tpublic static void swap()\n\t{\n\t\tint previous = front;\n\t\tfront = getBackBuffer();\n\t\tback = previous;\n\t\tVIDEO_SetNextFramebuffer(front);\n\t\tVIDEO_Flush();\n\t\twaitForVBlank();\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file109()
+	{
+		StringBuilder source = new StringBuilder(176);
+		source.append("package ogc;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class Remote\n{\n\tstatic void init()\n\t{\n\t}\n\n\tstatic int read()\n\t{\n\t\treturn 0;\n\t}\n\n\tstatic void close()\n\t{\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file110()
+	{
+		StringBuilder source = new StringBuilder(962);
+		source.append("package ogc;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class Remote\n{\n\tprivate static final int B = 4, A = 8, HOME = 128, PLUS = 4096;\n\tprivate static boolean ready;\n\n\t@Link\n\tprivate static native int WPAD_Init();\n\n\t@Link\n\tprivate static nativ");
+		source.append("e int WPAD_ScanPads();\n\n\t@Link\n\tprivate static native int WPAD_ButtonsHeld(int channel);\n\n\t@Link\n\tprivate static native int WPAD_Shutdown();\n\n\tstatic void init()\n\t{\n\t\tready = WPAD_Init() >= 0;\n\t}\n\n\tstatic int read()\n\t{\n\t\tif (!ready)\n\t\t\treturn 0;\n\n\t\tWPAD_S");
+		source.append("canPads();\n\t\tint buttons = WPAD_ButtonsHeld(0);\n\n\t\t// The Wii Remote D-pad occupies bits 8 to 11 in the same order as PAD.\n\t\tint keys = buttons >> 8 & 15;\n\t\tif ((buttons & A) != 0)\n\t\t\tkeys |= Input.A;\n\n\t\tif ((buttons & B) != 0)\n\t\t\tkeys |= Input.B;\n\n\t\tif (");
+		source.append("(buttons & PLUS) != 0)\n\t\t\tkeys |= Input.START;\n\n\t\tif ((buttons & HOME) != 0)\n\t\t\tkeys |= Input.Z;\n\n\t\treturn keys;\n\t}\n\n\tstatic void close()\n\t{\n\t\tif (ready)\n\t\t\tWPAD_Shutdown();\n\n\t\tready = false;\n\t}\n}\n");
 		return source.toString();
 	}
 }

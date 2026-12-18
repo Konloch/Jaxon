@@ -20,10 +20,12 @@ package sjc.backend.arm;
 
 import sjc.backend.Architecture;
 import sjc.backend.Instruction;
+import sjc.compbase.Expr;
 import sjc.compbase.Marks;
 import sjc.compbase.Mthd;
 import sjc.compbase.Ops;
 import sjc.compbase.StdTypes;
+import sjc.output.ARMObject;
 
 /**
  * ARM7: Architecture backend for ARM7 processors
@@ -157,6 +159,56 @@ public class ARM7 extends Architecture
 	public void putRef(Object loc, int offset, Object ptr, int ptrOff)
 	{
 		mem.putInt(loc, offset, mem.getAddrAsInt(ptr, ptrOff));
+
+		if (ctx.imgOut instanceof ARMObject && loc != null)
+			((ARMObject) ctx.imgOut).reference(mem.getAddrAsInt(loc, offset), ptr != null);
+	}
+
+	@Override
+	public void finalizeInstructionAddresses(Mthd method, Instruction first, Object loc, int offset)
+	{
+		if (!(ctx.imgOut instanceof ARMObject))
+			return;
+
+		ARMObject object = (ARMObject) ctx.imgOut;
+		for (Instruction i = first; i != null; i = i.next)
+		{
+			if (i.type == IT_LITERAL && i.iPar3 != 0)
+				object.reference(mem.getAddrAsInt(loc, offset), true);
+			else if (i.type == IT_FIX && i.refMthd != null)
+				object.external(mem.getAddrAsInt(loc, offset), i.refMthd.linkSymbol);
+
+			offset += i.size;
+		}
+	}
+
+	@Override
+	public void genReserveNativeStack(int size)
+	{
+		if (size != 0)
+			insDataImm(IC_AL, IOD_SUB, RegSP, RegSP, size, 0);
+	}
+
+	@Override
+	public void genStoreNativeParameter(int offset, int src, int type)
+	{
+		insSingleTransfer(IC_AL, IOST_STRi32, getReg(1, src, false), RegSP, offset);
+	}
+
+	public void genLinkCall(Mthd method)
+	{
+		if (method.parSize != 0)
+			insBlockTransfer(IC_AL, IOBT_LDMFDu, RegSP, (1 << (method.parSize >> 2)) - 1);
+
+		// Save the Java stack in a callee-saved register and align the public call to eight bytes.
+		ins(0xE1A0400D); //mov r4, sp
+		ins(0xE3CDD007); //bic sp, sp, #7
+		ins(0xE59FC008); //ldr ip, [pc, #8]
+		ins(0xE1A0E00F); //mov lr, pc
+		ins(0xE12FFF1C); //bx ip
+		ins(0xEA000000); //skip the relocated function pointer
+		ins(0).refMthd = method;
+		ins(0xE1A0D004); //mov sp, r4
 	}
 	
 	public void putCodeRef(Object loc, int offset, Object ptr, int ptrOff)
@@ -427,20 +479,25 @@ public class ARM7 extends Architecture
 	{
 		if (curMthd.varSize > 0)
 			insDataImm(IC_AL, IOD_ADD, RegSP, RegSP, curMthd.varSize, 0);
+
 		insBlockTransfer(IC_AL, IOBT_LDMFDu, RegSP, (1 << RegBASE) | (1 << RegLR));
+
 		if (curMthd.parSize > 0)
 		{
 			if (curMthd.parSize > 0xFF)
 				fatalError("too many parameters");
+
 			insDataImm(IC_AL, IOD_ADD, RegSP, RegSP, curMthd.parSize, 0);
 		}
-		insDataReg(IC_AL, IOD_MOV, RegPC, 0, RegLR);
+
 		if (curInlineLevel > 0)
-		{ //end of method inlining
+		{
+			curInlineLevel--;
 			curMthd = outline;
 			return;
 		}
-		//normal end of method
+
+		insDataReg(IC_AL, IOD_MOV, RegPC, 0, RegLR);
 		curMthd = null;
 	}
 	
@@ -486,9 +543,13 @@ public class ARM7 extends Architecture
 	{
 		int dstReg, srcReg;
 		off = mem.getAddrAsInt(loc, off);
-		if ((dstReg = getReg(1, dst, false)) == -1)
+
+		if ((dstReg = getReg(1, dst, true)) == -1)
 			return;
-		if (src == 0)
+
+		if (src == 0 && loc != null && ctx.imgOut instanceof ARMObject)
+			insLoadLit(IC_AL, dstReg, off, true);
+		else if (src == 0)
 			genLoadConstVal(dst, off, StdTypes.T_INT);
 		else
 		{
@@ -518,7 +579,12 @@ public class ARM7 extends Architecture
 		if (src == 0)
 		{ //absolute address
 			srcReg = RegHLP;
-			insMoveConst(IC_AL, RegHLP, mem.getAddrAsInt(loc, off), 0);
+
+			if (loc != null && ctx.imgOut instanceof ARMObject)
+				insLoadLit(IC_AL, RegHLP, mem.getAddrAsInt(loc, off), true);
+			else
+				insMoveConst(IC_AL, RegHLP, mem.getAddrAsInt(loc, off), 0);
+
 			off = 0;
 		}
 		else
@@ -550,6 +616,7 @@ public class ARM7 extends Architecture
 					return;
 				insSingleReducedTransfer(IC_AL, IOSR_LDRZH, dstReg, srcReg, off);
 				return;
+			case StdTypes.T_DPTR:
 			case StdTypes.T_LONG:
 				if ((dst2Reg = getReg(2, dstReg, true)) == -1)
 					return;
@@ -708,6 +775,15 @@ public class ARM7 extends Architecture
 	
 	public void genPushConstVal(int val, int type)
 	{
+		if (type == StdTypes.T_DPTR)
+		{
+			if (val != 0)
+				fatalError("non-null interface constant");
+			else
+				genPushConstDoubleOrLongVal(0L, false);
+			return;
+		}
+
 		insMoveConst(IC_AL, RegHLP, val, 0);
 		insBlockTransfer(IC_AL, IOBT_STMFDu, RegSP, 1 << RegHLP);
 	}
@@ -721,12 +797,19 @@ public class ARM7 extends Architecture
 	
 	public void genPush(int src, int type)
 	{
-		insBlockTransfer(IC_AL, IOBT_STMFDu, RegSP, src); //src is already a mask
+		if (type != StdTypes.T_LONG && type != StdTypes.T_DPTR && type != StdTypes.T_DBL)
+			src = bitSearch(src, 1, 0);
+
+		insBlockTransfer(IC_AL, IOBT_STMFDu, RegSP, src);
 	}
 	
 	public void genPop(int dst, int type)
 	{
-		insBlockTransfer(IC_AL, IOBT_LDMFDu, RegSP, dst); //dst is already a mask
+		if (type != StdTypes.T_LONG && type != StdTypes.T_DPTR && type != StdTypes.T_DBL)
+			dst = bitSearch(dst, 1, 0);
+
+		writtenRegs |= dst & RegALL;
+		insBlockTransfer(IC_AL, IOBT_LDMFDu, RegSP, dst);
 	}
 	
 	public void genAssign(int dst, int srcReg, int type)
@@ -744,6 +827,7 @@ public class ARM7 extends Architecture
 			case StdTypes.T_SHRT:
 				insSingleReducedTransfer(IC_AL, IOSR_STRH, src, dst, 0);
 				return;
+			case StdTypes.T_DPTR:
 			case StdTypes.T_LONG:
 				if ((src2 = getReg(2, srcReg, false)) == -1)
 					return;
@@ -1097,7 +1181,11 @@ public class ARM7 extends Architecture
 	{
 		if ((dst = getReg(1, dst, true)) == -1)
 			return;
-		insMoveConst(IC_AL, dst, mem.getAddrAsInt(unitLoc, 0), 0);
+
+		if (ctx.imgOut instanceof ARMObject)
+			insLoadLit(IC_AL, dst, mem.getAddrAsInt(unitLoc, 0), true);
+		else
+			insMoveConst(IC_AL, dst, mem.getAddrAsInt(unitLoc, 0), 0);
 	}
 	
 	public void genSaveInstContext()
@@ -1120,16 +1208,42 @@ public class ARM7 extends Architecture
 	
 	public void genCall(int off, int clssReg, int parSize)
 	{
-		fatalError("unsupported function genCall");
+		if ((clssReg = getReg(1, clssReg, false)) == -1)
+			return;
+
+		if (ctx.codeStart == 0)
+		{
+			insDataReg(IC_AL, IOD_MOV, RegLR, 0, RegPC);
+			insSingleTransfer(IC_AL, IOST_LDRi32, RegPC, clssReg, off);
+		}
+		else
+		{
+			insSingleTransfer(IC_AL, IOST_LDRi32, RegHLP, clssReg, off);
+			insMoveConst(IC_AL, RegLR, ctx.codeStart, 0);
+			insDataReg(IC_AL, IOD_ADD, RegHLP, RegHLP, RegLR);
+			insDataReg(IC_AL, IOD_MOV, RegLR, 0, RegPC);
+			insDataReg(IC_AL, IOD_MOV, RegPC, 0, RegHLP);
+		}
 	}
 	
 	public void genCallIndexed(int intfReg, int off, int parSize)
 	{
-		fatalError("unsupported function genCallIndexed");
+		if ((intfReg = getReg(2, intfReg, false)) == -1)
+			return;
+
+		insSingleTransfer(IC_AL, IOST_LDRi32, RegHLP, intfReg, off);
+		insDataReg(IC_AL, IOD_ADD, RegHLP, RegCLSS, RegHLP);
+		genCall(0, 1 << RegHLP, parSize);
 	}
 	
 	public void genCallConst(Mthd obj, int parSize)
 	{
+		if (ctx.imgOut instanceof ARMObject && (obj == ctx.rteDRNewMultArrayMd || obj == ctx.rteDRIsArrayMd))
+		{
+			fatalError("ARM objects do not support multidimensional allocation or array type checks");
+			return;
+		}
+
 		insPatchedCall(obj, parSize);
 	}
 	
@@ -1182,6 +1296,7 @@ public class ARM7 extends Architecture
 			case StdTypes.T_CHAR:
 			case StdTypes.T_INT:
 			case StdTypes.T_PTR:
+			case StdTypes.T_DPTR:
 				if ((src1 = getReg(1, src1, false)) == -1 || (src2 = getReg(1, src2, false)) == -1)
 					return 0;
 				insDataReg(IC_AL, IOD_CMPupd, 0, src1, src2);
@@ -1269,22 +1384,29 @@ public class ARM7 extends Architecture
 	public void genMoveFromPrimary(int dstR, int type)
 	{
 		int reg;
+
 		if (type == StdTypes.T_LONG || type == StdTypes.T_DPTR)
 		{
-			if ((reg = getReg(2, dstR, false)) == -1)
+			if ((reg = getReg(2, dstR, true)) == -1)
 				return;
+
 			if (reg != 1)
 				insDataReg(IC_AL, IOD_MOV, reg, 0, 1);
 		}
-		if ((reg = getReg(1, dstR, false)) == -1)
+
+		if ((reg = getReg(1, dstR, true)) == -1)
 			return;
+
 		if (reg != 0)
 			insDataReg(IC_AL, IOD_MOV, reg, 0, 0);
 	}
 	
 	public void genMoveIntfMapFromPrimary(int dst)
 	{
-		fatalError("unsupported function genMoveIntfMapFromPrimary");
+		if ((dst = getReg(2, dst, true)) == -1)
+			return;
+
+		insDataReg(IC_AL, IOD_MOV, dst, 0, 0);
 	}
 	
 	public void genSavePrimary(int type)
@@ -1321,6 +1443,47 @@ public class ARM7 extends Architecture
 		insBranch(IC_CC, onSuccess);
 	}
 	
+	public boolean genIntFill(Expr array, Expr index, Expr length, Expr value)
+	{
+		if (usedRegs != 0)
+			return false;
+
+		Instruction block = getUnlinkedInstruction(), tail = getUnlinkedInstruction(), done = getUnlinkedInstruction();
+		length.genOutputVal(1 << 1, ctx);
+		insDataImm(IC_AL, IOD_CMPupd, 0, 1, 0, 0);
+		insBranch(IC_LE, done);
+
+		array.genOutputVal(1, ctx);
+		index.genOutputVal(1 << 2, ctx);
+		value.genOutputVal(1 << 3, ctx);
+		genLoadDerefAddr(1, 1, 1 << 2, ctx.rteSArray.instScalarTableSize, 4);
+		insDataReg(IC_AL, IOD_ADD, 2, 2, 1);
+		genStoreVarVal(regBase, null, index.getDestVar().relOff, 1 << 2, StdTypes.T_INT);
+
+		// Store eight words per transfer, then finish the remaining zero to seven words.
+		insDataImm(IC_AL, IOD_CMPupd, 0, 1, 8, 0);
+		insBranch(IC_LT, tail);
+
+		for (int reg = 4; reg <= 8; reg++)
+			insDataReg(IC_AL, IOD_MOV, reg, 0, 3);
+
+		insDataReg(IC_AL, IOD_MOV, 2, 0, 3);
+		insDataReg(IC_AL, IOD_MOV, RegHLP, 0, 3);
+		appendInstruction(block);
+		insBlockTransfer(IC_AL, 0x08A00000, 0, 0x11FC); //stmia r0!, {r2-r8,r12}
+		insDataImm(IC_AL, IOD_SUB, 1, 1, 8, 0);
+		insDataImm(IC_AL, IOD_CMPupd, 0, 1, 8, 0);
+		insBranch(IC_GE, block);
+
+		appendInstruction(tail);
+		insDataImm(IC_AL, IOD_SUB | IOD_M_updFlags, 1, 1, 1, 0);
+		ins(IC_GE | 0x04803004); //strge r3, [r0], #4
+		insBranch(IC_GT, tail);
+		appendInstruction(done);
+		deallocReg(RegALL);
+		return true;
+	}
+
 	public void genLoadDerefAddr(int destReg, int objReg, int indReg, int baseOffset, int entrySize)
 	{
 		int op, shift;
@@ -1575,29 +1738,37 @@ public class ARM7 extends Architecture
 	
 	protected void insLoadLit(int cond, int dstReg, int value, int acceptDiff)
 	{
-		Instruction lit;
-		//TODO handle acceptDiff
-		//first: try to find the same literal
-		lit = literals;
+		insLoadLit(cond, dstReg, value, false);
+	}
+
+	private void insLoadLit(int cond, int dstReg, int value, boolean reference)
+	{
+		Instruction lit = literals;
 		while (lit != null)
 		{
-			if (lit.iPar1 == value)
+			if (lit.iPar1 == value && (lit.iPar3 != 0) == reference)
 				break;
+
 			lit = lit.next;
 		}
+
 		if (lit == null)
 		{
 			lit = getUnlinkedInstruction();
+
 			if (lastLiteral == null)
 				literals = lit;
 			else
 				lastLiteral.next = lit;
+
 			lastLiteral = lit;
 			lit.type = IT_LITERAL;
 			lit.size = 4;
 			lit.iPar1 = value;
+			lit.iPar3 = reference ? 1 : 0;
 			lit.replaceInt(0, value);
 		}
+
 		Instruction me = getUnlinkedInstruction();
 		appendInstruction(me);
 		me.type = IT_LDR_LIT;

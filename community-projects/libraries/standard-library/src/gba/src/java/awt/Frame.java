@@ -1,0 +1,149 @@
+package java.awt;
+
+import java.awt.event.WindowEvent;
+import java.platform.Screen;
+
+/**
+ * @author Konloch
+ * @date 12/18/2026
+ */
+public class Frame extends Window
+{
+	private String title;
+	private boolean closing;
+
+	public Frame()
+	{
+		this("");
+	}
+
+	public Frame(String title)
+	{
+		setTitle(title);
+	}
+
+	public String getTitle()
+	{
+		return title;
+	}
+
+	public void setTitle(String title)
+	{
+		this.title = title == null ? "" : title;
+	}
+
+	@Override
+	public void setSize(int width, int height)
+	{
+		if (getWidth() == width && getHeight() == height)
+			return;
+
+		dispatchResize(width, height);
+	}
+
+	@Override
+	public void setVisible(boolean visible)
+	{
+		if (isVisible() == visible)
+			return;
+
+		if (!visible)
+		{
+			dispose();
+			return;
+		}
+
+		if (getWidth() == 0 || getHeight() == 0)
+			pack();
+
+		Screen.open(getWidth(), getHeight());
+		super.setVisible(true);
+
+		if (isVisible())
+			windowChanged(WindowEvent.WINDOW_OPENED);
+	}
+
+	public void run()
+	{
+		if (!isVisible())
+			rte.DynamicRuntime.rtError();
+
+		Screen.run(this);
+	}
+
+	@Override
+	public void dispose()
+	{
+		if (!isVisible())
+			return;
+
+		super.setVisible(false);
+		Screen.close();
+		dispatchFocus(false);
+		windowChanged(WindowEvent.WINDOW_CLOSED);
+	}
+
+	public void dispatchFrame()
+	{
+		if (canvas != null)
+			canvas.repaint();
+		else
+			repaint();
+	}
+
+	public void dispatchResize(int width, int height)
+	{
+		super.setSize(width, height);
+
+		if (canvas != null)
+			canvas.setSize(width, height);
+	}
+
+	public void dispatchClose()
+	{
+		if (closing || !isVisible())
+			return;
+
+		closing = true;
+
+		windowChanged(WindowEvent.WINDOW_CLOSING);
+		dispose();
+		closing = false;
+	}
+
+	public void dispatchFocus(boolean focused)
+	{
+		if (hasFocus() == focused)
+			return;
+
+		focusChanged(focused);
+
+		if (canvas != null)
+			canvas.focusChanged(focused);
+
+		windowChanged(focused ? WindowEvent.WINDOW_ACTIVATED : WindowEvent.WINDOW_DEACTIVATED);
+	}
+
+	public void dispatchKey(int id, int code, int character, int modifiers)
+	{
+		if (canvas != null && canvas.isShowing())
+			canvas.key(id, code, character, modifiers);
+
+		if (isVisible())
+			key(id, code, character, modifiers);
+	}
+
+	public void dispatchMouse(int id, int x, int y, int button, int modifiers)
+	{
+		dispatchMouse(id, x, y, button, modifiers, 0, 0);
+	}
+
+	public void dispatchMouse(int id, int x, int y, int button, int modifiers, int dx, int dy)
+	{
+		if (canvas != null && canvas.isShowing())
+			canvas.mouse(id, x, y, button, modifiers, dx, dy);
+
+		if (isVisible())
+			mouse(id, x, y, button, modifiers, dx, dy);
+	}
+}

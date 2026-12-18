@@ -21,7 +21,10 @@ public class Help
 		System.out.println("  run [arguments...]                  Build and run the project with these arguments");
 		System.out.println("  run <file.java> [arguments...]      Run one file outside a project");
 		System.out.println("  sjc <options and sources>           Run the compiler directly");
-		System.out.println("  Targets: windows-x86, windows-amd64, windows-arm64, linux-x86, linux-amd64, linux-arm64, macos-arm64, macos-amd64, wasm32, wasm64, baremetal-x86, baremetal-amd64, atmega");
+		System.out.println("  toolchain list                      Show SDK locations");
+		System.out.println("  toolchain check <toolchain>         Check the toolchain");
+		System.out.println("  toolchain set <toolchain> <folder>  Save the absolute SDK path");
+		System.out.println("  Targets: windows-x86, windows-amd64, windows-arm64, linux-x86, linux-amd64, linux-arm64, macos-arm64, macos-amd64, wasm32, wasm64, gba, nds, switch, 3ds, vita, psp, n64, gamecube, wii, wiiu, ps1, ps2, baremetal-x86, baremetal-amd64, atmega");
 		System.out.println("  Example: jaxon new MyApp windows-amd64 mac-arm64 mac-amd64 json");
 		System.out.println("  Browser: jaxon new MyApp html");
 		System.out.println();

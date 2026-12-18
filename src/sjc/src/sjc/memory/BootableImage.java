@@ -80,6 +80,7 @@ public class BootableImage extends ImageContainer
 		int i;
 		
 		ctx = ictx;
+		bigEndian = ctx.arch.bigEndian;
 		memBlock = new byte[size];
 		baseAddress = base; //this is the offset to which the image should be loaded to
 		firstObj = lastObj = null;

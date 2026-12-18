@@ -1884,11 +1884,12 @@ public class Magic extends CtxBasedConfig
 		}
 		while (pa != null)
 		{
-			if (cnt + size >= arch.maxInstrCodeSize)
+			if (instr != null && cnt + size >= arch.maxInstrCodeSize)
 			{
 				instr.size = cnt;
 				instr = null;
 			}
+
 			if (instr == null)
 			{
 				instr = arch.getUnlinkedInstruction();
@@ -1897,17 +1898,14 @@ public class Magic extends CtxBasedConfig
 				instr.inlineUnitSize = size;
 				cnt = 0;
 			}
+
 			value = pa.expr.getConstIntValue(ctx);
-			instr.code[cnt++] = (byte) value;
-			if (size > 1)
+			for (int i = 0; i < size; i++)
 			{
-				instr.code[cnt++] = (byte) (value >>> 8);
-				if (size > 2)
-				{
-					instr.code[cnt++] = (byte) (value >>> 16);
-					instr.code[cnt++] = (byte) (value >>> 24);
-				}
+				int shift = arch.bigEndian ? size - 1 - i : i;
+				instr.code[cnt++] = (byte) (value >>> (shift * 8));
 			}
+
 			pa = pa.nextParam;
 		}
 		if (instr != null)

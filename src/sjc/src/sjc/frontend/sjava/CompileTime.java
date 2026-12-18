@@ -566,6 +566,14 @@ class CompileTime extends StdTypes
 			if (name.equals(owner.name))
 				return call(call);
 
+			if (name.equals("MAGIC") && call.id.equals("getPlatform") && call.par == null)
+			{
+				if (ctx.targetPlatform == null)
+					throw new IllegalArgumentException("no target platform configured");
+
+				return new ExStr(ctx.targetPlatform, ref.fileID, ref.line, ref.col);
+			}
+
 			if (name.equals("MAGIC") && call.id.equals("getNamedString") && call.par != null &&
 					call.par.nextParam == null && call.par.expr instanceof ExStr)
 			{
@@ -590,6 +598,12 @@ class CompileTime extends StdTypes
 			if (left instanceof ExStr)
 			{
 				String value = ((ExStr) left).value;
+
+				if (call.id.equals("equals") && call.par != null && call.par.nextParam == null)
+				{
+					Expr other = expression(call.par.expr);
+					return number(ref, T_BOOL, other instanceof ExStr && value.equals(((ExStr) other).value) ? 1 : 0);
+				}
 
 				if (call.id.equals("length") && call.par == null)
 					return number(ref, T_INT, value.length());

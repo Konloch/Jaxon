@@ -629,7 +629,18 @@ public abstract class ExAbsCall extends Expr
 		int type;
 		boolean forceInline;
 		
-		if ((dest.modifier & Modifier.M_NAT) != 0 && !(ctx.imgOut instanceof sjc.backend.wasm.WasmModule))
+		if (dest.linkSymbol != null)
+		{
+			if (ctx.imgOut instanceof sjc.output.ARM64Object)
+				((sjc.backend.arm.ARM64) ctx.arch).genLinkCall(dest);
+			else if (ctx.imgOut instanceof sjc.output.PPCObject)
+				((sjc.backend.ppc.PPC) ctx.arch).genLinkCall(dest);
+			else if (ctx.imgOut instanceof sjc.output.MIPSObject)
+				((sjc.backend.mips.MIPS) ctx.arch).genLinkCall(dest);
+			else
+				((sjc.backend.arm.ARM7) ctx.arch).genLinkCall(dest);
+		}
+		else if ((dest.modifier & Modifier.M_NAT) != 0 && !(ctx.imgOut instanceof sjc.backend.wasm.WasmModule))
 		{ //call native method
 			ctx.arch.genCallNative(!ctx.embedded ? dest.nativeAddress.owner.outputLocation : ctx.ramLoc,
 					dest.nativeAddress.relOff, ctx.dynaMem, dest.parSize, reg == 0 ? 0 : getRegType(ctx));

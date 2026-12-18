@@ -53,6 +53,9 @@ public class Jaxon
 		if(args[0].equals("install") || args[0].equals("uninstall") || args[0].equals("upgrade"))
 			return Installer.run(args);
 
+		if (args[0].equals("toolchain"))
+			return DevkitARM.toolchain(args);
+
 		if (args[0].equals("build"))
 		{
 			boolean analyze = false;

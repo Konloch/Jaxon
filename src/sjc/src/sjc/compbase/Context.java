@@ -97,6 +97,7 @@ public class Context
 	public Pack defUnits;
 	public Unit langRoot;
 	public String startMethod;
+	public String targetPlatform;
 	public Unit startUnit;
 	public Mthd startMthd;
 	public Unit langString;

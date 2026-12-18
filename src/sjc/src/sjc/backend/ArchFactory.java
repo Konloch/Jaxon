@@ -80,6 +80,11 @@ public class ArchFactory
 		v.println("  atmegaopt - optimized Atmel ATmega");
 		v.println("  arm7      - ARM7 (experimental)");
 		v.println("  arm64     - AArch64 integer code generation (experimental)");
+		v.println("  ppc       - PowerPC 32-bit integer code generation");
+		v.println("  allegrex  - PSP MIPS integer code generation");
+		v.println("  vr4300    - Nintendo 64 MIPS integer code generation");
+		v.println("  r3000     - PlayStation MIPS integer code generation");
+		v.println("  r5900     - PlayStation 2 MIPS integer code generation");
 
 		v.println("  mycpu     - MyCPU (very exp.)");
 		v.println("  myvcpu2   - MyVCPU2 (alpha)");
@@ -114,6 +119,10 @@ public class ArchFactory
 			return new ARM64();
 		if (name.equals("arm7"))
 			return new ARM7();
+		if (name.equals("ppc"))
+			return new sjc.backend.ppc.PPC();
+		if (name.equals("allegrex") || name.equals("vr4300") || name.equals("r3000") || name.equals("r5900"))
+			return new sjc.backend.mips.MIPS(name);
 		if (name.equals("mycpu"))
 			return new MyCPU();
 		if (name.equals("myvcpu2"))

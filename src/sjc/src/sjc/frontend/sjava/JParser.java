@@ -412,6 +412,32 @@ public class JParser extends ScannerTokens
 
 					mod_marker |= Marks.K_EXPORT;
 				}
+				else if (type.name.str.equals("Link") && type.name.next == null)
+				{
+					if (curClass == null || !allowAllModifiers || mod_import != null ||
+							!(ctx.imgOut instanceof sjc.output.ARMObject) && !(ctx.imgOut instanceof sjc.output.ARM64Object) &&
+							!(ctx.imgOut instanceof sjc.output.MIPSObject) && !(ctx.imgOut instanceof sjc.output.PPCObject))
+					{
+						parserError("@Link requires a console object target and a static native method");
+						return false;
+					}
+
+					mod_import = "";
+					if (accept(S_ENC, E_RO))
+					{
+						if (has(S_SCT))
+						{
+							mod_symbol = s.nxtSym.strBuf;
+							accept();
+						}
+
+						if (mod_symbol == null || mod_symbol.length() == 0 || mod_symbol.indexOf((char) 0) >= 0 || !accept(S_ENC, E_RC))
+						{
+							parserError("Expected a symbol name in @Link");
+							return false;
+						}
+					}
+				}
 				else if (type.name.str.equals("Import") && type.name.next == null)
 				{
 					if (curClass == null || !allowAllModifiers || mod_import != null || !accept(S_ENC, E_RO) || !has(S_SCT))
@@ -1325,7 +1351,9 @@ public class JParser extends ScannerTokens
 							if (importSymbol == null)
 								importSymbol = nm.name;
 
-							if (ctx.imgOut instanceof sjc.backend.wasm.WasmModule)
+							if (importModule.length() == 0)
+								nm.linkSymbol = importSymbol;
+							else if (ctx.imgOut instanceof sjc.backend.wasm.WasmModule)
 								((sjc.backend.wasm.WasmModule) ctx.imgOut).imports.declare(nm, importModule, importSymbol);
 							else
 							{

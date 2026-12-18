@@ -12,12 +12,14 @@ import yaml.Yaml;
 class ProjectBuild
 {
 	static final String DEFAULT_MAIN = "app.Main";
+	static final String BUNDLED_VERSION = "1.1.4";
 	private static final String[] PROJECT_FIELDS = {"name", "main", "version", "symbols", "sources", "targets", "dependencies", "javascript", "html", "resources"};
 	private static final String[] TARGET_FIELDS = {"version", "arch", "console", "format", "profile", "backend", "runtime", "bootloader", "output", "native", "bindings", "platform", "export", "embed", "sources"};
 	private WebExport web;
 	String id, name, version;
 	private String profile, qualified, mainClass, projectVersion;
 	private File output, map, bootloader, header;
+	private File[] auxiliary = new File[0];
 	private NativeDependencies libraries;
 	private boolean symbols, library, analyze;
 	private String[] sourceRoots;
@@ -217,6 +219,9 @@ class ProjectBuild
 				build.web.check(other.map);
 				build.web.check(other.header);
 
+				for (File file : other.auxiliary)
+					build.web.check(file);
+
 				if (other.web != null)
 					build.web.check(other.web);
 			}
@@ -231,9 +236,20 @@ class ProjectBuild
 		{
 			System.out.println("Building " + build.id);
 
+			if (handheld(build.name))
+			{
+				int result = DevkitARM.build(build.name, build.inputs, build.mainClass, build.output, build.analyze, build.projectVersion);
+				if (result != 0)
+					return result;
+
+				System.out.println("Built " + build.output.getPath());
+				continue;
+			}
+
 			File sdk = wasm(build.name) ? null : packages.root(build.id);
 			HostIO host = new HostIO();
 			host.projectVersion = build.projectVersion;
+			host.targetPlatform = build.name;
 			host.libraries = build.libraries;
 
 			if (sdk != null && build.libraries != null)
@@ -346,8 +362,11 @@ class ProjectBuild
 			if (target.type() == Yaml.MAPPING)
 				build.web = WebExport.configure(manifest, target, build.profile, build.output, build.header);
 
-			if (desktop(build.name) || wasm(build.name))
+			if (desktop(build.name) || wasm(build.name) || handheld(build.name))
 				build.mainClass = mainClass;
+
+			if (handheld(build.name) && mainClass == null)
+				throw new IOException("The " + build.name + " target requires a main class");
 
 			if (build.profile.equals("wasi") && mainClass == null)
 				throw new IOException("The wasi profile requires a main class");
@@ -361,8 +380,7 @@ class ProjectBuild
 				if (build.profile.equals(other.profile))
 					throw new IOException("Duplicate target: " + build.qualified);
 
-				if (build.overlaps(other.output) || build.overlaps(other.map) || other.header != null && build.overlaps(other.header) ||
-						other.web != null && (build.overlaps(other.web.pageFile) || build.overlaps(other.web.scriptFile)))
+				if (build.overlaps(other))
 					throw new IOException("Overlapping target outputs: " + other.id + " and " + build.id);
 			}
 
@@ -380,7 +398,12 @@ class ProjectBuild
 					throw new IOException("Target output would replace bootloader: " + image.bootloader.getPath());
 
 				if (image.libraries != null)
+				{
 					image.libraries.checkOutputs(build.output, build.map, build.bootloader, build.header, build.libraries);
+
+					for (File file : build.auxiliary)
+						image.libraries.checkOutputs(build.output, build.map, build.bootloader, file, null);
+				}
 			}
 		}
 
@@ -423,7 +446,7 @@ class ProjectBuild
 
 	static String platform(String key)
 	{
-		if (wasm(key))
+		if (wasm(key) || handheld(key))
 			return key;
 
 		int dash = key.indexOf('-');
@@ -437,6 +460,50 @@ class ProjectBuild
 			return "baremetal";
 
 		return null;
+	}
+
+	static boolean bundled(String name)
+	{
+		return wasm(name) || handheld(name);
+	}
+
+	static boolean handheld(String name)
+	{
+		return name.equals("gba") || name.equals("nds") || name.equals("switch") || name.equals("3ds") ||
+				name.equals("vita") || name.equals("psp") || name.equals("n64") || name.equals("gamecube") ||
+				name.equals("wii") || name.equals("wiiu") || name.equals("ps1") || name.equals("ps2");
+	}
+
+	private static String handheldFormat(String name)
+	{
+		if (name.equals("switch"))
+			return "nro";
+
+		if (name.equals("3ds"))
+			return "3dsx";
+
+		if (name.equals("vita"))
+			return "vpk";
+
+		if (name.equals("psp"))
+			return "pbp";
+
+		if (name.equals("n64"))
+			return "z64";
+
+		if (name.equals("gamecube") || name.equals("wii"))
+			return "dol";
+
+		if (name.equals("wiiu"))
+			return "rpx";
+
+		if (name.equals("ps1"))
+			return "exe";
+
+		if (name.equals("ps2"))
+			return "elf";
+
+		return name;
 	}
 
 	static boolean wasm(String name)
@@ -461,7 +528,7 @@ class ProjectBuild
 
 	private static String architecture(String name, String arch)
 	{
-		if (name == null || wasm(name))
+		if (name == null || wasm(name) || handheld(name))
 			return null;
 
 		if (name.equals("atmega"))
@@ -608,7 +675,7 @@ class ProjectBuild
 		if (libs != null && (!desktop(name) || libs.type() != Yaml.SEQUENCE))
 			throw new IOException("native must be a list of libraries for a desktop target");
 
-		if (backend != null && (name.equals("macos") || wasm(name)))
+		if (backend != null && (name.equals("macos") || wasm(name) || handheld(name)))
 			throw new IOException("backend is only supported by windows, linux, atmega and baremetal");
 
 		if (runtime != null && !name.equals("atmega") && !name.equals("baremetal"))
@@ -638,6 +705,20 @@ class ProjectBuild
 		}
 		else if (wasm(name))
 			arch = name;
+		else if (name.equals("switch"))
+			arch = "arm64";
+		else if (name.equals("3ds"))
+			arch = "arm11";
+		else if (name.equals("vita"))
+			arch = "armv7";
+		else if (name.equals("psp") || name.equals("ps1"))
+			arch = "mips";
+		else if (name.equals("n64") || name.equals("ps2"))
+			arch = "mips64";
+		else if (name.equals("gamecube") || name.equals("wii") || name.equals("wiiu"))
+			arch = "powerpc";
+		else if (handheld(name))
+			arch = name.equals("nds") ? "arm9" : "arm7";
 		else if (arch == null && name.equals("atmega"))
 			arch = "avr";
 		else if (arch == null)
@@ -701,6 +782,11 @@ class ProjectBuild
 				format = "macho";
 
 			profile = arch.equals("amd64") ? "mac-amd64" : "mac-arm64";
+		}
+		else if (handheld(name))
+		{
+			required = handheldFormat(name);
+			profile = name;
 		}
 		else if(name.equals("atmega"))
 		{
@@ -768,6 +854,9 @@ class ProjectBuild
 
 		output = projectPath(null, path, "Target output");
 
+		if (handheld(name))
+			handheldOutputs();
+
 		if (library)
 			header = new File(output.getPath() + ".h");
 		else if (bindings != null)
@@ -783,7 +872,7 @@ class ProjectBuild
 		if (metadata(relative))
 			throw new IOException("Target output would replace project metadata");
 
-		if (relative.equals(standard))
+		if (relative.equals(Jaxon.lower(standard)))
 			map = new File(output.getParentFile(), "build_sym_info.txt");
 		else
 			map = new File(output.getPath() + ".sym.txt");
@@ -811,16 +900,63 @@ class ProjectBuild
 			file += ".img";
 		else if (name.equals("atmega"))
 			file += ".hex";
+		else if (name.equals("psp"))
+			file = "EBOOT.PBP";
+		else if (handheld(name))
+			file += "." + handheldFormat(name);
 		else if (wasm(name))
 			file += ".wasm";
 
 		return "build/" + folder + '/' + file;
 	}
 
+	private void handheldOutputs()
+	{
+		String[] suffixes;
+
+		if (name.equals("switch"))
+			suffixes = new String[]{".o", ".elf", ".nacp", ".specs"};
+		else if (name.equals("vita"))
+			suffixes = new String[]{".o", ".elf", ".velf", ".self", ".sfo"};
+		else if (name.equals("psp"))
+			suffixes = new String[]{".o", ".elf", ".sfo", ".strip.elf"};
+		else if (name.equals("n64"))
+			suffixes = new String[]{".o", ".elf", ".tmp"};
+		else if (name.equals("ps2"))
+			suffixes = new String[]{".o"};
+		else
+			suffixes = new String[]{".o", ".elf"};
+
+		auxiliary = new File[suffixes.length];
+		for (int i = 0; i < suffixes.length; i++)
+			auxiliary[i] = new File(output.getPath() + suffixes[i]);
+	}
+
+	private boolean overlaps(ProjectBuild other)
+	{
+		if (overlaps(other.output) || overlaps(other.map) || overlaps(other.header))
+			return true;
+
+		for (File file : other.auxiliary)
+			if (overlaps(file))
+				return true;
+
+		return other.web != null && (overlaps(other.web.pageFile) || overlaps(other.web.scriptFile));
+	}
+
 	private boolean overlaps(File file)
 	{
-		return file != null && (overlap(output, file) || overlap(map, file) || header != null && overlap(header, file) ||
-				web != null && web.overlaps(file));
+		if (file == null)
+			return false;
+
+		if (overlap(output, file) || overlap(map, file) || header != null && overlap(header, file))
+			return true;
+
+		for (File other : auxiliary)
+			if (overlap(other, file))
+				return true;
+
+		return web != null && web.overlaps(file);
 	}
 
 	static boolean overlap(File first, File second)
@@ -852,13 +988,15 @@ class ProjectBuild
 
 		if (wasm(name))
 			WasmRuntime.sources(inputs, profile.equals("wasi"), name.equals("wasm64"));
+		else if (handheld(name))
+			DevkitARM.sources(inputs, name);
 		else
 			packages.addSources(id, name, sdk, selected, runtimeArch());
 
 		if (web != null)
-			WebRuntime.sources(inputs, true);
-		else if (backend == null && (profile.equals("win-exe") || profile.equals("win-app")) && packages.windowsFrame(id))
-			WebRuntime.sources(inputs, false);
+			WebRuntime.sources(inputs, "js");
+		else if (backend == null && (profile.equals("win-exe") || profile.equals("win-app") || profile.equals("llb")) && packages.desktopFrame(id))
+			WebRuntime.sources(inputs, name);
 
 		if (runtime != null && !atmega)
 			addSourceDirectory(runtime, "Firmware runtime");
