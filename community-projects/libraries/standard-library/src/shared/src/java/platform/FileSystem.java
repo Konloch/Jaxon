@@ -1,5 +1,6 @@
 package java.platform;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -14,6 +15,29 @@ public interface FileSystem
 	{
 		String pathKey(String path);
 	}
+
+	interface Operations
+	{
+		String realPath(File file) throws IOException;
+
+		boolean isLink(File file) throws IOException;
+
+		boolean canExecute(File file);
+
+		void copy(File source, File destination, boolean replace) throws IOException;
+
+		boolean move(File source, File destination, boolean replace);
+
+		// Never fall back to copy and delete. Report unsupported atomic moves separately.
+		boolean atomicMove(File source, File destination, boolean replace) throws IOException;
+
+		long lock(File file, boolean create) throws IOException;
+
+		void unlock(long handle);
+	}
+
+	// Providers without extended file operations throw UnsupportedOperationException.
+	Operations operations();
 
 	char separator();
 

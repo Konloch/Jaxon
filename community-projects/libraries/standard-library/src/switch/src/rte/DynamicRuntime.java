@@ -6,11 +6,18 @@ package rte;
  */
 public class DynamicRuntime
 {
+	public static long currentThrowFrame;
+
 	@Link
 	private static native long calloc(long count, long size);
 
-	@Link("abort")
-	public static native void rtError();
+	@Link
+	private static native void abort();
+
+	public static void rtError()
+	{
+		abort();
+	}
 
 	public static Object newInstance(int scalarSize, int relocEntries, SClassDesc type)
 	{
@@ -30,7 +37,7 @@ public class DynamicRuntime
 	public static SArray newArray(int length, int arrDim, int entrySize, int stdType, Object unitType)
 	{
 		if (length < 0)
-			rtError();
+			throw new NegativeArraySizeException();
 
 		int scalarSize = MAGIC.getInstScalarSize("SArray");
 		int relocEntries = MAGIC.getInstRelocEntries("SArray");
@@ -61,42 +68,54 @@ public class DynamicRuntime
 
 	public static boolean isInstance(Object obj, SClassDesc type, boolean cast)
 	{
-		if (obj == null)
-			return cast;
-
-		for (SClassDesc current = obj._r_type; current != null; current = current.parent)
-			if (current == type)
-				return true;
-
-		if (cast)
-			rtError();
-
-		return false;
+		return SClassDesc.check(obj, type, cast);
 	}
 
 	public static void newMultArray(SArray[] parent, int level, int target, int length, int dim, int size, int kind, Object type)
 	{
-		rtError();
+		if (length < 0)
+			throw new NegativeArraySizeException();
+
+		for (int i = 0; i < parent.length; i++)
+		{
+			if (level + 1 < target)
+				newMultArray((SArray[]) (Object) parent[i], level + 1, target, length, dim, size, kind, type);
+			else
+				parent[i] = newArray(length, dim - level, size, kind, type);
+		}
 	}
 
 	public static SIntfMap isImplementation(Object obj, SIntfDesc type, boolean cast)
 	{
-		if (obj == null)
-			return null;
-
-		for (SIntfMap map = obj._r_type.implementations; map != null; map = map.next)
-			if (map.owner == type)
-				return map;
-
-		if (cast)
-			rtError();
-
-		return null;
+		return SIntfMap.find(obj, type, cast);
 	}
 
 	public static boolean isArray(SArray obj, int kind, Object type, int dim, boolean cast)
 	{
+		return SArray.check(obj, kind, type, dim, cast);
+	}
+
+	public static void checkArrayStore(SArray dest, SArray entry)
+	{
+		SArray.checkStore(dest, entry);
+	}
+
+	public static void doThrow(Throwable throwable)
+	{
+		if (currentThrowFrame != 0)
+			ThrowFrame.unwind(currentThrowFrame, throwable);
+
 		rtError();
-		return false;
+	}
+
+	public static void assertFailed(String message)
+	{
+		throw new AssertionError(message);
+	}
+
+	public static void doSynchronize(Object obj, boolean leave)
+	{
+		if (obj == null)
+			throw new NullPointerException();
 	}
 }

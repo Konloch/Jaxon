@@ -7,7 +7,7 @@ import java.io.IOException;
  * @author Konloch
  * @since 12/10/2026
  */
-class Inflate
+public class Inflate
 {
 	private static final int[] ORDER = {16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15};
 	private final byte[] input, output;
@@ -42,6 +42,14 @@ class Inflate
 				if(lengths[start + i] != 0)
 					symbols[offsets[lengths[start + i]]++] = i;
 		}
+	}
+
+	public static void unpack(byte[] input, int start, int size, byte[] output) throws IOException
+	{
+		if (start < 0 || size < 0 || start > input.length - size)
+			throw new IOException("Invalid DEFLATE stream range");
+
+		new Inflate(input, start, size, output).unpack();
 	}
 
 	Inflate(byte[] input, int start, int size, byte[] output)

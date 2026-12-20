@@ -23,9 +23,10 @@ public class HostIO extends OsIO
 	public File environment;
 	public File output;
 	public BinaryAnalysis analysis;
-	String mainClass, projectVersion, libraryName, targetPlatform;
+	String mainClass, projectVersion, libraryName, targetPlatform, firmwareEntry;
 	SharedLibrary libraryOutput;
 	NativeDependencies libraries;
+	RuntimeSources runtime;
 	String sdkRoot;
 	sjc.backend.wasm.WASM wasm;
 	File bindings;
@@ -81,7 +82,7 @@ public class HostIO extends OsIO
 
 		String target = mainClass == null ? "app.AppEntry.start" : mainClass + ".main";
 		String error = "Cannot bind " + target + " in " + kernel.getPath()
-				+ ": expected one desktop application startup call";
+				+ ": expected one application startup call";
 		String imported = null;
 		int call = -1, arguments = -1, close = -1, depth = 0;
 		boolean empty = false;
@@ -192,6 +193,9 @@ public class HostIO extends OsIO
 
 		if (name.startsWith(WebRuntime.PREFIX))
 			return WebRuntime.read(name);
+
+		if (name.startsWith(WasmLang.PREFIX))
+			return WasmLang.read(name);
 
 		if (wasm != null && name.startsWith(WasmRuntime.PREFIX))
 			return WasmRuntime.read(name, mainClass, wasi);

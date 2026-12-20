@@ -118,6 +118,7 @@ public class JParser extends ScannerTokens
 	private int curFID, mthdStmtCnt, loopLevel;
 	private Context ctx;
 	private int progressCounter;
+	private boolean insertUnit;
 	private Clss curClass; //required for anonymous inner classes
 	private Mthd curMthd; //required for anonymous inner classes
 	private Clss constructorCallClass;
@@ -153,7 +154,6 @@ public class JParser extends ScannerTokens
 		QualID pack = null;
 		QualIDList impt = null, lastImpt = null;
 		Pack destPack;
-		boolean insertUnit;
 		
 		while (s.nxtSym.type > 0)
 		{ //>0: no error, valid input -> compile a complete CompileUnit
@@ -218,6 +218,9 @@ public class JParser extends ScannerTokens
 				parserError("invalid SJC-annotation for unit");
 				return false;
 			}
+
+			Mthd initializers = ctx.staticInitMthds;
+
 			//class, enum, interface or annotation
 			if (accept(S_OKE, O_CLSS))
 			{
@@ -316,6 +319,9 @@ public class JParser extends ScannerTokens
 				}
 				ctx.addUnit(c);
 			}
+			else
+				ctx.staticInitMthds = initializers;
+
 			//compile-Unit done
 			if ((++progressCounter & 7) == 0)
 			{
@@ -1514,9 +1520,11 @@ public class JParser extends ScannerTokens
 				last = last.nextUnit;
 			last.nextUnit = inner;
 		}
-		//add link to outer unit and add unit to context
+
 		inner.outerUnit = outer;
-		ctx.addUnit(inner);
+
+		if (insertUnit)
+			ctx.addUnit(inner);
 	}
 	
 	private Param getParam()

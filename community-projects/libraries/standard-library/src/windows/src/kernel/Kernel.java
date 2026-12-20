@@ -13,7 +13,7 @@ public class Kernel
 		Backend.setup();
 		MAGIC.doStaticInit();
 
-		Main.main(System._system.getCommandLineArgs());
+		Main.main(Backend.getCommandLineArgs());
 		System.exit(0);
 	}
 }

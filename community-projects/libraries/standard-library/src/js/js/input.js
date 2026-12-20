@@ -14,6 +14,7 @@
 	const pressed = new Map();
 	const buttons = [1024, 2048, 4096];
 	let canvas, listeners, focused, locked, mask, x, y;
+	let wheelDelta, wheelTime, wheelDirection;
 
 	function modifiers(event)
 	{
@@ -57,10 +58,17 @@
 		}
 
 		pressed.set(event.code, code);
-		context.exports.awtKey(401, code, character, flags);
+		const consumed = context.exports.awtKey(401, code, character, flags);
 
-		if (listeners && pressed.has(event.code) && character !== 65535)
-			context.exports.awtKey(400, 0, character, flags);
+		if (consumed)
+			event.preventDefault();
+
+		const shortcut = (event.ctrlKey || event.metaKey) && !(flags & 8192);
+		if (listeners && pressed.has(event.code) && character !== 65535 && !shortcut)
+		{
+			if (context.exports.awtKey(400, 0, character, flags))
+				event.preventDefault();
+		}
 	}
 
 	function release()
@@ -108,6 +116,34 @@
 				x = Math.floor((event.clientX - bounds.left) * context.width / bounds.width);
 				y = Math.floor((event.clientY - bounds.top) * context.height / bounds.height);
 			}
+		}
+
+		if (event.type === "wheel")
+		{
+			if (event.ctrlKey || !event.deltaY || !context.exports.awtWheel)
+				return;
+
+			// Respond immediately, then accumulate small trackpad deltas within a gesture.
+			const delta = event.deltaMode === 1 ? event.deltaY : event.deltaMode === 2 ? event.deltaY * 8 : event.deltaY / 100;
+			const direction = Math.sign(delta);
+			if (event.timeStamp - wheelTime > 200 || wheelDirection !== direction)
+			{
+				wheelDirection = direction;
+				wheelDelta = Math.abs(delta) < 1 ? direction : delta;
+			}
+			else
+				wheelDelta += delta;
+
+			wheelTime = event.timeStamp;
+			const steps = Math.trunc(wheelDelta);
+			wheelDelta -= steps;
+
+			if (!steps || context.exports.awtWheel(x, y, steps))
+				event.preventDefault();
+			else
+				wheelDirection = 0;
+
+			return;
 		}
 
 		if (event.type === "mousemove")
@@ -186,11 +222,13 @@
 		focused = false;
 		locked = document.pointerLockElement === canvas;
 		mask = x = y = 0;
+		wheelDelta = wheelTime = wheelDirection = 0;
 
 		const options = { signal: listeners.signal };
 		canvas.addEventListener("keydown", key, options);
 		canvas.addEventListener("keyup", key, options);
 		canvas.addEventListener("mousedown", mouse, options);
+		canvas.addEventListener("wheel", mouse, { signal: listeners.signal, passive: false });
 		canvas.addEventListener("mouseenter", mouse, options);
 		canvas.addEventListener("mouseleave", mouse, options);
 		canvas.addEventListener("contextmenu", event => event.preventDefault(), options);

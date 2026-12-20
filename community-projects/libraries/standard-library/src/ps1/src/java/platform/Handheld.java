@@ -7,7 +7,7 @@ import ps1.Video;
  * @author Konloch
  * @date 12/18/2026
  */
-public final class Handheld
+final class Handheld
 {
 	public static final int WIDTH = Video.WIDTH, HEIGHT = Video.HEIGHT;
 	public static final int LEFT = Input.LEFT, RIGHT = Input.RIGHT, ACTION = Input.CROSS | Input.START, EXIT = Input.SELECT;
@@ -35,29 +35,34 @@ public final class Handheld
 			return;
 
 		int rgb = (color >> 19 & 31) | (color >> 6 & 0x3E0) | (color << 7 & 0x7C00);
-		int pair = rgb | rgb << 16;
 		int address = Video.buffer() + (y * WIDTH + x) * 2;
-		for (int row = 0; row < height; row++)
+
+		// R3000 word stores require alignment. Handle odd edges as halfwords.
+		if ((x & 1) != 0)
 		{
-			int dest = address, limit = address + width * 2;
+			for (int row = 0; row < height; row++)
+				MAGIC.wMem16(address + row * WIDTH * 2, (short) rgb);
 
-			// R3000 word stores require alignment. Handle odd edges as halfwords.
-			if ((dest & 2) != 0)
-			{
-				MAGIC.wMem16(dest, (short) rgb);
-				dest += 2;
-			}
+			address += 2;
+			width--;
+		}
 
-			while (dest < limit - 2)
-			{
-				MAGIC.wMem32(dest, pair);
-				dest += 4;
-			}
+		if ((width & 1) != 0)
+		{
+			width--;
+			int right = address + width * 2;
+			for (int row = 0; row < height; row++)
+				MAGIC.wMem16(right + row * WIDTH * 2, (short) rgb);
+		}
 
-			if (dest < limit)
-				MAGIC.wMem16(dest, (short) rgb);
+		if (width > 0)
+		{
+			int pair = rgb | rgb << 16;
 
-			address += WIDTH * 2;
+			if (width == WIDTH)
+				Video.fillWords(address, WIDTH * 2, WIDTH / 2 * height, 1, pair);
+			else
+				Video.fillWords(address, WIDTH * 2, width / 2, height, pair);
 		}
 
 		dirty = true;

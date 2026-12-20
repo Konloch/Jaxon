@@ -1,11 +1,14 @@
 package kernel;
 
 import java.platform.Platform;
+import kernel.windows.WinNetwork;
 import kernel.windows.WinClock;
 import kernel.windows.WinServices;
 import kernel.windows.WinHttp;
 import kernel.windows.WinLibraries;
-import kernel.windows.WinSystem;
+import kernel.windows.WinFileSystem;
+import kernel.windows.Win32;
+import kernel.windows.WinConsole;
 
 /**
  * @author Konloch
@@ -13,14 +16,18 @@ import kernel.windows.WinSystem;
  */
 class Backend
 {
+	static String[] getCommandLineArgs()
+	{
+		return Win32.getCommandLineArgs();
+	}
+
 	static void setup()
 	{
-		System._system = new WinSystem();
-
 		WinServices services = new WinServices();
-		Platform.console(System._system).fileSystem(System._system)
-				.network(System._system.network).clock(new WinClock())
-				.process(services).files(services).installation(services)
+
+		Platform.console(new WinConsole()).fileSystem(new WinFileSystem(services))
+				.network(new WinNetwork()).clock(new WinClock())
+				.environment(services).process(services).windows(services)
 				.libraries(new WinLibraries()).http(new WinHttp()).define();
 	}
 }

@@ -4,7 +4,6 @@ import java.awt.Canvas;
 import java.awt.Frame;
 import java.awt.Graphics;
 import java.awt.event.*;
-import java.awt.image.BufferedImage;
 
 /**
  * @author Konloch
@@ -15,11 +14,7 @@ public abstract class GameCanvas extends Canvas implements KeyListener, MouseLis
 	public static final int LEFT = 37, RIGHT = 39, ACTION = 32, ESCAPE = 27, POINTER_BUTTON = 1;
 	protected boolean separatePointer;
 	private static final long STEP = 1000000000L / 60;
-	@CompileTime
-	private static final boolean POINTER = !MAGIC.getPlatform().equals("psp") && !MAGIC.getPlatform().equals("ps2") &&
-			!MAGIC.getPlatform().equals("gamecube") && !MAGIC.getPlatform().equals("wii");
-	private BufferedImage image;
-	private int[] pixels;
+	private GameBuffer image;
 	private int keys;
 	private long stamp, elapsed;
 
@@ -45,13 +40,12 @@ public abstract class GameCanvas extends Canvas implements KeyListener, MouseLis
 
 	public static boolean hasPointer()
 	{
-		return POINTER;
+		return WindowSystem.HAS_POINTER;
 	}
 
 	public final void run(String title, int width, int height)
 	{
-		image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-		pixels = image.getRaster().getDataBuffer().getData();
+		image = new GameBuffer(width, height);
 
 		Frame frame = new Frame(title);
 		setSize(width, height);
@@ -77,12 +71,7 @@ public abstract class GameCanvas extends Canvas implements KeyListener, MouseLis
 		int end = start + Math.min(stride - start, width - (start - x));
 		int bottom = top + Math.min(image.getHeight() - top, height - (top - y));
 
-		for (int row = top; row < bottom; row++)
-		{
-			int index = row * stride + start;
-			for (int col = start; col < end; col++)
-				pixels[index++] = color;
-		}
+		image.fill(start, top, end, bottom, color);
 	}
 
 	@Override
@@ -100,7 +89,7 @@ public abstract class GameCanvas extends Canvas implements KeyListener, MouseLis
 		}
 
 		draw();
-		present(image);
+		image.present(this);
 	}
 
 	private void key(int code, boolean pressed)

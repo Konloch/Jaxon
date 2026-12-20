@@ -19,7 +19,10 @@ path = operating-system/hello-world
 1.1.0 | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
 1.1.1 | 37de1a53bb57305c2dde3715e6ccc7e308499f06
 1.1.3 | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
-1.1.4 | 22123a64d3ecf2aea1b9a647ab5b8bfc1fdf68ed
+
+[os-baremetal]
+path = libraries/standard-library/src/baremetal
+1.1.4 | stdlib-shared | 22123a64d3ecf2aea1b9a647ab5b8bfc1fdf68ed
 
 [app-demo-console]
 path = application/demo-console

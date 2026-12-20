@@ -1,5 +1,5 @@
 # PicOS
-A lightweight runtime environment for 32-bit and 64-bit programs, featuring virtual memory, interrupts, and basic device emulation.
+PicOS [inherits classes from `java.lang` and `rte`](jaxon.yaml) with local overrides and its own boot files. The first build downloads the library from GitHub. Later builds can use the cached copy offline.
 
 # How To Build
 
@@ -7,8 +7,8 @@ Run `jaxon build` to build both boot images.
 
 | Build one target | Boot image |
 | --- | --- |
-| `jaxon build baremetal-x86` | `build/baremetal-x86/build.img` |
-| `jaxon build baremetal-amd64` | `build/baremetal-amd64/build.img` |
+| `jaxon build baremetal-x86` | `build/baremetal-x86/PicOS.img` |
+| `jaxon build baremetal-amd64` | `build/baremetal-amd64/PicOS.img` |
 
 # How To Run
 

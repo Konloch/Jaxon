@@ -9,7 +9,7 @@ targets:
   wasm32:
     version: 1.1.4
     platform: js
-    output: build/web/demo.wasm
+    output: build/web/DemoWeb.wasm
     export: html
     embed: true
 

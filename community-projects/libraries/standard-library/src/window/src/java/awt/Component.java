@@ -2,8 +2,8 @@ package java.awt;
 
 import java.awt.event.*;
 import java.awt.image.BufferedImage;
-import java.awt.image.DataBufferInt;
 import java.awt.image.ImageObserver;
+import java.platform.Platform;
 import java.platform.WindowSystem;
 import java.util.ArrayList;
 
@@ -19,8 +19,9 @@ public class Component implements ImageObserver
 	private int width, height;
 	private Dimension preferred;
 	private Graphics graphics;
-	private int[] converted;
 	private boolean focused;
+	private boolean enabled = true, focusable = true;
+	private Theme theme;
 
 	private final ArrayList<KeyListener> keys = new ArrayList<>();
 	private final ArrayList<MouseListener> buttons = new ArrayList<>();
@@ -32,6 +33,39 @@ public class Component implements ImageObserver
 	private final MouseEvent mouseEvent = new MouseEvent(this, 0, 0, 0, 0);
 	private final FocusEvent focusEvent = new FocusEvent(this, 0);
 	private final ComponentEvent componentEvent = new ComponentEvent(this, 0);
+
+	protected String themeName()
+	{
+		return "Component";
+	}
+
+	public Theme getTheme()
+	{
+		if (theme == null)
+			theme = new Theme(Platform.getTheme(), themeName());
+
+		return theme;
+	}
+
+	public Color getBackground()
+	{
+		return getTheme().getBackground();
+	}
+
+	public void setBackground(Color color)
+	{
+		getTheme().setBackground(color);
+	}
+
+	public Color getForeground()
+	{
+		return getTheme().getForeground();
+	}
+
+	public void setForeground(Color color)
+	{
+		getTheme().setForeground(color);
+	}
 
 	public int getWidth()
 	{
@@ -46,6 +80,16 @@ public class Component implements ImageObserver
 	public Dimension getSize()
 	{
 		return new Dimension(width, height);
+	}
+
+	public Dimension getSize(Dimension size)
+	{
+		if (size == null)
+			return getSize();
+
+		size.width = width;
+		size.height = height;
+		return size;
 	}
 
 	public void setSize(int width, int height)
@@ -69,6 +113,11 @@ public class Component implements ImageObserver
 	public void setPreferredSize(Dimension size)
 	{
 		preferred = size;
+	}
+
+	public boolean isPreferredSizeSet()
+	{
+		return preferred != null;
 	}
 
 	public Dimension getPreferredSize()
@@ -95,7 +144,50 @@ public class Component implements ImageObserver
 			return;
 
 		this.visible = visible;
+		focusabilityChanged();
 		componentChanged(visible ? ComponentEvent.COMPONENT_SHOWN : ComponentEvent.COMPONENT_HIDDEN);
+	}
+
+	public boolean isEnabled()
+	{
+		return enabled;
+	}
+
+	public void setEnabled(boolean enabled)
+	{
+		if (this.enabled == enabled)
+			return;
+
+		this.enabled = enabled;
+		focusabilityChanged();
+	}
+
+	public boolean isFocusable()
+	{
+		return focusable;
+	}
+
+	public void setFocusable(boolean focusable)
+	{
+		if (this.focusable == focusable)
+			return;
+
+		this.focusable = focusable;
+		focusabilityChanged();
+	}
+
+	void focusabilityChanged()
+	{
+	}
+
+	public void requestFocus()
+	{
+		requestFocusInWindow();
+	}
+
+	public boolean requestFocusInWindow()
+	{
+		return hasFocus();
 	}
 
 	public boolean hasFocus()
@@ -133,35 +225,8 @@ public class Component implements ImageObserver
 
 	void showImage(BufferedImage image)
 	{
-		if (!isShowing())
-			return;
-
-		DataBufferInt buffer = image.getRaster().getDataBuffer();
-		int[] pixels = buffer.getData();
-		int offset = buffer.getOffset();
-		int type = image.getType();
-
-		if (type == BufferedImage.TYPE_INT_ABGR)
-		{
-			WindowSystem.present(pixels, offset, image.getWidth(), image.getHeight());
-			return;
-		}
-
-		int count = buffer.getSize();
-		if (converted == null || converted.length < count)
-			converted = new int[count];
-
-		int alpha = type == BufferedImage.TYPE_INT_ARGB ? 0 : 0xFF000000;
-		for (int i = 0; i < count; i++)
-		{
-			int color = pixels[offset + i] | alpha;
-			if (type != BufferedImage.TYPE_INT_BGR)
-				color = (color & 0xFF00FF00) | (color & 255) << 16 | (color >> 16 & 255);
-
-			converted[i] = color;
-		}
-
-		WindowSystem.present(converted, 0, image.getWidth(), image.getHeight());
+		if (isShowing())
+			WindowSystem.present(image);
 	}
 
 	public void addKeyListener(KeyListener listener)
@@ -219,7 +284,7 @@ public class Component implements ImageObserver
 		components.remove(listener);
 	}
 
-	void key(int id, int code, int character, int modifiers)
+	boolean key(int id, int code, int character, int modifiers)
 	{
 		keyEvent.reset(id, code, (char) character, modifiers);
 
@@ -234,6 +299,13 @@ public class Component implements ImageObserver
 			else if (id == KeyEvent.KEY_TYPED)
 				listener.keyTyped(keyEvent);
 		}
+
+		return keyEvent.isConsumed();
+	}
+
+	boolean wheel(int x, int y, int steps)
+	{
+		return false;
 	}
 
 	void mouse(int id, int x, int y, int button, int modifiers, int dx, int dy)

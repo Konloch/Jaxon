@@ -1,11 +1,6 @@
 package java.lang;
 
-import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
-import java.platform.Console;
-import java.platform.FileSystem;
-import java.platform.Network;
 import java.platform.Platform;
 
 /**
@@ -15,8 +10,12 @@ import java.platform.Platform;
  * @author S. Frenz
  * @since 7/17/2024
  */
-public abstract class System implements Console, FileSystem
+public final class System
 {
+	private System()
+	{
+	}
+
 	public static void arraycopy(Object src, int srcPos, Object dest, int destPos, int length)
 	{
 		if (src == null || dest == null)
@@ -61,36 +60,13 @@ public abstract class System implements Console, FileSystem
 			Arrays.copy((boolean[]) src, srcPos, (boolean[]) dest, destPos, length);
 	}
 
-	public static System _system; //avoid using _system directly, rather use the runtime APIs that call on it
-	
 	public static Out out = new Out();
+	public static Out err = new Out(2);
 	public static InputStream in = new java.io.StandardInputStream();
 
 	public static String getenv(String name)
 	{
-		return Platform.process().getenv(name);
-	}
-	
-	public final String platform;
-	public final Network network;
-	
-	protected System(String platform)
-	{
-		this.platform = platform;
-		network = null;
-	}
-
-	protected System(String platform, Network network)
-	{
-		this.platform = platform;
-		this.network = network;
-	}
-	
-	public abstract String[] getCommandLineArgs();
-
-	public char separator()
-	{
-		return platform.equals("Windows") ? '\\' : '/';
+		return Platform.environment().getenv(name);
 	}
 
 	public static long currentTimeMillis()
@@ -105,243 +81,19 @@ public abstract class System implements Console, FileSystem
 
 	public static void exit(int status)
 	{
-		rte.DynamicRuntime.exit(status);
+		Platform.exit(status);
 	}
-	
-	public abstract boolean isDirectory(String path);
 
-	public abstract boolean isFile(String path);
-	
-	public abstract boolean doesExist(String path);
-	
-	public abstract boolean delete(String path);
-	
-	public abstract boolean createDirectory(String path);
-
-	public abstract boolean createFile(String path) throws IOException;
-	
-	public abstract boolean rename(String oldPath, String newPath);
-	
-	public abstract long getSize(String path);
-	
-	public abstract String[] listDirectory(String path);
-	
-	public abstract InputStream read(String path) throws IOException;
-
-	public abstract OutputStream openOutputStream(String path, boolean append) throws IOException;
-	
-	public abstract void write(String path, int offset, InputStream stream, boolean append) throws IOException;
-	
-	public abstract void print(int c);
-	
-	public static class Out
+	public static class Out extends java.io.PrintStream
 	{
-		private char highSurrogate;
-
-		private void flushSurrogate()
+		public Out()
 		{
-			if (highSurrogate == 0)
-				return;
-
-			highSurrogate = 0;
-			Platform.console().print('?');
+			super(1);
 		}
 
-		public void printChar(int c)
+		private Out(int stream)
 		{
-			flushSurrogate();
-			Platform.console().print(c);
-		}
-
-		public void print(char c)
-		{
-			if (c < 128)
-			{
-				printChar(c);
-				return;
-			}
-
-			// A surrogate pair can span two calls to print.
-			if (c >= 0xD800 && c <= 0xDBFF)
-			{
-				flushSurrogate();
-				highSurrogate = c;
-				return;
-			}
-
-			int value = c;
-
-			if (c >= 0xDC00 && c <= 0xDFFF)
-			{
-				if (highSurrogate == 0)
-				{
-					printChar('?');
-					return;
-				}
-
-				value = 0x10000 + ((highSurrogate - 0xD800) << 10) + c - 0xDC00;
-				highSurrogate = 0;
-				printChar(0xF0 | (value >> 18));
-				printChar(0x80 | ((value >> 12) & 63));
-				printChar(0x80 | ((value >> 6) & 63));
-			}
-			else if (value < 0x800)
-				printChar(0xC0 | (value >> 6));
-			else
-			{
-				printChar(0xE0 | (value >> 12));
-				printChar(0x80 | ((value >> 6) & 63));
-			}
-
-			printChar(0x80 | (value & 63));
-		}
-		
-		public void print(int i)
-		{
-			if (i < 0)
-				printChar(45);
-			else
-				i = -i;
-
-			// Keep the value negative so Integer.MIN_VALUE fits.
-			if (i <= -10)
-				print(-(i / 10));
-
-			printChar(48 - i % 10);
-		}
-		
-		public void print(long value)
-		{
-			print(String.valueOf(value));
-		}
-
-		public void print(float value)
-		{
-			print(String.valueOf(value));
-		}
-
-		public void print(double value)
-		{
-			print(String.valueOf(value));
-		}
-
-		public void printHex(int i)
-		{
-			int v, p;
-			
-			for (p = 0; p < 8; p++)
-			{
-				v = (i >>> ((7 - p) << 2)) & 0xF;
-				if (v < 10)
-					printChar(48 + v); //'0'..'9'
-				else
-					printChar(55 + v); //'A'..'Z'
-			}
-		}
-		
-		public void printHexByte(int b)
-		{
-			int v, p;
-			
-			for (p = 0; p < 2; p++)
-			{
-				v = (b >>> ((1 - p) << 2)) & 0xF;
-				
-				if (v < 10)
-					printChar(48 + v); //'0'..'9'
-				else
-					printChar(55 + v); //'A'..'Z'
-			}
-		}
-		
-		public void printHexLong(long l)
-		{
-			printHex((int) (l >>> 32));
-			printHex((int) l);
-		}
-		
-		public void printBZ(byte[] bzStr)
-		{
-			int i;
-			
-			for (i = 0; i < bzStr.length && bzStr[i] != 0; i++)
-				printChar(bzStr[i]);
-		}
-		
-		public void print(char[] value)
-		{
-			if (value == null)
-				throw new NullPointerException();
-
-			for (int i = 0; i < value.length; i++)
-				print(value[i]);
-		}
-
-		public void print(String s)
-		{
-			if (s == null)
-				s = "null";
-
-			for (int i = 0; i < s.count; i++)
-				print(s.value[i]);
-		}
-		
-		public void print(Object value)
-		{
-			print(String.valueOf(value));
-		}
-		
-		public void println()
-		{
-			printChar(10);
-		}
-
-		public void println(char c)
-		{
-			print(c);
-			printChar(10);
-		}
-		
-		public void println(int i)
-		{
-			print(i);
-			printChar(10);
-		}
-
-		public void println(long value)
-		{
-			print(value);
-			printChar(10);
-		}
-
-		public void println(float value)
-		{
-			print(value);
-			printChar(10);
-		}
-
-		public void println(double value)
-		{
-			print(value);
-			printChar(10);
-		}
-
-		public void println(char[] value)
-		{
-			print(value);
-			printChar(10);
-		}
-
-		public void println(String s)
-		{
-			print(s);
-			printChar(10);
-		}
-		
-		public void println(Object value)
-		{
-			print(value);
-			printChar(10);
+			super(stream);
 		}
 	}
 
@@ -352,7 +104,7 @@ public abstract class System implements Console, FileSystem
 
 	public static String lineSeparator()
 	{
-		return Platform.fileSystem().separator() == '\\' ? "\r\n" : "\n";
+		return Platform.environment().lineSeparator();
 	}
 
 	public static String getProperty(String key)
@@ -366,28 +118,28 @@ public abstract class System implements Console, FileSystem
 		if (key.equals("file.encoding"))
 			return "UTF-8";
 		if (key.equals("file.separator"))
-			return Platform.fileSystem().separator() == '\\' ? "\\" : "/";
+			return Platform.separator() == '\\' ? "\\" : "/";
 		if (key.equals("path.separator"))
-			return Platform.fileSystem().separator() == '\\' ? ";" : ":";
+			return Platform.separator() == '\\' ? ";" : ":";
 		if (key.equals("line.separator"))
 			return lineSeparator();
 
 		if (key.equals("os.name"))
 		{
-			String name = Platform.process().platform();
+			String name = Platform.environment().platform();
 			return name.equals("macOS") ? "Mac OS X" : name;
 		}
 
 		if (key.equals("os.arch"))
 		{
-			String arch = Platform.process().architecture();
+			String arch = Platform.environment().architecture();
 			return arch.equals("arm64") ? "aarch64" : arch;
 		}
 
 		if (key.equals("user.home"))
-			return getenv(Platform.process().platform().equals("Windows") ? "USERPROFILE" : "HOME");
+			return Platform.environment().userHome();
 		if (key.equals("user.name"))
-			return getenv(Platform.process().platform().equals("Windows") ? "USERNAME" : "USER");
+			return Platform.environment().userName();
 
 		return null;
 	}

@@ -9,6 +9,12 @@ import java.platform.WindowSystem;
  */
 public class Canvas extends Component
 {
+	@Override
+	protected String themeName()
+	{
+		return "Canvas";
+	}
+
 	public void setPointerLock(boolean lock)
 	{
 		if (isShowing())

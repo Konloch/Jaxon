@@ -12,40 +12,22 @@ public class HttpURLConnection extends URLConnection
 	public static final int HTTP_OK = 200;
 	public static final int HTTP_NOT_MODIFIED = 304;
 	private HttpResponse response;
-	private String ifNoneMatch;
 
 	protected HttpURLConnection(URL url)
 	{
 		super(url);
 	}
 
-	public void setRequestProperty(String key, String value)
-	{
-		if (connected)
-			throw new IllegalStateException("Already connected");
-
-		if (key == null || value == null)
-			throw new NullPointerException();
-
-		if (!HttpResponse.matches(key, "if-none-match"))
-			throw new UnsupportedOperationException("Unsupported request header: " + key);
-
-		for (int i = 0; i < value.length(); i++)
-			if (value.charAt(i) < 32 || value.charAt(i) > 126)
-				throw new IllegalArgumentException("Invalid request header");
-
-		ifNoneMatch = value;
-	}
-
+	@Override
 	public String getHeaderField(String name)
 	{
-		if (name == null || !HttpResponse.matches(name, "etag"))
+		if (name == null)
 			return null;
 
 		try
 		{
 			connect();
-			return response.getETag();
+			return response.getHeaderField(name);
 		}
 		catch (IOException ignored)
 		{
@@ -53,12 +35,68 @@ public class HttpURLConnection extends URLConnection
 		}
 	}
 
+	private static URL redirect(URL base, String location) throws IOException
+	{
+		if (location.startsWith("http://") || location.startsWith("https://"))
+			return new URL(location);
+
+		if (location.startsWith("//"))
+			return new URL(base.getProtocol() + ":" + location);
+
+		String origin = base.getProtocol() + "://" + base.getHost();
+		if (base.getPort() >= 0)
+			origin += ":" + base.getPort();
+
+		if (location.startsWith("/"))
+			return new URL(origin + location);
+
+		String path = base.getFile();
+		int query = path.indexOf('?');
+		if (query >= 0)
+			path = path.substring(0, query);
+
+		if (location.startsWith("?"))
+			return new URL(origin + path + location);
+
+		int slash = path.lastIndexOf('/');
+		return new URL(origin + (slash < 0 ? "/" : path.substring(0, slash + 1)) + location);
+	}
+
+	@Override
 	public void connect() throws IOException
 	{
-		if (!connected)
+		if (connected)
+			return;
+
+		URL current = url;
+		Http.Headers fields = headers;
+		for (int redirects = 0; ; redirects++)
 		{
-			response = Platform.http().open(url, getConnectTimeout(), getReadTimeout(), ifNoneMatch);
-			connected = true;
+			HttpResponse result = Platform.http().open(current, getConnectTimeout(), getReadTimeout(), fields);
+			int status = result.getResponseCode();
+			String location = result.getHeaderField("Location");
+
+			if (location == null || location.length() == 0 || status != 301 && status != 302 && status != 303 && status != 307 && status != 308)
+			{
+				response = result;
+				connected = true;
+				return;
+			}
+
+			result.close();
+
+			if (redirects >= 8)
+				throw new IOException("Too many HTTP redirects");
+
+			URL next = redirect(current, location);
+			if (current.getProtocol().equals("https") && !next.getProtocol().equals("https"))
+				throw new IOException("Insecure HTTP redirect");
+
+			// A custom field can contain credentials even when its name is unknown.
+			if (!current.getProtocol().equals(next.getProtocol()) || !current.getHost().equals(next.getHost()) || current.getPort() != next.getPort())
+				fields = new Http.Headers();
+
+			current = next;
 		}
 	}
 

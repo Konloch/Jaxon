@@ -8,10 +8,10 @@ Run `jaxon build` in this directory to build both targets.
 
 | Build one target | Output |
 | --- | --- |
-| `jaxon build windows-x86` | `build/windows/build.exe` |
-| `jaxon build linux-x86` | `build/linux/build` |
+| `jaxon build windows-x86` | `build/windows/DemoBarebones.exe` |
+| `jaxon build linux-x86` | `build/linux/DemoBarebones` |
 
-Run `.\build\windows\build.exe` on Windows or `./build/linux/build` on Linux to see the console output.
+Run `.\build\windows\DemoBarebones.exe` on Windows or `./build/linux/DemoBarebones` on Linux to see the console output.
 
 ## Credits
 

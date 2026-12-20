@@ -3,7 +3,7 @@ This is a slimmed down operating system demo
 
 # How To Build
 
-Run `jaxon build` - the `baremetal-x86` target writes the boot image to `build/baremetal-x86/build.img`.
+Run `jaxon build` - the `baremetal-x86` target writes the boot image to `build/baremetal-x86/SelfMadeOS.img`.
 
 The allocator and page table code store addresses in 32-bit integers, so this kernel builds for x86 only.
 

@@ -11,12 +11,12 @@ public class StandardInputStream extends InputStream
 	@Override
 	public int read() throws IOException
 	{
-		return Platform.process().standardInput().read();
+		return Platform.console().standardInput().read();
 	}
 
 	@Override
 	public int read(byte[] data, int offset, int length) throws IOException
 	{
-		return Platform.process().standardInput().read(data, offset, length);
+		return Platform.console().standardInput().read(data, offset, length);
 	}
 }

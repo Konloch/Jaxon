@@ -18,7 +18,7 @@ import sjc.compbase.StdTypes;
 import sjc.output.PPCObject;
 
 /**
- * Integer SSA lowering for the 32-bit PowerPC EABI.
+ * SSA lowering for the 32-bit PowerPC EABI.
  * r1 remains aligned for C calls. Java arguments grow down from r28 inside
  * the current frame, r29 addresses locals and r30/r31 hold class and this.
  *
@@ -34,6 +34,7 @@ public class PPC extends SSA
 	private static final int ADD = 0x7C000214, SUBF = 0x7C000050, MULLW = 0x7C0001D6;
 	private static final int AND = 0x7C000038, OR = 0x7C000378, XOR = 0x7C000278;
 	private static final int CMPW = 0x7C000000, CMPLW = 0x7C000040;
+	private static final int INVERT_FLOAT = 0x100;
 	private int[] registers = new int[64];
 	private int locals, spills, arguments;
 
@@ -44,6 +45,28 @@ public class PPC extends SSA
 		bigEndian = true;
 		needsAlignedVrbls = true;
 		maxInstrCodeSize = 128;
+	}
+
+	@Override
+	public int comparisonCondition(int type, int condition, boolean jumpOnTrue)
+	{
+		if (type == StdTypes.T_FLT || type == StdTypes.T_DBL)
+			return jumpOnTrue ? condition : condition | INVERT_FLOAT;
+
+		return super.comparisonCondition(type, condition, jumpOnTrue);
+	}
+
+	@Override
+	public int genComp(int left, int right, int type, int condition)
+	{
+		if (type == StdTypes.T_FLT || type == StdTypes.T_DBL)
+		{
+			int op = condition & ~INVERT_FLOAT;
+			super.genComp(left, right, type, op);
+			return super.comparisonCondition(type, op, (condition & INVERT_FLOAT) == 0);
+		}
+
+		return super.genComp(left, right, type, condition);
 	}
 
 	@Override
@@ -359,7 +382,12 @@ public class PPC extends SSA
 
 	private boolean pair(int type)
 	{
-		return type == 8 || type == -2;
+		return type == 8 || type == 9 || type == -2;
+	}
+
+	private boolean floating(int type)
+	{
+		return type == 5 || type == 9;
 	}
 
 	private void read(Instruction i, int dst, int reg, int type)
@@ -387,7 +415,8 @@ public class PPC extends SSA
 		}
 
 		locals = i.iPar1;
-		int frame = (16 + locals + spills + arguments + 8 + 15) & ~15;
+		// Keep an aligned doubleword above the linkage area for transfers to and from FPRs.
+		int frame = (16 + locals + spills + arguments + 16 + 15) & ~15;
 		if (frame > 32752)
 			fatalError("PowerPC frame exceeds short displacement range");
 
@@ -467,7 +496,8 @@ public class PPC extends SSA
 				d(i, read ? 0xA0000000 : 0xB0000000, reg, base, 0);
 				break;
 			case 8:
-				// A Java long uses a low/high register pair and big-endian memory.
+			case 9:
+				// Longs and doubles use a low/high register pair and big-endian memory.
 				d(i, read ? LWZ : STW, reg + 1, base, 0);
 				d(i, read ? LWZ : STW, reg, base, 4);
 				break;
@@ -476,6 +506,7 @@ public class PPC extends SSA
 				d(i, read ? LWZ : STW, reg + 1, base, 4);
 				break;
 			case 4:
+			case 5:
 			case -1:
 				d(i, read ? LWZ : STW, reg, base, 0);
 				break;
@@ -573,6 +604,122 @@ public class PPC extends SSA
 		emit(i, 0x48000001);
 		store(i, i.reg0, 4, 0);
 		store(i, i.reg0, 3, 1);
+	}
+
+	private void loadFloat(Instruction i, int dst, int src, int type)
+	{
+		read(i, LEFT, src, type);
+
+		if (type == 9)
+		{
+			d(i, STW, LEFT + 1, STACK, 8);
+			d(i, STW, LEFT, STACK, 12);
+			d(i, 0xC8000000, dst, STACK, 8); //lfd
+		}
+		else
+		{
+			d(i, STW, LEFT, STACK, 8);
+			d(i, 0xC0000000, dst, STACK, 8); //lfs
+		}
+	}
+
+	private void storeFloat(Instruction i)
+	{
+		if (i.iPar1 == 9)
+		{
+			d(i, 0xD8000000, 1, STACK, 8); //stfd
+			d(i, LWZ, RESULT + 1, STACK, 8);
+			d(i, LWZ, RESULT, STACK, 12);
+		}
+		else
+		{
+			d(i, 0xD0000000, 1, STACK, 8); //stfs
+			d(i, LWZ, RESULT, STACK, 8);
+		}
+
+		write(i, i.reg0, RESULT, i.iPar1);
+	}
+
+	private void floatConvert(Instruction i)
+	{
+		if (i.iPar1 == 8 || i.iPar2 == 8)
+		{
+			fatalError("PowerPC long floating point conversion is unsupported");
+			return;
+		}
+
+		if (floating(i.iPar2))
+			loadFloat(i, 1, i.reg1, i.iPar2);
+		else
+		{
+			// Subtract 2^52 + 2^31 from a double with the biased integer in its low word.
+			load(i, LEFT, i.reg1, 0);
+			immediate(i, RIGHT, 0x43300000);
+			d(i, STW, RIGHT, STACK, 8);
+			emit(i, 0x6CC68000); //xoris r6,r6,0x8000
+			d(i, STW, LEFT, STACK, 12);
+			d(i, 0xC8000000, 1, STACK, 8);
+			immediate(i, RIGHT, 0x80000000);
+			d(i, STW, RIGHT, STACK, 12);
+			d(i, 0xC8000000, 2, STACK, 8);
+			emit(i, 0xFC211028); //fsub f1,f1,f2
+		}
+
+		if (floating(i.iPar1))
+			storeFloat(i);
+		else
+		{
+			emit(i, 0xFC010800); //fcmpu cr0,f1,f1
+			emit(i, 0xFC20081E); //fctiwz f1,f1
+			d(i, 0xD8000000, 1, STACK, 8);
+			d(i, LWZ, RESULT, STACK, 12);
+			emit(i, 0x40830008); //bnu
+			immediate(i, RESULT, 0); //NaN
+			convert(i, RESULT, i.iPar1);
+			write(i, i.reg0, RESULT, i.iPar1);
+		}
+	}
+
+	private void floatingOp(Instruction i)
+	{
+		int type = i.iPar1, precision = type == 9 ? 0x04000000 : 0;
+		loadFloat(i, 1, i.type == SSADef.I_CMP ? i.reg0 : i.reg1, type);
+
+		if (i.type != SSADef.I_NEG)
+			loadFloat(i, 2, i.type == SSADef.I_CMP ? i.reg1 : i.reg2, type);
+
+		switch (i.type)
+		{
+			case SSADef.I_ADD:
+				emit(i, 0xEC21102A | precision);
+				break;
+			case SSADef.I_SUB:
+				emit(i, 0xEC211028 | precision);
+				break;
+			case SSADef.I_MUL:
+				emit(i, 0xEC2100B2 | precision);
+				break;
+			case SSADef.I_DIV:
+				emit(i, 0xEC211024 | precision);
+				break;
+			case SSADef.I_NEG:
+				emit(i, 0xFC200850);
+				break;
+			case SSADef.I_CMP:
+				emit(i, 0xFC011000); //fcmpu cr0,f1,f2
+
+				// bge and ble test the absence of LT and GT. Exclude unordered comparisons.
+				if (i.iPar2 == Ops.C_GE)
+					emit(i, 0x4C001B82); //cror lt,lt,un
+				else if (i.iPar2 == Ops.C_LE)
+					emit(i, 0x4C211B82); //cror gt,gt,un
+				return;
+			default:
+				fatalError("PowerPC unsupported floating point operation " + i.type);
+				return;
+		}
+
+		storeFloat(i);
 	}
 
 	private void binary(Instruction i)
@@ -753,6 +900,8 @@ public class PPC extends SSA
 			return;
 		}
 
+		// ThrowFrame restores both the native stack and the Java argument stack.
+		d(i, STW, STACK, FRAME, 12);
 		d(i, LWZ, TEMP, LEFT, 0);
 		d(i, STW, TEMP, RIGHT, 0);
 		d(i, STW, RESULT, RIGHT, 4);
@@ -778,14 +927,10 @@ public class PPC extends SSA
 			case SSADef.I_KILLREG:
 			case SSADef.I_KILLOJMP:
 			case SSADef.I_FLOWHINT:
+			case SSADef.I_ALLOCREG:
 			case SSADef.I_SAVE:
 			case SSADef.I_REST:
 			case SSADef.I_TFUPD1:
-				break;
-
-			case SSADef.I_ALLOCREG:
-				if (type == 5 || type == 9)
-					fatalError("PowerPC floating point is unsupported");
 				break;
 
 			case I_MAGC:
@@ -870,6 +1015,12 @@ public class PPC extends SSA
 				break;
 
 			case SSADef.I_CONV:
+				if (floating(type) || floating(i.iPar2))
+				{
+					floatConvert(i);
+					break;
+				}
+
 				load(i, LEFT, i.reg1, 0);
 
 				if (type == 8)
@@ -896,22 +1047,34 @@ public class PPC extends SSA
 			case SSADef.I_SHL:
 			case SSADef.I_SHRL:
 			case SSADef.I_SHRA:
-				binary(i);
+				if (floating(type))
+					floatingOp(i);
+				else
+					binary(i);
 				break;
 
 			case SSADef.I_NEG:
 			case SSADef.I_NOT:
 			case SSADef.I_BINV:
-				unary(i);
+				if (floating(type))
+					floatingOp(i);
+				else
+					unary(i);
 				break;
 
 			case SSADef.I_INCmem:
 			case SSADef.I_DECmem:
-				increment(i);
+				if (floating(type))
+					fatalError("PowerPC floating point increment is unsupported");
+				else
+					increment(i);
 				break;
 
 			case SSADef.I_CMP:
-				compare(i);
+				if (floating(type))
+					floatingOp(i);
+				else
+					compare(i);
 				break;
 
 			case SSADef.I_TFBUILD:

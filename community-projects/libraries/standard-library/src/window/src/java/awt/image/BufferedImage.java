@@ -117,4 +117,59 @@ public class BufferedImage extends Image
 
 		raster.getDataBuffer().setElem(index(x, y), channels(color));
 	}
+
+	private void checkRegion(int x, int y, int width, int height, int offset, int scansize, int length)
+	{
+		if (width < 0 || height < 0 || x < 0 || y < 0 || x > getWidth() - width || y > getHeight() - height)
+			throw new IndexOutOfBoundsException("Invalid image region");
+
+		if (width == 0 || height == 0)
+			return;
+
+		if (offset < 0 || offset > length - width)
+			throw new IndexOutOfBoundsException("Invalid pixel buffer offset");
+
+		if (height > 1 && (scansize < -offset / (height - 1) || scansize > (length - width - offset) / (height - 1)))
+			throw new IndexOutOfBoundsException("Invalid pixel buffer stride");
+	}
+
+	public int[] getRGB(int x, int y, int width, int height, int[] pixels, int offset, int scansize)
+	{
+		if (pixels == null)
+		{
+			if (offset < 0 || offset > DataBufferInt.MAX_SIZE || height < 0 || scansize < 0 ||
+					height > 0 && scansize > (DataBufferInt.MAX_SIZE - offset) / height)
+				throw new IndexOutOfBoundsException("Invalid pixel buffer size");
+
+			int length = offset + height * scansize;
+			checkRegion(x, y, width, height, offset, scansize, length);
+			pixels = new int[length];
+		}
+		else
+			checkRegion(x, y, width, height, offset, scansize, pixels.length);
+
+		for (int row = 0; row < height; row++)
+		{
+			int index = offset + row * scansize;
+			for (int col = 0; col < width; col++)
+				pixels[index++] = getRGB(x + col, y + row);
+		}
+
+		return pixels;
+	}
+
+	public void setRGB(int x, int y, int width, int height, int[] pixels, int offset, int scansize)
+	{
+		if (pixels == null)
+			throw new NullPointerException("Missing pixel buffer");
+
+		checkRegion(x, y, width, height, offset, scansize, pixels.length);
+
+		for (int row = 0; row < height; row++)
+		{
+			int index = offset + row * scansize;
+			for (int col = 0; col < width; col++)
+				setRGB(x + col, y + row, pixels[index++]);
+		}
+	}
 }

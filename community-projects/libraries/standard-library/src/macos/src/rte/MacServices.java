@@ -1,6 +1,7 @@
 package rte;
 
 import java.io.*;
+import java.nio.file.AtomicMoveNotSupportedException;
 import kernel.macos.Darwin;
 
 /**
@@ -11,11 +12,11 @@ public class MacServices extends UnixServices
 {
 	private static final int O_RDWR = 2, O_NONBLOCK = 4, O_NOFOLLOW = 0x100, O_CREAT = 0x200, O_DIRECTORY = 0x100000;
 	private static final int LOCK_EX = 2, LOCK_NB = 4, RENAME_EXCL = 4;
-	private InputStream input;
+	private static final int EXDEV = 18, ENOTSUP = 45, ENOSYS = 78, EOPNOTSUPP = 102;
 
 	public String platform()
 	{
-		return System._system.platform;
+		return "macOS";
 	}
 
 	public String architecture()
@@ -93,14 +94,6 @@ public class MacServices extends UnixServices
 		return value == 0 ? null : string(value);
 	}
 
-	public InputStream standardInput()
-	{
-		if (input == null)
-			input = new MacFile(0).input();
-
-		return input;
-	}
-
 	public String realPath(File file) throws IOException
 	{
 		byte[] path = MacPath.bytes(file.getPath()), resolved = new byte[1024];
@@ -155,11 +148,28 @@ public class MacServices extends UnixServices
 
 	public boolean move(File source, File destination, boolean replace)
 	{
-		if (replace)
-			return MacFile.rename(source.getPath(), destination.getPath());
+		return rename(source, destination, replace) == 0;
+	}
 
+	public boolean atomicMove(File source, File destination, boolean replace) throws IOException
+	{
+		int error = rename(source, destination, replace);
+		if (error == EXDEV || error == ENOTSUP || error == ENOSYS || error == EOPNOTSUPP)
+			throw new AtomicMoveNotSupportedException(source.getPath(), destination.getPath(), "Atomic rename unavailable");
+
+		return error == 0;
+	}
+
+	private int rename(File source, File destination, boolean replace)
+	{
 		byte[] from = MacPath.bytes(source.getPath()), to = MacPath.bytes(destination.getPath());
-		return from != null && to != null && (int) Darwin.call(Darwin.RENAMEX_NP, MAGIC.addr(from[0]), MAGIC.addr(to[0]), RENAME_EXCL) == 0;
+		if (from == null || to == null)
+			return -1;
+
+		if ((int) Darwin.call(replace ? Darwin.RENAME : Darwin.RENAMEX_NP, MAGIC.addr(from[0]), MAGIC.addr(to[0]), replace ? 0 : RENAME_EXCL) == 0)
+			return 0;
+
+		return Darwin.errno();
 	}
 
 	boolean sameFile(long handle, File file)

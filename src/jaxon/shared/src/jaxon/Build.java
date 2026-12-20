@@ -46,7 +46,7 @@ class Build
 			{
 				File src = new File(args[i]);
 
-				if (linux64(args[1]) && new File(src, "kernel/linux/LinSystem.java").isFile())
+				if (linux64(args[1]) && new File(src, "kernel/linux/LinClock.java").isFile())
 					Deploy.addArchSources(src, "linux", args[1].endsWith("-arm64") ? "arm64" : "amd64", sources);
 				else
 					sources.append(args[i]);
@@ -165,6 +165,7 @@ class Build
 			boolean amd64 = profile.equals("os-64");
 			flags = amd64 ? OS64 : OS32;
 			group = "baremetal";
+			host.targetPlatform = group;
 			filename = "BOOT_FLP.IMG";
 			result = "operating-system/build.img";
 		}
@@ -196,10 +197,25 @@ class Build
 				return Jaxon.error("Missing boot configuration in " + host.environment.getPath());
 		}
 
-		String[] options = new String[flags.length + sources.length];
+		boolean application = os && host.mainClass != null;
+		String[] options = new String[flags.length + sources.length + (application ? 5 : host.firmwareEntry != null ? 2 : 0)];
 		int pos = 0;
 		for(String flag : flags)
 			options[pos++] = flag;
+
+		if (application)
+		{
+			options[pos++] = "-l";
+			options[pos++] = "-s";
+			options[pos++] = "1400k";
+			options[pos++] = "-N";
+			options[pos++] = "kernel.Boot.main";
+		}
+		else if (host.firmwareEntry != null)
+		{
+			options[pos++] = "-N";
+			options[pos++] = host.firmwareEntry;
+		}
 
 		for(String source : sources)
 			options[pos++] = source;

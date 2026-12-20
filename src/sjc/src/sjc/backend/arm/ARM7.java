@@ -71,8 +71,9 @@ public class ARM7 extends Architecture
 	public final static int IT_CALLpatched = 4;
 	public final static int IT_LDR_LIT = 5;
 	public final static int IT_ADDpatched = 6;
-	public final static int IT_HELPER = 7;
+	public final static int IT_FLOAT = 7;
 	public final static int IT_STEX = 8;
+	private static final int INVERT_FLOAT = 0x100;
 	//condition codes
 	public final static int IC_EQ = 0x00000000; //equal
 	public final static int IC_NE = 0x10000000; //not equal
@@ -139,7 +140,7 @@ public class ARM7 extends Architecture
 		relocBytes = 4;
 		stackClearBits = 3;
 		allocClearBits = 3;
-		maxInstrCodeSize = 8; //reserve space for two instructions, needed by insPatchedAdd
+		maxInstrCodeSize = 12; //load, branch and inline literal for long methods
 		throwFrameSize = relocBytes * 7;
 		throwFrameExcOff = relocBytes * 6;
 		regClss = 1 << RegCLSS;
@@ -175,8 +176,12 @@ public class ARM7 extends Architecture
 		{
 			if (i.type == IT_LITERAL && i.iPar3 != 0)
 				object.reference(mem.getAddrAsInt(loc, offset), true);
+			else if (i.type == IT_LDR_LIT && i.size == 12 && i.jDest.iPar3 != 0)
+				object.reference(mem.getAddrAsInt(loc, offset + 8), true);
 			else if (i.type == IT_FIX && i.refMthd != null)
 				object.external(mem.getAddrAsInt(loc, offset), i.refMthd.linkSymbol);
+			else if (i.type == IT_FLOAT)
+				object.external(mem.getAddrAsInt(loc, offset), floatSymbol(i));
 
 			offset += i.size;
 		}
@@ -197,8 +202,13 @@ public class ARM7 extends Architecture
 
 	public void genLinkCall(Mthd method)
 	{
-		if (method.parSize != 0)
-			insBlockTransfer(IC_AL, IOBT_LDMFDu, RegSP, (1 << (method.parSize >> 2)) - 1);
+		linkCall(method.parSize).refMthd = method;
+	}
+
+	private Instruction linkCall(int size)
+	{
+		if (size != 0)
+			insBlockTransfer(IC_AL, IOBT_LDMFDu, RegSP, (1 << (size >> 2)) - 1);
 
 		// Save the Java stack in a callee-saved register and align the public call to eight bytes.
 		ins(0xE1A0400D); //mov r4, sp
@@ -207,8 +217,40 @@ public class ARM7 extends Architecture
 		ins(0xE1A0E00F); //mov lr, pc
 		ins(0xE12FFF1C); //bx ip
 		ins(0xEA000000); //skip the relocated function pointer
-		ins(0).refMthd = method;
+		Instruction address = ins(0);
 		ins(0xE1A0D004); //mov sp, r4
+		return address;
+	}
+
+	private String floatSymbol(Instruction i)
+	{
+		if (i.iPar1 != 0)
+		{
+			String prefix = i.iPar2 == StdTypes.T_DBL ? "__aeabi_dcmp" : "__aeabi_fcmp";
+
+			switch (i.iPar1)
+			{
+				case Ops.C_LW:
+					return prefix + "lt";
+				case Ops.C_LE:
+					return prefix + "le";
+				case Ops.C_GE:
+					return prefix + "ge";
+				case Ops.C_GT:
+					return prefix + "gt";
+				default:
+					return prefix + "eq";
+			}
+		}
+
+		if (i.iPar3 == StdTypes.T_FLT)
+			return i.iPar2 == StdTypes.T_DBL ? "__aeabi_d2f" : i.iPar2 == StdTypes.T_LONG ? "__aeabi_l2f" : "__aeabi_i2f";
+		if (i.iPar3 == StdTypes.T_DBL)
+			return i.iPar2 == StdTypes.T_FLT ? "__aeabi_f2d" : i.iPar2 == StdTypes.T_LONG ? "__aeabi_l2d" : "__aeabi_i2d";
+		if (i.iPar3 == StdTypes.T_LONG)
+			return i.iPar2 == StdTypes.T_DBL ? "__aeabi_d2lz" : "__aeabi_f2lz";
+
+		return i.iPar2 == StdTypes.T_DBL ? "__aeabi_d2iz" : "__aeabi_f2iz";
 	}
 	
 	public void putCodeRef(Object loc, int offset, Object ptr, int ptrOff)
@@ -267,7 +309,7 @@ public class ARM7 extends Architecture
 		mask &= RegALL;
 		if ((ret = bitSearch(mask, 1, 0)) == 0)
 			return 0;
-		if (type == StdTypes.T_LONG || type == StdTypes.T_DPTR)
+		if (type == StdTypes.T_LONG || type == StdTypes.T_DPTR || type == StdTypes.T_DBL)
 		{
 			if ((ret2 = bitSearch(mask & ~ret, 1, 0)) == 0)
 				return 0;
@@ -370,10 +412,37 @@ public class ARM7 extends Architecture
 		return -1;
 	}
 	
+	private void placeLiterals(Instruction first)
+	{
+		int offset = 0;
+		for (Instruction i = literals; i != null; i = i.next)
+		{
+			i.iPar2 = offset;
+			offset += i.size;
+		}
+
+		Instruction last = first;
+		while (last.next != null)
+			last = last.next;
+
+		// Walk backwards so each expansion is counted by every earlier load.
+		int distance = 0;
+		for (Instruction i = last; i != first.prev; i = i.prev)
+		{
+			if (i.type == IT_LDR_LIT && distance + i.jDest.iPar2 - 4 > 4095)
+				i.size = 12;
+
+			distance += i.size;
+		}
+	}
+
 	public void finalizeInstructions(Instruction first)
 	{
 		Instruction now;
-		boolean redo, hasAddPatched = false;
+		boolean redo;
+
+		if (literals != null)
+			placeLiterals(first);
 		
 		//fix jumps and stex (potentially multiple times)
 		do
@@ -388,9 +457,7 @@ public class ARM7 extends Architecture
 						redo |= fixBranch(now);
 						break;
 					case IT_ADDpatched:
-						redo |= fixAddPatched(now, false); //do not insert literals so far, may be they change or are not used
-						now = now.next; //skip helper after ADDpatched
-						hasAddPatched = true;
+						fixAddPatched(now);
 						break;
 					case IT_STEX:
 						fixStex(now);
@@ -399,31 +466,16 @@ public class ARM7 extends Architecture
 				now = now.next;
 			}
 		} while (redo);
-		//handle literals (only once) and finalize patched add
-		if (literals != null || hasAddPatched)
+
+		if (literals != null)
 		{
-			if (literals != null)
-			{
-				//append literals
-				appendInstruction(literals);
-				//enumerate them
-				enumerateInstructions();
-			}
-			//handle corresponding ldr instructions
-			now = first;
-			while (now != null)
-			{
-				switch (now.type)
-				{
-					case IT_LDR_LIT:
-						fixLoadLit(now);
-						break;
-					case IT_ADDpatched:
-						fixAddPatched(now, true); //now insert literal if it is neccessary
-						break;
-				}
-				now = now.next;
-			}
+			appendInstruction(literals);
+			enumerateInstructions();
+
+			for (now = first; now != null; now = now.next)
+				if (now.type == IT_LDR_LIT)
+					fixLoadLit(now);
+
 			//dismiss literals, cleanup is done by instruction list cleanup
 			lastLiteral = literals = null; //literals are no longer literals
 		}
@@ -617,11 +669,13 @@ public class ARM7 extends Architecture
 				insSingleReducedTransfer(IC_AL, IOSR_LDRZH, dstReg, srcReg, off);
 				return;
 			case StdTypes.T_DPTR:
+			case StdTypes.T_DBL:
 			case StdTypes.T_LONG:
 				if ((dst2Reg = getReg(2, dstReg, true)) == -1)
 					return;
 				insSingleTransfer(IC_AL, IOST_LDRi32, dst2Reg, srcReg, off + 4);
 				//has to do the following, too
+			case StdTypes.T_FLT:
 			case StdTypes.T_INT:
 			case StdTypes.T_PTR:
 				if ((dstReg = getReg(1, dstReg, true)) == -1)
@@ -634,6 +688,30 @@ public class ARM7 extends Architecture
 	
 	public void genConvertVal(int dst, int src, int toType, int fromType)
 	{
+		if (ctx.imgOut instanceof ARMObject && (toType == StdTypes.T_FLT || toType == StdTypes.T_DBL || fromType == StdTypes.T_FLT || fromType == StdTypes.T_DBL))
+		{
+			if (toType == fromType)
+			{
+				genDup(dst, src, toType);
+				return;
+			}
+
+			int restore = storeReg(0x1F & ~dst);
+			genPush(src, fromType);
+
+			Instruction address = linkCall(fromType == StdTypes.T_LONG || fromType == StdTypes.T_DBL ? 8 : 4);
+			address.type = IT_FLOAT;
+			address.iPar2 = fromType;
+			address.iPar3 = toType;
+			genMoveFromPrimary(dst, toType);
+			restoreReg(restore);
+
+			if (toType == StdTypes.T_BYTE || toType == StdTypes.T_SHRT || toType == StdTypes.T_CHAR)
+				genConvertVal(dst, dst, toType, StdTypes.T_INT);
+
+			return;
+		}
+
 		int dstReg, dst2Reg, srcReg, src2Reg;
 		switch (toType)
 		{
@@ -765,6 +843,7 @@ public class ARM7 extends Architecture
 		switch (type)
 		{
 			case StdTypes.T_LONG:
+			case StdTypes.T_DBL:
 			case StdTypes.T_DPTR:
 				if ((dstReg = getReg(2, dst, true)) == -1 || (srcReg = getReg(2, src, false)) == -1)
 					return;
@@ -828,11 +907,13 @@ public class ARM7 extends Architecture
 				insSingleReducedTransfer(IC_AL, IOSR_STRH, src, dst, 0);
 				return;
 			case StdTypes.T_DPTR:
+			case StdTypes.T_DBL:
 			case StdTypes.T_LONG:
 				if ((src2 = getReg(2, srcReg, false)) == -1)
 					return;
 				insSingleTransfer(IC_AL, IOST_STRi32, src2, dst, 4);
 				//has to do INT, too
+			case StdTypes.T_FLT:
 			case StdTypes.T_INT:
 			case StdTypes.T_PTR:
 				insSingleTransfer(IC_AL, IOST_STRi32, src, dst, 0);
@@ -1238,12 +1319,6 @@ public class ARM7 extends Architecture
 	
 	public void genCallConst(Mthd obj, int parSize)
 	{
-		if (ctx.imgOut instanceof ARMObject && (obj == ctx.rteDRNewMultArrayMd || obj == ctx.rteDRIsArrayMd))
-		{
-			fatalError("ARM objects do not support multidimensional allocation or array type checks");
-			return;
-		}
-
 		insPatchedCall(obj, parSize);
 	}
 	
@@ -1285,8 +1360,42 @@ public class ARM7 extends Architecture
 		insBranch(cond, dest);
 	}
 	
+	@Override
+	public int comparisonCondition(int type, int condition, boolean jumpOnTrue)
+	{
+		if (type == StdTypes.T_FLT || type == StdTypes.T_DBL)
+			return jumpOnTrue ? condition : condition | INVERT_FLOAT;
+
+		return super.comparisonCondition(type, condition, jumpOnTrue);
+	}
+
+	private int compareFloat(int src1, int src2, long value, int type, int cond)
+	{
+		int restore = storeReg(0x1F);
+
+		if (src2 != 0)
+			genPush(src2, type);
+		else if (type == StdTypes.T_DBL)
+			genPushConstDoubleOrLongVal(value, true);
+		else
+			genPushConstVal((int) value, type);
+
+		genPush(src1, type);
+		Instruction address = linkCall(type == StdTypes.T_DBL ? 16 : 8);
+		address.type = IT_FLOAT;
+		address.iPar1 = cond & ~INVERT_FLOAT;
+		address.iPar2 = type;
+
+		insDataImm(IC_AL, IOD_CMPupd, 0, 0, 0, 0);
+		restoreReg(restore);
+		return ((cond & INVERT_FLOAT) != 0) != (address.iPar1 == Ops.C_NE) ? Ops.C_EQ : Ops.C_NE;
+	}
+
 	public int genComp(int src1, int src2, int type, int cond)
 	{
+		if (ctx.imgOut instanceof ARMObject && (type == StdTypes.T_FLT || type == StdTypes.T_DBL))
+			return compareFloat(src1, src2, 0, type, cond);
+
 		int src1Hi, src2Hi;
 		switch (type)
 		{
@@ -1318,6 +1427,9 @@ public class ARM7 extends Architecture
 	{
 		if (type == StdTypes.T_FLT)
 		{
+			if (ctx.imgOut instanceof ARMObject)
+				return compareFloat(src, 0, val, type, cond);
+
 			fatalError("float not supported");
 			return 0;
 		}
@@ -1333,6 +1445,9 @@ public class ARM7 extends Architecture
 		int srcHi, srcLo;
 		if (asDouble)
 		{
+			if (ctx.imgOut instanceof ARMObject)
+				return compareFloat(src, 0, val, StdTypes.T_DBL, cond);
+
 			fatalError("double not supported");
 			return 0;
 		}
@@ -1372,7 +1487,7 @@ public class ARM7 extends Architecture
 			return;
 		if (reg != 0)
 			insDataReg(IC_AL, IOD_MOV, 0, 0, reg);
-		if (type == StdTypes.T_LONG || type == StdTypes.T_DPTR)
+		if (type == StdTypes.T_LONG || type == StdTypes.T_DPTR || type == StdTypes.T_DBL)
 		{
 			if ((reg = getReg(2, srcR, false)) == -1)
 				return;
@@ -1385,7 +1500,7 @@ public class ARM7 extends Architecture
 	{
 		int reg;
 
-		if (type == StdTypes.T_LONG || type == StdTypes.T_DPTR)
+		if (type == StdTypes.T_LONG || type == StdTypes.T_DPTR || type == StdTypes.T_DBL)
 		{
 			if ((reg = getReg(2, dstR, true)) == -1)
 				return;
@@ -1550,10 +1665,7 @@ public class ARM7 extends Architecture
 		insSingleTransfer(IC_AL, IOST_STRi32, RegINST, RegBASE, throwBlockOffset + 3 * 4);
 		insSingleTransfer(IC_AL, IOST_STRi32, RegCLSS, RegBASE, throwBlockOffset + 2 * 4);
 		//calculate destination address and store it
-		insDataReg(IC_AL, IOD_MOV, 1, 0, RegPC);
-		Instruction from = getUnlinkedInstruction();
-		appendInstruction(from);
-		insPatchedAdd(from, dest);
+		insPatchedAdd(dest);
 		insSingleTransfer(IC_AL, IOST_STRi32, 1, RegBASE, throwBlockOffset + 1 * 4);
 		//get global frame pointer, save in current frame, set current frame as new global one
 		insSingleTransfer(IC_AL, IOST_LDRi32, 1, 0, 0);
@@ -1567,9 +1679,8 @@ public class ARM7 extends Architecture
 	
 	public void genThrowFrameUpdate(Instruction oldDest, Instruction newDest, int throwBlockOffset)
 	{
-		insSingleTransfer(IC_AL, IOST_LDRi32, 0, RegBASE, throwBlockOffset + 1 * 4);
-		insPatchedAdd(oldDest, newDest);
-		insSingleTransfer(IC_AL, IOST_STRi32, 0, RegBASE, throwBlockOffset + 1 * 4);
+		insPatchedAdd(newDest);
+		insSingleTransfer(IC_AL, IOST_STRi32, 1, RegBASE, throwBlockOffset + 4);
 	}
 	
 	public void genThrowFrameReset(int globalAddrReg, int throwBlockOffset)
@@ -1778,19 +1889,14 @@ public class ARM7 extends Architecture
 		me.jDest = lit;
 	}
 	
-	protected void insPatchedAdd(Instruction from, Instruction to)
+	protected void insPatchedAdd(Instruction dest)
 	{
-		//will add difference of "to"-"from" to r1
-		Instruction me;
-		appendInstruction(me = getUnlinkedInstruction());
-		me.size = 8; //worst case for load and add instruction, may be reduced to a single add if destination is not too far away
+		Instruction me = getUnlinkedInstruction();
+		appendInstruction(me);
+		me.size = 12;
 		me.type = IT_ADDpatched;
-		me.jDest = from;
-		me.iPar1 = 0; //reset ping-pong flag
-		appendInstruction(me = getUnlinkedInstruction());
-		me.size = 0;
-		me.type = IT_HELPER;
-		me.jDest = to;
+		me.jDest = dest;
+		insDataReg(IC_AL, IOD_ADD, 1, RegPC, 1);
 	}
 	
 	protected void encodeSingleTransfer(Instruction i, int cond, int op, int valReg, int memReg, int memOff)
@@ -1824,53 +1930,13 @@ public class ARM7 extends Architecture
 		return false;
 	}
 	
-	protected boolean fixAddPatched(Instruction me, boolean doRealEncode)
+	protected void fixAddPatched(Instruction me)
 	{
-		int oldSize = me.size, relative, tmp;
-		relative = getRelative(me.jDest, me.next.jDest) - 4; //next instruction is IT_HELPER
-		
-		if ((tmp = getEvenByteRol(relative)) != -1 && me.iPar1 == 0)
-		{ //shorten only if no ping-pong of size detected
-			me.size = 4; //distance may be encoded as immediate add
-			if (doRealEncode)
-				me.replaceInt(0, IC_AL | 0x02000000 | IOD_ADD | (1 << 16) | (1 << 12) | (tmp << (8 - 1)) | rotateLeft(relative, tmp)); //value is rotated byte, encode immediate add
-		}
-		else
-		{
-			if (oldSize == 4)
-				me.iPar1 = 1; //remember that we were better already, do not change back to single instruction to avoid endless loop
-			me.size = 8; //distance needs literal
-			if (doRealEncode)
-			{
-				Instruction lit;
-				//first: try to find the same literal
-				lit = literals;
-				while (lit != null)
-				{
-					if (lit.iPar1 == relative)
-						break;
-					lit = lit.next;
-				}
-				if (lit == null)
-				{
-					lit = getUnlinkedInstruction();
-					if (lastLiteral == null)
-						literals = lit;
-					else
-						lastLiteral.next = lit;
-					lastLiteral = lit;
-					lit.type = IT_LITERAL;
-					lit.size = 4;
-					lit.iPar1 = relative;
-					lit.replaceInt(0, relative);
-					appendInstruction(lit);
-				}
-				tmp = getRelative(me, lit) - 4;
-				encodeSingleTransfer(me, IC_AL, IOST_LDRi32, 2, RegPC, tmp); //load literal to r2
-				me.replaceInt(4, IC_AL | IOD_ADD | (1 << 12) | (1 << 16) | 2);
-			}
-		}
-		return oldSize != me.size;
+		// Keep the handler offset inline. The following ADD reads PC eight bytes ahead.
+		int relative = getRelative(me, me.jDest) - 8;
+		encodeSingleTransfer(me, IC_AL, IOST_LDRi32, 1, RegPC, 0);
+		me.replaceInt(4, IC_AL | IOB_BRANCHwoLink);
+		me.replaceInt(8, relative);
 	}
 	
 	protected void fixStex(Instruction me)
@@ -1903,6 +1969,15 @@ public class ARM7 extends Architecture
 	
 	protected void fixLoadLit(Instruction me)
 	{
+		if (me.size == 12)
+		{
+			// ARM reads PC eight bytes ahead. Always skip the word, even if the load is conditional.
+			encodeSingleTransfer(me, me.iPar1, IOST_LDRi32, me.reg0, RegPC, 0);
+			me.replaceInt(4, IC_AL | IOB_BRANCHwoLink);
+			me.replaceInt(8, me.jDest.iPar1);
+			return;
+		}
+
 		int relative = getRelative(me, me.jDest) - 4;
 		encodeSingleTransfer(me, me.iPar1, IOST_LDRi32, me.reg0, RegPC, relative);
 	}
@@ -1985,8 +2060,8 @@ public class ARM7 extends Architecture
 		{
 			case IT_FIX:
 			case IT_LITERAL:
+			case IT_FLOAT:
 			case I_MAGC:
-			case IT_HELPER:
 			case IT_STEX:
 				ctx.out.print("CONST");
 				for (cnt = 0; cnt < i.size; cnt++)

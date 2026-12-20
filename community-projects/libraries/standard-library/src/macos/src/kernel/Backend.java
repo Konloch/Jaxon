@@ -1,9 +1,12 @@
 package kernel;
 
 import java.platform.Platform;
+import kernel.macos.MacNetwork;
 import kernel.macos.MacClock;
 import kernel.macos.MacLibraries;
-import kernel.macos.MacSystem;
+import kernel.macos.MacFileSystem;
+import rte.MacConsole;
+import rte.MacFile;
 import rte.CurlHttp;
 import rte.MacServices;
 
@@ -13,14 +16,18 @@ import rte.MacServices;
  */
 class Backend
 {
+	static String[] getCommandLineArgs()
+	{
+		return MacFile.arguments();
+	}
+
 	static void setup()
 	{
-		System._system = new MacSystem();
-
 		MacServices services = new MacServices();
-		Platform.console(System._system).fileSystem(System._system)
-				.network(System._system.network).clock(new MacClock())
-				.process(services).files(services).permissions(services)
+
+		Platform.console(new MacConsole()).fileSystem(new MacFileSystem(services))
+				.network(new MacNetwork()).clock(new MacClock())
+				.environment(services).process(services).permissions(services)
 				.libraries(new MacLibraries()).http(new CurlHttp("/usr/lib/libcurl.4.dylib")).define();
 	}
 }

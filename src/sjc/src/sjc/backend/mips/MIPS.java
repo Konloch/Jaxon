@@ -35,6 +35,7 @@ public class MIPS extends SSA
 	private static final int STACK = 29, FRAME = 30, RETURN = 31;
 	private static final int ADDU = 0x21, SUBU = 0x23, AND = 0x24, OR = 0x25, XOR = 0x26, NOR = 0x27;
 	private static final int SLT = 0x2A, SLTU = 0x2B, SLLV = 4, SRLV = 6, SRAV = 7;
+	private static final int INVERT_FLOAT = 0x100;
 	private final boolean n64, r3000, r5900;
 	private final int alignment;
 	private int[] registers = new int[64];
@@ -425,12 +426,74 @@ public class MIPS extends SSA
 		return 0;
 	}
 
+	@Override
+	public int comparisonCondition(int type, int condition, boolean jumpOnTrue)
+	{
+		if (type == StdTypes.T_FLT || type == StdTypes.T_DBL)
+			return jumpOnTrue ? condition : condition | INVERT_FLOAT;
+
+		return super.comparisonCondition(type, condition, jumpOnTrue);
+	}
+
+	@Override
+	public int genComp(int left, int right, int type, int condition)
+	{
+		if (type == StdTypes.T_FLT || type == StdTypes.T_DBL)
+		{
+			super.genComp(left, right, type, condition & ~INVERT_FLOAT);
+			return (condition & INVERT_FLOAT) != 0 ? condition ^ INVERT_FLOAT ^ Ops.INVCBIT : condition;
+		}
+
+		return super.genComp(left, right, type, condition);
+	}
+
+	// Convert IEEE sign-magnitude bits to signed keys. Both zeros become zero.
+	private void floatingKey(Instruction i, int reg, boolean wide)
+	{
+		int high = wide ? reg + 1 : reg;
+		op(i, 31 << 6 | 3, TEMP, 0, high);
+		op(i, 1 << 6, high, 0, high);
+		op(i, 1 << 6 | 2, high, 0, high);
+
+		if (wide)
+		{
+			op(i, SLTU, 6, 0, reg);
+			op(i, OR, RESULT, high, 6);
+			op(i, XOR, reg, reg, TEMP);
+			op(i, SUBU, reg, reg, TEMP);
+			op(i, AND, 6, 6, TEMP);
+		}
+		else
+			move(i, RESULT, high);
+
+		op(i, SLTU, RESULT, 4, RESULT);
+		op(i, OR, 5, 5, RESULT);
+		op(i, XOR, high, high, TEMP);
+		op(i, SUBU, high, high, TEMP);
+
+		if (wide)
+			op(i, SUBU, high, high, 6);
+	}
+
 	private void compare(Instruction i)
 	{
 		// Produce -1, 0 or 1 without subtracting operands that can overflow.
 		int type = i.iPar1;
+		boolean floating = type == 5 || type == 9;
+		if (floating)
+			type--;
+
 		load(i, LEFT, i.reg0, type);
 		load(i, RIGHT, i.reg1, type);
+
+		if (floating)
+		{
+			constant(i, 4, type == 8 ? 0x7FF00000 : 0x7F800000);
+			move(i, 5, 0);
+			floatingKey(i, LEFT, type == 8);
+			floatingKey(i, RIGHT, type == 8);
+		}
+
 		int test = type == 8 || i.iPar2 == Ops.C_BO ? SLTU : SLT;
 		op(i, test, RESULT, RIGHT, LEFT);
 		op(i, test, TEMP, LEFT, RIGHT);
@@ -443,6 +506,14 @@ public class MIPS extends SSA
 			op(i, SLT, RESULT, RIGHT + 1, LEFT + 1);
 			op(i, SLT, TEMP, LEFT + 1, RIGHT + 1);
 			op(i, SUBU, COMPARE, RESULT, TEMP);
+		}
+
+		if (floating)
+		{
+			// NaNs are unordered. Only != succeeds, even when the branch is inverted.
+			imm(i, 4, 5, 0, 2);
+			emit(i, 0);
+			constant(i, COMPARE, i.iPar2 == Ops.C_GT || i.iPar2 == Ops.C_GE ? -1 : 1);
 		}
 	}
 
@@ -566,10 +637,22 @@ public class MIPS extends SSA
 	public void finalizeInstructionAddresses(Mthd method, Instruction first, Object loc, int offset)
 	{
 		MIPSObject object = (MIPSObject) ctx.imgOut;
+		int start = mem.getAddrAsInt(loc, offset) - mem.getBaseAddress();
+
 		for (Instruction i = first; i != null; i = i.next)
 		{
-			if (i.type == NATIVE_CALL)
+			if (i.type == SSADef.I_TFBUILD || i.type == SSADef.I_TFUPD2)
+			{
+				int distance = start + i.jDest.iPar3;
+				i.replaceInt(0, order(0x3C000000 | RESULT << 16 | distance >>> 16));
+				i.replaceInt(4, order(0x34000000 | RESULT << 21 | RESULT << 16 | (distance & 65535)));
+			}
+			else if (i.type == NATIVE_CALL)
 				object.external(mem.getAddrAsInt(loc, offset + (int) i.lPar), i.refMthd.linkSymbol);
+			else if (!r5900 && i.type == SSADef.I_MUL && i.iPar1 == 5)
+				object.external(mem.getAddrAsInt(loc, offset + (int) i.lPar), "__mulsf3");
+			else if (!r5900 && i.type == SSADef.I_CONV && (i.iPar1 == 5 || i.iPar2 == 5))
+				object.external(mem.getAddrAsInt(loc, offset + (int) i.lPar), i.iPar1 == 5 ? "__floatsisf" : "__fixsfsi");
 			else if (!n64 && i.iPar1 == 8 && (i.type == SSADef.I_DIV || i.type == SSADef.I_MOD))
 				object.external(mem.getAddrAsInt(loc, offset + (int) i.lPar), i.type == SSADef.I_DIV ? "__divdi3" : "__moddi3");
 
@@ -774,9 +857,149 @@ public class MIPS extends SSA
 		write(i, LEFT, STACK, 0, type);
 	}
 
+	private void throwFrame(Instruction i)
+	{
+		if (i.type != SSADef.I_TFRESET)
+		{
+			emit(i, 0);
+			emit(i, 0);
+			op(i, ADDU, RESULT, BASE, RESULT);
+		}
+
+		address(i, RIGHT, FRAME, i.iPar1);
+
+		if (i.type == SSADef.I_TFUPD2)
+		{
+			write(i, RESULT, RIGHT, 4, 4);
+			return;
+		}
+
+		load(i, LEFT, i.reg0, 4);
+
+		if (i.type == SSADef.I_TFRESET)
+		{
+			read(i, RESULT, RIGHT, 0, 4);
+			write(i, RESULT, LEFT, 0, 4);
+			return;
+		}
+
+		read(i, TEMP, LEFT, 0, 4);
+		write(i, TEMP, RIGHT, 0, 4);
+		write(i, RESULT, RIGHT, 4, 4);
+		write(i, UNIT, RIGHT, 8, 4);
+		write(i, INSTANCE, RIGHT, 12, 4);
+		write(i, FRAME, RIGHT, 16, 4);
+		write(i, STACK, RIGHT, 20, 4);
+		write(i, 0, RIGHT, 24, 4);
+		write(i, RIGHT, LEFT, 0, 4);
+	}
+
+	private void singlePrecision(Instruction i)
+	{
+		boolean multiply = i.type == SSADef.I_MUL;
+		boolean integer = i.iPar1 != 5;
+		load(i, 4, i.reg1, 4);
+
+		if (multiply)
+			load(i, 5, i.reg2, 4);
+
+		if (integer)
+		{
+			// Never pass an exceptional operand to trunc.w.s.
+			op(i, 1 << 6, RIGHT, 0, 4);
+			constant(i, TEMP, 0x9E000000);
+			op(i, SLTU, RESULT, RIGHT, TEMP);
+			op(i, SUBU, RESULT, 0, RESULT);
+			op(i, AND, 4, 4, RESULT);
+		}
+
+		if (r5900)
+		{
+			// The Emotion Engine converts to a word by truncating towards zero.
+			emit(i, 0x44846000); //mtc1 a0,f12
+
+			if (multiply)
+			{
+				emit(i, 0x44856800); //mtc1 a1,f13
+				emit(i, 0x460D6002); //mul.s f0,f12,f13
+			}
+			else if (integer)
+				emit(i, 0x46006024); //cvt.w.s f0,f12
+			else
+				emit(i, 0x46806020); //cvt.s.w f0,f12
+
+			emit(i, 0x44020000); //mfc1 v0,f0
+			emit(i, 0);
+		}
+		else
+		{
+			alignStack(i);
+
+			if (r3000)
+				address(i, STACK, STACK, -16);
+			else if (n64)
+				address(i, STACK, STACK, -32);
+
+			if (!r3000 && (multiply || integer))
+			{
+				emit(i, 0x44846000); //mtc1 a0,f12
+
+				if (multiply)
+					emit(i, 0x44856800); //mtc1 a1,f13
+			}
+
+			external(i);
+			move(i, STACK, SAVED_STACK);
+		}
+
+		if (integer)
+		{
+			// Java saturates out-of-range values and converts NaN to zero.
+			load(i, LEFT, i.reg1, 4);
+			op(i, 1 << 6, RIGHT, 0, LEFT);
+			constant(i, TEMP, 0x9E000000);
+			op(i, SLTU, RESULT, RIGHT, TEMP);
+			imm(i, 5, RESULT, 0, 9);
+			emit(i, 0);
+			op(i, 31 << 6 | 3, LEFT, 0, LEFT);
+			constant(i, TEMP, 0x7FFFFFFF);
+			op(i, XOR, PRIMARY, LEFT, TEMP);
+			constant(i, TEMP, 0xFF000000);
+			op(i, SLTU, RESULT, TEMP, RIGHT);
+			address(i, RESULT, RESULT, -1);
+			op(i, AND, PRIMARY, PRIMARY, RESULT);
+			convert(i, PRIMARY, i.iPar1);
+		}
+		else if (!r3000 && !r5900)
+		{
+			emit(i, 0x44020000); //mfc1 v0,f0
+			emit(i, 0);
+		}
+
+		store(i, i.reg0, PRIMARY, 4);
+	}
+
 	private void lower(Instruction i)
 	{
 		int type = i.iPar1;
+
+		if (i.type == SSADef.I_MUL && type == 5 || i.type == SSADef.I_CONV &&
+				(type == 5 && i.iPar2 >= 1 && i.iPar2 <= 4 || i.iPar2 == 5 && type >= 1 && type <= 4))
+		{
+			singlePrecision(i);
+			return;
+		}
+
+		// Move floats and doubles as raw words, preserving NaN payloads and signed zero.
+		if (i.type > 0 && (i.type & SSADef.IP_size) != 0 && (type == 5 || type == 9))
+		{
+			int code = i.type & SSADef.ICODEMASK;
+			if (code >= (SSADef.I_AND & SSADef.ICODEMASK) && code <= (SSADef.I_DECmem & SSADef.ICODEMASK) ||
+					i.type == SSADef.I_CONV)
+				fatalError("MIPS floating-point operations are unsupported");
+
+			type--;
+		}
 
 		switch (i.type)
 		{
@@ -789,11 +1012,8 @@ public class MIPS extends SSA
 			case SSADef.I_FLOWHINT:
 			case SSADef.I_SAVE:
 			case SSADef.I_REST:
-				break;
-
+			case SSADef.I_TFUPD1:
 			case SSADef.I_ALLOCREG:
-				if (type == 5 || type == 9)
-					fatalError("MIPS floating-point operations are unsupported");
 				break;
 
 			case I_MAGC:
@@ -876,6 +1096,9 @@ public class MIPS extends SSA
 				break;
 
 			case SSADef.I_CONV:
+				if (i.iPar2 == 5 || i.iPar2 == 9)
+					fatalError("MIPS floating-point operations are unsupported");
+
 				load(i, LEFT, i.reg1, i.iPar2);
 				convert(i, LEFT, type);
 
@@ -967,6 +1190,11 @@ public class MIPS extends SSA
 
 			case SSADef.I_CMP:
 				compare(i);
+				break;
+			case SSADef.I_TFBUILD:
+			case SSADef.I_TFUPD2:
+			case SSADef.I_TFRESET:
+				throwFrame(i);
 				break;
 			case SSADef.I_EXCEPT:
 				emit(i, 13);

@@ -100,6 +100,7 @@ class WindowBackend
 				return KeyEvent.VK_BACK_QUOTE;
 			case 0xFF08:
 				return KeyEvent.VK_BACK_SPACE;
+			case 0xFE20: // ISO_Left_Tab
 			case 0xFF09:
 				return KeyEvent.VK_TAB;
 			case 0xFF0B:
@@ -214,6 +215,12 @@ class WindowBackend
 		}
 
 		int button = event[13];
+		if (type == BUTTON_PRESS && (button == 4 || button == 5))
+		{
+			WindowSystem.dispatchWheel(x, y, button == 4 ? -1 : 1);
+			return;
+		}
+
 		if (button < MouseEvent.BUTTON1 || button > MouseEvent.BUTTON3)
 			return;
 

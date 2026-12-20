@@ -151,14 +151,17 @@ public class DynamicRuntime
 	{
 		if (currentThrowFrame != 0)
 			ThrowFrame.unwind(currentThrowFrame, t);
-		if (t != null && t.detailMessage != null)
-			System.out.println(t.detailMessage);
+
+		if (t != null)
+			RuntimeChecks.diagnostic(t.detailMessage);
+
 		rtError();
 	}
 	
 	public static void rtError()
 	{
-		System.out.println("Runtime error");
+		RuntimeChecks.diagnostic("Runtime error");
+
 		exit(-1);
 	}
 	

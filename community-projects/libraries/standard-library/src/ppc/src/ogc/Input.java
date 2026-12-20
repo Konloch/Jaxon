@@ -8,6 +8,9 @@ public final class Input
 {
 	public static final int LEFT = 1, RIGHT = 2, DOWN = 4, UP = 8;
 	public static final int Z = 16, A = 256, B = 512, START = 4096;
+	public static final int POINTER = 65536, CLICK = 131072;
+	public static final boolean HAS_POINTER = Remote.HAS_POINTER;
+	public static int x, y;
 
 	@Link
 	private static native int PAD_Init();
@@ -23,8 +26,13 @@ public final class Input
 
 	public static void init()
 	{
+		init(false);
+	}
+
+	public static void init(boolean pointer)
+	{
 		PAD_Init();
-		Remote.init();
+		Remote.init(pointer);
 	}
 
 	public static int read()

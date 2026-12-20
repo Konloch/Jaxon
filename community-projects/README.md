@@ -16,8 +16,7 @@ Run `jaxon build` in any application directory with Jaxon built from this checko
 
 + [Console Template](application/demo-console/) - Cross-platform template for printing to console. *(Compiles to Win32 Executable & Linux)*
     + Uses the platform and shared runtime versions pinned by its manifest.
-+ [Frame Demo](application/demo-frame/) - Play Breakout using the [Java windowing API](../docs/windowing.md).
-+ [Game Demo](application/demo-game/) - Play the optimized version using GameCanvas. Both games share their own Java sources across Windows, Linux, browsers, GBA, Nintendo DS and Switch.
++ [Widget Gallery](application/demo-gui/) - Exercise AWT controls, lists, progress and dialogs in a single window.
 + [Graphical Template](application/demo-graphical/) - Open a blue window with the same AWT code on Windows and Linux.
 + [Graphical Ray Tracer](application/demo-graphical-ray-tracer/) - Renders a ray-traced scene on Windows or Linux with X11.
 + [Barebones Demo](application/demo-barebones/) - A cross-platform barebones version of hello world. *(Compiles to Win32 Executable & Linux)*
@@ -26,6 +25,12 @@ Run `jaxon build` in any application directory with Jaxon built from this checko
     + Used in the Jaxon Blank SDK.
 
 ---
+
+## Games
+
++ [Frame Game](games/frame-game/) - Change a mountain scene with custom controls drawn on a Canvas.
++ [Breakout](games/breakout/) - Play the GameCanvas version or use it as a cross-platform rendering benchmark.
++ [AWT Breakout](games/breakout-awt/) - Compare full-frame AWT drawing with the GameCanvas version.
 
 ## Libraries
 
@@ -37,22 +42,21 @@ Run `jaxon build` in any application directory with Jaxon built from this checko
 
 ## Operating-Systems
 
-Run `jaxon build` in an OS directory to build all supported targets. Hello World and PicOS build both 32-bit and 64-bit boot images by default. Each project includes QEMU launch scripts.
+Run `jaxon build` in an OS directory to build all supported targets. The six custom OS runtimes and ATmega [share selected classes](../docs/java-operating-system.md#try-a-custom-runtime) from the original standard library. The first build needs GitHub access. Later builds can use the cached sources offline.
 
-+ [Operating System Template](operating-system/picos/) - An operating system written in Java
-+ [Operating System Hello World Template](operating-system/hello-world/) - A slimmed down operating system that says hello world
-+ [PicOS](operating-system/picos/) - The original OS written with SJC
-+ [Bearded Robot](operating-system/bearded-robot/) - An operating system written in Java
-	+ *Currently has a bug on boot, this is planned to be fixed*
-+ [Self-Made-OS](operating-system/self-made-os/) - An operating system written in Java
-+ [Winux](operating-system/winux/) - An operating system written in Java
-+ [Helix-OS](operating-system/helix-os/) - An operating system written in Java
++ [Hello World](operating-system/hello-world/) - Write directly to VGA memory.
++ [PicOS](operating-system/picos/) - Explore interrupts, paging and a task scheduler.
++ [Bearded Robot](operating-system/bearded-robot/) - Open the text editor with F1.
++ [HelixOS](operating-system/helix-os/) - Boot a graphical desktop from an ISO.
++ [Self-Made-OS](operating-system/self-made-os/) - Run `lsexec` to list programs.
++ [Winux](operating-system/winux/) - Type `help` to list commands.
++ [Kon-OS](operating-system/kon-os/) - Build and run Java programs inside the OS.
 
 ---
 
 ## Embedded
-+ [ATmega](embedded/atmega/) - A demo controlling an ATmega board
-    + From the example directory, run `jaxon build` to generate `build/atmega/build.hex`.
+
++ [ATmega](embedded/atmega/) - Run `jaxon build` to generate Intel HEX firmware for the ATmega32.
 
 ---
 

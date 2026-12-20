@@ -1,17 +1,35 @@
 package kernel.windows;
 
 import java.io.*;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.platform.*;
 
 /**
  * @author Konloch
  * @since 12/10/2026
  */
-public class WinServices implements ProcessEnvironment, FileOperations, Installation
+public class WinServices implements Environment, ProcessEnvironment, FileSystem.Operations, WindowsServices
 {
+	private static final int ERROR_NOT_SAME_DEVICE = 17, ERROR_NOT_SUPPORTED = 50;
+
+	public String lineSeparator()
+	{
+		return "\r\n";
+	}
+
+	public String userHome()
+	{
+		return getenv("USERPROFILE");
+	}
+
+	public String userName()
+	{
+		return getenv("USERNAME");
+	}
+
 	public String platform()
 	{
-		return System._system.platform;
+		return "Windows";
 	}
 
 	public String architecture()
@@ -109,45 +127,6 @@ public class WinServices implements ProcessEnvironment, FileOperations, Installa
 		return length < capacity ? new String(buffer, length) : null;
 	}
 
-	private InputStream input;
-
-	public InputStream standardInput()
-	{
-		if (input == null)
-			input = new StandardInput();
-
-		return input;
-	}
-
-	private static class StandardInput extends InputStream
-	{
-		private final byte[] one = new byte[1];
-		private final int[] count = new int[1];
-
-		public int read() throws IOException
-		{
-			return read(one, 0, 1) < 0 ? -1 : one[0] & 255;
-		}
-
-		public int read(byte[] data, int offset, int length) throws IOException
-		{
-			if (offset < 0 || length < 0 || offset > data.length - length)
-				throw new IndexOutOfBoundsException("Invalid input range");
-
-			if (length == 0)
-				return 0;
-
-			int error = WinBindings.readFile(WinBindings.getStdHandle(-10), MAGIC.addr(data[offset]), length, MAGIC.addr(count[0]), 0);
-			if (error == 109 || error == 38) // ERROR_BROKEN_PIPE or ERROR_HANDLE_EOF
-				return -1;
-
-			if (error != 0)
-				throw new IOException("Could not read standard input, Windows error " + error);
-
-			return count[0] == 0 ? -1 : count[0];
-		}
-	}
-
 	public String realPath(File file) throws IOException
 	{
 		char[] path = wide(file.getPath());
@@ -214,9 +193,23 @@ public class WinServices implements ProcessEnvironment, FileOperations, Installa
 
 	public boolean move(File source, File destination, boolean replace)
 	{
+		return rename(source, destination, replace) == 0;
+	}
+
+	public boolean atomicMove(File source, File destination, boolean replace) throws IOException
+	{
+		int error = rename(source, destination, replace);
+		if (error == ERROR_NOT_SAME_DEVICE || error == ERROR_NOT_SUPPORTED)
+			throw new AtomicMoveNotSupportedException(source.getPath(), destination.getPath(), "Atomic rename unavailable");
+
+		return error == 0;
+	}
+
+	private int rename(File source, File destination, boolean replace)
+	{
 		char[] from = wide(source.getPath());
 		char[] to = wide(destination.getPath());
-		return WinBindings.moveFileExW(MAGIC.addr(from[0]), MAGIC.addr(to[0]), replace ? 9 : 8) != 0;
+		return WinBindings.moveFileExW(MAGIC.addr(from[0]), MAGIC.addr(to[0]), replace ? 9 : 8);
 	}
 
 	static char[] wide(String value)
@@ -226,11 +219,8 @@ public class WinServices implements ProcessEnvironment, FileOperations, Installa
 		return buf;
 	}
 
-	public boolean retire(File file)
+	public boolean deleteOpenFile(File file)
 	{
-		if(file.delete())
-			return true;
-
 		char[] path = WinServices.wide(file.getPath());
 		long handle = WinBindings.createFileW(MAGIC.addr(path[0]), 0x10000, 7, 0, 3, 0x00200080, 0);
 		if(handle == -1)
@@ -243,35 +233,42 @@ public class WinServices implements ProcessEnvironment, FileOperations, Installa
 		return result != 0;
 	}
 
-	// Windows can keep an executing image mapped until this process exits.
-	public boolean retireAfterExit(File file)
+	public String systemDirectory()
 	{
 		char[] system = new char[32768];
 		int n = WinBindings.getSystemDirectoryW(MAGIC.addr(system[0]), system.length);
-		if(n == 0 || n >= system.length)
-			return false;
+		return n == 0 || n >= system.length ? null : new String(system, n);
+	}
 
-		String directory = new String(system, n);
-		char[] program = WinServices.wide(directory + "\\cmd.exe");
-		char[] command = WinServices.wide("cmd.exe /d /v:off /q /c for /l %i in (1,1,15) do @(del /q \"%SJC_RETIRED_IMAGE%\" 2>nul & if not exist \"%SJC_RETIRED_IMAGE%\" exit /b 0 & \"" + directory + "\\ping.exe\" -n 2 127.0.0.1 >nul)");
-		char[] variable = WinServices.wide("SJC_RETIRED_IMAGE"), image = WinServices.wide(file.getPath());
-		if(WinBindings.setEnvironmentVariableW(MAGIC.addr(variable[0]), MAGIC.addr(image[0])) == 0)
-			return false;
-
+	public boolean startHidden(String executable, String commandLine, String name, String value)
+	{
+		char[] program = wide(executable), command = wide(commandLine);
+		String original = getenv(name);
+		char[] previous = original == null ? null : wide(original);
+		char[] variable = wide(name), data = wide(value);
 		byte[] startup = new byte[MAGIC.ptrSize == 8 ? 104 : 68];
 		long[] info = new long[3];
 		startup[0] = (byte) startup.length;
-		int started = WinBindings.createProcessW(MAGIC.addr(program[0]), MAGIC.addr(command[0]), 0, 0, 0, 0x08000000, 0, 0, MAGIC.addr(startup[0]), MAGIC.addr(info[0]));
-		WinBindings.setEnvironmentVariableW(MAGIC.addr(variable[0]), 0);
-		if(started == 0)
+
+		if (WinBindings.setEnvironmentVariableW(MAGIC.addr(variable[0]), MAGIC.addr(data[0])) == 0)
 			return false;
 
-		WinBindings.closeHandle(MAGIC.ptrSize == 8 ? info[0] : (long) (int) info[0]);
-		WinBindings.closeHandle(MAGIC.ptrSize == 8 ? info[1] : info[0] >>> 32);
-		return true;
+		try
+		{
+			if (WinBindings.createProcessW(MAGIC.addr(program[0]), MAGIC.addr(command[0]), 0, 0, 0, 0x08000000, 0, 0, MAGIC.addr(startup[0]), MAGIC.addr(info[0])) == 0)
+				return false;
+
+			WinBindings.closeHandle(MAGIC.ptrSize == 8 ? info[0] : (long) (int) info[0]);
+			WinBindings.closeHandle(MAGIC.ptrSize == 8 ? info[1] : info[0] >>> 32);
+			return true;
+		}
+		finally
+		{
+			WinBindings.setEnvironmentVariableW(MAGIC.addr(variable[0]), previous == null ? 0 : MAGIC.addr(previous[0]));
+		}
 	}
 
-	public long lock(String name, int timeout) throws IOException
+	public long acquireMutex(String name, int timeout) throws IOException
 	{
 		if (name == null)
 			throw new NullPointerException("Lock name is null");
@@ -297,8 +294,25 @@ public class WinServices implements ProcessEnvironment, FileOperations, Installa
 		WinBindings.closeHandle(handle);
 	}
 
-	public void updateSearchPath(String directory, boolean install) throws IOException
+	public String searchPath(boolean machine) throws IOException
 	{
-		WinPath.update(directory, install);
+		return WinPath.read(machine);
+	}
+
+	public void setSearchPath(boolean machine, String expected, String value) throws IOException
+	{
+		WinPath.write(machine, expected, value);
+	}
+
+	public boolean matchesDirectory(String entry, String directory)
+	{
+		return WinPath.matches(entry, directory);
+	}
+
+	public void notifyEnvironmentChanged()
+	{
+		char[] env = wide("Environment");
+		long[] result = new long[1];
+		WinBindings.sendMessageTimeoutW(65535, 26, 0, MAGIC.addr(env[0]), 2, 200, MAGIC.addr(result[0]));
 	}
 }

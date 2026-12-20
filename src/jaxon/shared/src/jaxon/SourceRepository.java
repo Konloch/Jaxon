@@ -153,6 +153,11 @@ class SourceRepository
 
 	File snapshot(String name, String version, String source, String expected) throws IOException
 	{
+		return snapshot(name, version, source, expected, false);
+	}
+
+	File snapshot(String name, String version, String source, String expected, boolean archive) throws IOException
+	{
 		if(expected != null && !validDigest(expected))
 			throw new IOException("Invalid SHA-256 for " + name);
 
@@ -227,7 +232,7 @@ class SourceRepository
 			else
 			{
 				System.out.println("Downloading " + source);
-				PackageDownload.fetch(source, stage);
+				PackageDownload.fetch(source, stage, archive);
 			}
 
 			if(expected == null)

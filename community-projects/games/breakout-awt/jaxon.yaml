@@ -1,0 +1,58 @@
+name: breakout-awt
+main: app.Main
+version: 1.0.0
+
+sources:
+  - src
+
+targets:
+  windows-x86:
+    version: 1.1.4
+    console: false
+    output: build/windows/BreakoutAWT.exe
+  linux-x86:
+    version: 1.1.4
+    native:
+      - libX11.so.6
+    output: build/linux/BreakoutAWT
+  wasm32:
+    platform: js
+    output: build/web/BreakoutAWT.wasm
+    export: html
+    version: 1.1.4
+  gba:
+    version: 1.1.4
+    output: build/gba/BreakoutAWT.gba
+  nds:
+    version: 1.1.4
+    output: build/nds/BreakoutAWT.nds
+  3ds:
+    version: 1.1.4
+    output: build/3ds/BreakoutAWT.3dsx
+  n64:
+    version: 1.1.4
+    output: build/n64/BreakoutAWT.z64
+  gamecube:
+    version: 1.1.4
+    output: build/gamecube/BreakoutAWT.dol
+  wii:
+    version: 1.1.4
+    output: build/wii/BreakoutAWT.dol
+  wiiu:
+    version: 1.1.4
+    output: build/wiiu/BreakoutAWT.rpx
+  switch:
+    version: 1.1.4
+    output: build/switch/BreakoutAWT.nro
+  psp:
+    version: 1.1.4
+    output: build/psp/EBOOT.PBP
+  vita:
+    version: 1.1.4
+    output: build/vita/BreakoutAWT.vpk
+  ps1:
+    version: 1.1.4
+    output: build/ps1/BreakoutAWT.exe
+  ps2:
+    version: 1.1.4
+    output: build/ps2/BreakoutAWT.elf

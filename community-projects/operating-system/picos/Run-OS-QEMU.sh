@@ -5,4 +5,4 @@ if [[ $# -gt 1 || ( $target != baremetal-x86 && $target != baremetal-amd64 ) ]];
 	exit 1
 fi
 
-exec qemu-system-x86_64 -serial stdio -boot a -fda "build/$target/build.img"
+exec qemu-system-x86_64 -serial stdio -boot a -fda "build/$target/PicOS.img"

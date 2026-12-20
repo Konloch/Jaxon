@@ -760,7 +760,7 @@ class SourceCatalog
 		return false;
 	}
 
-	private static String checkoutPath(File directory, String source)
+	private static String checkoutPath(String source)
 	{
 		if (!source.startsWith(TREE))
 			return null;
@@ -774,13 +774,7 @@ class SourceCatalog
 		if (!path.startsWith(PROJECTS))
 			return null;
 
-		path = path.substring(PROJECTS.length());
-		String old = "application/standard-library", moved = "libraries/standard-library";
-
-		if ((path.equals(old) || path.startsWith(old + "/")) && new File(directory, moved).isDirectory())
-			return moved + path.substring(old.length());
-
-		return path;
+		return path.substring(PROJECTS.length());
 	}
 
 	private File checkoutDirectory(Release release) throws IOException
@@ -792,7 +786,7 @@ class SourceCatalog
 		if (!directory.getName().equals("community-projects"))
 			return null;
 
-		String path = checkoutPath(directory, release.source);
+		String path = checkoutPath(release.source);
 		if (path == null)
 			return null;
 
@@ -801,7 +795,7 @@ class SourceCatalog
 		if (releases != null)
 			for (Release other : releases.versions.values())
 				if (newer(other.version, release.version) && !other.source.equals(release.source) &&
-						path.equals(checkoutPath(directory, other.source)))
+						path.equals(checkoutPath(other.source)))
 					return null;
 
 		File local = ProjectBuild.projectPath(directory, path);

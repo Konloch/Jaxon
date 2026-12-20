@@ -7,7 +7,7 @@ import gba.Video;
  * @author Konloch
  * @date 12/18/2026
  */
-public final class Handheld
+final class Handheld
 {
 	public static final int WIDTH = 240, HEIGHT = 160, VRAM = 0x06000000;
 	public static final int CANVAS_HEIGHT = HEIGHT;
@@ -41,9 +41,117 @@ public final class Handheld
 		return 0;
 	}
 
+	public static int rowAddress(int y)
+	{
+		return VRAM + y * WIDTH * 2;
+	}
+
 	public static void fill(int x, int y, int width, int height, int color)
 	{
-		Video.fill(x, y, width, height, color);
+		if (x < 0 || y < 0 || width <= 0 || height <= 0 || x > WIDTH - width || y > HEIGHT - height)
+			return;
+
+		int dest = rowAddress(y) + x * 2;
+
+		if ((x & 1) != 0)
+		{
+			for (int row = 0; row < height; row++)
+				MAGIC.wMem16(dest + row * WIDTH * 2, (short) color);
+
+			dest += 2;
+			width--;
+		}
+
+		if ((width & 1) != 0)
+		{
+			width--;
+			int right = dest + width * 2;
+			for (int row = 0; row < height; row++)
+				MAGIC.wMem16(right + row * WIDTH * 2, (short) color);
+		}
+
+		if (width == 0)
+			return;
+
+		int pair = (color & 0xFFFF) | color << 16;
+
+		if (width == WIDTH)
+			fillRGB(dest, WIDTH / 2, WIDTH / 2 * height, 1, pair);
+		else
+			fillRGB(dest, WIDTH / 2, width / 2, height, pair);
+	}
+
+	// Aligned, clipped 32-bit surface. Stride and width count words, including
+	// pairs of RGB555 pixels when drawing directly to mode 3 VRAM.
+	public static void fillRGB(int dest, int stride, int width, int height, int color)
+	{
+		MAGIC.inline32(0xE92D4DF0); //push {r4-r8,r10,r11,lr}
+		MAGIC.inline32(0xE289C008); //add ip,r9,#8
+		MAGIC.inline32(0xE89C001F); //ldmia ip,{r0-r4}
+		MAGIC.inline32(0xE3520000); //cmp r2,#0
+		MAGIC.inline32(0xC3510000); //cmpgt r1,#0
+		MAGIC.inline32(0xDA000016); //ble done
+		MAGIC.inline32(0xE1A05000); //mov r5,r0
+		MAGIC.inline32(0xE1A06000); //mov r6,r0
+		MAGIC.inline32(0xE1A07000); //mov r7,r0
+		MAGIC.inline32(0xE1A08000); //mov r8,r0
+		MAGIC.inline32(0xE1A0A000); //mov r10,r0
+		MAGIC.inline32(0xE1A0B000); //mov r11,r0
+		MAGIC.inline32(0xE1A0E000); //mov lr,r0
+
+		// row:
+		MAGIC.inline32(0xE1A0C004); //mov ip,r4
+		MAGIC.inline32(0xE2522008); //subs r2,r2,#8
+		MAGIC.inline32(0x3A000002); //blo tail
+
+		// block:
+		MAGIC.inline32(0xE8AC4DE1); //stmia ip!,{r0,r5-r8,r10,r11,lr}
+		MAGIC.inline32(0xE2522008); //subs r2,r2,#8
+		MAGIC.inline32(0x2AFFFFFC); //bhs block
+
+		// tail:
+		MAGIC.inline32(0xE3120004); //tst r2,#4
+		MAGIC.inline32(0x18AC01E0); //stmiane ip!,{r5-r8}
+		MAGIC.inline32(0xE3120002); //tst r2,#2
+		MAGIC.inline32(0x18AC0060); //stmiane ip!,{r5-r6}
+		MAGIC.inline32(0xE3120001); //tst r2,#1
+		MAGIC.inline32(0x158C0000); //strne r0,[ip]
+		MAGIC.inline32(0xE0844103); //add r4,r4,r3,lsl#2
+		MAGIC.inline32(0xE5992010); //ldr r2,[r9,#16]
+		MAGIC.inline32(0xE2511001); //subs r1,r1,#1
+		MAGIC.inline32(0x1AFFFFEF); //bne row
+
+		// done:
+		MAGIC.inline32(0xE8BD4DF0); //pop {r4-r8,r10,r11,lr}
+	}
+
+	public static void presentScaled(int[] pixels, int offset, int width, int height, boolean bgr, boolean stacked)
+	{
+		int step = width / WIDTH, remainder = width - step * WIDTH;
+		int dest = VRAM;
+		for (int y = 0; y < HEIGHT; y++)
+		{
+			int index = offset + y * height / HEIGHT * width, error = 0;
+			for (int x = 0; x < WIDTH; x++)
+			{
+				int color = pixels[index];
+
+				if (bgr)
+					color = (color & 0xFF00) | (color & 255) << 16 | (color >> 16 & 255);
+
+				int rgb = (color >> 19 & 31) | (color >> 6 & 0x3E0) | (color << 7 & 0x7C00);
+				MAGIC.wMem16(dest, (short) rgb);
+				dest += 2;
+				index += step;
+				error += remainder;
+
+				if (error >= WIDTH)
+				{
+					error -= WIDTH;
+					index++;
+				}
+			}
+		}
 	}
 
 	// The GBA's 16-bit EWRAM bus stalls every ARM instruction fetch. Run the

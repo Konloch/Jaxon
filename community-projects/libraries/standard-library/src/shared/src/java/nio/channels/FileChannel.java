@@ -10,7 +10,7 @@ import java.platform.*;
  */
 public class FileChannel implements Closeable
 {
-	private final FileOperations files;
+	private final FileSystem.Operations files;
 	private long handle;
 
 	private FileChannel(Path path, boolean create) throws IOException
@@ -19,7 +19,7 @@ public class FileChannel implements Closeable
 		if (file.isDirectory())
 			throw new IOException("Cannot open directory for writing: " + file.getPath());
 
-		files = Platform.files();
+		files = Platform.fileSystem().operations();
 		handle = files.lock(file, create);
 	}
 

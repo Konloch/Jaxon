@@ -95,7 +95,7 @@ class NativeInstall
 				if(unix)
 					UnixPath.update(files, profile, bin.getPath(), install);
 				else
-					Platform.installation().updateSearchPath(bin.getPath(), install);
+					WindowsPath.update(bin.getPath(), install);
 			}
 		}
 		catch(IOException e)
@@ -150,7 +150,7 @@ class NativeInstall
 					continue;
 
 				File file = new File(directory.length() == 0 ? "." : directory, name);
-				if (file.isFile() && (windows || Platform.files().canExecute(file)))
+				if (file.isFile() && (windows || Platform.fileSystem().operations().canExecute(file)))
 					return file.toPath().toRealPath().toFile();
 			}
 		}
@@ -298,7 +298,7 @@ class NativeInstall
 			}
 		}
 
-		long lock = unix ? Platform.files().lock(profile, false) : Platform.installation().lock("JaxonInstaller", 30000);
+		long lock = unix ? Platform.fileSystem().operations().lock(profile, false) : Platform.windows().acquireMutex("JaxonInstaller", 30000);
 
 		try
 		{
@@ -310,9 +310,9 @@ class NativeInstall
 		finally
 		{
 			if(unix)
-				Platform.files().unlock(lock);
+				Platform.fileSystem().operations().unlock(lock);
 			else
-				Platform.installation().releaseMutex(lock);
+				Platform.windows().releaseMutex(lock);
 		}
 
 		System.out.println("Jaxon " + action + ' ' + component + " complete.");

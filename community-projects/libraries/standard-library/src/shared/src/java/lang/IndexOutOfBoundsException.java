@@ -6,6 +6,16 @@ package java.lang;
  */
 public class IndexOutOfBoundsException extends RuntimeException
 {
+	public IndexOutOfBoundsException()
+	{
+		super();
+	}
+
+	public IndexOutOfBoundsException(int index)
+	{
+		this("Index out of range: " + index);
+	}
+
 	public IndexOutOfBoundsException(String detailMessage)
 	{
 		super(detailMessage);

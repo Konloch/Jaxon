@@ -2,6 +2,16 @@
 {
 	let canvas = null, graphics = null, image = null, request = null;
 	let width = 0, height = 0, title = "";
+	let originalStyle = null;
+
+	function restoreStyle()
+	{
+		if (originalStyle)
+		{
+			Object.assign(canvas.style, originalStyle);
+			originalStyle = null;
+		}
+	}
 
 	function resolution(w, h)
 	{
@@ -10,6 +20,22 @@
 
 		if (canvas.height !== h)
 			canvas.height = h;
+
+		// A low-resolution surface can fill a larger logical window.
+		if (canvas.style && (context.width !== w || context.height !== h))
+		{
+			if (!originalStyle)
+			{
+				const { width, height, imageRendering } = canvas.style;
+				originalStyle = { width, height, imageRendering };
+			}
+
+			canvas.style.width = context.width + "px";
+			canvas.style.height = context.height + "px";
+			canvas.style.imageRendering = "pixelated";
+		}
+		else
+			restoreStyle();
 
 		width = w;
 		height = h;
@@ -82,6 +108,7 @@
 		graphics = null;
 		title = "";
 		canvas.hidden = true;
+		restoreStyle();
 		window.removeEventListener("pagehide", pageHide);
 		context.input.stop();
 	}

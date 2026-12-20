@@ -1,16 +1,25 @@
+# Jaxon 1.1.4
 name: os-picos
 main: kernel.Kernel
 version: 1.0.0
 symbols: true
 
+runtime:
+  package: stdlib
+  version: 0.1.0
+  exclude:
+    - app.*
+    - java.io.*
+    - java.lang.System
+
+sources:
+  - src/shared/src
+  - src/operating-system/src
+
 targets:
   baremetal-x86:
-    version: 1.1.0
-    backend: src/operating-system/src
-    runtime: src/shared/src
-    output: build/baremetal-x86/build.img
+    sdk: .
+    output: build/baremetal-x86/PicOS.img
   baremetal-amd64:
-    version: 1.1.0
-    backend: src/operating-system/src
-    runtime: src/shared/src
-    output: build/baremetal-amd64/build.img
+    sdk: .
+    output: build/baremetal-amd64/PicOS.img

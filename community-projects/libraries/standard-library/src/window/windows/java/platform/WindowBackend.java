@@ -16,8 +16,9 @@ class WindowBackend
 	private static final int WM_MOUSEMOVE = 0x200, WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202;
 	private static final int WM_RBUTTONDOWN = 0x204, WM_RBUTTONUP = 0x205;
 	private static final int WM_MBUTTONDOWN = 0x207, WM_MBUTTONUP = 0x208;
+	private static final int WM_MOUSEWHEEL = 0x20A, WHEEL_DELTA = 120;
 
-	private static int window, width, height, buttons;
+	private static int window, width, height, buttons, wheelDelta;
 	private static int[] rect, message;
 	private static boolean focused, locked;
 
@@ -51,6 +52,7 @@ class WindowBackend
 
 		window = 0;
 		buttons = 0;
+		wheelDelta = 0;
 		focused = false;
 	}
 
@@ -227,6 +229,15 @@ class WindowBackend
 					WindowSystem.dispatchKey(KeyEvent.KEY_TYPED, KeyEvent.VK_UNDEFINED, code == 13 ? 10 : code, modifiers());
 				else if (type >= WM_MOUSEMOVE && type <= WM_MBUTTONUP)
 					mouse(type, (short) data, data >> 16);
+				else if (type == WM_MOUSEWHEEL)
+				{
+					wheelDelta -= code >> 16;
+					int steps = wheelDelta / WHEEL_DELTA;
+					wheelDelta %= WHEEL_DELTA;
+
+					if (steps != 0)
+						WinWindow.wheel(window, (short) data, data >> 16, steps);
+				}
 			}
 
 			if (window != 0)

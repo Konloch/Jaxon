@@ -6,7 +6,9 @@ package ogc;
  */
 final class Remote
 {
-	static void init()
+	static final boolean HAS_POINTER = false;
+
+	static void init(boolean pointer)
 	{
 	}
 

@@ -25,7 +25,7 @@ class PackageDownload
 		return true;
 	}
 
-	static void fetch(String source, File target) throws IOException
+	static void fetch(String source, File target, boolean archive) throws IOException
 	{
 		String url = source, repo = null, ref = null, folder = null, subtree = null;
 
@@ -54,12 +54,12 @@ class PackageDownload
 			repo = parts[0] + '/' + parts[1];
 			ref = parts[3];
 
-			if(n > 4)
+			if (n > 4 && !archive)
 				folder = path.substring(repo.length() + "/tree/".length() + ref.length() + 1);
 			else
 			{
 				url = "https://codeload.github.com/" + repo + "/zip/" + ref;
-				subtree = "";
+				subtree = n > 4 ? path.substring(repo.length() + "/tree/".length() + ref.length() + 1) : "";
 			}
 		}
 		else if(n != 6 || !parts[2].equals("releases") || !parts[3].equals("download") || !parts[5].endsWith(".zip"))

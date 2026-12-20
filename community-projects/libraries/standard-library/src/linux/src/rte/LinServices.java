@@ -1,6 +1,7 @@
 package rte;
 
 import java.io.*;
+import java.nio.file.AtomicMoveNotSupportedException;
 
 /**
  * @author Konloch
@@ -10,11 +11,11 @@ public class LinServices extends UnixServices
 {
 	private static final int O_CREAT = 64, O_NONBLOCK = 2048, O_DIRECTORY = 0x10000, O_NOFOLLOW = 0x20000, O_PATH = 0x200000;
 	private static final int AT_FDCWD = -100, RENAME_NOREPLACE = 1, LOCK_EX = 2, LOCK_NB = 4;
-	private InputStream input;
+	private static final int EXDEV = 18, EINVAL = 22, ENOSYS = 38, EOPNOTSUPP = 95;
 
 	public String platform()
 	{
-		return System._system.platform;
+		return "Linux";
 	}
 
 	public String architecture()
@@ -91,14 +92,6 @@ public class LinServices extends UnixServices
 		return LinNative.call(LinNative.GETPID, 0, 0, 0);
 	}
 
-	public InputStream standardInput()
-	{
-		if (input == null)
-			input = new LinFile(0).input();
-
-		return input;
-	}
-
 	public String realPath(File file) throws IOException
 	{
 		int fd = LinFile.open(file.getPath(), O_PATH);
@@ -168,12 +161,28 @@ public class LinServices extends UnixServices
 
 	public boolean move(File source, File destination, boolean replace)
 	{
-		if (replace)
-			return LinFile.rename(source.getPath(), destination.getPath());
+		return rename(source, destination, replace) == 0;
+	}
 
+	public boolean atomicMove(File source, File destination, boolean replace) throws IOException
+	{
+		int result = rename(source, destination, replace);
+		if (result == -EXDEV || result == -ENOSYS || result == -EOPNOTSUPP || (result == -EINVAL && !replace))
+			throw new AtomicMoveNotSupportedException(source.getPath(), destination.getPath(), "Atomic rename unavailable");
+
+		return result == 0;
+	}
+
+	private int rename(File source, File destination, boolean replace)
+	{
 		byte[] from = LinuxPath.bytes(source.getPath()), to = LinuxPath.bytes(destination.getPath());
-		return from != null && to != null && LinNative.syscall(LinNative.RENAMEAT2, AT_FDCWD, MAGIC.addr(from[0]),
-				AT_FDCWD, MAGIC.addr(to[0]), RENAME_NOREPLACE) == 0;
+		if (from == null || to == null)
+			return -1;
+
+		if (replace)
+			return LinNative.call(LinNative.RENAME, MAGIC.addr(from[0]), MAGIC.addr(to[0]), 0);
+
+		return LinNative.syscall(LinNative.RENAMEAT2, AT_FDCWD, MAGIC.addr(from[0]), AT_FDCWD, MAGIC.addr(to[0]), RENAME_NOREPLACE);
 	}
 
 	boolean sameFile(long fd, File file)

@@ -1,12 +1,26 @@
+# Jaxon 1.1.4
 name: os-helix
 main: kernel.Kernel
 version: 1.0.0
 symbols: true
 
+runtime:
+  package: stdlib
+  version: 0.1.0
+  root: src/shared/src
+  mount: src
+  exclude:
+    - app.*
+    - java.io.*
+    - java.lang.System
+    - java.lang.Arrays
+
+sources:
+  - src
+
 targets:
   baremetal-x86:
-    version: 1.1.0
+    sdk: .
     format: iso
     bootloader: bbk_iso.bin
-    backend: src
-    output: build/baremetal-x86/build.iso
+    output: build/baremetal-x86/HelixOS.iso

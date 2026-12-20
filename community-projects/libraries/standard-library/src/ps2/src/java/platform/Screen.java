@@ -11,8 +11,10 @@ import ps2.Video;
  * @author Konloch
  * @date 12/18/2026
  */
-public final class Screen
+final class Screen
 {
+	static final boolean HAS_POINTER = false, RETAINS_FRAME = false;
+
 	private static final int[] columns = new int[Video.WIDTH];
 	private static int sourceWidth;
 	private static boolean opened, presented;

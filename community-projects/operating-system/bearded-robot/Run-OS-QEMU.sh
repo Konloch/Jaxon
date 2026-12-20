@@ -4,4 +4,4 @@ if [[ $# -gt 1 || ${1:-baremetal-x86} != baremetal-x86 ]]; then
 	exit 1
 fi
 
-exec qemu-system-x86_64 -serial stdio -boot a -fda "build/baremetal-x86/build.img"
+exec qemu-system-x86_64 -serial stdio -boot a -fda "build/baremetal-x86/BeardedRobot.img"

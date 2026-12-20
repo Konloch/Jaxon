@@ -150,4 +150,12 @@ public class KeyEvent extends InputEvent
 	{
 		return keyChar;
 	}
+
+	public boolean isActionKey()
+	{
+		return keyCode >= VK_PAGE_UP && keyCode <= VK_DOWN || keyCode >= VK_F1 && keyCode <= VK_F12 ||
+				keyCode == VK_PAUSE || keyCode == VK_CAPS_LOCK || keyCode == VK_NUM_LOCK || keyCode == VK_SCROLL_LOCK ||
+				keyCode == VK_PRINTSCREEN || keyCode == VK_INSERT || keyCode == VK_HELP ||
+				keyCode == VK_WINDOWS || keyCode == VK_CONTEXT_MENU;
+	}
 }

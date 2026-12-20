@@ -1,5 +1,7 @@
 package rte;
 
+import java.io.*;
+
 /**
  * @author Konloch
  * @date 12/16/2026
@@ -7,7 +9,19 @@ package rte;
 public final class WasmSystem
 {
 	private static int[] scratch;
-	private static int stdoutHigh, stderrHigh;
+	private static String[] environment;
+
+	@Import("wasi_snapshot_preview1")
+	private static native int environ_sizes_get(int count, int size);
+
+	@Import("wasi_snapshot_preview1")
+	private static native int environ_get(int pointers, int data);
+
+	@Import("wasi_snapshot_preview1")
+	private static native int fd_read(int fd, int buffers, int count, int read);
+
+	@Import("wasi_snapshot_preview1")
+	public static native void proc_exit(int status);
 
 	@Import("wasi_snapshot_preview1")
 	private static native int args_sizes_get(int count, int size);
@@ -37,43 +51,68 @@ public final class WasmSystem
 
 	public static String[] arguments()
 	{
-		int address = buffer();
-		if (args_sizes_get(address, address + 4) != 0)
-			throw new IllegalStateException("WASI args_sizes_get failed");
+		// Java main receives the arguments after the executable name.
+		return strings(false);
+	}
+
+	public static String getenv(String name)
+	{
+		if (name == null)
+			throw new NullPointerException();
+
+		if (name.indexOf('=') >= 0)
+			return null;
+
+		if (environment == null)
+			environment = strings(true);
+
+		for (String entry : environment)
+			if (entry.length() > name.length() && entry.charAt(name.length()) == '=' && entry.startsWith(name))
+				return entry.substring(name.length() + 1);
+
+		return null;
+	}
+
+	private static String[] strings(boolean variables)
+	{
+		int address = buffer(), first = variables ? 0 : 1;
+		int status = variables ? environ_sizes_get(address, address + 4) : args_sizes_get(address, address + 4);
+		if (status != 0)
+			throw new IllegalStateException("WASI string sizes unavailable");
 
 		int count = MAGIC.rMem32(address), size = MAGIC.rMem32(address + 4);
 		if (count < 0 || size < count)
-			throw new IllegalStateException("Invalid WASI argument sizes");
+			throw new IllegalStateException("Invalid WASI string sizes");
 
-		if (count <= 1)
+		if (count <= first)
 			return new String[0];
 
 		int[] pointers = new int[count];
 		byte[] bytes = new byte[size];
 		int base = data(bytes);
 
-		if (args_get(data(pointers), base) != 0)
-			throw new IllegalStateException("WASI args_get failed");
+		status = variables ? environ_get(data(pointers), base) : args_get(data(pointers), base);
+		if (status != 0)
+			throw new IllegalStateException("WASI strings unavailable");
 
-		// Java main receives the arguments after the executable name.
-		String[] args = new String[count - 1];
-		for (int i = 1; i < count; i++)
+		String[] values = new String[count - first];
+		for (int i = first; i < count; i++)
 		{
 			int start = pointers[i] - base;
 			if (start < 0 || start >= size)
-				throw new IllegalStateException("Invalid WASI argument");
+				throw new IllegalStateException("Invalid WASI string");
 
 			int end = start;
 			while (end < size && bytes[end] != 0)
 				end++;
 
 			if (end == size)
-				throw new IllegalStateException("Unterminated WASI argument");
+				throw new IllegalStateException("Unterminated WASI string");
 
-			args[i - 1] = new String(bytes, start, end - start);
+			values[i - first] = new String(bytes, start, end - start);
 		}
 
-		return args;
+		return values;
 	}
 
 	private static long time(int clock, long precision)
@@ -95,65 +134,51 @@ public final class WasmSystem
 		return time(1, 1L);
 	}
 
-	public static void printChar(int stream, int value)
+	public static void write(int stream, int value)
 	{
-		int high = stream == 1 ? stdoutHigh : stderrHigh;
-		if (high != 0)
-		{
-			if (stream == 1)
-				stdoutHigh = 0;
-			else
-				stderrHigh = 0;
+		int address = buffer();
+		MAGIC.wMem32(address, address + 12);
+		MAGIC.wMem32(address + 4, 1);
+		MAGIC.wMem8(address + 12, (byte) value);
 
-			if (value >= 0xDC00 && value <= 0xDFFF)
-				value = 0x10000 + ((high - 0xD800) << 10) + value - 0xDC00;
-			else
-				write(stream, 0xFFFD);
-		}
-
-		if (value >= 0xD800 && value <= 0xDBFF)
-		{
-			if (stream == 1)
-				stdoutHigh = value;
-			else
-				stderrHigh = value;
-
-			return;
-		}
-
-		if (value < 0 || value > 0x10FFFF || value >= 0xDC00 && value <= 0xDFFF)
-			value = 0xFFFD;
-
-		write(stream, value);
+		if (fd_write(stream, address, 1, address + 8) != 0 || MAGIC.rMem32(address + 8) != 1)
+			throw new IllegalStateException("WASI fd_write failed");
 	}
 
-	private static void write(int stream, int value)
+	public static final class StandardInput extends InputStream
 	{
-		int address = buffer(), bytes = address + 12;
-		int count = value < 128 ? 1 : value < 2048 ? 2 : value < 65536 ? 3 : 4;
-		for (int i = count - 1; i > 0; i--)
+		private final byte[] single = new byte[1];
+
+		@Override
+		public int read() throws IOException
 		{
-			MAGIC.wMem8(bytes + i, (byte) (0x80 | value & 63));
-			value >>>= 6;
+			return read(single, 0, 1) < 0 ? -1 : single[0] & 255;
 		}
 
-		int prefix = count == 1 ? 0 : count == 2 ? 0xC0 : count == 3 ? 0xE0 : 0xF0;
-		MAGIC.wMem8(bytes, (byte) (prefix | value));
-
-		while (count > 0)
+		@Override
+		public int read(byte[] dest, int offset, int length) throws IOException
 		{
-			MAGIC.wMem32(address, bytes);
-			MAGIC.wMem32(address + 4, count);
+			if (dest == null)
+				throw new NullPointerException();
 
-			if (fd_write(stream, address, 1, address + 8) != 0)
-				throw new IllegalStateException("WASI fd_write failed");
+			if (offset < 0 || length < 0 || offset > dest.length - length)
+				throw new IndexOutOfBoundsException();
 
-			int written = MAGIC.rMem32(address + 8);
-			if (written <= 0 || written > count)
-				throw new IllegalStateException("Invalid WASI write count");
+			if (length == 0)
+				return 0;
 
-			bytes += written;
-			count -= written;
+			int address = buffer();
+			MAGIC.wMem32(address, data(dest) + offset);
+			MAGIC.wMem32(address + 4, length);
+
+			if (fd_read(0, address, 1, address + 8) != 0)
+				throw new IOException("WASI fd_read failed");
+
+			int count = MAGIC.rMem32(address + 8);
+			if (count < 0 || count > length)
+				throw new IOException("Invalid WASI read count");
+
+			return count == 0 ? -1 : count;
 		}
 	}
 }

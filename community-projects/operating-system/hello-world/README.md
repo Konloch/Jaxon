@@ -7,8 +7,8 @@ Run `jaxon build` to build both boot images.
 
 | Build one target | Boot image |
 | --- | --- |
-| `jaxon build baremetal-x86` | `build/baremetal-x86/build.img` |
-| `jaxon build baremetal-amd64` | `build/baremetal-amd64/build.img` |
+| `jaxon build baremetal-x86` | `build/baremetal-x86/HelloWorld.img` |
+| `jaxon build baremetal-amd64` | `build/baremetal-amd64/HelloWorld.img` |
 
 # How To Run
 

@@ -9,11 +9,15 @@ public class Video
 	public static final int WIDTH = 256, HEIGHT = 192, VRAM = 0x06800000;
 	private static final int POWCNT1 = 0x04000304, VRAMCNT_A = 0x04000240, DISPCNT = 0x04000000;
 	private static final int DISPCNT_SUB = 0x04001000, BG_PALETTE_SUB = 0x05000400;
-	private static final int VRAMCNT_C = 0x04000242, SUB_BG = 0x06200000;
+	public static final int SUB_BG = 0x06200000;
+	private static final int VRAMCNT_C = 0x04000242;
 	private static final int BG3CNT_SUB = 0x0400100E, BG3PA_SUB = 0x04001030;
 
 	@Link
 	private static native int threadIrqWait(boolean next, int mask);
+
+	@Link
+	public static native void armFillMem32(int dest, int value, int size);
 
 	public static void init()
 	{
@@ -75,10 +79,27 @@ public class Video
 	private static void draw(int base, int x, int y, int width, int height, int color)
 	{
 		int row = base + (y * WIDTH + x) * 2;
+		int pair = (color & 0xFFFF) | color << 16;
+
+		if (width == WIDTH)
+		{
+			armFillMem32(row, pair, width * height * 2);
+			return;
+		}
+
+		// Keep the two unaligned edges as halfwords and fill the interior in pairs.
+		int left = x & 1, right = (x + width) & 1;
+		int size = (width - left - right) * 2;
 		for (int i = 0; i < height; i++)
 		{
-			for (int j = 0; j < width; j++)
-				MAGIC.wMem16(row + j * 2, (short) color);
+			if (left != 0)
+				MAGIC.wMem16(row, (short) color);
+
+			if (size != 0)
+				armFillMem32(row + left * 2, pair, size);
+
+			if (right != 0)
+				MAGIC.wMem16(row + (width - 1) * 2, (short) color);
 
 			row += WIDTH * 2;
 		}

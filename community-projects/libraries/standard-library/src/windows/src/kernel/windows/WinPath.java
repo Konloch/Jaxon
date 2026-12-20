@@ -18,6 +18,7 @@ class WinPath
 			this.hive = hive;
 			this.key = key;
 			long handle = open(1);
+
 			try
 			{
 				char[] name = WinServices.wide("Path");
@@ -59,6 +60,7 @@ class WinPath
 		void write(String value) throws IOException
 		{
 			long handle = open(3);
+
 			try
 			{
 				char[] name = WinServices.wide("Path"), data = WinServices.wide(value);
@@ -74,7 +76,7 @@ class WinPath
 		}
 	}
 
-	private static boolean matches(String entry, String bin)
+	static boolean matches(String entry, String bin)
 	{
 		int start = 0, end = entry.length();
 		while(start < end && (entry.charAt(start) <= ' ' || entry.charAt(start) == '"'))
@@ -107,68 +109,25 @@ class WinPath
 		return WinBindings.compareStringOrdinal(MAGIC.addr(full[0]), n, MAGIC.addr(target[0]), bin.length(), 1) == 2;
 	}
 
-	private static String without(String path, String bin, boolean literal)
+	private static Value path(boolean machine) throws IOException
 	{
-		StringBuilder result = new StringBuilder();
-		boolean first = true, found = false;
-		int start = 0;
-		for(int i = 0; i <= path.length(); i++)
-			if(i == path.length() || path.charAt(i) == ';')
-			{
-				String entry = path.substring(start, i);
-				if((!literal || entry.indexOf('%') < 0) && matches(entry, bin))
-					found = true;
-				else
-				{
-					if(!first)
-						result.append(';');
+		if (machine)
+			return new Value(0x80000002, "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment");
 
-					result.append(entry);
-					first = false;
-				}
-
-				start = i + 1;
-			}
-
-		return found ? result.toString() : path;
+		return new Value(0x80000001, "Environment");
 	}
 
-	static void update(String bin, boolean install) throws IOException
+	static String read(boolean machine) throws IOException
 	{
-		String userKey = "Environment";
-		Value user = new Value(0x80000001, userKey), machine = new Value(0x80000002, "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment");
-		String remaining = without(user.raw, bin, false);
+		return path(machine).raw;
+	}
 
-		if(install)
-		{
-			if(!remaining.equals(user.raw) || !without(machine.raw, bin, false).equals(machine.raw))
-				return;
+	static void write(boolean machine, String expected, String value) throws IOException
+	{
+		Value current = path(machine);
+		if (!current.raw.equals(expected))
+			throw new IOException("Registry PATH changed during update");
 
-			user.write(user.raw.length() == 0 ? bin : user.raw + ';' + bin);
-		}
-		else
-		{
-			String system = without(machine.raw, bin, true);
-			boolean changed = !system.equals(machine.raw);
-			if(changed)
-				machine.write(system);
-
-			try
-			{
-				if(!remaining.equals(user.raw))
-					user.write(remaining);
-			}
-			catch(IOException e)
-			{
-				if(changed)
-					machine.write(machine.raw);
-
-				throw e;
-			}
-		}
-
-		char[] env = WinServices.wide(userKey);
-		long[] result = new long[1];
-		WinBindings.sendMessageTimeoutW(65535, 26, 0, MAGIC.addr(env[0]), 2, 200, MAGIC.addr(result[0]));
+		current.write(value);
 	}
 }

@@ -231,7 +231,8 @@ public abstract class ExAbsCall extends Expr
 		if ((resolveFlags & RF_DEAD_CODE) == 0)
 			mthdContext.addCall(dest);
 
-		omthd = dest.ovldMthd;
+		// An abstract target needs a dispatch slot even when no subclass is linked.
+		omthd = (dest.modifier & Modifier.M_ABSTR) != 0 ? dest : dest.ovldMthd;
 		while (omthd != null)
 		{
 			omthd.modifier |= Modifier.M_NDDESC;
@@ -673,7 +674,8 @@ public abstract class ExAbsCall extends Expr
 					return;
 				}
 
-				if (!ctx.dynaMem && ((dest.modifier & (Modifier.M_STAT | Modifier.M_FIN | Modifier.M_PRIV)) != 0 ||
+				if (!ctx.dynaMem && (dest.modifier & Modifier.M_ABSTR) == 0 &&
+						((dest.modifier & (Modifier.M_STAT | Modifier.M_FIN | Modifier.M_PRIV)) != 0 ||
 						(dest.modifier & Modifier.M_OVERLD) == 0 || inheritedByFinalClass()))
 					ctx.arch.genCallConst(dest, dest.parSize);
 				else

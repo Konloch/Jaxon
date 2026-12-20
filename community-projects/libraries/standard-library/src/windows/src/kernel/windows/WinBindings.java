@@ -73,7 +73,13 @@ class WinBindings
 
 	static int moveFileExW(long oldPath, long newPath, int flags)
 	{
-		return WinNative.MoveFileExW(WinNative.pointer(oldPath), WinNative.pointer(newPath), flags);
+		if (WinNative.GetLastError == 0)
+			WinNative.GetLastError = WinNative.function(kernel32(), "GetLastError");
+
+		if (WinNative.MoveFileExW(WinNative.pointer(oldPath), WinNative.pointer(newPath), flags) != 0)
+			return 0;
+
+		return WinNative.GetLastError();
 	}
 
 	static long createFileW(long path, int access, int share, long security, int creation, int flags, long template)
@@ -199,6 +205,11 @@ class WinBindings
 	static long winHttpOpenRequest(long connection, long method, long path, long version, long referer, long accept, int flags)
 	{
 		return (long) WinNative.WinHttpOpenRequest(WinNative.pointer(connection), WinNative.pointer(method), WinNative.pointer(path), WinNative.pointer(version), WinNative.pointer(referer), WinNative.pointer(accept), flags);
+	}
+
+	static int winHttpSetOption(long request, int option, long buffer, int length)
+	{
+		return WinNative.WinHttpSetOption(WinNative.pointer(request), option, WinNative.pointer(buffer), length);
 	}
 
 	static int winHttpSendRequest(long request, long headers, int length, long optional, int size, int total, long context)

@@ -3,7 +3,7 @@ This is a slimmed down operating system demo
 
 # How To Build
 
-Run `jaxon build` - the `baremetal-x86` target builds the 32-bit boot image at `build/baremetal-x86/build.img`. Winux uses 32-bit pointers and interrupt gates.
+Run `jaxon build` - the `baremetal-x86` target builds the 32-bit boot image at `build/baremetal-x86/Winux.img`. Winux uses 32-bit pointers and interrupt gates.
 
 # How To Run
 

@@ -1,5 +1,6 @@
 package java.nio.file;
 
+import java.internal.PathSyntax;
 import java.io.*;
 import java.platform.Platform;
 
@@ -23,21 +24,9 @@ public final class Path
 		if (path == null)
 			throw new NullPointerException("Path is null");
 
-		if (Platform.fileSystem().separator() == '\\')
+		if (Platform.separator() == '\\')
 		{
-			if (path.startsWith("\\\\?\\"))
-			{
-				if (path.startsWith("\\\\?\\UNC\\"))
-					path = "\\\\" + path.substring(8);
-				else
-				{
-					path = path.substring(4);
-
-					if (!hasDrive(path) || path.length() < 3 || !isSeparator(path.charAt(2)))
-						throw new InvalidPathException(path, "Long path prefix can only be used with an absolute path");
-				}
-			}
-
+			path = PathSyntax.stripWindowsPrefix(path, true);
 			uncRoot = checkWindowsPath(path);
 		}
 		else
@@ -51,34 +40,21 @@ public final class Path
 		file = new File(path);
 	}
 
-	private static boolean isSeparator(char c)
-	{
-		return c == '\\' || c == '/';
-	}
-
-	private static boolean hasDrive(String path)
-	{
-		if (path.length() < 2 || path.charAt(1) != ':')
-			return false;
-
-		char first = path.charAt(0);
-		return first >= 'A' && first <= 'Z' || first >= 'a' && first <= 'z';
-	}
-
 	private static boolean checkWindowsPath(String path)
 	{
 		String invalid = "<>:\"|?*";
 		int length = path.length();
+
 		// Windows counts the root separator when reporting an invalid path component.
-		int offset = length > 0 && isSeparator(path.charAt(0)) ? 1 : 0;
-		boolean unc = offset == 1 && length > 1 && isSeparator(path.charAt(1));
+		int offset = length > 0 && PathSyntax.isWindowsSeparator(path.charAt(0)) ? 1 : 0;
+		boolean unc = PathSyntax.isUNC(path);
 
 		int components = 0;
-		for (int i = hasDrive(path) ? 2 : 0; i < length; i++)
+		for (int i = PathSyntax.hasDrive(path, 0) ? 2 : 0; i < length; i++)
 		{
 			char c = path.charAt(i);
 
-			if (isSeparator(c))
+			if (PathSyntax.isWindowsSeparator(c))
 				continue;
 
 			if (c < 32 || invalid.indexOf(c) >= 0)
@@ -89,7 +65,7 @@ public final class Path
 				throw new InvalidPathException(path, "Illegal char <" + c + ">", i + offset);
 			}
 
-			if (i + 1 == length || isSeparator(path.charAt(i + 1)))
+			if (i + 1 == length || PathSyntax.isWindowsSeparator(path.charAt(i + 1)))
 			{
 				if (c == ' ' && (!unc || components >= 2))
 					throw new InvalidPathException(path, "Trailing char < >", i + offset);
@@ -137,6 +113,6 @@ public final class Path
 
 	public Path toRealPath() throws IOException
 	{
-		return new File(java.platform.Platform.files().realPath(file)).toPath();
+		return new File(Platform.fileSystem().operations().realPath(file)).toPath();
 	}
 }

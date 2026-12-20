@@ -191,7 +191,8 @@ public class Clss extends JUnit
 			if (scalar && constant && value instanceof ExVal)
 				continue;
 
-			boolean literal = scalar && value instanceof ExVal || value instanceof ExStr;
+			boolean literal = value instanceof ExVal && (scalar || value.baseType == StdTypes.T_NULL) || value instanceof ExStr ||
+					scalar && value instanceof ExUna && ((ExUna) value).ex instanceof ExVal;
 			boolean reference = referenceInitializer(value);
 			boolean deferred = constant && var.type.arrDim == 0 && (scalar || reference);
 			boolean array = value instanceof ExArrayInit || value instanceof ExArrayValues.Primitive;
@@ -236,7 +237,8 @@ public class Clss extends JUnit
 		if (!(owner instanceof JUnit) || (owner.modifier & Modifier.M_STRUCT) != 0 || field.type.arrDim != 0 || field.init == null || field.init instanceof ExVal)
 			return field.resolveConstant(owner, ctx);
 
-		boolean scalar = field.type.baseType > 0;
+		// STRUCT addresses occupy a pointer-sized scalar.
+		boolean scalar = field.minSize > 0;
 
 		if (!scalar && field.type.qid.unitDest != ctx.langString)
 		{
@@ -1343,6 +1345,14 @@ public class Clss extends JUnit
 			}
 			checkVrbl = checkVrbl.nextVrbl;
 		}
+
+		// Primitive array data starts immediately after the scalar header.
+		if (doInstOff && this == ctx.rteSArray && ctx.arch.needsAlignedVrbls)
+		{
+			offTmp = ctx.arch.relocBytes - 1;
+			instScalarTableSize = (instScalarTableSize + offTmp) & ~offTmp;
+		}
+
 		if (inlArrVrbl != null)
 		{
 			//search corresponding length field and enter position

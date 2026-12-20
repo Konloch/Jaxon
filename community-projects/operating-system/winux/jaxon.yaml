@@ -1,11 +1,27 @@
+# Jaxon 1.1.4
 name: os-winux
 main: kernel.Kernel
 version: 1.0.0
 symbols: true
 
+runtime:
+  package: stdlib
+  version: 0.1.0
+  exclude:
+    - app.*
+    - java.io.*
+    - java.lang.System
+    - java.lang.Arrays
+    - java.lang.StringBuilder
+    - java.lang.Throwable
+    - java.lang.*Error
+    - java.lang.*Exception
+
+sources:
+  - src/shared/src
+  - src/operating-system/src
+
 targets:
   baremetal-x86:
-    version: 1.1.0
-    runtime: src/shared/src
-    backend: src/operating-system/src
-    output: build/baremetal-x86/build.img
+    sdk: .
+    output: build/baremetal-x86/Winux.img

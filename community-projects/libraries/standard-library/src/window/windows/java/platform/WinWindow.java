@@ -135,6 +135,15 @@ class WinWindow
 			SetCapture(window);
 	}
 
+	static void wheel(int window, int x, int y, int steps)
+	{
+		point[0] = x;
+		point[1] = y;
+
+		if (ScreenToClient(window, MAGIC.addr(point[0])) != 0)
+			WindowSystem.dispatchWheel(point[0], point[1], steps);
+	}
+
 	static void center(int window, int x, int y)
 	{
 		point[0] = x;
@@ -239,6 +248,9 @@ class WinWindow
 
 	@Import("user32.dll")
 	private static native int ClientToScreen(int window, int point);
+
+	@Import("user32.dll")
+	private static native int ScreenToClient(int window, int point);
 
 	@Import("user32.dll")
 	private static native int SetCursorPos(int x, int y);

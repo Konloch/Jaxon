@@ -8,6 +8,8 @@
 
 package sjc.backend.wasm;
 
+import java.nio.charset.StandardCharsets;
+
 /**
  * @author Konloch
  * @date 12/17/2026
@@ -51,13 +53,13 @@ class WasmWriter
 
 	void text(String value)
 	{
-		byte[] bytes = value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+		byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
 		write(bytes, bytes.length);
 	}
 
 	void name(String value)
 	{
-		byte[] bytes = value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+		byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
 		unsigned(bytes.length);
 		write(bytes, bytes.length);
 	}

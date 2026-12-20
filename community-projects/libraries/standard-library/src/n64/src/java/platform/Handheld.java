@@ -13,7 +13,7 @@ final class Handheld
 	private static final int FMT_RGBA32 = 3;
 	private static final int[] surface = new int[3];
 	private static final int[] pixels = new int[WIDTH * HEIGHT];
-	private static boolean dirty;
+	private static int dirty;
 
 	@Link
 	private static native void graphics_draw_box(int surface, int x, int y, int width, int height, int color);
@@ -38,15 +38,18 @@ final class Handheld
 		}
 
 		graphics_draw_box(MAGIC.addr(surface[0]), x, y, width, height, color << 8 | 255);
-		dirty = true;
+
+		// One bit per eight scanlines. GameCanvas has already clipped the rectangle.
+		int first = y >> 3, end = (y + height + 7) >> 3;
+		dirty |= (1 << end) - (1 << first);
 	}
 
 	static void present()
 	{
-		if (dirty)
+		if (dirty != 0)
 		{
-			Screen.present(surface[2]);
-			dirty = false;
+			Screen.present(surface[2], dirty);
+			dirty = 0;
 		}
 		else
 			wait_ms(16);

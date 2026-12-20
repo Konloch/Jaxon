@@ -137,6 +137,9 @@ class WinNative
 	static native long WinHttpOpenRequest(long connection, long method, long path, long version, long referer, long accept, int flags);
 
 	@Import("winhttp.dll")
+	static native int WinHttpSetOption(long request, int option, long buffer, int length);
+
+	@Import("winhttp.dll")
 	static native int WinHttpSendRequest(long request, long headers, int length, long optional, int size, int total, long context);
 
 	@Import("winhttp.dll")

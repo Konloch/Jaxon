@@ -11,7 +11,7 @@ public class Win64
 	private static long GetProcessHeap, HeapAlloc, ExitProcess, GetCommandLineW, GetStdHandle, WriteFile;
 	private static long LoadLibraryA, GetProcAddress, LocalFree, CommandLineToArgvW;
 	private static long MessageBoxW;
-	private static long heap, output;
+	private static long heap, output, error;
 
 	private static native long GetProcessHeap();
 
@@ -54,6 +54,7 @@ public class Win64
 
 		heap = GetProcessHeap();
 		output = GetStdHandle(-11);
+		error = GetStdHandle(-12);
 	}
 
 	public static long allocate(int size)
@@ -72,11 +73,11 @@ public class Win64
 		ExitProcess(status);
 	}
 
-	public static void print(int c)
+	public static void print(int stream, int value)
 	{
 		init();
 		int written = 0;
-		WriteFile(output, MAGIC.addr(c), 1, MAGIC.addr(written), 0);
+		WriteFile(stream == 2 ? error : output, MAGIC.addr(value), 1, MAGIC.addr(written), 0);
 	}
 
 	public static String[] getCommandLineArgs()

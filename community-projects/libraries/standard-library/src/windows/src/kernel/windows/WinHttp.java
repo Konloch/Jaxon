@@ -10,18 +10,14 @@ import java.platform.*;
  */
 public class WinHttp implements Http
 {
-	public HttpResponse open(URL url, int connectTimeout, int readTimeout) throws IOException
-	{
-		return open(url, connectTimeout, readTimeout, null);
-	}
-
-	public HttpResponse open(URL url, int connectTimeout, int readTimeout, String ifNoneMatch) throws IOException
+	@Override
+	public HttpResponse open(URL url, int connectTimeout, int readTimeout, Http.Headers fields) throws IOException
 	{
 		Response response = new Response();
 
 		try
 		{
-			response.open(url, connectTimeout, readTimeout, ifNoneMatch);
+			response.open(url, connectTimeout, readTimeout, fields);
 			return response;
 		}
 		catch (IOException e)
@@ -38,7 +34,7 @@ public class WinHttp implements Http
 		private final int[] count = new int[1];
 		private final byte[] one = new byte[1];
 
-		void open(URL url, int connectTimeout, int readTimeout, String ifNoneMatch) throws IOException
+		void open(URL url, int connectTimeout, int readTimeout, Http.Headers fields) throws IOException
 		{
 			char[] agent = WinServices.wide("Jaxon");
 			session = WinBindings.winHttpOpen(MAGIC.addr(agent[0]), 4, 0, 0, 0);
@@ -55,9 +51,17 @@ public class WinHttp implements Http
 
 			long address = 0;
 			int length = 0;
-			if (ifNoneMatch != null)
+			if (fields.size() > 0)
 			{
-				char[] header = WinServices.wide("If-None-Match: " + ifNoneMatch + "\r\n");
+				// WINHTTP_OPTION_REDIRECT_POLICY_NEVER lets Java decide which fields to forward.
+				if (WinBindings.winHttpSetOption(request, 88, MAGIC.addr(count[0]), 4) == 0)
+					throw new IOException("Could not set HTTP redirect policy");
+
+				StringBuilder lines = new StringBuilder();
+				for (int i = 0; i < fields.size(); i++)
+					lines.append(fields.name(i)).append(": ").append(fields.value(i)).append("\r\n");
+
+				char[] header = WinServices.wide(lines.toString());
 				address = MAGIC.addr(header[0]);
 				length = header.length - 1;
 			}
@@ -71,19 +75,26 @@ public class WinHttp implements Http
 				throw new IOException("Could not read HTTP response status");
 
 			status = count[0];
-		}
 
-		public String getETag()
-		{
-			char[] name = WinServices.wide("ETag");
-			char[] value = new char[513];
-			int[] size = new int[1];
-			size[0] = value.length * 2;
+			// WINHTTP_QUERY_RAW_HEADERS_CRLF reports the required size in bytes.
+			size[0] = 0;
+			WinBindings.winHttpQueryHeaders(request, 22, 0, 0, MAGIC.addr(size[0]), 0);
+			if (size[0] <= 0)
+				throw new IOException("Could not read HTTP headers");
 
-			if (WinBindings.winHttpQueryHeaders(request, 65535, MAGIC.addr(name[0]), MAGIC.addr(value[0]), MAGIC.addr(size[0]), 0) == 0)
-				return null;
+			char[] data = new char[size[0] / 2];
+			if (WinBindings.winHttpQueryHeaders(request, 22, 0, MAGIC.addr(data[0]), MAGIC.addr(size[0]), 0) == 0)
+				throw new IOException("Could not read HTTP headers");
 
-			return new String(value, 0, size[0] / 2);
+			int start = 0;
+			for (int i = 0; i < size[0] / 2; i++)
+			{
+				if (data[i] == '\n')
+				{
+					header(new String(data, start, i - start));
+					start = i + 1;
+				}
+			}
 		}
 
 		public int getResponseCode()

@@ -10,6 +10,7 @@ import java.util.List;
 class SourcePaths
 {
 	private final List<String> paths = new ArrayList<>();
+	RuntimeSources runtime;
 
 	boolean add(String path)
 	{

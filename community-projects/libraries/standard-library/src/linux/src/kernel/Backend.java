@@ -1,9 +1,12 @@
 package kernel;
 
 import java.platform.Platform;
+import kernel.linux.LinNetwork;
 import kernel.linux.LinClock;
 import kernel.linux.LinLibraries;
-import kernel.linux.LinSystem;
+import kernel.linux.LinFileSystem;
+import rte.LinConsole;
+import rte.LinFile;
 import rte.CurlHttp;
 import rte.LinServices;
 
@@ -13,14 +16,18 @@ import rte.LinServices;
  */
 class Backend
 {
+	static String[] getCommandLineArgs()
+	{
+		return LinFile.arguments();
+	}
+
 	static void setup()
 	{
-		System._system = new LinSystem();
 		LinServices services = new LinServices();
 
-		Platform.console(System._system).fileSystem(System._system)
-				.network(System._system.network).clock(new LinClock())
-				.process(services).files(services).permissions(services)
+		Platform.console(new LinConsole()).fileSystem(new LinFileSystem(services))
+				.network(new LinNetwork()).clock(new LinClock())
+				.environment(services).process(services).permissions(services)
 				.libraries(new LinLibraries()).http(new CurlHttp("libcurl.so.4")).define();
 	}
 }

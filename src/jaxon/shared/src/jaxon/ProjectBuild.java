@@ -13,8 +13,8 @@ class ProjectBuild
 {
 	static final String DEFAULT_MAIN = "app.Main";
 	static final String BUNDLED_VERSION = "1.1.4";
-	private static final String[] PROJECT_FIELDS = {"name", "main", "version", "symbols", "sources", "targets", "dependencies", "javascript", "html", "resources"};
-	private static final String[] TARGET_FIELDS = {"version", "arch", "console", "format", "profile", "backend", "runtime", "bootloader", "output", "native", "bindings", "platform", "export", "embed", "sources"};
+	private static final String[] PROJECT_FIELDS = {"name", "main", "version", "symbols", "sources", "runtime", "targets", "dependencies", "javascript", "html", "resources"};
+	private static final String[] TARGET_FIELDS = {"version", "arch", "console", "format", "profile", "backend", "sdk", "bootloader", "output", "native", "bindings", "platform", "export", "embed", "sources"};
 	private WebExport web;
 	String id, name, version;
 	private String profile, qualified, mainClass, projectVersion;
@@ -23,8 +23,9 @@ class ProjectBuild
 	private NativeDependencies libraries;
 	private boolean symbols, library, analyze;
 	private String[] sourceRoots;
-	String backend;
-	private String runtime;
+	private RuntimeSources runtime;
+	private String backend;
+	File localSdk;
 	private SourcePaths inputs = new SourcePaths();
 
 	static int run(String selection, String[] arguments, boolean analyze)
@@ -177,21 +178,9 @@ class ProjectBuild
 	{
 		Yaml deps = manifest.get("dependencies");
 		SourcePaths backends = new SourcePaths();
-		boolean os = false;
 		for (ProjectBuild build : builds)
-		{
 			if (build.backend != null)
 				backends.add(projectPath(build.backend).getPath());
-
-			if (build.runtime != null)
-				backends.add(projectPath(null, build.runtime, "Firmware runtime").getPath());
-
-			if (build.name.equals("baremetal"))
-				os = true;
-		}
-
-		if (!os)
-			backends.add(projectPath("src/operating-system/src").getPath());
 
 		if (selected != null)
 		{
@@ -203,7 +192,12 @@ class ProjectBuild
 			if (build.libraries != null)
 				build.libraries.checkFiles();
 
-		Deploy packages = Deploy.restore(source, selected == null ? null : selected.id);
+		boolean restore = deps != null;
+		for (ProjectBuild build : builds)
+			if (build.localSdk == null)
+				restore = true;
+
+		Deploy packages = restore ? Deploy.restore(source, selected == null ? null : selected.id) : null;
 		String[] excluded = backends.array();
 		for(ProjectBuild build : builds)
 			build.sources(packages, deps, excluded, null);
@@ -246,11 +240,15 @@ class ProjectBuild
 				continue;
 			}
 
-			File sdk = wasm(build.name) ? null : packages.root(build.id);
+			File sdk = build.localSdk;
+			if (sdk == null && !wasm(build.name))
+				sdk = packages.root(build.id);
+
 			HostIO host = new HostIO();
 			host.projectVersion = build.projectVersion;
 			host.targetPlatform = build.name;
 			host.libraries = build.libraries;
+			host.runtime = build.inputs.runtime;
 
 			if (sdk != null && build.libraries != null)
 				host.sdkRoot = sdk.getPath() + Host.separator();
@@ -258,7 +256,9 @@ class ProjectBuild
 			if (build.analyze)
 				host.analysis = new BinaryAnalysis();
 
-			if (wasm(build.name))
+			if (build.localSdk != null)
+				host.firmwareEntry = build.mainClass + ".main";
+			else if (wasm(build.name))
 			{
 				host.mainClass = build.mainClass;
 				host.bindings = build.header;
@@ -267,7 +267,7 @@ class ProjectBuild
 			else if (build.mainClass != null || (build.backend == null && desktop(build.name)))
 			{
 				File root = build.backend == null ? new File(sdk, "src") : projectPath(build.backend);
-				File kernel = new File(root, "kernel/Kernel.java");
+				File kernel = new File(root, build.name.equals("baremetal") ? "kernel/Boot.java" : "kernel/Kernel.java");
 
 				if (build.runtimeArch() != null)
 				{
@@ -319,6 +319,7 @@ class ProjectBuild
 
 		String mainClass = mainClass(manifest);
 		String[] roots = sourceRoots(manifest.get("sources"), null);
+		RuntimeSources runtime = RuntimeSources.read(manifest);
 		Yaml symbols = manifest.get("symbols");
 		if(symbols != null && symbols.type() != Yaml.BOOLEAN)
 			throw new IOException("symbols must be true or false in jaxon.yaml");
@@ -359,13 +360,19 @@ class ProjectBuild
 			else
 				build.configure(target.key(), target);
 
+			if (runtime != null && build.localSdk == null)
+				throw new IOException("An inherited runtime requires a local sdk");
+
+			build.runtime = runtime;
+
 			if (target.type() == Yaml.MAPPING)
 				build.web = WebExport.configure(manifest, target, build.profile, build.output, build.header);
 
-			if (desktop(build.name) || wasm(build.name) || handheld(build.name))
+			boolean application = build.name.equals("baremetal") || build.localSdk != null;
+			if (desktop(build.name) || wasm(build.name) || handheld(build.name) || application)
 				build.mainClass = mainClass;
 
-			if (handheld(build.name) && mainClass == null)
+			if ((handheld(build.name) || application) && mainClass == null)
 				throw new IOException("The " + build.name + " target requires a main class");
 
 			if (build.profile.equals("wasi") && mainClass == null)
@@ -582,7 +589,7 @@ class ProjectBuild
 		return value;
 	}
 
-	private static boolean validMain(String value)
+	static boolean validMain(String value)
 	{
 		int start = 0;
 		for (int i = 0; i < value.length(); i++)
@@ -662,7 +669,7 @@ class ProjectBuild
 		String bindings = option(options, "bindings");
 		String loader = option(options, "bootloader");
 		backend = option(options, "backend");
-		runtime = option(options, "runtime");
+		String sdk = option(options, "sdk");
 		Yaml console = options == null ? null : options.get("console");
 		Yaml libs = options == null ? null : options.get("native");
 
@@ -675,11 +682,21 @@ class ProjectBuild
 		if (libs != null && (!desktop(name) || libs.type() != Yaml.SEQUENCE))
 			throw new IOException("native must be a list of libraries for a desktop target");
 
-		if (backend != null && (name.equals("macos") || wasm(name) || handheld(name)))
-			throw new IOException("backend is only supported by windows, linux, atmega and baremetal");
+		if (backend != null && !name.equals("windows") && !name.equals("linux"))
+			throw new IOException("backend is only supported by windows and linux");
 
-		if (runtime != null && !name.equals("atmega") && !name.equals("baremetal"))
-			throw new IOException("runtime is only supported by atmega and baremetal");
+		if (sdk != null)
+		{
+			if (!name.equals("baremetal") && !name.equals("atmega"))
+				throw new IOException("A local SDK is only supported by baremetal and atmega");
+
+			if (version != null)
+				throw new IOException("Choose either sdk or version for " + id);
+
+			localSdk = sdk.equals(".") ? new File(".") : projectPath(null, sdk, "SDK directory");
+			if (!localSdk.isDirectory())
+				throw new IOException("Missing SDK directory: " + sdk);
+		}
 
 		if (console != null && !name.equals("windows"))
 			throw new IOException("console is only supported by windows");
@@ -792,9 +809,6 @@ class ProjectBuild
 		{
 			required = "hex";
 			profile = "atmega";
-
-			if (backend == null)
-				backend = "src/atmega/src";
 		}
 		else
 		{
@@ -806,6 +820,9 @@ class ProjectBuild
 				if (loader == null)
 					throw new IOException("ISO format requires a bootloader file");
 
+				if (localSdk == null)
+					throw new IOException("ISO format requires a local sdk");
+
 				bootloader = projectPath(null, loader, "Bootloader");
 				required = "iso";
 				profile = "os-iso";
@@ -815,9 +832,6 @@ class ProjectBuild
 				required = "img";
 				profile = arch.equals("x86") ? "os-32" : "os-64";
 			}
-
-			if (backend == null)
-				backend = "src/operating-system/src";
 		}
 
 		if (loader != null && bootloader == null)
@@ -982,47 +996,37 @@ class ProjectBuild
 			throw new IOException("Missing bootloader: " + bootloader.getPath());
 
 		Set<String> selected = new HashSet<>();
-		boolean atmega = name.equals("atmega");
-		boolean firmware = atmega || name.equals("baremetal");
-		SourcePaths sdk = runtime == null && bootloader == null && (backend == null || firmware) ? inputs : new SourcePaths();
 
 		if (wasm(name))
 			WasmRuntime.sources(inputs, profile.equals("wasi"), name.equals("wasm64"));
 		else if (handheld(name))
 			DevkitARM.sources(inputs, name);
-		else
-			packages.addSources(id, name, sdk, selected, runtimeArch());
+		else if (localSdk == null)
+			packages.addSources(id, name, backend == null ? inputs : new SourcePaths(), selected, runtimeArch());
 
 		if (web != null)
 			WebRuntime.sources(inputs, "js");
 		else if (backend == null && (profile.equals("win-exe") || profile.equals("win-app") || profile.equals("llb")) && packages.desktopFrame(id))
 			WebRuntime.sources(inputs, name);
 
-		if (runtime != null && !atmega)
-			addSourceDirectory(runtime, "Firmware runtime");
-
 		if (backend != null)
 			addSourceDirectory(backend, "OS backend");
 
-		if (runtime != null && atmega)
-			addSourceDirectory(runtime, "Firmware runtime");
-
 		if (source != null)
 			inputs.append(source.toPath().toRealPath().toString());
-		else if (!firmware)
-		{
-			if (sourceRoots == null)
-				projectSources(new File("src"), excluded);
-			else
-				for (String root : sourceRoots)
-				{
-					File dir = new File(root);
-					if (!dir.isDirectory())
-						throw new IOException("Missing source directory: " + root);
+		else if (runtime != null)
+			runtime.addSources(null, sourceRoots, inputs);
+		else if (sourceRoots == null)
+			projectSources(new File("src"), excluded);
+		else
+			for (String root : sourceRoots)
+			{
+				File dir = new File(root);
+				if (!dir.isDirectory())
+					throw new IOException("Missing source directory: " + root);
 
-					projectSources(dir, excluded);
-				}
-		}
+				projectSources(dir, excluded);
+			}
 
 		if(deps != null && deps.type() == Yaml.MAPPING)
 			for(Yaml dependency : deps)
@@ -1122,7 +1126,7 @@ class ProjectBuild
 		return current;
 	}
 
-	private static String[] sourceRoots(Yaml sources, String[] shared) throws IOException
+	static String[] sourceRoots(Yaml sources, String[] shared) throws IOException
 	{
 		if (sources == null)
 			return shared;

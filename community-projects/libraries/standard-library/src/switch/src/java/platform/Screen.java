@@ -12,12 +12,17 @@ import nx.Input;
  * @author Konloch
  * @date 12/18/2026
  */
-public final class Screen
+final class Screen
 {
+	static final boolean HAS_POINTER = true, RETAINS_FRAME = false;
+
 	private static final int BGRA_8888 = 5;
 	private static final long[] framebuffer = new long[10];
 	private static final int[] stride = new int[1];
 	private static int width, height, lastX, lastY;
+	private static BufferedImage previousImage;
+	private static long previousBuffer;
+	private static int previousPitch;
 	private static boolean opened, touching;
 
 	@Link
@@ -69,6 +74,7 @@ public final class Screen
 			return;
 
 		framebufferClose(MAGIC.addr(framebuffer[0]));
+		previousImage = null;
 		touching = false;
 		opened = false;
 	}
@@ -133,6 +139,12 @@ public final class Screen
 
 	public static void present(BufferedImage image)
 	{
+		if (opened)
+			present(image, 0, image.getHeight());
+	}
+
+	static void present(BufferedImage image, int first, int last)
+	{
 		if (!opened)
 			return;
 
@@ -142,22 +154,42 @@ public final class Screen
 
 		if (image.getType() == BufferedImage.TYPE_INT_ARGB && image.getWidth() == width && image.getHeight() == height)
 		{
-			// Packed Java ARGB is BGRA in little-endian memory.
-			DataBufferInt buffer = image.getRaster().getDataBuffer();
-			int[] pixels = buffer.getData();
-			long source = MAGIC.addr(pixels[buffer.getOffset()]);
-			int bytes = width * 4;
-
-			if (pitch == bytes)
-				memcpy(dest, source, bytes * (long) height);
-			else
+			// libnx keeps one linear shadow buffer across swaps.
+			if (image != previousImage || dest != previousBuffer || pitch != previousPitch)
 			{
-				for (int row = 0; row < height; row++)
-					memcpy(dest + row * pitch, source + row * bytes, bytes);
+				first = 0;
+				last = height;
+				previousImage = image;
+				previousBuffer = dest;
+				previousPitch = pitch;
+			}
+
+			if (first < last)
+			{
+				// Packed Java ARGB is BGRA in little-endian memory.
+				DataBufferInt buffer = image.getRaster().getDataBuffer();
+				int[] pixels = buffer.getData();
+				long source = MAGIC.addr(pixels[buffer.getOffset() + first * width]);
+				int bytes = width * 4;
+				dest += first * (long) pitch;
+
+				if (pitch == bytes)
+					memcpy(dest, source, bytes * (long) (last - first));
+				else
+				{
+					for (int row = first; row < last; row++)
+					{
+						memcpy(dest, source, bytes);
+						dest += pitch;
+						source += bytes;
+					}
+				}
 			}
 		}
 		else
 		{
+			previousImage = null;
+
 			for (int y = 0; y < height; y++)
 			{
 				int row = y * image.getHeight() / height;

@@ -16,29 +16,6 @@ import sjc.output.PPCObject;
 class DevkitARM
 {
 	static final String PREFIX = "<devkitARM>/";
-	private static final String[] TYPES = {"Object", "String", "SArray",
-			"SClassDesc", "SIntfDesc", "SIntfMap", "SMthdBlock", "DynamicAri", "Kernel", "Input", "Video"};
-	private static final String[] SOURCE = {
-			"package java.lang; public class Object { public rte.SClassDesc _r_type; }",
-			"package java.lang; public class String { public byte[] value; public int count; "
-					+ "public int length() { return count; } public char charAt(int index) { return (char) (value[index] & 255); } }",
-			"package rte; public class SArray { public int length, _r_dim, _r_stdType; public Object _r_unitType; }",
-			"package rte; public class SClassDesc { public SClassDesc parent; public SIntfMap implementations; }",
-			"package rte; public class SIntfDesc {}",
-			"package rte; public class SIntfMap { public SIntfDesc owner; public SIntfMap next; }",
-			"package rte; public class SMthdBlock {}",
-			"package rte; public class DynamicAri { @Link(\"__aeabi_idiv\") private static native int divide(int a, int b); "
-					+ "public static int binInt(int a, int b, byte op) { int quotient = divide(a, b); return op == 47 ? quotient : a - quotient * b; } }",
-			"package kernel; public class Kernel { public static void main() { MAGIC.doStaticInit(); ",
-			"package gba; public class Input { public static final int A = 1, START = 8, RIGHT = 16, LEFT = 32; "
-					+ "@Link public static native void scanKeys(); @Link public static native char keysHeld(); "
-					+ "@Link public static native char keysDown(); }",
-			"package gba; public class Video { public static void mode3() { MAGIC.wMem16(0x04000000, (short) 0x403); } "
-					+ "public static void waitForVBlank() { while (MAGIC.rMem16(0x04000006) >= 160) {} while (MAGIC.rMem16(0x04000006) < 160) {} } "
-					+ "public static void fill(int x, int y, int width, int height, int color) { "
-					+ "int row = 0x06000000 + (y * 240 + x) * 2; for (int i = 0; i < height; i++) { "
-					+ "for (int j = 0; j < width; j++) MAGIC.wMem16(row + j * 2, (short) color); row += 480; } } }"
-	};
 
 	private File gcc, objcopy, fix, library, specs, calico, arm7, icon, nacptool, root;
 	private final String target;
@@ -64,36 +41,18 @@ class DevkitARM
 
 	static void sources(SourcePaths inputs, String target)
 	{
-		boolean nx = target.equals("switch");
 		WebRuntime.handheld(inputs, target);
-
-		for (String type : TYPES)
-		{
-			if (!target.equals("gba") && (type.equals("Input") || type.equals("Video")))
-				continue;
-
-			if (nx && type.equals("SArray") || type.equals("DynamicAri") && (nx || mips(target) || powerPC(target)))
-				continue;
-
-			inputs.add(PREFIX + type + ".java");
-		}
+		inputs.add(PREFIX + "Kernel.java");
 	}
 
 	static byte[] read(String path, String mainClass)
 	{
-		for (int i = 0; i < TYPES.length; i++)
-		{
-			if (!path.equals(PREFIX + TYPES[i] + ".java"))
-				continue;
+		if (!path.equals(PREFIX + "Kernel.java"))
+			return null;
 
-			String source = SOURCE[i];
-			if (TYPES[i].equals("Kernel"))
-				source += mainClass + ".main(null); } }";
-
-			return source.getBytes(StandardCharsets.UTF_8);
-		}
-
-		return null;
+		String source = "package kernel; public class Kernel { public static void main() { MAGIC.doStaticInit(); "
+				+ mainClass + ".main(null); } }";
+		return source.getBytes(StandardCharsets.UTF_8);
 	}
 
 	private static boolean mips(String target)
@@ -395,7 +354,7 @@ class DevkitARM
 			compiler.imgOut = new ARMObject(nds, size * 1024);
 
 		String[] flags = {"-t", arch, "-s", size + "k", "-a", String.valueOf(base),
-				"-P", "none", nx ? "-L" : "-l", "-y", "-B", "-C"};
+				"-P", "none", "-l", "-b"};
 		String[] options = new String[flags.length + inputs.size()];
 		int index = 0;
 		for (String flag : flags)

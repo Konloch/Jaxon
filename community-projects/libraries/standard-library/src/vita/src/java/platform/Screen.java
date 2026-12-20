@@ -12,8 +12,10 @@ import vita.Input;
  * @author Konloch
  * @date 12/18/2026
  */
-public final class Screen
+final class Screen
 {
+	static final boolean HAS_POINTER = true, RETAINS_FRAME = false;
+
 	private static final int WIDTH = 960, HEIGHT = 544;
 	private static final int USER_CDRAM_RW = 0x09408060, NEXT_FRAME = 1;
 	// Round each scanout buffer up to the 256 KiB CDRAM allocation granularity.
@@ -22,6 +24,8 @@ public final class Screen
 	private static final int[] framebuffer = new int[6];
 	private static final int[] columns = new int[WIDTH];
 	private static int block, base, page, left, top, width, height, lastX, lastY;
+	private static int sourceWidth, previousFirst, previousLast;
+	private static BufferedImage previousImage;
 	private static boolean opened, touching;
 
 	@Link
@@ -91,6 +95,8 @@ public final class Screen
 		sceDisplaySetFrameBuf(0, NEXT_FRAME);
 		sceDisplayWaitVblankStart();
 		sceKernelFreeMemBlock(block);
+		previousImage = null;
+		sourceWidth = 0;
 		touching = false;
 		opened = false;
 	}
@@ -164,44 +170,102 @@ public final class Screen
 		touching = pressed;
 	}
 
+	// ARM stores the last argument at r9 + 8. The display expects opaque A8B8G8R8.
+	private static void convert(int source, int map, int dest, int count, int rgb)
+	{
+		MAGIC.inline32(0xE92D0030); //push {r4,r5}
+		MAGIC.inline32(0xE289C008); //add ip,r9,#8
+		MAGIC.inline32(0xE89C001F); //ldmia ip,{r0-r4}
+		MAGIC.inline32(0xE3500000); //cmp r0,#0
+		MAGIC.inline32(0x0A000008); //beq bgr
+
+		// rgb:
+		MAGIC.inline32(0xE4935004); //ldr r5,[r3],#4
+		MAGIC.inline32(0xE794C105); //ldr ip,[r4,r5,lsl#2]
+		MAGIC.inline32(0xE6BFCF3C); //rev ip,ip
+		MAGIC.inline32(0xE1A0C46C); //ror ip,ip,#8
+		MAGIC.inline32(0xE38CC4FF); //orr ip,ip,#0xff000000
+		MAGIC.inline32(0xE482C004); //str ip,[r2],#4
+		MAGIC.inline32(0xE2511001); //subs r1,r1,#1
+		MAGIC.inline32(0x1AFFFFF7); //bne rgb
+		MAGIC.inline32(0xEA000005); //b done
+
+		// bgr:
+		MAGIC.inline32(0xE4935004); //ldr r5,[r3],#4
+		MAGIC.inline32(0xE794C105); //ldr ip,[r4,r5,lsl#2]
+		MAGIC.inline32(0xE38CC4FF); //orr ip,ip,#0xff000000
+		MAGIC.inline32(0xE482C004); //str ip,[r2],#4
+		MAGIC.inline32(0xE2511001); //subs r1,r1,#1
+		MAGIC.inline32(0x1AFFFFF9); //bne bgr
+
+		// done:
+		MAGIC.inline32(0xE8BD0030); //pop {r4,r5}
+	}
+
 	public static void present(BufferedImage image)
+	{
+		if (opened)
+			present(image, 0, image.getHeight());
+	}
+
+	static void present(BufferedImage image, int first, int last)
 	{
 		if (!opened)
 			return;
 
-		DataBufferInt buffer = image.getRaster().getDataBuffer();
-		int[] pixels = buffer.getData();
-		int offset = buffer.getOffset(), stride = image.getWidth(), rows = image.getHeight();
-		int type = image.getType();
-		boolean rgb = type == BufferedImage.TYPE_INT_ARGB || type == BufferedImage.TYPE_INT_RGB;
-
-		if (stride > 0x7FFFFFFF / width || rows > 0x7FFFFFFF / height)
-			rte.DynamicRuntime.rtError();
-
-		for (int x = 0; x < width; x++)
-			columns[x] = x * stride / width;
-
-		int dest = base + page + (top * WIDTH + left) * 4;
-		for (int y = 0; y < height; y++)
+		if (previousImage != image)
 		{
-			int row = offset + y * rows / height * stride;
-			for (int x = 0; x < width; x++)
-			{
-				int color = pixels[row + columns[x]];
-
-				if (rgb)
-					color = (color & 0xFF00) | (color & 255) << 16 | (color >> 16 & 255);
-
-				MAGIC.wMem32(dest + x * 4, color | 0xFF000000);
-			}
-
-			dest += WIDTH * 4;
+			previousImage = image;
+			first = 0;
+			last = image.getHeight();
+			previousFirst = first;
+			previousLast = last;
 		}
+
+		// Each page also needs the changes submitted to the other page last frame.
+		int start = Math.min(first, previousFirst), end = Math.max(last, previousLast);
+		previousFirst = first;
+		previousLast = last;
+
+		if (start < end)
+			draw(image, start, end);
 
 		framebuffer[1] = base + page;
 		if (sceDisplaySetFrameBuf(MAGIC.addr(framebuffer[0]), NEXT_FRAME) < 0)
 			rte.DynamicRuntime.rtError();
 
 		page = SIZE - page;
+	}
+
+	private static void draw(BufferedImage image, int first, int last)
+	{
+		DataBufferInt buffer = image.getRaster().getDataBuffer();
+		int[] pixels = buffer.getData();
+		int offset = buffer.getOffset(), stride = image.getWidth(), rows = image.getHeight();
+		int type = image.getType();
+		int rgb = type == BufferedImage.TYPE_INT_ARGB || type == BufferedImage.TYPE_INT_RGB ? 1 : 0;
+
+		if (stride > 0x7FFFFFFF / width || rows > 0x7FFFFFFF / height)
+			rte.DynamicRuntime.rtError();
+
+		if (sourceWidth != stride)
+		{
+			for (int x = 0; x < width; x++)
+				columns[x] = x * stride / width;
+
+			sourceWidth = stride;
+		}
+
+		// Round both edges up to invert nearest-neighbor sampling.
+		int start = first == 0 ? 0 : (first * height - 1) / rows + 1;
+		int end = (last * height - 1) / rows + 1;
+		int dest = base + page + ((top + start) * WIDTH + left) * 4;
+		int map = MAGIC.addr(columns[0]);
+		for (int y = start; y < end; y++)
+		{
+			int row = offset + y * rows / height * stride;
+			convert(MAGIC.addr(pixels[row]), map, dest, width, rgb);
+			dest += WIDTH * 4;
+		}
 	}
 }

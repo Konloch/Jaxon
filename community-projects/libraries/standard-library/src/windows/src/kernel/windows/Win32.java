@@ -184,20 +184,11 @@ public class Win32
 		MAGIC.inline(x86.CALL_NEAR, x86.MODRM_RM | x86.REG_CALL | x86.REG_EBP, x86.EBP_MINUS_8);        // call function
 	}
 	
-	public static void print(int c)
+	public static void print(int stream, int value)
 	{
-		MAGIC.inline(x86.PUSH_IMMEDIATE_BYTE, 0x00);                                                // push byte 0 (no overlap)
-		MAGIC.inline(x86.LOAD_EFFECTIVE_ADDRESS, x86.MODRM_RM | x86.REG_EBP, x86.EBP_MINUS_4);      // lea eax,[ebp-4] (address of result)
-		MAGIC.inline(x86.PUSH_REGISTER_EAX);                                                        //push eax
-		MAGIC.inline(x86.PUSH_IMMEDIATE_BYTE, 0x01);                                                // push byte 1 (single character)
-		MAGIC.inline(x86.LOAD_EFFECTIVE_ADDRESS, x86.MODRM_RM | x86.REG_EBP, x86.EBP_PLUS_8);       // lea eax,[ebp+8] (address of string)
-		MAGIC.inline(x86.PUSH_REGISTER_EAX);                                                        // push eax
-		
-		//Push handle for standard output
-		MAGIC.inline(x86.PUSH, 0x35); MAGIC.inline32(rte.DynamicRuntime._hndStdOut);
-		
-		//Call WriteFile function
-		MAGIC.inline(x86.PUSH, 0x15); MAGIC.inline32(rte.DynamicRuntime._Kernel_WriteFile);
+		int handle = stream == 2 ? WinNative.GetStdHandle(-12) : MAGIC.rMem32(rte.DynamicRuntime._hndStdOut);
+		int written = 0;
+		WinNative.WriteFile(handle, MAGIC.addr(value), 1, MAGIC.addr(written), 0);
 	}
 	
 	public static boolean createDirectory(String path)

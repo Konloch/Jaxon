@@ -24,7 +24,7 @@ class InstallationFiles
 	static void check(File file) throws IOException
 	{
 		for(File path = file; path != null; path = path.getParentFile())
-			if(Platform.files().isLink(path))
+			if(Platform.fileSystem().operations().isLink(path))
 				throw new IOException("Redirected path: " + path.getPath());
 	}
 
@@ -113,7 +113,7 @@ class InstallationFiles
 			if(file.exists())
 			{
 				entry.backup = new File(parent, id + ".bak");
-				if(!Platform.files().move(file, entry.backup, false))
+				if(!Platform.fileSystem().operations().move(file, entry.backup, false))
 					throw new IOException("Could not retire " + file.getPath());
 			}
 
@@ -122,7 +122,7 @@ class InstallationFiles
 
 			if(bytes != null)
 			{
-				entry.installed = Platform.files().move(stage, file, false);
+				entry.installed = Platform.fileSystem().operations().move(stage, file, false);
 				if(!entry.installed)
 					throw new IOException("Could not install " + file.getPath());
 			}
@@ -144,7 +144,7 @@ class InstallationFiles
 			else if(entry.installed && entry.file.exists() && !entry.file.delete())
 				restored = false;
 
-			if(entry.backup != null && !Platform.files().move(entry.backup, entry.file, false))
+			if(entry.backup != null && !Platform.fileSystem().operations().move(entry.backup, entry.file, false))
 				restored = false;
 		}
 
@@ -160,6 +160,18 @@ class InstallationFiles
 		}
 	}
 
+	// Windows can keep an executing image mapped until this process exits.
+	private boolean retireAfterExit(File file)
+	{
+		String directory = Platform.windows().systemDirectory();
+		if (directory == null)
+			return false;
+
+		String command = "cmd.exe /d /v:off /q /c for /l %i in (1,1,15) do @(del /q \"%SJC_RETIRED_IMAGE%\" 2>nul & "
+				+ "if not exist \"%SJC_RETIRED_IMAGE%\" exit /b 0 & \"" + directory + "\\ping.exe\" -n 2 127.0.0.1 >nul)";
+		return Platform.windows().startHidden(directory + "\\cmd.exe", command, "SJC_RETIRED_IMAGE", file.getPath());
+	}
+
 	void commit(File running) throws IOException
 	{
 		boolean unix = Host.separator().equals("/");
@@ -169,9 +181,9 @@ class InstallationFiles
 			if(entry.backup == null)
 				continue;
 
-			boolean retired = unix ? entry.backup.delete() : Platform.installation().retire(entry.backup);
+			boolean retired = entry.backup.delete() || !unix && Platform.windows().deleteOpenFile(entry.backup);
 			if(!retired && !(running != null && !unix && entry.file.getPath().equals(running.getPath()) &&
-					Platform.installation().retireAfterExit(entry.backup)))
+					retireAfterExit(entry.backup)))
 				throw new IOException("Could not remove retired file " + entry.backup.getPath());
 
 			entry.backup = null;

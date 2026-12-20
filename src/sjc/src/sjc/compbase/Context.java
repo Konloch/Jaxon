@@ -18,6 +18,8 @@
 
 package sjc.compbase;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import sjc.osio.TextBuffer;
 
 import sjc.backend.ArchFactory;
@@ -48,10 +50,6 @@ import sjc.real.NativeReal;
 import sjc.relations.RelationManager;
 import sjc.symbols.SymbolFactory;
 import sjc.symbols.SymbolInformer;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
 
 /**
  * Context: root of all information needed for a compilation
@@ -145,7 +143,7 @@ public class Context
 	protected UnitList unitList, lastUnit;
 	private int compressedImageOrigLen;
 	private byte[] compressedImageInfo;
-	private final List<String> fileList = new ArrayList<>();
+	private final ArrayList<String> fileList = new ArrayList<>();
 	final HashMap<String, Object> stringLiterals = new HashMap<>();
 	private Context decompressor;
 	

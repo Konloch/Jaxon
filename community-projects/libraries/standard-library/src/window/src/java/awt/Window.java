@@ -19,6 +19,12 @@ public abstract class Window extends Component
 		visible = false;
 	}
 
+	@Override
+	protected String themeName()
+	{
+		return "Window";
+	}
+
 	public Component add(Component component)
 	{
 		if (!(component instanceof Canvas))

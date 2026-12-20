@@ -73,9 +73,15 @@ class WindowBackend
 	}
 
 	@Export
-	public static void awtKey(int id, int code, int character, int modifiers)
+	public static boolean awtKey(int id, int code, int character, int modifiers)
 	{
-		WindowSystem.dispatchKey(id, code, character, modifiers);
+		return WindowSystem.dispatchKey(id, code, character, modifiers);
+	}
+
+	@Export
+	public static boolean awtWheel(int x, int y, int steps)
+	{
+		return WindowSystem.dispatchWheel(x, y, steps);
 	}
 
 	@Export

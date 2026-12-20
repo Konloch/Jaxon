@@ -383,6 +383,18 @@ public class BootOut extends OutputFormat
 						errCloseLine();
 						return false;
 					}
+
+					// Older floppy64 profiles reserve one sector for a two-sector loader.
+					if (sect.equals("floppy64") && blockSize == 512 && scratch.length == 2 * blockSize && maxSize == 2879 * blockSize)
+					{
+						maxSize -= blockSize;
+						if (imageSize > maxSize)
+						{
+							out.println("Image and bootloader exceed the floppy capacity");
+							return false;
+						}
+					}
+
 					w.write(scratch, 0, scratch.length);
 					break;
 				case K_OFFSET:

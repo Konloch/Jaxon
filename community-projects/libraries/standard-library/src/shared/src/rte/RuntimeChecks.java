@@ -6,6 +6,13 @@ package rte;
  */
 public class RuntimeChecks
 {
+	static void diagnostic(String message)
+	{
+		// A failure during startup can precede stream initialization or console registration.
+		if (message != null && java.platform.Platform.hasConsole() && System.err != null)
+			System.err.println(message);
+	}
+
 	public static void nullException()
 	{
 		throw new NullPointerException();

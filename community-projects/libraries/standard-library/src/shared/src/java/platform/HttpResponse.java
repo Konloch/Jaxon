@@ -8,24 +8,28 @@ import java.io.InputStream;
  */
 public abstract class HttpResponse extends InputStream
 {
+	private Http.Headers headers;
+
 	public abstract int getResponseCode();
-	public abstract String getETag();
 
-	public static boolean matches(String name, String lower)
+	public String getHeaderField(String name)
 	{
-		if (name.length() != lower.length())
-			return false;
+		return headers == null ? null : headers.get(name);
+	}
 
-		for (int i = 0; i < name.length(); i++)
+	protected void header(String line)
+	{
+		// Proxies, interim responses and redirects can each send a header block.
+		if (line.startsWith("HTTP/"))
 		{
-			char c = name.charAt(i);
-			if (c >= 'A' && c <= 'Z')
-				c = (char) (c + 32);
-
-			if (c != lower.charAt(i))
-				return false;
+			headers = new Http.Headers();
+			return;
 		}
 
-		return true;
+		int colon = line.indexOf(':');
+		if (colon <= 0 || headers == null)
+			return;
+
+		headers.received(line.substring(0, colon), line.substring(colon + 1).trim());
 	}
 }

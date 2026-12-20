@@ -22,6 +22,12 @@ public class Frame extends Window
 		setTitle(title);
 	}
 
+	@Override
+	protected String themeName()
+	{
+		return "Frame";
+	}
+
 	public String getTitle()
 	{
 		return title;
@@ -137,13 +143,17 @@ public class Frame extends Window
 		windowChanged(focused ? WindowEvent.WINDOW_ACTIVATED : WindowEvent.WINDOW_DEACTIVATED);
 	}
 
-	public void dispatchKey(int id, int code, int character, int modifiers)
+	public boolean dispatchKey(int id, int code, int character, int modifiers)
 	{
-		if (canvas != null && canvas.isShowing())
-			canvas.key(id, code, character, modifiers);
+		if (canvas != null && canvas.isShowing() && canvas.key(id, code, character, modifiers))
+			return true;
 
-		if (isVisible())
-			key(id, code, character, modifiers);
+		return isVisible() && key(id, code, character, modifiers);
+	}
+
+	public boolean dispatchWheel(int x, int y, int steps)
+	{
+		return canvas != null && canvas.isShowing() && canvas.wheel(x, y, steps);
 	}
 
 	public void dispatchMouse(int id, int x, int y, int button, int modifiers)

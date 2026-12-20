@@ -60,14 +60,14 @@ class UnixPath
 	private static File target(File home, File file, boolean install) throws IOException
 	{
 		File path = file;
-		while(path != null && !Platform.files().isLink(path))
+		while(path != null && !Platform.fileSystem().operations().isLink(path))
 			path = path.getParentFile();
 
 		if(path == null)
 			return file;
 
 		File existing = file;
-		while(existing != null && !existing.exists() && !Platform.files().isLink(existing))
+		while(existing != null && !existing.exists() && !Platform.fileSystem().operations().isLink(existing))
 		{
 			String name = existing.getName();
 			if(name.equals(".") || name.equals(".."))
@@ -129,7 +129,7 @@ class UnixPath
 		else
 		{
 			int end = start + line.length;
-			if(line == created && start == 0 && end == data.length && !Platform.files().isLink(profile))
+			if(line == created && start == 0 && end == data.length && !Platform.fileSystem().operations().isLink(profile))
 			{
 				changes.change(file, null, mode);
 				return;

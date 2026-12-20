@@ -29,11 +29,6 @@ public class LinFile extends FileHandle
 		return args;
 	}
 
-	public static void print(int c)
-	{
-		LinNative.call(LinNative.WRITE, 1, MAGIC.addr(c), 1);
-	}
-
 	private static byte[] stat(String name)
 	{
 		byte[] path = LinuxPath.bytes(name);

@@ -8,12 +8,10 @@
 
 package sjc.frontend.sjava;
 
+import java.util.ArrayList;
 import sjc.compbase.*;
 import sjc.frontend.ExVal;
 import sjc.frontend.binimp.BImExpr;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Evaluate the parsed initializer before ordinary method resolution rewrites the tree.
@@ -25,7 +23,7 @@ class CompileTime extends StdTypes
 {
 	private final Clss owner;
 	private final Context ctx;
-	private final List<Vrbl> fields = new ArrayList<>();
+	private final ArrayList<Vrbl> fields = new ArrayList<>();
 	private Local locals;
 	private int steps, elements, depth, characters;
 	private Token position;
@@ -119,8 +117,9 @@ class CompileTime extends StdTypes
 
 	boolean evaluate()
 	{
-		for (Vrbl field : fields)
+		for (int i = 0; i < fields.size(); i++)
 		{
+			Vrbl field = fields.get(i);
 			steps = 1000000;
 			elements = 65536;
 			characters = 1048576;
@@ -230,7 +229,7 @@ class CompileTime extends StdTypes
 		if (++depth > 32)
 			throw new IllegalArgumentException("helper call depth exceeded");
 
-		List<Expr> arguments = new ArrayList<>();
+		ArrayList<Expr> arguments = new ArrayList<>();
 		for (FilledParam argument = call.par; argument != null; argument = argument.nextParam)
 			arguments.add(expression(argument.expr));
 

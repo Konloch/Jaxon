@@ -1,5 +1,7 @@
 package java.platform;
 
+import java.awt.Theme;
+
 /**
  * @author Konloch
  * @since 12/10/2026
@@ -14,9 +16,18 @@ public class Platform
 	private static Http http;
 	private static NativeLibraries libraries;
 	private static ProcessEnvironment process;
-	private static FileOperations files;
+	private static Environment environment;
 	private static FilePermissions permissions;
-	private static Installation installation;
+	private static WindowsServices windows;
+	private static Theme theme;
+
+	public static Theme getTheme()
+	{
+		if (theme == null)
+			theme = new Theme();
+
+		return theme;
+	}
 
 	public static BuildInfo getBuild()
 	{
@@ -65,17 +76,17 @@ public class Platform
 		return new Registration().process(service);
 	}
 
-	public static FileOperations files()
+	public static Environment environment()
 	{
-		if (files == null)
-			throw new RuntimeException("No files provider available");
+		if (environment == null)
+			environment = SystemBackend.environment();
 
-		return files;
+		return environment;
 	}
 
-	public static Registration files(FileOperations service)
+	public static Registration environment(Environment service)
 	{
-		return new Registration().files(service);
+		return new Registration().environment(service);
 	}
 
 	public static FilePermissions permissions()
@@ -91,58 +102,72 @@ public class Platform
 		return new Registration().permissions(service);
 	}
 
-	public static Installation installation()
+	public static WindowsServices windows()
 	{
-		if (installation == null)
-			throw new RuntimeException("No installation provider available");
+		if (windows == null)
+			throw new RuntimeException("No windows provider available");
 
-		return installation;
+		return windows;
 	}
 
-	public static Registration installation(Installation service)
+	public static Registration windows(WindowsServices service)
 	{
-		return new Registration().installation(service);
+		return new Registration().windows(service);
+	}
+
+	public static boolean hasConsole()
+	{
+		if (console == null)
+			console = SystemBackend.console();
+
+		return console != null;
 	}
 
 	public static Console console()
 	{
-		if(console != null)
-			return console;
+		if (!hasConsole())
+			throw new UnsupportedOperationException("No console available");
 
-		if(System._system != null)
-			return System._system;
-
-		throw new RuntimeException("No console available");
+		return console;
 	}
 
 	public static FileSystem fileSystem()
 	{
-		if(fileSystem != null)
-			return fileSystem;
+		if (fileSystem == null)
+			throw new UnsupportedOperationException("No file system available");
 
-		if(System._system != null)
-			return System._system;
+		return fileSystem;
+	}
 
-		throw new RuntimeException("No file system available");
+	public static char separator()
+	{
+		return fileSystem == null ? SystemBackend.separator() : fileSystem.separator();
+	}
+
+	public static String pathKey(String path)
+	{
+		return fileSystem instanceof FileSystem.PathKeys ? ((FileSystem.PathKeys) fileSystem).pathKey(path) : path;
 	}
 
 	public static Network network()
 	{
-		if(network != null)
-			return network;
+		if (network == null)
+			throw new UnsupportedOperationException("No network available");
 
-		if(System._system != null && System._system.network != null)
-			return System._system.network;
-
-		throw new RuntimeException("No network available");
+		return network;
 	}
 
 	public static Clock clock()
 	{
-		if(clock != null)
-			return clock;
+		if (clock == null)
+			clock = SystemBackend.clock();
 
-		throw new RuntimeException("No clock available");
+		return clock;
+	}
+
+	public static void exit(int status)
+	{
+		SystemBackend.exit(status);
 	}
 
 	public static Registration console(Console service)
@@ -174,9 +199,9 @@ public class Platform
 		private Http http;
 		private NativeLibraries libraries;
 		private ProcessEnvironment process;
-		private FileOperations files;
+		private Environment environment;
 		private FilePermissions permissions;
-		private Installation installation;
+		private WindowsServices windows;
 
 		public Registration libraries(NativeLibraries service)
 		{
@@ -196,9 +221,9 @@ public class Platform
 			return this;
 		}
 
-		public Registration files(FileOperations service)
+		public Registration environment(Environment service)
 		{
-			files = service;
+			environment = service;
 			return this;
 		}
 
@@ -208,9 +233,9 @@ public class Platform
 			return this;
 		}
 
-		public Registration installation(Installation service)
+		public Registration windows(WindowsServices service)
 		{
-			installation = service;
+			windows = service;
 			return this;
 		}
 
@@ -249,14 +274,14 @@ public class Platform
 			if (process != null)
 				Platform.process = process;
 
-			if (files != null)
-				Platform.files = files;
+			if (environment != null)
+				Platform.environment = environment;
 
 			if (permissions != null)
 				Platform.permissions = permissions;
 
-			if (installation != null)
-				Platform.installation = installation;
+			if (windows != null)
+				Platform.windows = windows;
 
 			if(console != null)
 				Platform.console = console;

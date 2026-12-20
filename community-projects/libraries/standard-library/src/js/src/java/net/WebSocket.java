@@ -1,6 +1,7 @@
 package java.net;
 
 import java.io.Closeable;
+import java.platform.WebSocketHandle;
 
 /**
  * A nonblocking text connection. Poll isOpen() before sending and call close()
@@ -12,7 +13,9 @@ import java.io.Closeable;
 public final class WebSocket implements Closeable
 {
 	private final String address;
-	private final WebSocketHandle socket = new WebSocketHandle();
+	private WebSocketHandle socket;
+	private boolean closed, failed;
+	private int code;
 
 	public WebSocket(String address)
 	{
@@ -24,32 +27,52 @@ public final class WebSocket implements Closeable
 
 	public void connect()
 	{
-		socket.open(address);
+		if (socket != null || closed)
+			throw new IllegalStateException("WebSocket already used");
+
+		try
+		{
+			socket = new WebSocketHandle(address);
+		}
+		catch (IllegalStateException e)
+		{
+			closed = failed = true;
+			throw e;
+		}
 	}
 
 	public boolean isOpen()
 	{
-		return socket.isOpen();
+		return socket != null && socket.isOpen();
 	}
 
 	public boolean isClosed()
 	{
-		return socket.isClosed();
+		return closed || socket != null && socket.isClosed();
 	}
 
 	public boolean hasError()
 	{
-		return socket.hasError();
+		return socket == null ? failed : socket.hasError();
 	}
 
 	public int getCloseCode()
 	{
-		return socket.getCloseCode();
+		return socket == null ? code : socket.getCloseCode();
 	}
 
 	public boolean hasMessage()
 	{
-		return socket.pending() >= 0;
+		if (socket == null)
+			return false;
+
+		if (socket.hasMessage())
+			return true;
+
+		if (socket.isClosed())
+			close();
+
+		return false;
 	}
 
 	/**
@@ -57,17 +80,32 @@ public final class WebSocket implements Closeable
 	 */
 	public String read()
 	{
-		return socket.read();
+		return hasMessage() ? socket.read() : null;
 	}
 
 	public void send(String message)
 	{
+		if (message == null)
+			throw new NullPointerException("Missing WebSocket message");
+
+		if (!isOpen())
+			throw new IllegalStateException("WebSocket is not open");
+
 		socket.write(message);
 	}
 
 	@Override
 	public void close()
 	{
-		socket.close();
+		closed = true;
+
+		if (socket == null)
+			return;
+
+		failed = socket.hasError();
+		code = socket.getCloseCode();
+		WebSocketHandle handle = socket;
+		socket = null;
+		handle.close();
 	}
 }

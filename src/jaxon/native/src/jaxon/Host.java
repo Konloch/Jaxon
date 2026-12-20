@@ -33,7 +33,7 @@ class Host
 
 	static boolean macOS()
 	{
-		return Platform.process().platform().equals("macOS");
+		return Platform.environment().platform().equals("macOS");
 	}
 
 	static String home()
@@ -58,7 +58,7 @@ class Host
 
 	static String target()
 	{
-		return Jaxon.lower(Platform.process().platform()) + "-" + Platform.process().architecture();
+		return Jaxon.lower(Platform.environment().platform()) + "-" + Platform.environment().architecture();
 	}
 
 	static int run(File executable, String[] arguments) throws IOException
@@ -107,7 +107,7 @@ class Host
 
 	static void checkPath(File file) throws IOException
 	{
-		if (Platform.files().isLink(file))
+		if (Platform.fileSystem().operations().isLink(file))
 			throw new IOException("Redirected path: " + file.getPath());
 	}
 

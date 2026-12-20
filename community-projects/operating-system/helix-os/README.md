@@ -3,7 +3,7 @@ This is an operating system demo
 
 # How To Build
 
-Run `jaxon build` - it writes a bootable CD image to `build/baremetal-x86/build.iso`.
+Run `jaxon build` - it writes a bootable CD image to `build/baremetal-x86/HelixOS.iso`.
 
 HelixOS supports 32-bit x86.
 

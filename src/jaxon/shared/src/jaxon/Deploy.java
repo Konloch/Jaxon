@@ -239,7 +239,7 @@ class Deploy
 				original = header.toString();
 			}
 
-			boolean desktop = false, wasm32 = false, wasm64 = false, html = false, handheld = false, window = true;
+			boolean desktop = false, wasm32 = false, wasm64 = false, html = false, handheld = false, baremetal = false, window = true;
 			for (String selection : selections)
 			{
 				if (selection.equals("wasm32"))
@@ -257,12 +257,18 @@ class Deploy
 					if (!target.equals("windows-x86") && !target.equals("windows"))
 						window = false;
 				}
+				else
+				{
+					String target = ProjectBuild.targetName(selection);
+					if (target != null && ProjectBuild.platform(target).equals("baremetal"))
+						baremetal = true;
+				}
 			}
 
 			if (html && wasm32)
 				throw new IOException("html already selects wasm32");
 
-			original += "\nmain: " + (desktop || wasm32 || wasm64 || html || handheld ? ProjectBuild.DEFAULT_MAIN : "kernel.Kernel");
+			original += "\nmain: " + (desktop || wasm32 || wasm64 || html || handheld || baremetal ? ProjectBuild.DEFAULT_MAIN : "kernel.Kernel");
 
 			String targets = " {}";
 			if (html)
@@ -319,10 +325,10 @@ class Deploy
 		Yaml deps = project.get("dependencies");
 
 		boolean desktop = false;
-		Set<String> backends = new HashSet<>();
+		File firmwareStarter = null;
 		for(ProjectBuild target : targets)
 		{
-			if(selectedTarget != null && !target.id.equals(selectedTarget))
+			if (target.localSdk != null || selectedTarget != null && !target.id.equals(selectedTarget))
 				continue;
 
 			if (ProjectBuild.bundled(target.name))
@@ -351,22 +357,7 @@ class Deploy
 				continue;
 
 			if (target.name.equals("baremetal") || target.name.equals("atmega"))
-			{
-				File backend = ProjectBuild.projectPath(files.root, target.backend);
-
-				if (backends.add(backend.getPath()))
-				{
-					File root = resolved.get(target.id).root;
-					File starter = new File(root, "starter");
-
-					if (starter.isDirectory())
-						files.starters(starter, backend);
-					else if (target.name.equals("atmega"))
-						files.starters(new File(root, "src/atmega/src/kernel"), new File(backend, "kernel"));
-					else
-						files.starters(new File(root, "src/operating-system/src/kernel"), new File(backend, "kernel"));
-				}
-			}
+				firmwareStarter = new File(resolved.get(target.id).root, "starter");
 			else
 				desktop = true;
 		}
@@ -396,6 +387,8 @@ class Deploy
 			Yaml main = project.get("main");
 			files.starters(starter, new File(files.root, "src"), app.getPath(), main == null ? null : main.stringValue());
 		}
+		else if (firmwareStarter != null)
+			files.starters(firmwareStarter, new File(files.root, "src"));
 
 		files.save(manifest.source);
 
@@ -415,9 +408,14 @@ class Deploy
 
 	void addSources(String name, String target, SourcePaths paths, Set<String> selected, String arch) throws IOException
 	{
+		addSources(name, target, paths, selected, arch, null);
+	}
+
+	private void addSources(String name, String target, SourcePaths paths, Set<String> selected, String arch, File overlay) throws IOException
+	{
 		String sdk = ProjectBuild.targetName(name);
 		if ((sdk != null && !ProjectBuild.platform(sdk).equals(target)) ||
-				((target.equals("baremetal") || target.equals("atmega")) && name.startsWith("shared@")))
+				((target.equals("baremetal") || target.equals("atmega")) && overlay == null && name.startsWith("shared@")))
 			throw new IOException("Incompatible SDK for " + target + ": " + name);
 
 		if(!selected.add(name))
@@ -432,26 +430,29 @@ class Deploy
 
 		File src = new File(release.root, "src");
 
-		if (arch != null)
+		Yaml project = null;
+		File manifest = new File(release.root, "jaxon.yaml");
+		if (release.name.equals("atmega") && manifest.isFile())
+			project = ProjectBuild.manifest(ProjectBuild.read(manifest.getPath()));
+
+		RuntimeSources runtime = project == null ? null : RuntimeSources.read(project);
+
+		if (runtime != null)
+			runtime.addSources(release.root, ProjectBuild.sourceRoots(project.get("sources"), null), paths);
+		else if (arch != null)
 			addArchSources(src, target, arch, paths);
+		else if (overlay != null)
+			addRuntimeSources(src, overlay, null, "app", paths);
 		else if (SourceCatalog.shared(release.name) && new File(src, "app").isDirectory())
 			addRuntimeSources(src, null, null, "app", paths);
-		else if (release.name.equals("atmega"))
-		{
-			paths.add(new File(src, "atmega/src/rte").getPath());
-			paths.add(new File(src, "shared/src").getPath());
-		}
-		else if (release.name.equals("baremetal") && new File(src, "shared/src").isDirectory())
-		{
-			paths.add(new File(src, "shared/src").getPath());
-			paths.add(new File(src, "operating-system/src/rte").getPath());
-			paths.add(new File(src, "operating-system/src/video").getPath());
-		}
 		else
 			paths.add(src.isDirectory() ? src.getPath() : release.root.getPath());
 
 		for(Pin dep : release.dependencies)
-			addSources(dependencyKey(dep), target, paths, selected, null);
+		{
+			boolean firmware = release.name.equals("baremetal") && SourceCatalog.shared(dep.name);
+			addSources(dependencyKey(dep), target, paths, selected, null, firmware ? src : null);
+		}
 	}
 
 	void webModules(WebModules modules, Set<String> selected) throws IOException
@@ -542,6 +543,14 @@ class Deploy
 	static File profilePackage(String name) throws IOException
 	{
 		return sdk(name, name).root(name);
+	}
+
+	static File runtime(String name, String version) throws IOException
+	{
+		Deploy resolver = new Deploy(null);
+		resolver.projectCatalog = SourceCatalog.project(null);
+		resolver.resolve(name, version, "runtime@" + name);
+		return resolver.root("runtime@" + name);
 	}
 
 	static Deploy sdk(String name, String key) throws IOException
@@ -668,7 +677,7 @@ class Deploy
 		for(Pin dependency : release.dependencies)
 			resolve(dependency.name, dependency.version, dependencyKey(dependency));
 
-		release.root = snapshot == null ? repository.snapshot(name, version, release.source, release.sha256) : snapshot;
+		release.root = snapshot == null ? repository.snapshot(name, version, release.source, release.sha256, key.startsWith("runtime@")) : snapshot;
 		if (release.root == null)
 		{
 			String missing = "Missing package source: " + release.source;

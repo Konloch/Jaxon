@@ -13,8 +13,10 @@ import wiiu.Video;
  * @author Konloch
  * @date 12/18/2026
  */
-public final class Screen
+final class Screen
 {
+	static final boolean HAS_POINTER = true, RETAINS_FRAME = false;
+
 	private static boolean opened, touching;
 	private static int lastX, lastY;
 	private static int sourceWidth, sourceHeight, width, height, offset;

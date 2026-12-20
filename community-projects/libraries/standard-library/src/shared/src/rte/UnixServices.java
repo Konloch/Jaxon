@@ -7,7 +7,7 @@ import java.platform.*;
  * @author Konloch
  * @since 12/11/2026
  */
-abstract class UnixServices implements ProcessEnvironment, FileOperations, FilePermissions
+abstract class UnixServices implements Environment, ProcessEnvironment, FileSystem.Operations, FilePermissions
 {
 	private Lock locks;
 	private int serial;
@@ -23,6 +23,23 @@ abstract class UnixServices implements ProcessEnvironment, FileOperations, FileP
 	abstract boolean sameFile(long handle, File file);
 	abstract long lockDirectory(File directory, int timeout) throws IOException;
 	abstract void closeLock(long handle);
+
+	public abstract String getenv(String name);
+
+	public String lineSeparator()
+	{
+		return "\n";
+	}
+
+	public String userHome()
+	{
+		return getenv("HOME");
+	}
+
+	public String userName()
+	{
+		return getenv("USER");
+	}
 
 	static int spawn(NativeLibrary library, File executable, String[] arguments, long environment) throws IOException
 	{

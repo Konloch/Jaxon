@@ -1,6 +1,6 @@
 package java.io;
 
-import java.platform.FileSystem;
+import java.internal.PathSyntax;
 import java.platform.Platform;
 
 /**
@@ -42,8 +42,9 @@ public class File
 		boolean insert;
 		if (separator == '\\')
 		{
-			boolean drive = end == 2 && isDriveLetter(base.charAt(0)) && base.charAt(1) == ':';
-			if (path.startsWith("\\\\"))
+			boolean drive = end == 2 && PathSyntax.hasDrive(base, 0);
+
+			if (PathSyntax.isUNC(path))
 				start = 2;
 			else if (!drive && path.length() > 1 && path.charAt(0) == separator)
 				start = 1;
@@ -72,7 +73,7 @@ public class File
 
 	private static char separator()
 	{
-		return Platform.fileSystem().separator();
+		return Platform.separator();
 	}
 
 	private static String normalize(String path)
@@ -82,18 +83,18 @@ public class File
 
 		char separator = separator();
 
-		if (separator == '\\' && path.startsWith("\\\\?\\"))
-			path = path.startsWith("\\\\?\\UNC\\") ? "\\\\" + path.substring(8) : path.substring(4);
+		if (separator == '\\')
+			path = PathSyntax.stripWindowsPrefix(path, false);
 
 		char[] value = new char[path.length()];
 		int count = 0, start = 0;
 
 		if (separator == '\\')
 		{
-			while (start < path.length() && (path.charAt(start) == '\\' || path.charAt(start) == '/'))
+			while (start < path.length() && PathSyntax.isWindowsSeparator(path.charAt(start)))
 				start++;
 
-			if (start + 1 >= path.length() || !isDriveLetter(path.charAt(start)) || path.charAt(start + 1) != ':')
+			if (!PathSyntax.hasDrive(path, start))
 				start = 0;
 		}
 
@@ -127,17 +128,16 @@ public class File
 		int length = path.length();
 		if (length == 0)
 			return 0;
-		char sep = separator();
-		if (path.charAt(0) == sep)
-			return sep == '\\' && length > 1 && path.charAt(1) == sep ? 2 : 1;
-		if (sep == '\\' && length > 1 && path.charAt(1) == ':' && isDriveLetter(path.charAt(0)))
-			return length > 2 && path.charAt(2) == sep ? 3 : 2;
-		return 0;
-	}
 
-	private static boolean isDriveLetter(char c)
-	{
-		return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+		char sep = separator();
+
+		if (path.charAt(0) == sep)
+			return sep == '\\' && PathSyntax.isUNC(path) ? 2 : 1;
+
+		if (sep == '\\' && PathSyntax.hasDrive(path, 0))
+			return length > 2 && path.charAt(2) == sep ? 3 : 2;
+
+		return 0;
 	}
 
 	public boolean isAbsolute()
@@ -145,7 +145,7 @@ public class File
 		if (separator() == '/')
 			return path.startsWith("/");
 
-		return path.startsWith("\\\\") || (path.length() >= 3 && isDriveLetter(path.charAt(0)) && path.charAt(1) == ':' && path.charAt(2) == '\\');
+		return PathSyntax.isUNC(path) || prefixLength(path) == 3;
 	}
 
 	public java.nio.file.Path toPath()
@@ -161,10 +161,7 @@ public class File
 	private String pathKey()
 	{
 		if (key == null)
-		{
-			FileSystem system = Platform.fileSystem();
-			key = system instanceof FileSystem.PathKeys ? ((FileSystem.PathKeys) system).pathKey(path) : path;
-		}
+			key = Platform.pathKey(path);
 
 		return key;
 	}

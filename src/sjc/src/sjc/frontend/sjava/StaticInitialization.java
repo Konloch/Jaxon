@@ -22,6 +22,10 @@ public class StaticInitialization
 		if (ctx.staticInitMthds == null)
 			return true;
 
+		// Kernels use MAGIC.doStaticInit() to register classes before their first use.
+		if (ctx.targetPlatform != null && ctx.targetPlatform.equals("baremetal"))
+			return true;
+
 		// Run each initializer at its first active use, including recursive initialization.
 		for (UnitList entry = units; entry != null; entry = entry.next)
 			if (!prepare(entry.unit, ctx))

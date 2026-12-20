@@ -63,6 +63,9 @@ class WinNative
 	@Import("kernel32.dll")
 	static native int GetStdHandle(int which);
 
+	@Import("kernel32.dll")
+	static native int WriteFile(int handle, int buffer, int length, int count, int overlapped);
+
 	static int GetLastError;
 	static native int GetLastError();
 
@@ -146,6 +149,9 @@ class WinNative
 
 	@Import("winhttp.dll")
 	static native int WinHttpOpenRequest(int connection, int method, int path, int version, int referer, int accept, int flags);
+
+	@Import("winhttp.dll")
+	static native int WinHttpSetOption(int request, int option, int buffer, int length);
 
 	@Import("winhttp.dll")
 	static native int WinHttpSendRequest(int request, int headers, int length, int optional, int size, int total, int context);

@@ -8,7 +8,7 @@ if not "%~1"=="baremetal-amd64" goto usage
 set "target=baremetal-amd64"
 
 :run
-qemu-system-x86_64 -serial stdio -boot a -fda "build\%target%\build.img"
+qemu-system-x86_64 -serial stdio -boot a -fda "build\%target%\HelloWorld.img"
 exit /b %errorlevel%
 
 :usage

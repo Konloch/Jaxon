@@ -1,0 +1,58 @@
+name: frame-game
+main: app.Main
+version: 1.0.0
+
+sources:
+  - src
+
+targets:
+  windows-x86:
+    version: 1.1.4
+    console: false
+    output: build/windows/FrameGame.exe
+  linux-x86:
+    version: 1.1.4
+    native:
+      - libX11.so.6
+    output: build/linux/FrameGame
+  wasm32:
+    version: 1.1.4
+    platform: js
+    output: build/web/FrameGame.wasm
+    export: html
+  gba:
+    version: 1.1.4
+    output: build/gba/FrameGame.gba
+  nds:
+    version: 1.1.4
+    output: build/nds/FrameGame.nds
+  3ds:
+    version: 1.1.4
+    output: build/3ds/FrameGame.3dsx
+  n64:
+    version: 1.1.4
+    output: build/n64/FrameGame.z64
+  gamecube:
+    version: 1.1.4
+    output: build/gamecube/FrameGame.dol
+  wii:
+    version: 1.1.4
+    output: build/wii/FrameGame.dol
+  wiiu:
+    version: 1.1.4
+    output: build/wiiu/FrameGame.rpx
+  switch:
+    version: 1.1.4
+    output: build/switch/FrameGame.nro
+  psp:
+    version: 1.1.4
+    output: build/psp/EBOOT.PBP
+  vita:
+    version: 1.1.4
+    output: build/vita/FrameGame.vpk
+  ps1:
+    version: 1.1.4
+    output: build/ps1/FrameGame.exe
+  ps2:
+    version: 1.1.4
+    output: build/ps2/FrameGame.elf

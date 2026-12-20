@@ -63,6 +63,47 @@ public class MouseEvent extends InputEvent
 		return y;
 	}
 
+	public void translatePoint(int dx, int dy)
+	{
+		x += dx;
+		y += dy;
+	}
+
+	@Override
+	public int getModifiers()
+	{
+		int mask = super.getModifiers();
+		int id = getID();
+
+		// Press, release and click identify the changed button, even after release.
+		if (id == MOUSE_PRESSED || id == MOUSE_RELEASED || id == MOUSE_CLICKED)
+		{
+			if (button == BUTTON1)
+				return mask | BUTTON1_MASK;
+
+			if (button == BUTTON2)
+				return mask | BUTTON2_MASK;
+
+			if (button == BUTTON3)
+				return mask | BUTTON3_MASK;
+
+			return mask;
+		}
+
+		int down = getModifiersEx();
+
+		if ((down & BUTTON1_DOWN_MASK) != 0)
+			mask |= BUTTON1_MASK;
+
+		if ((down & BUTTON2_DOWN_MASK) != 0)
+			mask |= BUTTON2_MASK;
+
+		if ((down & BUTTON3_DOWN_MASK) != 0)
+			mask |= BUTTON3_MASK;
+
+		return mask;
+	}
+
 	public int getButton()
 	{
 		return button;

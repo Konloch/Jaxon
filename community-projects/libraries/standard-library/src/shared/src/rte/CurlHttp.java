@@ -24,13 +24,7 @@ public class CurlHttp implements Http
 	}
 
 	@Override
-	public HttpResponse open(URL url, int connectTimeout, int readTimeout) throws IOException
-	{
-		return open(url, connectTimeout, readTimeout, null);
-	}
-
-	@Override
-	public HttpResponse open(URL url, int connectTimeout, int readTimeout, String ifNoneMatch) throws IOException
+	public HttpResponse open(URL url, int connectTimeout, int readTimeout, Http.Headers fields) throws IOException
 	{
 		if (curl == null)
 			curl = new Bindings(library);
@@ -39,7 +33,7 @@ public class CurlHttp implements Http
 
 		try
 		{
-			response.open(url, connectTimeout, readTimeout, ifNoneMatch);
+			response.open(url, connectTimeout, readTimeout, fields);
 			return response;
 		}
 		catch (IOException e)
@@ -109,39 +103,11 @@ public class CurlHttp implements Http
 		final byte[] buffer = new byte[32768];
 		int count;
 		boolean paused;
-		String etag;
+		private final Response response;
 
-		private void header(long data, int length)
+		Writer(Response response)
 		{
-			if (length < 5)
-				return;
-
-			int first = NativeMemory.readByte(data);
-			if (first != 'H' && first != 'E' && first != 'e')
-				return;
-
-			// Trailers can arrive while the response body is still buffered.
-			char[] line = new char[Math.min(length, 520)];
-			for (int i = 0; i < 5; i++)
-				line[i] = (char) (NativeMemory.readByte(data + i) & 255);
-
-			String prefix = new String(line, 0, 5);
-			if (prefix.equals("HTTP/"))
-				etag = null;
-			else if (HttpResponse.matches(prefix, "etag:") && length <= line.length)
-			{
-				for (int i = 5; i < length; i++)
-					line[i] = (char) (NativeMemory.readByte(data + i) & 255);
-
-				int start = 5;
-				while (start < length && line[start] <= ' ')
-					start++;
-
-				while (length > start && line[length - 1] <= ' ')
-					length--;
-
-				etag = new String(line, start, length - start);
-			}
+			this.response = response;
 		}
 
 		@Override
@@ -149,7 +115,14 @@ public class CurlHttp implements Http
 		{
 			if (user == 1)
 			{
-				header(data, (int) length);
+				if (size != 1 || length < 0 || length > 102400)
+					return 0;
+
+				char[] line = new char[(int) length];
+				for (int i = 0; i < line.length; i++)
+					line[i] = (char) (NativeMemory.readByte(data + i) & 255);
+
+				response.receive(new String(line));
 				return length;
 			}
 
@@ -173,7 +146,7 @@ public class CurlHttp implements Http
 	private static class Response extends HttpResponse
 	{
 		private final Bindings curl;
-		private final Writer writer = new Writer();
+		private final Writer writer;
 		private final byte[] error = new byte[256];
 		private final int[] result = new int[2];
 		private long easy, multi, headers;
@@ -183,6 +156,7 @@ public class CurlHttp implements Http
 		Response(Bindings curl)
 		{
 			this.curl = curl;
+			writer = new Writer(this);
 		}
 
 		private void check(int code) throws IOException
@@ -205,7 +179,7 @@ public class CurlHttp implements Http
 			check((int) curl.option.call(easy, key, value));
 		}
 
-		void open(URL url, int connectTimeout, int readTimeout, String ifNoneMatch) throws IOException
+		void open(URL url, int connectTimeout, int readTimeout, Http.Headers fields) throws IOException
 		{
 			easy = curl.init.call();
 			multi = curl.acquire();
@@ -221,21 +195,26 @@ public class CurlHttp implements Http
 			option(HEADERFUNCTION, NativeCallback.address());
 			option(HEADERDATA, 1);
 
-			if (ifNoneMatch != null)
+			for (int i = 0; i < fields.size(); i++)
 			{
-				byte[] header = ("If-None-Match: " + ifNoneMatch + (char) 0).toByteArray();
-				headers = curl.appendHeader.call(0, MAGIC.addr(header[0]));
-
-				if (headers == 0)
+				// libcurl uses a semicolon to send an explicitly empty header.
+				String value = fields.value(i);
+				String line = fields.name(i) + (value.length() == 0 ? ";" : ": " + value);
+				byte[] header = (line + (char) 0).toByteArray();
+				long list = curl.appendHeader.call(headers, MAGIC.addr(header[0]));
+				if (list == 0)
 					throw new IOException("Cannot allocate HTTP request header");
 
-				option(HTTPHEADER, headers);
+				headers = list;
 			}
+
+			if (headers != 0)
+				option(HTTPHEADER, headers);
 
 			option(NOSIGNAL, 1);
 			option(PROTOCOLS, HTTP | HTTPS);
 			option(REDIR_PROTOCOLS, url.getProtocol().equals("https") ? HTTPS : HTTP | HTTPS);
-			option(FOLLOWLOCATION, 1);
+			option(FOLLOWLOCATION, fields.size() == 0 ? 1 : 0);
 			option(MAXREDIRS, 8);
 
 			if (connectTimeout > 0)
@@ -290,10 +269,9 @@ public class CurlHttp implements Http
 			}
 		}
 
-		@Override
-		public String getETag()
+		void receive(String line)
 		{
-			return writer.etag;
+			header(line);
 		}
 
 		@Override
