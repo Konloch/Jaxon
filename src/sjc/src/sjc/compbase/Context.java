@@ -25,6 +25,8 @@ import sjc.osio.TextBuffer;
 import sjc.backend.ArchFactory;
 import sjc.backend.Architecture;
 import sjc.backend.arm.ARM64;
+import sjc.backend.arm.Thumb;
+import sjc.backend.riscv.RISCV;
 import sjc.backend.x86.AMD64;
 import sjc.backend.x86.IA32;
 import sjc.compression.CompressionFactory;
@@ -33,17 +35,25 @@ import sjc.debug.DebugFactory;
 import sjc.debug.DebugLister;
 import sjc.debug.DebugWriter;
 import sjc.frontend.FrontAdmin;
+import sjc.frontend.SScanner;
 import sjc.frontend.sjava.Clss;
+import sjc.frontend.sjava.LibraryArena;
 import sjc.frontend.sjava.StaticInitialization;
 import sjc.memory.BootableImage;
 import sjc.memory.MemoryImage;
 import sjc.osio.OsIO;
 import sjc.osio.TextPrinter;
 import sjc.osio.TextReader;
+import sjc.output.ELF32;
 import sjc.output.ELF64;
+import sjc.output.ESP32C3;
 import sjc.output.OutputFactory;
 import sjc.output.OutputFormat;
 import sjc.output.PE32;
+import sjc.output.Pico2;
+import sjc.output.RP2040;
+import sjc.output.RISCVElf;
+import sjc.output.SharedLibrary;
 import sjc.output.Win64;
 import sjc.real.EmulReal;
 import sjc.real.NativeReal;
@@ -96,7 +106,11 @@ public class Context
 	public Unit langRoot;
 	public String startMethod;
 	public String targetPlatform;
+	public boolean writableCode;
+	public boolean desktopStack;
 	public Unit startUnit;
+	public Mthd arenaMethods;
+	public boolean arenaBody, regionBody;
 	public Mthd startMthd;
 	public Unit langString;
 	public Unit rteSArray, rteSClassDesc, rteSIntfDesc, rteSIntfMap, rteSMthdBlock;
@@ -254,6 +268,17 @@ public class Context
 				((Win64) imgOut).arm64 = arch instanceof ARM64;
 			}
 
+			if (imgOut instanceof ELF32)
+			{
+				if (!(arch instanceof IA32) || relocateOption != 0)
+				{
+					out.println("elf32 requires ia32 without relocation");
+					return -1;
+				}
+
+				alignBlockMask |= 4095;
+			}
+
 			if (imgOut instanceof ELF64)
 			{
 				if (!(arch instanceof AMD64) && !(arch instanceof ARM64) || relocateOption != 0)
@@ -265,6 +290,37 @@ public class Context
 				((ELF64) imgOut).arm64 = arch instanceof ARM64;
 				alignBlockMask |= arch instanceof ARM64 ? 65535 : 4095;
 			}
+
+			if (imgOut instanceof RISCVElf)
+			{
+				if (!(arch instanceof RISCV) || relocateOption != 0 || ((RISCVElf) imgOut).linux && arch.relocBytes != 8)
+				{
+					out.println("RISC-V ELF requires riscv32 or riscv64 without relocation and riscv64 for Linux");
+					return -1;
+				}
+
+				alignBlockMask |= 4095;
+			}
+
+			if (imgOut instanceof RP2040 && (!(arch instanceof Thumb) || relocateOption != 0))
+			{
+				out.println("rp2040 requires thumb without relocation");
+				return -1;
+			}
+
+			if ((imgOut instanceof ESP32C3 || imgOut instanceof Pico2) &&
+					(!(arch instanceof RISCV) || arch.relocBytes != 4 || relocateOption != 0))
+			{
+				out.println("esp32-c3 and pico2 require riscv32 without relocation");
+				return -1;
+			}
+
+			if (imgOut instanceof ESP32C3)
+				((RISCV) arch).setExecutionBias(ESP32C3.BIAS);
+
+			// Native libraries emit their own monitor calls in StSync.
+			if (imgOut instanceof SharedLibrary)
+				noSyncCalls = true;
 
 			if (!imgOut.checkParameter(osio, out))
 				return -1;
@@ -489,7 +545,7 @@ public class Context
 			return 4;
 		}
 		
-		if (staticInitDone && !StaticInitialization.prepare(this, unitList))
+		if ((staticInitDone || imgOut instanceof SharedLibrary) && !StaticInitialization.prepare(this, unitList))
 			return 4;
 
 		//re-check all the offset, assign unassigned ones and updatge references
@@ -533,9 +589,17 @@ public class Context
 			error |= !ulist.unit.genDescriptor(this);
 			ulist = ulist.next;
 		}
+
 		if (error || err)
 		{
 			out.println("...assigning offsets failed");
+			return 5;
+		}
+
+		// Check virtual arena calls against the same slots used for code generation.
+		if (imgOut instanceof SharedLibrary && !LibraryArena.check(this, unitList))
+		{
+			out.println();
 			return 5;
 		}
 		
@@ -617,13 +681,36 @@ public class Context
 		mem.alignBlock(alignBlockMask);
 		codeImageOffset = mem.getCurrentAllocAmountHint();
 
+		// RISC-V lowering discovers which software arithmetic methods the image needs.
+		Unit softFloat = arch instanceof RISCV ? rte.searchUnit("SoftFloat") : null;
+
+		if (softFloat != null)
+			((RISCV) arch).setSoftFloat(softFloat);
+
 		ulist = unitList;
 		while (ulist != null)
 		{
 			uCnt++;
-			error |= !ulist.unit.genOutput(this);
+
+			if (ulist.unit != softFloat)
+				error |= !ulist.unit.genOutput(this);
+
 			ulist = ulist.next;
 		}
+
+		// Checked methods can call other checked methods, including themselves.
+		while (arenaMethods != null && !error && !err)
+		{
+			Mthd method = arenaMethods;
+			arenaMethods = method.nextMthd;
+			arenaBody = true;
+			method.genOutput(this);
+			arenaBody = false;
+		}
+
+		if (softFloat != null && !error && !err)
+			error |= !softFloat.genOutput(this);
+
 		if (error || err)
 		{
 			out.println("There were errors");
@@ -681,6 +768,7 @@ public class Context
 			out.println("Entering startup-information...");
 		//previously, there was an "return 8" on errors, but there can't be an error any more
 		mem.finalizeImage(startUnit.outputLocation, startMthd.outputLocation, codeStart);
+		afterImageFinalization();
 		
 		if (memSize != 0)
 		{
@@ -880,6 +968,11 @@ public class Context
 		return name;
 	}
 
+	public SScanner newJavaScanner()
+	{
+		return new SScanner();
+	}
+
 	protected boolean beforeUnitResolving()
 	{
 		return true;
@@ -899,6 +992,10 @@ public class Context
 	{
 		return true;
 	} //will be overwritten by in-system-compilation Context
+
+	protected void afterImageFinalization()
+	{
+	}
 	
 	private boolean printSize(int size, boolean kbForce)
 	{
@@ -1866,7 +1963,7 @@ public class Context
 	
 	public Object allocateString(String what)
 	{
-		int off, len, tmp, destOff = 0;
+		int len, tmp, destOff = 0;
 		Object str, arr, dest;
 		
 		if (what == null || err)
@@ -1926,14 +2023,20 @@ public class Context
 				destOff = rteSArray.instScalarTableSize;
 			}
 		}
-		//enter characters
+		writeString(what, dest, destOff);
+		return str;
+	}
+
+	protected void writeString(String what, Object dest, int destOff)
+	{
+		int len = what.length();
+
 		if (byteString)
-			for (off = 0; off < len; off++)
+			for (int off = 0; off < len; off++)
 				mem.putByte(dest, destOff + off, (byte) what.charAt(off));
 		else
-			for (off = 0; off < len; off++)
+			for (int off = 0; off < len; off++)
 				mem.putShort(dest, destOff + (off << 1), (short) what.charAt(off));
-		return str;
 	}
 	
 	public Object allocateIntArray(int[] array)

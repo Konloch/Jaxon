@@ -116,6 +116,9 @@ final class ExportHeader
 
 		structures.put(unit.name, unit);
 
+		if ((unit.marker & Marks.K_CALLBACK) != 0)
+			return callback(unit);
+
 		if (unit.instScalarTableSize == 0)
 		{
 			if (SharedLibrary.isIntCallback(type))
@@ -154,6 +157,34 @@ final class ExportHeader
 		return true;
 	}
 
+	private boolean callback(Unit unit)
+	{
+		Mthd method = unit.mthds;
+
+		if (!declare(method.retType))
+			return false;
+
+		for (Param p = method.param; p != null; p = p.nextParam)
+			if (!declare(p.type))
+				return false;
+
+		header.append("typedef ").append(type(method.retType)).append(" (JAXON_CALL *").append(unit.name).append(")(");
+
+		if (method.param == null)
+			header.append("void");
+
+		for (Param p = method.param; p != null; p = p.nextParam)
+		{
+			if (p != method.param)
+				header.append(", ");
+
+			header.append(type(p.type));
+		}
+
+		header.append(");\n\n");
+		return true;
+	}
+
 	private String type(TypeRef type)
 	{
 		if (type.arrDim != 0)
@@ -162,6 +193,9 @@ final class ExportHeader
 		if (ExportSignature.pointer(type))
 		{
 			Unit unit = type.qid.unitDest;
+
+			if ((unit.marker & Marks.K_CALLBACK) != 0)
+				return unit.name;
 
 			if (unit.instScalarTableSize != 0)
 				return "struct " + unit.name + " *";

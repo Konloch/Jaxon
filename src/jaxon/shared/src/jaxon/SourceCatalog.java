@@ -15,7 +15,7 @@ class SourceCatalog
 
 	static class Pin
 	{
-		String name, version;
+		String name, version, source;
 
 		Pin(String name, String version)
 		{
@@ -28,6 +28,7 @@ class SourceCatalog
 	{
 		String name, version, minimum, key;
 		String source, sha256;
+		boolean pinned;
 		List<Pin> dependencies = new ArrayList<>(0);
 		File root;
 	}
@@ -469,7 +470,7 @@ class SourceCatalog
 		}
 	}
 
-	private static void checkCommit(String commit) throws IOException
+	static void checkCommit(String commit) throws IOException
 	{
 		if(commit.length() != 40)
 			throw new IOException("Expected a full commit ID: " + commit);
@@ -684,19 +685,29 @@ class SourceCatalog
 
 	static boolean shared(String name)
 	{
-		return name.equals("shared") || name.equals("stdlib-shared");
+		return name.equals("stdlib") || name.equals("shared") || name.equals("stdlib-shared");
 	}
 
 	private Releases releases(String name)
 	{
-		if (name.equals("windows") || name.equals("linux") || name.equals("macos") || name.equals("shared"))
+		if (shared(name))
+		{
+			Releases sdk = packages.get("stdlib-shared");
+			if (sdk != null && !name.equals("stdlib"))
+				return sdk;
+
+			if (packages.containsKey("stdlib"))
+				return packages.get("stdlib");
+		}
+		else if (name.equals("windows") || name.equals("linux") || name.equals("macos") || name.equals("baremetal"))
 		{
 			Releases sdk = packages.get("stdlib-" + name);
 			if (sdk != null)
 				return sdk;
+
+			if (name.equals("baremetal") && packages.containsKey("os-baremetal"))
+				return packages.get("os-baremetal");
 		}
-		else if (name.equals("baremetal") && packages.containsKey("os-baremetal"))
-			return packages.get("os-baremetal");
 
 		return packages.get(name);
 	}
@@ -774,7 +785,14 @@ class SourceCatalog
 		if (!path.startsWith(PROJECTS))
 			return null;
 
-		return path.substring(PROJECTS.length());
+		// Published releases keep the directory name from their pinned commit.
+		String relative = path.substring(PROJECTS.length());
+		String previous = "libraries/standard-library/";
+
+		if (relative.startsWith(previous))
+			return "libraries/stdlib/" + relative.substring(previous.length());
+
+		return relative;
 	}
 
 	private File checkoutDirectory(Release release) throws IOException

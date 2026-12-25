@@ -68,31 +68,31 @@ public class MemMap extends BIOS
 		rint(0x15);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int getMemMapContinuationIndex()
 	{
 		return Registers.EBX;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static long getMemMapBase()
 	{
 		return MAGIC.rMem64(MemoryLayout.BIOS_BUFFER_MEMMAP_START);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static long getMemMapLength()
 	{
 		return MAGIC.rMem64(MemoryLayout.BIOS_BUFFER_MEMMAP_START + 8);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int getMemMapType()
 	{
 		return MAGIC.rMem32(MemoryLayout.BIOS_BUFFER_MEMMAP_START + 16);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static boolean memMapTypeIsFree()
 	{
 		return MAGIC.rMem32(MemoryLayout.BIOS_BUFFER_MEMMAP_START + 16) == 1;

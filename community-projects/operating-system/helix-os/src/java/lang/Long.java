@@ -40,7 +40,7 @@ public class Long
 		return new String(chars);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int ToIntOrPanic(long l)
 	{
 		if (l > Integer.MAX || l < Integer.MIN)

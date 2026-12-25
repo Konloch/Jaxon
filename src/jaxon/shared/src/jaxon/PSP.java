@@ -30,7 +30,7 @@ class PSP extends ConsoleSDK
 	}
 
 	@Override
-	int link(File output, File object, File elf, String version) throws IOException
+	int link(File output, File object, File elf, String version, String[] libraries) throws IOException
 	{
 		File metadata = new File(output.getPath() + ".sfo");
 		File stripped = new File(output.getPath() + ".strip.elf");
@@ -39,7 +39,7 @@ class PSP extends ConsoleSDK
 
 		String[] args = {"-G0", "-L" + library.getParentFile(), object.getPath(), "-lpspdebug", "-lpspdisplay",
 				"-lpspge", "-lpspctrl", "-o", elf.getPath()};
-		int status = Host.run(gcc, args);
+		int status = runLink(gcc, args, object, libraries);
 		if (status != 0)
 			return status;
 

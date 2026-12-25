@@ -9,7 +9,7 @@ public class ImageHelper
 	 * @param o Object to check
 	 * @return true if o is static, false if o is created dynamically
 	 */
-	@SJC.Inline
+	@Inline
 	public static boolean isStatic(Object o)
 	{
 		return MAGIC.cast2Ref(o) < getImageEnd();
@@ -78,7 +78,7 @@ public class ImageHelper
 	/**
 	 * Points to the first address not used by the image.
 	 */
-	@SJC.Inline
+	@Inline
 	public static int getImageEnd()
 	{
 		return MAGIC.imageBase + MAGIC.rMem32(MAGIC.imageBase + 4);
@@ -90,7 +90,7 @@ public class ImageHelper
 	 *
 	 * @return first object in image
 	 */
-	@SJC.Inline
+	@Inline
 	public static Object getFirstObject()
 	{
 		return MAGIC.cast2Obj(MAGIC.rMem32(MAGIC.imageBase + 16));
@@ -99,7 +99,7 @@ public class ImageHelper
 	/**
 	 * Calculate actual start address of object by subtracting its relocEntries.
 	 */
-	@SJC.Inline
+	@Inline
 	public static int startAddress(Object o)
 	{
 		return startAddress(MAGIC.cast2Ref(o), o._r_relocEntries);
@@ -112,7 +112,7 @@ public class ImageHelper
 	 * @param relocEntries Reloc entries in object. Call with {@code obj._r_relocEntries}
 	 * @return Start address of object
 	 */
-	@SJC.Inline
+	@Inline
 	public static int startAddress(int ref, int relocEntries)
 	{
 		return ref - (relocEntries * MAGIC.ptrSize);
@@ -121,7 +121,7 @@ public class ImageHelper
 	/**
 	 * Calculate end address of object by adding its scalarSize to its reference pointer.
 	 */
-	@SJC.Inline
+	@Inline
 	public static int endAddress(Object o)
 	{
 		return endAddress(MAGIC.cast2Ref(o), o._r_scalarSize);
@@ -135,7 +135,7 @@ public class ImageHelper
 	 * @param scalarSize Reloc entries in object. Call with {@code obj._r_relocEntries}
 	 * @return Start address of object
 	 */
-	@SJC.Inline
+	@Inline
 	public static int endAddress(int ref, int scalarSize)
 	{
 		return ref + ((scalarSize + 3) & ~3);
@@ -144,7 +144,7 @@ public class ImageHelper
 	/**
 	 * Find address that aligns to 4kb, thus setting the last 12 bits to 0.
 	 */
-	@SJC.Inline
+	@Inline
 	public static int align4kBAddress(int address)
 	{
 		return (address + 0xFFF) & ~0xFFF;

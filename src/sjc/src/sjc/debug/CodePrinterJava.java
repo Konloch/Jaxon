@@ -888,12 +888,12 @@ public class CodePrinterJava extends DebugWriter
 		if ((unit.modifier & Modifier.MM_FLASH) != 0)
 		{
 			spaceIndent();
-			finalOut.println("@SJC.Flash");
+			finalOut.println("@Flash");
 		}
 		if ((unit.modifier & Modifier.MM_REFTOFLASH) != 0)
 		{
 			spaceIndent();
-			finalOut.println("@SJC.RefToFlash");
+			finalOut.println("@RefToFlash");
 		}
 		spaceIndent();
 		printVisibilityModifier(unit.modifier);
@@ -1002,12 +1002,12 @@ public class CodePrinterJava extends DebugWriter
 		if (var.owner.inlArr == var)
 		{
 			spaceIndent();
-			finalOut.println("@SJC.InlineArrayVar");
+			finalOut.println("@InlineArrayVar");
 		}
 		else if ((var.modifier & Modifier.M_ARRLEN) != 0)
 		{
 			spaceIndent();
-			finalOut.println("@SJC.InlineArrayCount");
+			finalOut.println("@InlineArrayCount");
 		}
 		else if ((var.owner.modifier & Modifier.M_STRUCT) != 0)
 		{
@@ -1027,12 +1027,12 @@ public class CodePrinterJava extends DebugWriter
 		if ((var.modifier & Modifier.MM_FLASH) != 0)
 		{
 			spaceIndent();
-			finalOut.println("@SJC.Flash");
+			finalOut.println("@Flash");
 		}
 		if ((var.modifier & Modifier.MM_REFTOFLASH) != 0)
 		{
 			spaceIndent();
-			finalOut.println("@SJC.RefToFlash");
+			finalOut.println("@RefToFlash");
 		}
 		spaceIndent();
 		printVisibilityModifier(var.modifier);
@@ -1170,7 +1170,7 @@ public class CodePrinterJava extends DebugWriter
 		if ((marker & Marks.K_INTR) != 0)
 		{
 			spaceIndent();
-			finalOut.println("@SJC.Interrupt");
+			finalOut.println("@Interrupt");
 		}
 		if ((marker & Marks.K_DEBG) != 0)
 		{
@@ -1180,12 +1180,12 @@ public class CodePrinterJava extends DebugWriter
 		if ((marker & Marks.K_FINL) != 0)
 		{
 			spaceIndent();
-			finalOut.println("@SJC.Inline");
+			finalOut.println("@Inline");
 		}
 		if ((marker & Marks.K_NINL) != 0)
 		{
 			spaceIndent();
-			finalOut.println("@SJC.NoInline");
+			finalOut.println("@NoInline");
 		}
 		if ((marker & Marks.K_PROF) != 0)
 		{
@@ -1215,7 +1215,7 @@ public class CodePrinterJava extends DebugWriter
 		if ((marker & Marks.K_NOPT) != 0)
 		{
 			spaceIndent();
-			finalOut.println("@SJC.NoOptimization");
+			finalOut.println("@NoOptimization");
 		}
 		if ((marker & Marks.K_FCDG) != 0)
 		{
@@ -1245,7 +1245,7 @@ public class CodePrinterJava extends DebugWriter
 		if ((marker & Marks.K_NTCB) != 0)
 		{
 			spaceIndent();
-			finalOut.println("@SJC.NativeCallback");
+			finalOut.println("@NativeCallback");
 		}
 	}
 	

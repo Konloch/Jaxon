@@ -24,6 +24,7 @@ import sjc.backend.arm.ARM7;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
 import sjc.frontend.ExVal;
+import sjc.output.SharedLibrary;
 
 /**
  * StFor: for-loop
@@ -67,10 +68,12 @@ public class StFor extends StLoop
 {
 	protected Stmt init, lupd;
 	protected Expr cond;
+	Instruction scanDest;
 	private Stmt[] furtherInit, furtherLupd;
 	private boolean reachesUpdate;
 	private int boundOffset;
 	private boolean fill;
+	private boolean vectorize;
 	
 	protected StFor(StBreakable io, StringList ila, int fid, int il, int ic)
 	{
@@ -154,6 +157,10 @@ public class StFor extends StLoop
 		mthdContext.vars = oldVarState;
 
 		boundOffset = 0;
+		vectorize = (ctx.arch.supportsVectorLoops() || ctx.arch.supportsPrimitiveCopy()) && reachesUpdate && !ctx.debugCode && !ctx.indirScalars && !ctx.globalProfiling &&
+				!ctx.globalStackExtreme && !(ctx.imgOut instanceof SharedLibrary) &&
+				(mthdContext.marker & (Marks.K_NOPT | Marks.K_NINL | Marks.K_INTR | Marks.K_NTCB | Marks.K_PROF | Marks.K_SEPC)) == 0;
+
 		fill = reachesUpdate && (mthdContext.marker & Marks.K_NOPT) == 0 && ctx.arch instanceof ARM7 &&
 				!ctx.doBoundCheck && !ctx.runtimeNull && !ctx.indirScalars && intFill(oldVarState);
 
@@ -416,6 +423,8 @@ public class StFor extends StLoop
 		{
 			if (boundOffset != 0)
 				storeBound(ctx);
+			else if (vectorize)
+				Vectorizer.generate(this, ctx);
 
 			condDest = ctx.arch.getUnlinkedInstruction();
 			ctx.arch.genJmp(condDest);
@@ -432,6 +441,7 @@ public class StFor extends StLoop
 		}
 
 		ctx.arch.appendInstruction(loopDest);
+		scanDest = loopDest;
 		loStmt.genOutput(ctx);
 
 		if (reachesUpdate)
@@ -456,7 +466,7 @@ public class StFor extends StLoop
 			if (boundOffset != 0)
 				compareBound(loopDest, ctx);
 			else
-				cond.genOutputCondJmp(loopDest, true, breakDest, ctx);
+				cond.genOutputCondJmp(scanDest, true, breakDest, ctx);
 
 			ctx.arch.insertFlowHint(Architecture.F_CONDEND, id);
 		}
@@ -466,7 +476,7 @@ public class StFor extends StLoop
 		ctx.arch.insertFlowHint(Architecture.F_LOOPEND, id);
 		ctx.arch.appendInstruction(breakDest);
 		ctx.arch.insertFlowHint(Architecture.F_BLOCKEND, id);
-		contDest = breakDest = null;
+		scanDest = contDest = breakDest = null;
 	}
 	
 	private static Stmt[] getStmtArray(Stmt list)

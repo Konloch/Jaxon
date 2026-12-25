@@ -31,7 +31,7 @@ public class String
 	 * @param beginIndex inclusive start index
 	 * @return new String
 	 */
-	@SJC.Inline
+	@Inline
 	public String substring(int beginIndex)
 	{
 		return substring(beginIndex, this.count);
@@ -94,7 +94,7 @@ public class String
 	 *
 	 * @return string length
 	 */
-	@SJC.Inline
+	@Inline
 	public int length()
 	{
 		return count;
@@ -107,7 +107,7 @@ public class String
 	 * @param i Index
 	 * @return Character at specified index
 	 */
-	@SJC.Inline
+	@Inline
 	public char charAt(int i)
 	{
 		return value[i];

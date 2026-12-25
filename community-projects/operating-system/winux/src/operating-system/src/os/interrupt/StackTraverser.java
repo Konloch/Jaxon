@@ -7,7 +7,7 @@ public class StackTraverser
 	private static int ebp;
 	private static int eip;
 	
-	@SJC.Inline
+	@Inline
 	public static void reset(int ebp)
 	{
 		StackTraverser.ebp = ebp;
@@ -22,7 +22,7 @@ public class StackTraverser
 		//        StackTraverser.ebp = MAGIC.rMem32(ebp);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static boolean next()
 	{
 		// read "normal mode"
@@ -32,13 +32,13 @@ public class StackTraverser
 		return ebp <= STACK_ROOT && ebp >= 0 && oldEbp < ebp;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int getEbp()
 	{
 		return ebp;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int getEip()
 	{
 		return eip;

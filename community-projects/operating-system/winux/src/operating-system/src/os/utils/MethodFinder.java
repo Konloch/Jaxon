@@ -9,7 +9,7 @@ import rte.SPackage;
 public class MethodFinder
 {
 	
-	@SJC.Inline
+	@Inline
 	public static int getEIP()
 	{
 		int ebp = 0;

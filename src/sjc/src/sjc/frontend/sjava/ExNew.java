@@ -92,8 +92,13 @@ public class ExNew extends ExAbsCall
 	private Reified.Site allocation;
 	private int[] arrayTypes;
 	private int dimensionOffset;
+	int stackOffset;
+	int poolOffset;
+	LibraryWrapper wrapper;
+	Vrbl regionRoot;
 	private Creation creation;
 	private ExVar enclosingInstance;
+	ExVar arena;
 	
 	protected ExNew(int fid, int il, int ic)
 	{
@@ -169,6 +174,9 @@ public class ExNew extends ExAbsCall
 		{ //create new array
 			canBeDoneAtCompileTime = mthdContext == unitContext.initStat && !(this instanceof ExArrayValues);
 
+			if (ctx.imgOut instanceof sjc.output.SharedLibrary && (obj.arrDim != 1 || obj.baseType <= 0))
+				canBeDoneAtCompileTime = false;
+
 			//resolve parameter
 			int dimensions = 0;
 			boolean checkSize = false;
@@ -200,6 +208,9 @@ public class ExNew extends ExAbsCall
 					canBeDoneAtCompileTime = false;
 					checkSize = true;
 				}
+				else if (canBeDoneAtCompileTime && ctx.imgOut instanceof sjc.output.SharedLibrary &&
+						pa.expr.getConstIntValue(ctx) > 1048576 / TypeRef.getMinSize(obj.baseType))
+					canBeDoneAtCompileTime = false;
 
 				dimensions++;
 				pa = pa.nextParam;
@@ -208,7 +219,7 @@ public class ExNew extends ExAbsCall
 					multArray = true;
 			}
 
-			if (dimensions > 1 && checkSize && ctx.rteNegativeArraySizeMd != null)
+			if (dimensions > 1 && checkSize && ctx.rteNegativeArraySizeMd != null && !(ctx.imgOut instanceof sjc.output.SharedLibrary))
 			{
 				JMthd method = (JMthd) mthdContext;
 				dimensionOffset = ctx.arch.relocBytes + method.dimensionSize;
@@ -394,6 +405,7 @@ public class ExNew extends ExAbsCall
 			runtimeClass = unitContext.getRefUnit(ctx.rteDynamicRuntime, true);
 		//get type of new object
 		getTypeOf(obj);
+
 		//everything resolved
 		effectType = EF_NORM; //creating a new object always has an effect
 		return true;
@@ -527,6 +539,124 @@ public class ExNew extends ExAbsCall
 		genOutputVal(reg, ctx.arch.regInst, ctx);
 	}
 
+	boolean plainObject(Context ctx)
+	{
+		return !asArray && arena == null && creation == null && allocation == null && destTypeUnit != null && dest != null && dest.owner == destTypeUnit &&
+				destTypeUnit.inlArr == null && !LibraryArena.arena(destTypeUnit, ctx);
+	}
+
+	boolean canStackObject(Context ctx)
+	{
+		return plainObject(ctx) && LibraryConstructor.safe(this, ctx);
+	}
+
+	boolean useArena(ExVar receiver, Context ctx)
+	{
+		if (this instanceof ExArrayValues || destTypeUnit == null || creation != null || allocation != null ||
+				LibraryArena.arena(destTypeUnit, ctx) || (destTypeUnit.modifier & Modifier.M_INDIR) != 0)
+			return false;
+
+		if (asArray)
+		{
+			if (obj.arrDim != 1 || par == null || par.expr == null || multArray)
+				return false;
+		}
+		else if (destTypeUnit.inlArr != null || callExplicitConstr && (dest.modifier & Modifier.M_EXINIT) != 0 ||
+				destTypeUnit.outerUnit != null && (destTypeUnit.modifier & Modifier.M_STAT) == 0 ||
+				destTypeUnit instanceof Clss && (((Clss) destTypeUnit).anonymous || ((Clss) destTypeUnit).explicitOuter))
+			return false;
+
+		arena = receiver;
+		return true;
+	}
+
+	private void genArena(int reg, Context ctx)
+	{
+		// Constructor bodies and instance initializers may resolve after the allocation.
+		if (!asArray && (!LibraryConstructor.safeArena(this, ctx) || callExplicitConstr && (dest.modifier & Modifier.M_EXINIT) != 0))
+		{
+			printPos(ctx, "Arena constructor or initializer could retain a reference outside the arena");
+			ctx.out.println();
+			ctx.err = true;
+			return;
+		}
+
+		Mthd helper = ((sjc.output.SharedLibrary) ctx.imgOut).arrayHelper(asArray ? "arenaObjects" : "arenaInstance");
+		int tag = LibraryDispatch.tag(destTypeUnit, ctx);
+		int restore = ctx.arch.ensureFreeRegs(reg, 0, 0, 0);
+		genOutputSinglePar(arena, ctx);
+
+		if (asArray)
+		{
+			genDimension(par.expr, 1, ctx);
+			ctx.arch.genPushConstVal(tag, StdTypes.T_INT);
+		}
+		else
+		{
+			ctx.arch.genPushConstVal(destTypeUnit.instScalarTableSize, StdTypes.T_INT);
+			ctx.arch.genPushConstVal(destTypeUnit.instRelocTableEntries, StdTypes.T_INT);
+		}
+
+		ctx.arch.genCallConst(helper, helper.parSize);
+		ctx.arch.genMoveFromPrimary(reg, StdTypes.T_PTR);
+		ctx.arch.deallocRestoreReg(0, reg, restore);
+
+		if (!asArray)
+		{
+			Instruction done = ctx.arch.getUnlinkedInstruction();
+			ctx.arch.genCondJmp(done, ctx.arch.genCompPtrToNull(reg, Ops.C_EQ));
+			ctx.arch.genStoreVarConstVal(reg, null, -ctx.arch.relocBytes, tag, StdTypes.T_INT);
+
+			if (callExplicitConstr)
+			{
+				arenaAccess = true;
+				restore = ctx.arch.ensureFreeRegs(reg, 0, reg, 0);
+				ctx.arch.genSaveInstContext();
+				genOutputPar(ctx);
+				ctx.arch.genLoadInstContext(reg);
+				genOutputCall(0, 0, ctx);
+				ctx.arch.genDup(reg, ctx.arch.regInst, StdTypes.T_PTR);
+				ctx.arch.genRestInstContext();
+				ctx.arch.deallocRestoreReg(0, reg, restore);
+			}
+
+			ctx.arch.appendInstruction(done);
+		}
+	}
+
+	private void genStackObject(int reg, Context ctx)
+	{
+		int restore = 0;
+
+		if (callExplicitConstr && wrapper == null)
+		{
+			restore = ctx.arch.ensureFreeRegs(reg, 0, 0, 0);
+			ctx.arch.genSaveInstContext();
+			genOutputPar(ctx);
+		}
+
+		ctx.arch.genLoadVarAddr(reg, ctx.arch.regBase, null, stackOffset);
+		ctx.arch.genStoreVarConstVal(reg, null, -ctx.arch.relocBytes, LibraryDispatch.tag(destTypeUnit, ctx), StdTypes.T_INT);
+
+		if (wrapper != null)
+		{
+			restore = ctx.arch.prepareFreeReg(reg, 0, 0, StdTypes.T_PTR);
+			int child = ctx.arch.allocReg();
+			ctx.arch.genLoadVarAddr(child, ctx.arch.regBase, null, wrapper.offset);
+			ctx.arch.genStoreVarConstVal(child, null, -ctx.arch.relocBytes, LibraryDispatch.tag(wrapper.unit, ctx), StdTypes.T_INT);
+			ctx.arch.genStoreVarVal(reg, null, wrapper.field, child, StdTypes.T_PTR);
+			ctx.arch.deallocRestoreReg(child, reg, restore);
+		}
+		else if (callExplicitConstr)
+		{
+			ctx.arch.genLoadInstContext(reg);
+			genOutputCall(0, 0, ctx);
+			ctx.arch.genDup(reg, ctx.arch.regInst, StdTypes.T_PTR);
+			ctx.arch.genRestInstContext();
+			ctx.arch.deallocRestoreReg(0, reg, restore);
+		}
+	}
+
 	private void genDimensions(Context ctx)
 	{
 		int restore = ctx.arch.prepareFreeReg(0, 0, 0, StdTypes.T_INT);
@@ -613,12 +743,31 @@ public class ExNew extends ExAbsCall
 			doSpecialRestore = true;
 		}
 
-		if (creation != null)
+		if (arena != null)
+			genArena(reg, ctx);
+		else if (stackOffset != 0 && !asArray)
+			genStackObject(reg, ctx);
+		else if (stackOffset != 0)
+		{
+			// The method prolog cleared the elements and the primitive array's unit type.
+			if (ctx.desktopStack)
+			{
+				ctx.arch.genLoadConstUnitContext(reg, ctx.rteSArray.outputLocation);
+				ctx.arch.genStoreVarVal(ctx.arch.regBase, null, stackOffset - ctx.arch.relocBytes, reg, StdTypes.T_PTR);
+			}
+
+			ctx.arch.genLoadVarAddr(reg, ctx.arch.regBase, null, stackOffset);
+			ctx.arch.genStoreVarConstVal(reg, null, ctx.rteSArrayLength, par.expr.getConstIntValue(ctx), StdTypes.T_INT);
+			ctx.arch.genStoreVarConstVal(reg, null, ctx.rteSArrayDim, 1, StdTypes.T_INT);
+			ctx.arch.genStoreVarConstVal(reg, null, ctx.rteSArrayStd, obj.baseType, StdTypes.T_INT);
+		}
+		else if (creation != null)
 			creation.genOutputVal(reg, ctx);
 		else if (asArray)
 		{ //create array
 			if (ctx.dynaMem)
 				ctx.arch.genSaveUnitContext(); //save current class context for call
+
 			restore = ctx.arch.ensureFreeRegs(reg, 0, 0, 0); //save registers
 
 			if (dimensionOffset != 0)
@@ -630,7 +779,14 @@ public class ExNew extends ExAbsCall
 			{ //basic type
 				ctx.arch.genPushConstVal(TypeRef.getMinSize(obj.baseType), StdTypes.T_INT); //entrysize
 				ctx.arch.genPushConstVal(obj.baseType, StdTypes.T_INT); //type
-				ctx.arch.genPushConstVal(0, StdTypes.T_PTR); //no extType
+
+				if (poolOffset != 0)
+				{
+					ctx.arch.genLoadVarAddr(reg, ctx.arch.regBase, null, poolOffset);
+					ctx.arch.genPush(reg, StdTypes.T_PTR);
+				}
+				else
+					ctx.arch.genPushConstVal(0, StdTypes.T_PTR); //no extType
 			}
 			else
 			{ //object
@@ -638,7 +794,9 @@ public class ExNew extends ExAbsCall
 				ctx.arch.genPushConstVal(arrayTypes == null ? 0 : arrayTypes[0], StdTypes.T_INT);
 				restore2 = ctx.arch.prepareFreeReg(0, 0, reg, StdTypes.T_PTR);
 				tmpPtr = ctx.arch.allocReg();
-				if ((obj.qid.unitDest.modifier & Modifier.M_STRUCT) != 0)
+				if (ctx.imgOut instanceof sjc.output.SharedLibrary)
+					ctx.arch.genLoadConstVal(tmpPtr, LibraryDispatch.tag(destTypeUnit, ctx), StdTypes.T_INT);
+				else if ((obj.qid.unitDest.modifier & Modifier.M_STRUCT) != 0)
 					ctx.arch.genPushConstVal(0, StdTypes.T_PTR); //push null if array of struct
 				else if (ctx.dynaMem)
 					ctx.arch.genLoadUnitContext(tmpPtr, importedClass.relOff); //load address of destination type
@@ -652,6 +810,11 @@ public class ExNew extends ExAbsCall
 				ctx.arch.genLoadUnitContext(ctx.arch.regClss, runtimeClass.relOff); //load class context of runtime system
 				ctx.arch.genCall(ctx.rteDRNewArrayMd.relOff, ctx.arch.regClss, ctx.rteDRNewArrayMd.parSize); //call runtime system
 			}
+			else if (poolOffset != 0)
+			{
+				Mthd helper = ((sjc.output.SharedLibrary) ctx.imgOut).arrayHelper("poolArray");
+				ctx.arch.genCallConst(helper, helper.parSize);
+			}
 			else
 				ctx.arch.genCallConst(ctx.rteDRNewArrayMd, ctx.rteDRNewArrayMd.parSize); //call runtime system
 			ctx.arch.genMoveFromPrimary(reg, StdTypes.T_PTR); //load result in desired register
@@ -662,12 +825,13 @@ public class ExNew extends ExAbsCall
 			{
 				p = par.nextParam;
 				level = 1;
-				while (p != null)
+				while (p != null && p.expr != null)
 				{ //generate call to rteDRNewMultArray for each parameter==level
 					level++;
 					if (ctx.dynaMem)
 						ctx.arch.genSaveUnitContext(); //save current instance context for call
-					restore = ctx.arch.ensureFreeRegs(0, 0, reg, 0);
+					int result = ctx.imgOut instanceof sjc.output.SharedLibrary ? reg : 0;
+					restore = ctx.arch.ensureFreeRegs(result, 0, reg, 0);
 					ctx.arch.genPush(reg, StdTypes.T_PTR); //pointer to root of array is in reg
 					ctx.arch.genPushConstVal(1, StdTypes.T_INT); //push level of root
 					ctx.arch.genPushConstVal(level, StdTypes.T_INT); //push current level as destination
@@ -685,7 +849,9 @@ public class ExNew extends ExAbsCall
 						ctx.arch.genPushConstVal(arrayTypes == null ? 0 : arrayTypes[level - 1], StdTypes.T_INT);
 						restore2 = ctx.arch.prepareFreeReg(0, 0, reg, StdTypes.T_PTR);
 						tmpPtr = ctx.arch.allocReg();
-						if (ctx.dynaMem)
+						if (ctx.imgOut instanceof sjc.output.SharedLibrary)
+							ctx.arch.genLoadConstVal(tmpPtr, LibraryDispatch.tag(destTypeUnit, ctx), StdTypes.T_INT);
+						else if (ctx.dynaMem)
 							ctx.arch.genLoadUnitContext(tmpPtr, importedClass.relOff); //load address of destination type
 						else
 							ctx.arch.genLoadConstUnitContext(tmpPtr, destTypeUnit.outputLocation); //load address of destination type
@@ -700,8 +866,11 @@ public class ExNew extends ExAbsCall
 					else
 						ctx.arch.genCallConst(ctx.rteDRNewMultArrayMd, ctx.rteDRNewMultArrayMd.parSize); //call runtime system
 
-					//newMultArray fills the saved root array in place and returns void.
-					ctx.arch.deallocRestoreReg(0, 0, restore); //restore saved registers
+					// A library returns null if a child array could not be allocated.
+					if (result != 0)
+						ctx.arch.genMoveFromPrimary(reg, StdTypes.T_PTR);
+
+					ctx.arch.deallocRestoreReg(0, result, restore);
 					if (ctx.dynaMem)
 						ctx.arch.genRestUnitContext(); //save current instance context
 					p = p.nextParam;
@@ -727,6 +896,7 @@ public class ExNew extends ExAbsCall
 			}
 			else if (ctx.dynaMem)
 				ctx.arch.genSaveUnitContext(); //save current class context for new-call
+
 			restore = ctx.arch.ensureFreeRegs(reg, 0, outerClassReg, 0); //save registers
 			if (!ctx.alternateObjNew)
 			{
@@ -741,22 +911,48 @@ public class ExNew extends ExAbsCall
 				compErr(ctx, "no free reg to push address in ExNew");
 				return;
 			}
+
+			boolean region = regionRoot != null && regionRoot.init != this;
 			tmpPtr = ctx.arch.allocReg();
-			if (ctx.dynaMem)
+
+			if (region)
+				ctx.arch.genLoadVarVal(tmpPtr, ctx.arch.regBase, null, regionRoot.relOff, StdTypes.T_PTR);
+			else if (poolOffset != 0)
+				ctx.arch.genLoadVarAddr(tmpPtr, ctx.arch.regBase, null, poolOffset > 0 ? -poolOffset : poolOffset);
+			else if (ctx.imgOut instanceof sjc.output.SharedLibrary)
+				ctx.arch.genLoadConstVal(tmpPtr, 0, StdTypes.T_PTR);
+			else if (ctx.dynaMem)
 				ctx.arch.genLoadUnitContext(tmpPtr, importedClass.relOff); //load address of destination type indirectly
 			else
 				ctx.arch.genLoadConstUnitContext(tmpPtr, destTypeUnit.outputLocation); //load address of destination type directly
-			ctx.arch.genPush(tmpPtr, StdTypes.T_PTR); //push destination type address
+
+			ctx.arch.genPush(tmpPtr, StdTypes.T_PTR);
 			ctx.arch.deallocRestoreReg(tmpPtr, 0, restore2);
-			if (ctx.dynaMem)
+
+			if (region || poolOffset != 0)
+			{
+				Mthd helper = ((sjc.output.SharedLibrary) ctx.imgOut).arrayHelper(region ? "region" : poolOffset > 0 ? "stackInstance" : "poolInstance");
+				ctx.arch.genCallConst(helper, helper.parSize);
+			}
+			else if (ctx.dynaMem)
 			{
 				ctx.arch.genLoadUnitContext(ctx.arch.regClss, runtimeClass.relOff); //load class context of runtime system
 				ctx.arch.genCall(ctx.rteDRNewInstMd.relOff, ctx.arch.regClss, ctx.rteDRNewInstMd.parSize); //call runtime system
 			}
 			else
 				ctx.arch.genCallConst(ctx.rteDRNewInstMd, ctx.rteDRNewInstMd.parSize); //call runtime system
+
 			ctx.arch.genMoveFromPrimary(reg, StdTypes.T_PTR); //load result in desired register
 			ctx.arch.deallocRestoreReg(0, reg, restore); //restore saved registers
+
+			if (ctx.imgOut instanceof sjc.output.SharedLibrary)
+			{
+				Instruction allocated = ctx.arch.getUnlinkedInstruction();
+				ctx.arch.genCondJmp(allocated, ctx.arch.genCompPtrToNull(reg, Ops.C_NE));
+				ctx.arch.genNativeBoundException();
+				ctx.arch.appendInstruction(allocated);
+				ctx.arch.genStoreVarConstVal(reg, null, -ctx.arch.relocBytes, LibraryDispatch.tag(destTypeUnit, ctx), StdTypes.T_INT);
+			}
 
 			if (allocation != null)
 				allocation.genStore(reg, ctx);
@@ -769,7 +965,7 @@ public class ExNew extends ExAbsCall
 					return;
 				}
 
-				ctx.arch.genStoreVarVal(reg, null, outer.relOff, outerClassReg, StdTypes.T_PTR);
+				genReferenceField(reg, outer.relOff, outerClassReg, ctx);
 				outerClassReg = ctx.arch.regInst;
 			}
 
@@ -782,13 +978,13 @@ public class ExNew extends ExAbsCall
 				}
 
 				if (enclosingInstance == null)
-					ctx.arch.genStoreVarVal(reg, null, outer.relOff, outerClassReg, StdTypes.T_PTR);
+					genReferenceField(reg, outer.relOff, outerClassReg, ctx);
 				else
 				{
 					int restoreOuter = ctx.arch.prepareFreeReg(reg, 0, 0, StdTypes.T_PTR);
 					int outerReg = ctx.arch.allocReg();
 					enclosingInstance.genOutputVal(outerReg, ctx);
-					ctx.arch.genStoreVarVal(reg, null, outer.relOff, outerReg, StdTypes.T_PTR);
+					genReferenceField(reg, outer.relOff, outerReg, ctx);
 					ctx.arch.deallocRestoreReg(outerReg, reg, restoreOuter);
 				}
 			}

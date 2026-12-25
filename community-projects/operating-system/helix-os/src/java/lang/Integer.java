@@ -10,13 +10,13 @@ public class Integer
 	/*
 	 * I hate you Java.
 	 */
-	@SJC.Inline
+	@Inline
 	public static int ubyte(int i)
 	{
 		return i & 0xFF;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int ushort(int i)
 	{
 		return i & 0xFFFF;
@@ -56,7 +56,7 @@ public class Integer
 		return new String(chars);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static String toString(int i)
 	{
 		return toString(i, 10);

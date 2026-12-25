@@ -19,7 +19,7 @@ public class FileStream
 		return f.content[ptr++];
 	}
 	
-	@SJC.Inline
+	@Inline
 	public boolean hasNext()
 	{
 		return ptr < f.size();

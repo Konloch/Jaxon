@@ -4,99 +4,63 @@
 
 [atmega]
 path = embedded/atmega
-0.0.1 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
-1.1.0 | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
-1.1.1 | 37de1a53bb57305c2dde3715e6ccc7e308499f06
-1.1.3 | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
 1.1.4 | 613aa57c7077d883bcda990f28a640b4fd049ead
-
-[app-demo-barebones]
-path = application/demo-barebones
-0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
-
-[os-baremetal]
-path = operating-system/hello-world
-1.1.0 | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
-1.1.1 | 37de1a53bb57305c2dde3715e6ccc7e308499f06
-1.1.3 | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
-
-[os-baremetal]
-path = libraries/standard-library/src/baremetal
-1.1.4 | stdlib-shared | 613aa57c7077d883bcda990f28a640b4fd049ead
-
-[app-demo-console]
-path = application/demo-console
-0.0.9 | 1.0.0 | stdlib@0.1.0 | 2a0dbec29623f1fa63004341e77dcb6d00b4025e
-0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
-
-[app-fake-javac]
-path = application/fake-javac
-0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
-
-[app-demo-graphical]
-path = application/demo-graphical
-0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
-
-[os-helix]
-path = operating-system/helix-os
-0.1.0 | 1.0.0 | - | 3e5ca89bc287912ecc11439c61a3715a7a2eb09b
+1.1.5 | 114d7733476f5e62fa849f68a1668d901498f084
 
 [json]
 path = libraries/json
 1.0.0 | 1.1.0 | - | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
-
-[stdlib-linux]
-path = libraries/standard-library/src/linux
-1.1.0 | stdlib-shared | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
-1.1.1 | stdlib-shared | 37de1a53bb57305c2dde3715e6ccc7e308499f06
-1.1.3 | stdlib-shared | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
-1.1.4 | stdlib-shared | 613aa57c7077d883bcda990f28a640b4fd049ead
-
-[stdlib-macos]
-path = libraries/standard-library/src/macos
-1.1.0 | stdlib-shared | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
-1.1.1 | stdlib-shared | 37de1a53bb57305c2dde3715e6ccc7e308499f06
-1.1.3 | stdlib-shared | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
-1.1.4 | stdlib-shared | 613aa57c7077d883bcda990f28a640b4fd049ead
-
-[os]
-path = operating-system/picos
-0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
-
-[os-hello-world]
-path = operating-system/hello-world
-0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
-
-[os-picos]
-path = operating-system/picos
-0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
-
-[os-self-made]
-path = operating-system/self-made-os
-0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
-
-[stdlib-shared]
-path = libraries/standard-library/src/shared
-1.1.0 | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
-1.1.1 | 37de1a53bb57305c2dde3715e6ccc7e308499f06
-1.1.3 | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
-1.1.4 | 613aa57c7077d883bcda990f28a640b4fd049ead
+1.1.0 | 1.1.5 | - | bdfe44c0a7fc46b416ce7f459df67a85b2d55fe9
 
 [stdlib]
 path = application/standard-library
 0.1.0 | 1.0.0 | - | 2a0dbec29623f1fa63004341e77dcb6d00b4025e
 
+[stdlib]
+path = libraries/standard-library/src/shared
+1.1.4 | 613aa57c7077d883bcda990f28a640b4fd049ead
+
+[stdlib]
+path = libraries/stdlib/src/shared
+1.1.5 | 114d7733476f5e62fa849f68a1668d901498f084
+
+[stdlib-baremetal]
+path = libraries/standard-library/src/baremetal
+1.1.4 | stdlib | 613aa57c7077d883bcda990f28a640b4fd049ead
+
+[stdlib-baremetal]
+path = libraries/stdlib/src/baremetal
+1.1.5 | stdlib | 114d7733476f5e62fa849f68a1668d901498f084
+
+[stdlib-linux]
+path = libraries/standard-library/src/linux
+1.1.4 | stdlib | 613aa57c7077d883bcda990f28a640b4fd049ead
+
+[stdlib-linux]
+path = libraries/stdlib/src/linux
+1.1.5 | stdlib | 114d7733476f5e62fa849f68a1668d901498f084
+
+[stdlib-macos]
+path = libraries/standard-library/src/macos
+1.1.4 | stdlib | 613aa57c7077d883bcda990f28a640b4fd049ead
+
+[stdlib-macos]
+path = libraries/stdlib/src/macos
+1.1.5 | stdlib | 114d7733476f5e62fa849f68a1668d901498f084
+
+[stdlib-micro]
+path = libraries/stdlib-micro
+1.1.5 | 114d7733476f5e62fa849f68a1668d901498f084
+
 [stdlib-windows]
 path = libraries/standard-library/src/windows
-1.1.0 | stdlib-shared | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
-1.1.1 | stdlib-shared | 37de1a53bb57305c2dde3715e6ccc7e308499f06
-1.1.3 | stdlib-shared | 1553f7d7c5dca9d7f18bd62276bdb83541c3ff01
-1.1.4 | stdlib-shared | 613aa57c7077d883bcda990f28a640b4fd049ead
+1.1.4 | stdlib | 613aa57c7077d883bcda990f28a640b4fd049ead
 
-[os-winux]
-path = operating-system/winux
-0.1.0 | 1.0.0 | - | 053e90efa657cc65d35eb462fe0dd6abb6896585
+[stdlib-windows]
+path = libraries/stdlib/src/windows
+1.1.5 | stdlib | 114d7733476f5e62fa849f68a1668d901498f084
 
 [yaml]
 path = libraries/yaml
 1.0.0 | 1.1.0 | - | a3f6b0ae7fd1ea64d7a7fda8ab9aeb8dc448c134
+1.1.0 | 1.1.5 | - | bdfe44c0a7fc46b416ce7f459df67a85b2d55fe9

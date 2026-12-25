@@ -15,7 +15,7 @@ public class ARMObject extends OutputFormat
 {
 	public static final int BASE = 0x100000;
 	private static final String NAMES = "\0.ewram.jaxon\0.rel.ewram.jaxon\0.data.jaxon\0.rel.data.jaxon\0.symtab\0.strtab\0main\0";
-	private final boolean nds;
+	private final boolean gba;
 	private final boolean split;
 	private final String names;
 	private final int[] references;
@@ -30,8 +30,8 @@ public class ARMObject extends OutputFormat
 
 	public ARMObject(int size, String target)
 	{
-		nds = target.equals("nds");
-		split = target.equals("3ds") || target.equals("vita");
+		gba = target.equals("gba");
+		split = gba || target.equals("3ds") || target.equals("vita");
 		names = split ? NAMES + ".text.jaxon\0.rel.text.jaxon\0" : NAMES;
 		references = new int[size / 4];
 	}
@@ -211,15 +211,16 @@ public class ARMObject extends OutputFormat
 		if (split)
 		{
 			int relCode = rel + dataRelocations * 8;
-			section(file, ".data.jaxon", 1, 3, start, code, 0, 0, 0);
+			// Execute GBA methods from cartridge ROM and leave EWRAM for data and the heap.
+			section(file, gba ? ".ewram.jaxon" : ".data.jaxon", 1, 3, start, code, 0, 0, 0);
 			section(file, ".text.jaxon", 1, 6, start + code, rel - start - code, 0, 0, 0);
-			section(file, ".rel.data.jaxon", 9, 0, rel, relCode - rel, symtab, 1, 8);
+			section(file, gba ? ".rel.ewram.jaxon" : ".rel.data.jaxon", 9, 0, rel, relCode - rel, symtab, 1, 8);
 			section(file, ".rel.text.jaxon", 9, 0, relCode, table - relCode, symtab, 2, 8);
 		}
 		else
 		{
-			section(file, nds ? ".data.jaxon" : ".ewram.jaxon", 1, 7, start, rel - start, 0, 0, 0);
-			section(file, nds ? ".rel.data.jaxon" : ".rel.ewram.jaxon", 9, 0, rel, table - rel, symtab, 1, 8);
+			section(file, ".data.jaxon", 1, 7, start, rel - start, 0, 0, 0);
+			section(file, ".rel.data.jaxon", 9, 0, rel, table - rel, symtab, 1, 8);
 		}
 
 		section(file, ".symtab", 2, 0, table, strings - table, symtab + 1, main, 16);

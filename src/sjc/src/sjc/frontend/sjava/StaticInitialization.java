@@ -8,8 +8,10 @@
 
 package sjc.frontend.sjava;
 
+import sjc.backend.arm.ARM64;
 import sjc.compbase.*;
 import sjc.frontend.ExVal;
+import sjc.output.SharedLibrary;
 
 /**
  * @author Konloch
@@ -98,7 +100,8 @@ public class StaticInitialization
 
 	private static boolean guardInitializer(JMthd method, Vrbl guard, Unit parent, Context ctx)
 	{
-		Unit helper = ctx.noThrowFrames || ctx.excThrowable == null ? null : ctx.rte.searchUnit("ClassInitialization");
+		// Library initializers have no application exception runtime.
+		Unit helper = ctx.imgOut instanceof SharedLibrary || ctx.noThrowFrames || ctx.excThrowable == null ? null : ctx.rte.searchUnit("ClassInitialization");
 		Body body = new Body(method, parent, ctx);
 		StBlock start = new StBlock(null, null, method.fileID, method.line, method.col);
 		StIf first = check(guard, 0, start);
@@ -136,7 +139,40 @@ public class StaticInitialization
 
 		method.block = new StBlock(null, null, method.fileID, method.line, method.col);
 		method.block.stmts = first;
+
+		if (ctx.imgOut instanceof SharedLibrary)
+		{
+			// Recursive calls see state 1. Other threads wait until the fields are published.
+			StSync sync = new StSync(method.block, StSync.SYNC_CLSS, method.fileID, method.line, method.col);
+			sync.syncBlock = new StBlock(sync, null, method.fileID, method.line, method.col);
+			sync.syncBlock.stmts = first;
+			body.nextStmt = new Barrier(method);
+			body.nextStmt.nextStmt = store(guard, 3);
+
+			StIf pending = new StIf(method.fileID, method.line, method.col);
+			pending.cond = state(guard, Ops.S_CMP << 16 | Ops.C_NE, 3);
+			pending.trStmt = sync;
+			pending.nextStmt = new Barrier(method);
+			method.block.stmts = pending;
+		}
+
 		return (method.block.resolve(0, method.owner, method, ctx) & Stmt.FA_ERROR) == 0;
+	}
+
+	private static class Barrier extends StEmpty
+	{
+		Barrier(JMthd method)
+		{
+			super(method.fileID, method.line, method.col);
+			synthetic = true;
+		}
+
+		@Override
+		protected void innerGenOutput(Context ctx)
+		{
+			if (ctx.arch instanceof ARM64)
+				((ARM64) ctx.arch).libraryBarrier();
+		}
 	}
 
 	private static ExBin state(Vrbl guard, int operator, int value)
@@ -194,6 +230,7 @@ public class StaticInitialization
 		Body(JMthd method, Unit parent, Context ctx)
 		{
 			super(method.fileID, method.line, method.col);
+			synthetic = true;
 
 			block = method.block;
 			this.parent = parent;

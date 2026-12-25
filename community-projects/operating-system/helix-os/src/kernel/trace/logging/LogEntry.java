@@ -15,25 +15,25 @@ public class LogEntry
 		this._timeHMS = time_HMS;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public String category()
 	{
 		return _category;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public String message()
 	{
 		return _message;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public byte priority()
 	{
 		return _priority;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public String priorityString()
 	{
 		switch (_priority)
@@ -55,31 +55,31 @@ public class LogEntry
 		}
 	}
 	
-	@SJC.Inline
+	@Inline
 	public String timeHMS()
 	{
 		return _timeHMS;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void setCategory(String category)
 	{
 		this._category = category;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void setMessage(String message)
 	{
 		this._message = message;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void setPriority(byte priority)
 	{
 		this._priority = priority;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void setTimeHMS(String time_HMS)
 	{
 		this._timeHMS = time_HMS;

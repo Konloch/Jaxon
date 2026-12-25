@@ -12,13 +12,13 @@ public class SArray
 	public final int _r_stdType = 0;
 	public final Object _r_unitType = null;
 	
-	@SJC.Inline
+	@Inline
 	public static int getScalarSize()
 	{
 		return MAGIC.getInstScalarSize("SArray");
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int getRelocEntries()
 	{
 		return MAGIC.getInstRelocEntries("SArray");

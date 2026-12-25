@@ -18,6 +18,9 @@
 
 package sjc.compbase;
 
+import sjc.backend.Instruction;
+import sjc.output.SharedLibrary;
+
 /**
  * ExConv: basix routines to support conversion and typecheck of objects
  *
@@ -147,9 +150,85 @@ public class ExCheckType extends Expr
 		genIsType(dst, src, asCast, dstType, checkMode, runtimeClass, importedClass, ctx);
 	}
 	
+	private static void genLibraryType(int dst, int src, boolean asCast, Unit target, boolean intf, Context ctx)
+	{
+		Instruction match = ctx.arch.getUnlinkedInstruction();
+		Instruction fail = ctx.arch.getUnlinkedInstruction();
+		Instruction done = ctx.arch.getUnlinkedInstruction();
+		int restore = ctx.arch.prepareFreeReg(src, 0, dst & ~src, StdTypes.T_INT);
+		int tag = ctx.arch.allocReg();
+		ctx.arch.genCondJmp(asCast ? match : fail, ctx.arch.genCompPtrToNull(src, Ops.C_EQ));
+
+		if (target == ctx.langRoot)
+			ctx.arch.genJmp(match);
+		else
+		{
+			ctx.arch.genLoadVarVal(tag, src, null, -ctx.arch.relocBytes, StdTypes.T_INT);
+
+			int id = 0;
+			for (UnitList entry = ((SharedLibrary) ctx.imgOut).units; entry != null; entry = entry.next)
+			{
+				id++;
+
+				if ((entry.unit.modifier & (Modifier.M_ABSTR | Modifier.M_INDIR | Modifier.M_STRUCT)) == 0 &&
+						target.isParent(entry.unit, ctx))
+					ctx.arch.genCondJmp(match, ctx.arch.genCompValToConstVal(tag, id, StdTypes.T_INT, Ops.C_EQ));
+			}
+		}
+
+		ctx.arch.appendInstruction(fail);
+
+		if (asCast && intf)
+			ctx.arch.genLoadConstVal(dst, 0, StdTypes.T_DPTR);
+		else
+			ctx.arch.genLoadConstVal(dst, 0, asCast || intf ? StdTypes.T_PTR : StdTypes.T_BOOL);
+
+		ctx.arch.genJmp(done);
+		ctx.arch.appendInstruction(match);
+
+		if (asCast && intf)
+		{
+			// Dispatch uses the object's type number. Keep the unused map slot clear.
+			ctx.arch.genPush(src, StdTypes.T_PTR);
+			ctx.arch.genLoadConstVal(dst, 0, StdTypes.T_DPTR);
+			ctx.arch.genPop(dst, StdTypes.T_PTR);
+		}
+		else if (asCast || intf)
+			ctx.arch.genDup(dst, src, StdTypes.T_PTR);
+		else
+			ctx.arch.genLoadConstVal(dst, 1, StdTypes.T_BOOL);
+
+		ctx.arch.appendInstruction(done);
+		ctx.arch.deallocRestoreReg(tag, dst, restore);
+	}
+
+	private static void genLibraryArray(int dst, int src, boolean asCast, TypeRef type, Context ctx)
+	{
+		int component = type.baseType == StdTypes.T_QID ? -sjc.frontend.sjava.LibraryDispatch.tag(type.qid.unitDest, ctx) : type.baseType;
+		Mthd matches = ((SharedLibrary) ctx.imgOut).arrayHelper(asCast ? "cast" : "matches");
+		int restore = ctx.arch.ensureFreeRegs(dst, src, 0, 0);
+
+		ctx.arch.genPush(src, StdTypes.T_PTR);
+		ctx.arch.genPushConstVal(type.arrDim, StdTypes.T_INT);
+		ctx.arch.genPushConstVal(component, StdTypes.T_INT);
+		ctx.arch.genCallConst(matches, matches.parSize);
+		ctx.arch.genMoveFromPrimary(dst, asCast ? StdTypes.T_PTR : StdTypes.T_BOOL);
+		ctx.arch.deallocRestoreReg(0, 0, restore);
+	}
+
 	public static void genIsType(int dst, int src, boolean asCast, TypeRef dstType, int checkMode, UnitList runtimeClass, UnitList importedClass, Context ctx)
 	{
 		int callRestore, unitRestore = 0, unitReg = 0;
+
+		if (ctx.imgOut instanceof SharedLibrary)
+		{
+			if (checkMode == C_ISARRAY)
+				genLibraryArray(dst, src, asCast, dstType, ctx);
+			else
+				genLibraryType(dst, src, asCast, dstType.qid.unitDest, checkMode == C_ISIMPL, ctx);
+
+			return;
+		}
 		
 		//pointer to an object is in src, we have to put pointer to casted object or interface in dst
 		callRestore = ctx.arch.ensureFreeRegs(dst, src, 0, 0); //these registers are handled by hand

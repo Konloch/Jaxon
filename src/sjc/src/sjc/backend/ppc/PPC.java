@@ -35,13 +35,20 @@ public class PPC extends SSA
 	private static final int AND = 0x7C000038, OR = 0x7C000378, XOR = 0x7C000278;
 	private static final int CMPW = 0x7C000000, CMPLW = 0x7C000040;
 	private static final int INVERT_FLOAT = 0x100;
+	private final boolean registers64;
 	private int[] registers = new int[64];
 	private int locals, spills, arguments;
 
 	public PPC()
 	{
+		this(false);
+	}
+
+	public PPC(boolean registers64)
+	{
 		super(4);
 
+		this.registers64 = registers64;
 		bigEndian = true;
 		needsAlignedVrbls = true;
 		maxInstrCodeSize = 128;
@@ -155,7 +162,7 @@ public class PPC extends SSA
 				object.constant(address, start + i.jDest.iPar3);
 			else if (i.type == NATIVE_CALL)
 				object.external(address + (int) i.lPar, i.refMthd.linkSymbol);
-			else if (i.iPar1 == 8)
+			else if (i.iPar1 == 8 && !registers64)
 			{
 				String name = helper(i.type);
 
@@ -722,9 +729,86 @@ public class PPC extends SSA
 		storeFloat(i);
 	}
 
+	private void combine(Instruction i, int reg)
+	{
+		emit(i, 0x7800000E | (reg + 1) << 21 | reg << 16); //rldimi reg,high,32,0
+	}
+
+	private void split(Instruction i)
+	{
+		emit(i, 0x78000022 | RESULT << 21 | (RESULT + 1) << 16); //srdi high,result,32
+	}
+
+	private void binary64(Instruction i)
+	{
+		read(i, LEFT, i.reg1, 8);
+		combine(i, LEFT);
+
+		if (i.type == SSADef.I_SHL || i.type == SSADef.I_SHRL || i.type == SSADef.I_SHRA)
+		{
+			load(i, RIGHT, i.reg2, 0);
+			mask(i, RIGHT, 6);
+		}
+		else
+		{
+			read(i, RIGHT, i.reg2, 8);
+			combine(i, RIGHT);
+		}
+
+		switch (i.type)
+		{
+			case SSADef.I_ADD:
+				x(i, ADD, RESULT, LEFT, RIGHT);
+				break;
+			case SSADef.I_SUB:
+				x(i, SUBF, RESULT, RIGHT, LEFT);
+				break;
+			case SSADef.I_MUL:
+				x(i, 0x7C0001D2, RESULT, LEFT, RIGHT); //mulld
+				break;
+			case SSADef.I_DIV:
+			case SSADef.I_MOD:
+				d(i, 0x08800000, 0, RIGHT, 0); //tdeqi
+				d(i, 0x2C200000, 0, RIGHT, -1);
+				emit(i, 0x4082000C); //bne divd
+				x(i, 0x7C0000D0, RESULT, LEFT, 0); //neg also handles MIN_VALUE
+				emit(i, 0x48000008);
+				x(i, 0x7C0003D2, RESULT, LEFT, RIGHT); //divd
+
+				if (i.type == SSADef.I_MOD)
+				{
+					x(i, 0x7C0001D2, RESULT, RESULT, RIGHT);
+					x(i, SUBF, RESULT, RESULT, LEFT);
+				}
+				break;
+			case SSADef.I_AND:
+			case SSADef.I_OR:
+			case SSADef.I_XOR:
+				x(i, i.type == SSADef.I_AND ? AND : i.type == SSADef.I_OR ? OR : XOR, LEFT, RESULT, RIGHT);
+				break;
+			case SSADef.I_SHL:
+			case SSADef.I_SHRL:
+			case SSADef.I_SHRA:
+				x(i, i.type == SSADef.I_SHL ? 0x7C000036 : i.type == SSADef.I_SHRL ? 0x7C000436 : 0x7C000634, LEFT, RESULT, RIGHT);
+				break;
+			default:
+				fatalError("PowerPC unsupported long operation " + i.type);
+				return;
+		}
+
+		split(i);
+		write(i, i.reg0, RESULT, 8);
+	}
+
 	private void binary(Instruction i)
 	{
 		boolean wide = i.iPar1 == 8;
+
+		if (wide && registers64)
+		{
+			binary64(i);
+			return;
+		}
 
 		if (wide && helper(i.type) != null)
 		{
@@ -805,7 +889,13 @@ public class PPC extends SSA
 			emit(i, 0x68000001 | LEFT << 21 | RESULT << 16);
 		else if (i.type == SSADef.I_NEG)
 		{
-			if (i.iPar1 == 8)
+			if (i.iPar1 == 8 && registers64)
+			{
+				combine(i, LEFT);
+				x(i, 0x7C0000D0, RESULT, LEFT, 0);
+				split(i);
+			}
+			else if (i.iPar1 == 8)
 			{
 				d(i, 0x20000000, RESULT, LEFT, 0); //subfic
 				x(i, 0x7C000190, RESULT + 1, LEFT + 1, 0); //subfze
@@ -831,7 +921,13 @@ public class PPC extends SSA
 		load(i, LEFT, i.reg0, 0);
 		memory(i, i.iPar1, true, RESULT, LEFT);
 
-		if (i.iPar1 == 8)
+		if (i.iPar1 == 8 && registers64)
+		{
+			combine(i, RESULT);
+			d(i, ADDI, RESULT, RESULT, inc ? 1 : -1);
+			split(i);
+		}
+		else if (i.iPar1 == 8)
 		{
 			d(i, 0x30000000, RESULT, RESULT, inc ? 1 : -1); //addic
 			x(i, inc ? 0x7C000194 : 0x7C0001D4, RESULT + 1, RESULT + 1, 0); //addze/addme
@@ -865,7 +961,11 @@ public class PPC extends SSA
 		{
 			load(i, LEFT, i.reg0, 1);
 			d(i, LWZ, LEFT, LEFT, i.iPar1);
-			x(i, 0x7C00002E, LEFT, UNIT, LEFT); //lwzx
+
+			// Interface slots are signed offsets in the 32-bit object layout.
+			x(i, ADD, LEFT, UNIT, LEFT);
+			mask(i, LEFT, 32);
+			d(i, LWZ, LEFT, LEFT, 0);
 		}
 		else
 		{

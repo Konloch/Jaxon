@@ -15,13 +15,14 @@ import java.util.*;
 class Deploy
 {
 	private SourceCatalog catalog, projectCatalog;
+	private File projectRoot;
+	private boolean checkedProject;
 	private final SourceRepository repository;
 	private final Map<String, Release> resolved = new HashMap<>();
 	private final List<Release> order = new ArrayList<>();
 
-	private Deploy(SourceCatalog catalog) throws IOException
+	private Deploy() throws IOException
 	{
-		this.catalog = catalog;
 		repository = new SourceRepository();
 	}
 
@@ -34,7 +35,7 @@ class Deploy
 			if(!manifest.equals(files.originalYaml))
 				throw new IOException("The project manifest changed during build. Retry with the current manifest.");
 
-			Deploy resolver = new Deploy(null);
+			Deploy resolver = new Deploy();
 			resolver.install(new String[0], files, null, "build", target);
 
 			return resolver;
@@ -81,7 +82,10 @@ class Deploy
 					throw new IOException("Usage: jaxon " + args[0] + " <library>");
 
 				SourceCatalog.checkName(args[1]);
-				if(ProjectBuild.targetName(args[1]) != null || SourceCatalog.shared(args[1]))
+				boolean target = args[0].equals("add") && (args[1].equals("android-arm64") || args[1].equals("ios-arm64") ||
+						args[1].equals("linux-riscv64") || args[1].equals("freebsd-x86") || args[1].equals("freebsd-amd64") || args[1].equals("freebsd-arm64") || firmware(args[1]));
+
+				if (ProjectBuild.targetName(args[1]) != null && !target || SourceCatalog.shared(args[1]))
 					throw new IOException("Expected a library, got SDK: " + args[1]);
 			}
 
@@ -91,13 +95,12 @@ class Deploy
 			boolean remove = args[0].equals("remove");
 			String original = null;
 			String[] selections;
-			SourceCatalog catalog = null;
+			Deploy resolver = new Deploy();
 
 			if(outdated)
 			{
 				original = ProjectBuild.read("jaxon.yaml");
-				catalog = new SourceCatalog(true);
-				selections = Packages.outdated(catalog, original, args.length == 2);
+				selections = Packages.outdated(resolver, original, args.length == 2);
 
 				if(selections == null)
 					return 0;
@@ -109,18 +112,15 @@ class Deploy
 			for (int i = 0; i < selections.length; i++)
 			{
 				if (SourceCatalog.shared(selections[i]))
-					throw new IOException("The target SDK selects shared. Use jaxon new MyApp windows to select Windows.");
+					throw new IOException("The target SDK selects stdlib. Use jaxon new MyApp windows to select Windows.");
 
 				String target = Jaxon.lower(selections[i]);
 
-				if (ProjectBuild.bundled(target) || create && target.equals("html"))
+				if (ProjectBuild.bundled(target) || create && target.equals("html") || firmware(target))
 					selections[i] = target;
 				else
 					bundled = false;
 			}
-
-			if(!remove && !bundled && catalog == null)
-				catalog = new SourceCatalog(true);
 
 			File stage = null;
 
@@ -144,7 +144,19 @@ class Deploy
 						if(outdated && !original.equals(files.originalYaml))
 							throw new IOException("jaxon.yaml changed. Run jaxon outdated again.");
 
-						new Deploy(catalog).install(selections, files, name, args[0], null);
+						if (args[0].equals("add"))
+						{
+							Yaml deps = ProjectBuild.manifest(files.originalYaml).get("dependencies");
+							Yaml pin = deps == null || deps.type() != Yaml.MAPPING ? null : deps.get(args[1]);
+
+							if (pin != null && pin.type() == Yaml.MAPPING)
+								throw new IOException("Edit the source pin for " + args[1] + " in jaxon.yaml");
+						}
+
+						if (!remove && !bundled)
+							resolver.latestCatalog();
+
+						resolver.install(selections, files, name, args[0], null);
 					}
 					finally
 					{
@@ -189,13 +201,19 @@ class Deploy
 		return 1;
 	}
 
+	private static boolean firmware(String target)
+	{
+		return target.equals("rp2040") || target.equals("esp32-c3") || target.equals("pico2") || target.equals("baremetal-riscv32") || target.equals("baremetal-riscv64");
+	}
+
 	private static String[] selections(String[] args, int first) throws IOException
 	{
 		SourcePaths items = new SourcePaths();
 
 		if(args.length == first)
 		{
-			System.out.print("Select targets (windows-x86, windows-amd64, windows-arm64, linux-x86, linux-amd64, linux-arm64, macos-amd64, macos-arm64, wasm32, wasm64, html, gba, nds, switch, baremetal-x86, baremetal-amd64, atmega) and optional libraries: ");
+			System.out.print("Select targets (windows-x86, windows-amd64, windows-arm64, linux-x86, linux-amd64, linux-arm64, linux-riscv64, freebsd-x86, freebsd-amd64, freebsd-arm64, macos-amd64, macos-arm64, " +
+					"android-arm64, ios-arm64, wasm32, wasm64, html, gba, nds, switch, baremetal-x86, baremetal-amd64, baremetal-riscv32, baremetal-riscv64, atmega, esp32-c3, pico2, rp2040) and optional libraries: ");
 
 			String line = Host.readLine();
 			int start = 0;
@@ -220,7 +238,7 @@ class Deploy
 
 	private void install(String[] selections, DeployFiles files, String projectName, String command, String selectedTarget) throws IOException
 	{
-		projectCatalog = catalog == null ? SourceCatalog.project(files.root) : catalog;
+		projectRoot = files.root;
 		boolean outdated = command.equals("outdated");
 
 		String original = files.originalYaml;
@@ -239,10 +257,19 @@ class Deploy
 				original = header.toString();
 			}
 
-			boolean desktop = false, wasm32 = false, wasm64 = false, html = false, handheld = false, baremetal = false, window = true;
+			boolean mobile = false, desktop = false, wasm32 = false, wasm64 = false, html = false, handheld = false, baremetal = false, window = true;
+			boolean board = false, pico = false;
+
 			for (String selection : selections)
 			{
-				if (selection.equals("wasm32"))
+				if (firmware(selection))
+				{
+					board = true;
+
+					if (selection.equals("rp2040"))
+						pico = true;
+				}
+				else if (selection.equals("wasm32"))
 					wasm32 = true;
 				else if (selection.equals("wasm64"))
 					wasm64 = true;
@@ -250,11 +277,18 @@ class Deploy
 					html = true;
 				else if (ProjectBuild.handheld(selection))
 					handheld = true;
+				else if (selection.equals("android-arm64") || selection.equals("android") ||
+						selection.equals("ios-arm64") || selection.equals("ios"))
+				{
+					mobile = true;
+					desktop = true;
+				}
 				else if (ProjectBuild.desktop(selection))
 				{
 					desktop = true;
 					String target = ProjectBuild.targetName(selection);
-					if (!target.equals("windows-x86") && !target.equals("windows"))
+
+					if (!target.equals("windows-x86") && (!target.equals("windows") || !ProjectBuild.hostArchitecture().equals("x86")))
 						window = false;
 				}
 				else
@@ -267,6 +301,27 @@ class Deploy
 
 			if (html && wasm32)
 				throw new IOException("html already selects wasm32");
+
+			if (board)
+			{
+				for (String selection : selections)
+				{
+					if (firmware(selection) && selection.equals("rp2040") == pico)
+						continue;
+
+					if (selection.equals("html") || ProjectBuild.targetName(selection) != null)
+						throw new IOException("Create a separate project for " + selection + " and this firmware SDK");
+				}
+
+				SourceCatalog local = projectCatalog();
+				if (local == null || local.published)
+					throw new IOException("Create firmware from a Jaxon checkout or set JAXON_REGISTRY to its community-projects/package.list");
+
+				File sdk = new File(local.index.getParentFile(), pico ? "embedded/rp2040" : "embedded/riscv");
+				files.starters(new File(sdk, "src"), new File(files.root, "src"));
+				files.starters(new File(sdk, "starter"), new File(files.root, "starter"));
+				files.starters(new File(sdk, "arch"), new File(files.root, "arch"));
+			}
 
 			original += "\nmain: " + (desktop || wasm32 || wasm64 || html || handheld || baremetal ? ProjectBuild.DEFAULT_MAIN : "kernel.Kernel");
 
@@ -288,13 +343,25 @@ class Deploy
 					targets = "\n  " + (wasm64 ? "wasm64" : "wasm32") + ":\n    output: build/app.wasm";
 			}
 
+			if (mobile && !html && !wasm32 && !wasm64 && !baremetal)
+				WasmRuntime.starter(files.root, false, true);
+
 			if (handheld && !desktop && !html && !wasm32 && !wasm64)
 				DevkitARM.starter(files.root);
 
-			original += "\nversion: 1.0.0\n\nsources:\n  - src\n\ntargets:" + targets + "\n\ndependencies: {}\n";
+			original += "\nversion: 1.0.0\n";
+
+			if (board)
+			{
+				Release runtime = projectCatalog().find("stdlib-micro", null);
+				original += "\nruntime:\n  package: stdlib-micro\n  version: " + runtime.version + "\n";
+			}
+
+			original += "\nsources:\n  - src" + (board ? "\n  - starter" : "") + "\n\ntargets:" + targets + "\n\ndependencies: {}\n";
 		}
 
 		ManifestPins manifest = new ManifestPins(original, files.originalYaml == null);
+		String compiler = Host.version();
 
 		for (String selection : selections)
 		{
@@ -304,9 +371,20 @@ class Deploy
 				continue;
 			}
 
+			if (firmware(selection))
+			{
+				String board = selection.startsWith("baremetal-") ? "arch/virt/src" : "arch/" + selection + "/src";
+
+				if (projectName == null && !new File(board).isDirectory())
+					throw new IOException("Add " + selection + " inside a compatible firmware project");
+
+				manifest.selectFirmware(selection);
+				continue;
+			}
+
 			if (ProjectBuild.bundled(selection))
 			{
-				manifest.select(selection, ProjectBuild.BUNDLED_VERSION, true);
+				manifest.select(selection, compiler, true);
 				continue;
 			}
 
@@ -315,6 +393,11 @@ class Deploy
 
 			String target = ProjectBuild.targetName(selection);
 			String packageName = target == null ? selection : ProjectBuild.platform(target);
+			if (packageName.equals("android") || packageName.equals("freebsd"))
+				packageName = "linux";
+			else if (packageName.equals("ios"))
+				packageName = "macos";
+
 			Release release = catalog.find(packageName, null);
 
 			manifest.select(target == null ? release.name : target, release.version, target != null);
@@ -331,28 +414,36 @@ class Deploy
 			if (target.localSdk != null || selectedTarget != null && !target.id.equals(selectedTarget))
 				continue;
 
+			if (target.version != null)
+				SourceCatalog.checkVersion(target.version);
+
 			if (ProjectBuild.bundled(target.name))
 			{
-				if (target.version == null)
-					manifest.select(target.id, ProjectBuild.BUNDLED_VERSION, true);
-				else if (!target.version.equals(ProjectBuild.BUNDLED_VERSION))
-					throw new IOException(target.id + " requires SDK " + target.version + " but this Jaxon bundles " + ProjectBuild.BUNDLED_VERSION);
+				if (target.version != null && SourceCatalog.newer(target.version, compiler))
+					throw new IOException(target.id + " requires SDK " + target.version + " but this Jaxon bundles " + compiler);
+
+				if (target.version == null || !target.version.equals(compiler))
+					manifest.select(target.id, compiler, true);
 
 				continue;
 			}
 
-			if(target.version == null)
-			{
-				Release local = projectCatalog == null ? null : projectCatalog.lookup(target.name, null);
-				target.version = local == null ? repository.latest(target.name) : local.version;
-				if(target.version == null)
-					target.version = catalog().find(target.name, null).version;
+			String sdk = target.sdkName();
 
-				if(!outdated)
-					manifest.select(target.id, target.version, true);
+			if (target.version == null || command.equals("build"))
+			{
+				String version = latestSdk(sdk);
+
+				if (target.version == null || SourceCatalog.newer(version, target.version))
+				{
+					target.version = version;
+
+					if (!outdated)
+						manifest.select(target.id, version, true);
+				}
 			}
 
-			resolve(target.name, target.version, target.id);
+			resolve(sdk, target.version, target.id);
 			if(projectName == null)
 				continue;
 
@@ -365,11 +456,8 @@ class Deploy
 		if(deps != null && deps.type() == Yaml.MAPPING)
 			for(Yaml dependency : deps)
 			{
-				String name = dependency.key();
-				if(ProjectBuild.targetName(name) != null || SourceCatalog.shared(name))
-					throw new IOException("Reserved SDK name in dependencies: " + name);
-
-				resolve(name, dependency.stringValue(), name);
+				Pin pin = Packages.dependency(dependency);
+				resolve(pin.name, pin.version, pin.name, pin.source);
 			}
 
 		if(desktop)
@@ -439,6 +527,25 @@ class Deploy
 
 		if (runtime != null)
 			runtime.addSources(release.root, ProjectBuild.sourceRoots(project.get("sources"), null), paths);
+		else if (target.equals("freebsd") && arch != null && arch.equals("x86"))
+		{
+			platformSources(src, null, "", paths, target);
+			WebRuntime.freebsd(paths, arch);
+		}
+		else if (arch != null && (target.equals("android") || target.equals("ios") || target.equals("freebsd")))
+		{
+			File variant = new File(release.root, "arch/" + arch + "/src");
+			if (!variant.isDirectory())
+				throw new IOException("The pinned SDK has no " + arch + " runtime");
+
+			platformSources(variant, null, "", paths, target);
+			platformSources(src, variant, "", paths, target);
+
+			if (target.equals("freebsd"))
+				WebRuntime.freebsd(paths, arch);
+			else
+				WebRuntime.mobile(paths, target);
+		}
 		else if (arch != null)
 			addArchSources(src, target, arch, paths);
 		else if (overlay != null)
@@ -482,6 +589,29 @@ class Deploy
 		catch (IOException e)
 		{
 			throw new IOException(release.name + " " + release.version + ": " + e.getMessage());
+		}
+	}
+
+	private static void platformSources(File src, File arch, String prefix, SourcePaths paths, String target) throws IOException
+	{
+		File[] files = src.listFiles();
+		if (files == null)
+			throw new IOException("Cannot list SDK sources in " + src.getPath());
+
+		for (File file : files)
+		{
+			String name = file.getName();
+			if (name.startsWith("."))
+				continue;
+
+			File variant = arch == null ? null : new File(arch, name);
+			String path = prefix + name;
+
+			if (file.isDirectory())
+				platformSources(file, variant, path + "/", paths, target);
+			else if (name.endsWith(".java") && (variant == null || !variant.exists()) &&
+					!(target.equals("freebsd") ? WebRuntime.freebsdOverride(path) : WebRuntime.mobileOverride(path, target)))
+				paths.add(file.getPath());
 		}
 	}
 
@@ -547,24 +677,68 @@ class Deploy
 
 	static File runtime(String name, String version) throws IOException
 	{
-		Deploy resolver = new Deploy(null);
-		resolver.projectCatalog = SourceCatalog.project(null);
+		Deploy resolver = new Deploy();
+
+		if (name.equals("stdlib-micro") && version.equals(MicroRuntime.VERSION) && resolver.projectCatalog() == null &&
+				!resolver.valid(resolver.repository.receipt(name, version), name, version))
+		{
+			SourceCatalog catalog;
+
+			try
+			{
+				catalog = resolver.catalog();
+			}
+			catch (IOException unavailable)
+			{
+				return null;
+			}
+
+			Release release = catalog.lookup(name, version);
+
+			if (release == null || catalog.published && !SourceCatalog.remote(name, version, release.source))
+				return null;
+		}
+
 		resolver.resolve(name, version, "runtime@" + name);
 		return resolver.root("runtime@" + name);
 	}
 
 	static Deploy sdk(String name, String key) throws IOException
 	{
-		Deploy resolver = new Deploy(null);
-		resolver.projectCatalog = SourceCatalog.project(null);
-		Release local = resolver.projectCatalog == null ? null : resolver.projectCatalog.lookup(name, null);
-		String version = local == null ? resolver.repository.latest(name) : local.version;
-
-		if(version == null)
-			version = resolver.catalog().find(name, null).version;
-
-		resolver.resolve(name, version, key);
+		Deploy resolver = new Deploy();
+		resolver.resolve(name, resolver.latestSdk(name), key);
 		return resolver;
+	}
+
+	private String latestSdk(String name) throws IOException
+	{
+		SourceCatalog project = projectCatalog();
+		Release local = project == null ? null : project.lookup(name, null);
+
+		if (local != null)
+			return local.version;
+
+		String cached = repository.latest(name);
+		SourceCatalog index;
+
+		try
+		{
+			index = latestCatalog();
+		}
+		catch (IOException e)
+		{
+			if (cached == null)
+				throw e;
+
+			return cached;
+		}
+
+		Release latest = index.lookup(name, null);
+
+		if (cached != null && (latest == null || SourceCatalog.newer(cached, latest.version)))
+			return cached;
+
+		return latest == null ? index.find(name, null).version : latest.version;
 	}
 
 	private static String dependencyKey(Pin dependency)
@@ -573,6 +747,25 @@ class Deploy
 			return "shared@" + dependency.version;
 
 		return dependency.name;
+	}
+
+	private SourceCatalog projectCatalog() throws IOException
+	{
+		if (!checkedProject)
+		{
+			projectCatalog = catalog == null ? SourceCatalog.project(projectRoot) : catalog;
+			checkedProject = true;
+		}
+
+		return projectCatalog;
+	}
+
+	SourceCatalog latestCatalog() throws IOException
+	{
+		if (catalog == null)
+			catalog = new SourceCatalog(true);
+
+		return catalog;
 	}
 
 	private SourceCatalog catalog() throws IOException
@@ -585,6 +778,11 @@ class Deploy
 
 	private void resolve(String name, String version, String key) throws IOException
 	{
+		resolve(name, version, key, null);
+	}
+
+	private void resolve(String name, String version, String key, String pinned) throws IOException
+	{
 		SourceCatalog.checkName(name);
 		SourceCatalog.checkVersion(version);
 
@@ -593,6 +791,9 @@ class Deploy
 		{
 			if(!version.equals(release.version))
 				throw new IOException("Conflicting versions of " + name + ": " + release.version + " and " + version);
+
+			if (pinned == null ? release.pinned : !release.pinned || !pinned.equals(release.source))
+				throw new IOException("Conflicting sources for " + name);
 
 			if(release.root == null)
 				throw new IOException("Circular dependency on " + name);
@@ -609,7 +810,17 @@ class Deploy
 		resolved.put(key, release);
 		order.add(release);
 
-		SourceCatalog origin = projectCatalog == null ? catalog : projectCatalog;
+		if (pinned != null)
+		{
+			resolvePinned(release, pinned);
+			return;
+		}
+
+		SourceCatalog origin = projectCatalog();
+
+		if (origin == null)
+			origin = catalog;
+
 		Json receipt = repository.receipt(name, version);
 		boolean cached = valid(receipt, name, version);
 		Release selected = origin == null ? null : origin.lookup(name, version);
@@ -728,6 +939,60 @@ class Deploy
 			release.sha256 = repository.digest(release.root);
 
 		repository.remember(release, receipt(release));
+	}
+
+	private void resolvePinned(Release release, String source) throws IOException
+	{
+		release.pinned = true;
+		release.source = source;
+		release.minimum = "1.1.5";
+
+		SourceRepository cache = new SourceRepository(repository, source);
+		Json pin = cache.receipt(release.name, release.version);
+
+		if (valid(pin, release.name, release.version) && source.equals(text(pin, "source")))
+			release.sha256 = text(pin, "sha256");
+
+		File root = cache.snapshot(release.name, release.version, source, release.sha256, true);
+
+		if (!new File(root, "src").isDirectory())
+			throw new IOException("Missing src directory for " + release.name + " at " + source);
+
+		File manifest = new File(root, "jaxon.yaml");
+
+		if (manifest.isFile())
+		{
+			Yaml project = ProjectBuild.manifest(ProjectBuild.read(manifest.getPath()));
+
+			if (project.type() != Yaml.MAPPING)
+				throw new IOException("Expected a project mapping for " + release.name);
+
+			Yaml deps = project.get("dependencies");
+
+			if (deps != null && deps.type() != Yaml.NULL)
+			{
+				if (deps.type() != Yaml.MAPPING)
+					throw new IOException("Expected a dependency mapping for " + release.name);
+
+				for (Yaml dependency : deps)
+				{
+					Pin child = Packages.dependency(dependency);
+
+					if (child.source != null || child.name.equals("jdk"))
+						throw new IOException("Expected a library version for " + child.name + " in " + release.name);
+
+					resolve(child.name, child.version, child.name);
+					release.dependencies.add(child);
+				}
+			}
+		}
+
+		release.root = root;
+
+		if (release.sha256 == null)
+			release.sha256 = cache.digest(root);
+
+		cache.remember(release, receipt(release));
 	}
 
 	private static String text(Json object, String key) throws IOException

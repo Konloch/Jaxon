@@ -12,13 +12,18 @@ import sjc.backend.ImageReferences;
 import sjc.backend.Instruction;
 import sjc.backend.ssa.SSA;
 import sjc.backend.ssa.SSADef;
+import sjc.compbase.AccVar;
 import sjc.compbase.Marks;
 import sjc.compbase.Mthd;
 import sjc.compbase.Ops;
+import sjc.compbase.Param;
 import sjc.compbase.StdTypes;
+import sjc.compbase.TypeRef;
 import sjc.osio.TextPrinter;
 import sjc.output.ARM64Object;
+import sjc.output.ELFLibrary;
 import sjc.output.SharedLibrary;
+import sjc.output.WinDLL;
 
 /**
  * Native AArch64 lowering for SJC's integer SSA instructions.
@@ -35,6 +40,9 @@ public class ARM64 extends SSA implements ImageReferences
 	private static final int SAVE_CONTEXT = -4, RESTORE_CONTEXT = -5;
 	private static final int CALL_INT_CALLBACK = -6;
 	private static final int NATIVE_STACK = -7, NATIVE_PARAMETER = -8, NATIVE_CALL = -9;
+	private static final int LIBRARY_ADDRESS = -10;
+	private static final int CALL_CALLBACK = -21;
+	private static final int LIBRARY_BARRIER = -22;
 	private static final int INVERT_FLOAT = 0x100;
 
 	@Override
@@ -90,7 +98,7 @@ public class ARM64 extends SSA implements ImageReferences
 	@Override
 	public boolean setParameter(String option, TextPrinter out)
 	{
-		if (option == null || !option.equals("macho"))
+		if (option == null || !option.equals("macho") && !option.equals("android"))
 			return super.setParameter(option, out);
 
 		executionBias = 0x02000000;
@@ -133,7 +141,7 @@ public class ARM64 extends SSA implements ImageReferences
 	@Override
 	public void genStoreNativeParameter(int offset, int src, int type)
 	{
-		if (type == StdTypes.T_FLT || type == StdTypes.T_DBL || type == StdTypes.T_DPTR)
+		if (type == StdTypes.T_DPTR || !(ctx.imgOut instanceof SharedLibrary) && (type == StdTypes.T_FLT || type == StdTypes.T_DBL))
 			fatalError("arm64 native calls require integer or pointer arguments");
 
 		Instruction i = getUnlinkedInstruction();
@@ -163,6 +171,29 @@ public class ARM64 extends SSA implements ImageReferences
 		instruction(CALL_INT_CALLBACK);
 	}
 
+	@Override
+	public void genCallCallback(Mthd dest, int resultType)
+	{
+		Instruction i = getUnlinkedInstruction();
+		i.type = CALL_CALLBACK;
+		i.refMthd = dest;
+		i.iPar1 = resultType;
+		i.iPar2 = (dest.parSize + 15) & ~15;
+		appendInstruction(i);
+	}
+
+	@Override
+	public void genCallImport(Mthd dest, int resultType)
+	{
+		if (dest.parSize > 128)
+		{
+			fatalError("arm64 library imports support at most 16 arguments");
+			return;
+		}
+
+		genLinkCall(dest);
+	}
+
 	public void genLinkCall(Mthd target)
 	{
 		Instruction i = getUnlinkedInstruction();
@@ -171,6 +202,11 @@ public class ARM64 extends SSA implements ImageReferences
 		i.iPar2 = target.parSize;
 		i.refMthd = target;
 		appendInstruction(i);
+	}
+
+	public void libraryBarrier()
+	{
+		instruction(LIBRARY_BARRIER);
 	}
 
 	private void instruction(int type)
@@ -297,6 +333,16 @@ public class ARM64 extends SSA implements ImageReferences
 			return;
 		}
 
+		if (loc instanceof AccVar && ctx.imgOut instanceof SharedLibrary)
+		{
+			Instruction i = getUnlinkedInstruction();
+			i.type = LIBRARY_ADDRESS;
+			i.reg0 = dst;
+			i.iPar2 = ((SharedLibrary) ctx.imgOut).field((AccVar) loc);
+			appendInstruction(i);
+			return;
+		}
+
 		imageAddress(dst, loc, off);
 	}
 
@@ -349,6 +395,10 @@ public class ARM64 extends SSA implements ImageReferences
 			{
 				if (i.type == SSADef.I_CALLim_p && i.refMthd != null)
 					library.call(method, i.refMthd, i.iPar3);
+				else if (i.type == NATIVE_CALL && i.refMthd != null)
+					library.call(method, i.refMthd, i.iPar3 + (int) i.lPar);
+				else if (i.type == LIBRARY_ADDRESS)
+					library.access(method, i.iPar2, i.iPar3, i.iPar3);
 				else if (i.type == IMAGE_ADDRESS || i.type == I_MAGC || i.type == SSADef.I_LOADim_p ||
 						i.type == SSADef.I_CALL || i.type == SSADef.I_CALLind || i.type == SSADef.I_TFBUILD)
 					library.requiresRuntime(method);
@@ -364,9 +414,9 @@ public class ARM64 extends SSA implements ImageReferences
 
 		for (Instruction i = first; i != null; i = i.next)
 		{
-			if (i.type == IMAGE_ADDRESS)
+			if (i.type == IMAGE_ADDRESS || i.type == NATIVE_CALL && i.refMthd == null && executionBias != 0)
 			{
-				int dst = destination(i.reg0);
+				int dst = i.type == IMAGE_ADDRESS ? destination(i.reg0) : LEFT;
 				long pc = mem.getAddrAsLong(loc, offset) + executionBias;
 				long pages = (i.lPar >> 12) - (pc >> 12);
 				if (pages < -(1L << 20) || pages >= (1L << 20))
@@ -460,7 +510,7 @@ public class ARM64 extends SSA implements ImageReferences
 				}
 			}
 			else if (i.type == SSADef.I_CALL || i.type == SSADef.I_CALLind || i.type == SSADef.I_CALLim_p ||
-					i.type == CALL_INT_CALLBACK || i.type == NATIVE_CALL)
+					i.type == CALL_INT_CALLBACK || i.type == CALL_CALLBACK || i.type == NATIVE_CALL)
 				lastCall = i.instrNr;
 			else if (i.type == SSADef.I_MOVEMAP)
 				registers[i.reg0] = 0;
@@ -1002,6 +1052,84 @@ public class ARM64 extends SSA implements ImageReferences
 		i.putInt(0xD63F0000 | LEFT << 5); //blr x9
 	}
 
+	private void packDarwinArguments(Instruction i)
+	{
+		// Darwin uses naturally aligned stack arguments after x0-x7.
+		int source = 0, offset = 0;
+		for (Param p = i.refMthd.param; p != null; p = p.nextParam)
+		{
+			if (source >= 64)
+			{
+				int width = TypeRef.getMinSize(p.type.baseType);
+				if (width == 0)
+					width = 8;
+
+				offset = (offset + width - 1) & -width;
+				memory(i, 8, true, LEFT, STACK, source - 64);
+				memory(i, width, false, LEFT, STACK, offset);
+				offset += width;
+			}
+
+			source += 8;
+		}
+	}
+
+	private void callback(Instruction i)
+	{
+		// Two instructions per argument, followed by the indirect call and result conversion.
+		int size = i.iPar2;
+
+		if (i.code.length < size + 32)
+			i.code = new byte[size + 32];
+
+		// Compact spills into the consumed argument slots. Darwin packs them at natural alignment.
+		boolean packed = !(ctx.imgOut instanceof WinDLL || ctx.imgOut instanceof ELFLibrary);
+		int general = 0, vector = 0, source = 0, offset = 0;
+		for (Param p = i.refMthd.param; p != null; p = p.nextParam)
+		{
+			int type = p.type.baseType;
+			boolean fp = type == StdTypes.T_FLT || type == StdTypes.T_DBL;
+			int reg = fp ? vector++ : general++;
+
+			if (reg >= 8)
+			{
+				int width = packed && type > 0 ? TypeRef.getMinSize(type) : 8;
+				offset = (offset + width - 1) & -width;
+				memory(i, 8, true, LEFT, STACK, source);
+				memory(i, width, false, LEFT, STACK, offset);
+				offset += width;
+			}
+			else if (fp)
+			{
+				memory(i, 8, true, LEFT, STACK, source);
+				toFloatReg(i, type == StdTypes.T_DBL ? 9 : 5, reg, LEFT);
+			}
+			else
+				memory(i, 8, true, reg, STACK, source);
+
+			source += 8;
+		}
+
+		memory(i, 8, true, LEFT, STACK, size);
+		i.putInt(0xB5000069); //cbnz x9,call
+		i.putInt(0x2A1F03E0); //mov w0,wzr
+		int skip = i.size;
+		i.putInt(0);
+		i.putInt(0xD63F0120); //blr x9
+
+		int type = i.iPar1;
+
+		if (type == StdTypes.T_FLT || type == StdTypes.T_DBL)
+			fromFloatReg(i, type == StdTypes.T_DBL ? 9 : 5, 0, 0);
+		else if (type == StdTypes.T_BOOL)
+			i.putInt(0x53001C00); //uxtb w0,w0
+		else
+			convert(i, 0, type);
+
+		i.replaceInt(skip, 0x14000000 | (i.size - skip) >> 2);
+		address(i, STACK, STACK, size + 16);
+	}
+
 	private void lower(Instruction i)
 	{
 		int type = i.iPar1, left, right, dst;
@@ -1072,6 +1200,13 @@ public class ARM64 extends SSA implements ImageReferences
 				memory(i, 8, false, left, STACK, i.iPar2);
 				break;
 			case NATIVE_CALL:
+				if (i.refMthd == null && executionBias != 0)
+				{
+					// The cached import address moves with the image. Patch ADRP and ADD after placement.
+					i.putInt(0);
+					i.putInt(0);
+				}
+
 				//Pass the first eight arguments in x0-x7 and leave the rest at sp.
 				int size = (i.iPar2 + 15) & ~15;
 				int skip = size > 64 ? 64 : size;
@@ -1082,7 +1217,10 @@ public class ARM64 extends SSA implements ImageReferences
 
 				if (i.refMthd != null)
 				{
-					// The static linker resolves this BL against the SDK function.
+					if (size > 64 && ctx.imgOut instanceof SharedLibrary && !(ctx.imgOut instanceof WinDLL) && !(ctx.imgOut instanceof ELFLibrary))
+						packDarwinArguments(i);
+
+					// The linker resolves this BL against the SDK function or library import stub.
 					i.lPar = i.size;
 					i.putInt(0x94000000);
 
@@ -1091,10 +1229,15 @@ public class ARM64 extends SSA implements ImageReferences
 					else
 						convert(i, 0, type);
 
+					if (size > skip && ctx.imgOut instanceof SharedLibrary)
+						address(i, STACK, STACK, size - skip);
+
 					break;
 				}
 
-				immediate(i, LEFT, i.lPar);
+				if (executionBias == 0)
+					immediate(i, LEFT, i.lPar);
+
 				memory(i, 8, true, LEFT, LEFT, 0);
 				i.putInt(0xD63F0120); //blr x9
 
@@ -1102,6 +1245,10 @@ public class ARM64 extends SSA implements ImageReferences
 					convert(i, 0, 4); //native int results occupy w0
 
 				address(i, STACK, STACK, size - skip);
+				break;
+
+			case CALL_CALLBACK:
+				callback(i);
 				break;
 
 			case CALL_INT_CALLBACK:
@@ -1113,6 +1260,17 @@ public class ARM64 extends SSA implements ImageReferences
 				i.putInt(0x14000002); //b done
 				i.putInt(0xD63F0120); //blr x9
 				convert(i, 0, 4); //sign-extend the callback result from w0
+				break;
+
+			case LIBRARY_BARRIER:
+				i.putInt(0xD5033BBF); //dmb ish
+				break;
+
+			case LIBRARY_ADDRESS:
+				dst = destination(i.reg0);
+				i.putInt(0x90000000 | dst);
+				i.putInt(0x91000000 | dst << 5 | dst);
+				store(i, i.reg0, dst);
 				break;
 
 			case IMAGE_ADDRESS:

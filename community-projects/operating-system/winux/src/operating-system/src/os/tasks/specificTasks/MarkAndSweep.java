@@ -10,19 +10,19 @@ public class MarkAndSweep extends CommandTask
 {
 	private static final int negBit = 1 << 31;
 	
-	@SJC.Inline
+	@Inline
 	private static void mark(Object o)
 	{
 		o._r_scalarSize |= negBit;
 	}
 	
-	@SJC.Inline
+	@Inline
 	private static void unmark(Object o)
 	{
 		o._r_scalarSize &= ~negBit;
 	}
 	
-	@SJC.Inline
+	@Inline
 	private static boolean isMarked(Object o)
 	{
 		return (o._r_scalarSize & negBit) != 0;

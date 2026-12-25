@@ -5,32 +5,32 @@ import kernel.Kernel;
 public class BitHelper
 {
 	
-	@SJC.Inline
+	@Inline
 	public static int getBit(int value, int n)
 	{
 		return ((value >> n) & 1);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static boolean getFlag(int value, int n)
 	{
 		int flag = BitHelper.getBit(value, n);
 		return flag == 1;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int setFlag(int value, int n, boolean flag)
 	{
 		return ((value & ~(1 << n)) | ((flag ? 1 : 0) << n));
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int clearFlag(int value, int n)
 	{
 		return value & ~(1 << n);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int setRange(int base, int start, int length, int value)
 	{
 		int highBits = (1 << length) - 1;
@@ -39,7 +39,7 @@ public class BitHelper
 		return (~loadMask & base) | storeMask;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int getRange(int value, int start, int length)
 	{
 		return (value >> start) & ((1 << length) - 1);
@@ -52,7 +52,7 @@ public class BitHelper
 	 * @param alignment the alignment value
 	 * @return the aligned value
 	 */
-	@SJC.Inline
+	@Inline
 	public static int alignUp(int base, int alignment)
 	{
 		if (base % alignment != 0)
@@ -65,7 +65,7 @@ public class BitHelper
 		// return (base + alignment - 1) & ~(alignment - 1);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static long alignUp(long base, int alignment)
 	{
 		if (base % alignment != 0)
@@ -81,7 +81,7 @@ public class BitHelper
 	 * @param alignment the alignment value
 	 * @return the aligned value
 	 */
-	@SJC.Inline
+	@Inline
 	public static int AlignDown(int base, int alignment)
 	{
 		if (base % alignment != 0)
@@ -90,7 +90,7 @@ public class BitHelper
 		return base;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static long AlignDown(long base, int alignment)
 	{
 		if (base % alignment != 0)
@@ -145,7 +145,7 @@ public class BitHelper
 	}
 	
 	/// https://stackoverflow.com/a/5844096
-	@SJC.Inline
+	@Inline
 	public static int rotateRight32Bit(int bits, int k)
 	{
 		return (bits >>> k) | (bits << (32 - k));

@@ -46,7 +46,7 @@ class Vita extends ConsoleSDK
 	}
 
 	@Override
-	int link(File output, File object, File elf, String version) throws IOException
+	int link(File output, File object, File elf, String version, String[] libraries) throws IOException
 	{
 		File velf = new File(output.getPath() + ".velf");
 		File self = new File(output.getPath() + ".self");
@@ -64,9 +64,9 @@ class Vita extends ConsoleSDK
 		String id = "JAXN" + digits.substring(digits.length() - 5);
 		String app = appVersion(version);
 
-		// vita-elf-create needs the relocation records from the linked ELF.
-		String[] args = {"-Wl,-q", object.getPath(), "-lSceDisplay_stub", "-lSceCtrl_stub", "-lSceTouch_stub", "-o", elf.getPath()};
-		int status = Host.run(gcc, args);
+		// Discard unused SDK sections but retain the relocations needed by vita-elf-create.
+		String[] args = {"-Wl,--gc-sections,--emit-relocs", object.getPath(), "-lSceDisplay_stub", "-lSceCtrl_stub", "-lSceTouch_stub", "-o", elf.getPath()};
+		int status = runLink(gcc, args, object, libraries);
 		if (status != 0)
 			return status;
 

@@ -20,6 +20,7 @@ package sjc.compbase;
 
 import sjc.backend.Instruction;
 import sjc.debug.CodePrinter;
+import sjc.output.SharedLibrary;
 
 /**
  * Expr: platform and language independent expression
@@ -78,6 +79,8 @@ public abstract class Expr extends TypeRef
 	public final static int RF_DEAD_CODE = 0x4; //expression is in a constantly dead code block
 	
 	public int effectType; //exSubResolve will change this if it has any effect
+	public boolean arenaAccess; //The receiver and its references have the same proven arena lifetime.
+	public int borrowOffset;
 	
 	public Expr(int fid, int il, int ic)
 	{
@@ -223,13 +226,109 @@ public abstract class Expr extends TypeRef
 		restore = ctx.arch.prepareFreeReg(newValueReg, 0, 0, StdTypes.T_PTR);
 		addr = ctx.arch.allocReg();
 		genOutputPrepareAssignTo(addr, newValueReg, newValue, ctx);
-		ctx.arch.genAssign(addr, newValueReg, storeType);
+
+		if (ctx.imgOut instanceof SharedLibrary && (storeType == StdTypes.T_PTR || storeType == StdTypes.T_DPTR))
+			storeTarget().genLibraryStore(addr, newValueReg, storeType, ctx);
+		else
+			ctx.arch.genAssign(addr, newValueReg, storeType);
+
 		ctx.arch.deallocRestoreReg(addr, 0, restore);
 
 		if (deallocReg)
 			ctx.arch.deallocRestoreReg(newValueReg, 0, regRestore);
 	}
 	
+	protected static boolean libraryReference(AccVar field, Context ctx)
+	{
+		return ctx.imgOut instanceof SharedLibrary && field != null && field.owner != ctx.startUnit &&
+				(field.location == AccVar.L_CLSSREL || field.location == AccVar.L_INSTREL);
+	}
+
+	protected Expr storeTarget()
+	{
+		return this;
+	}
+
+	protected void genLibraryStore(int addr, int value, int type, Context ctx)
+	{
+		if (arenaAccess || ctx.arenaBody && getDestVar() != null && getDestVar().location == AccVar.L_INSTREL)
+			ctx.arch.genAssign(addr, value, StdTypes.T_PTR);
+		else if (libraryReference(getDestVar(), ctx))
+			genLibraryAssign(addr, value, getDestVar().location == AccVar.L_CLSSREL ? "publish" : "assign", ctx);
+		else
+			ctx.arch.genAssign(addr, value, type);
+	}
+
+	protected static void genReferenceField(int obj, int pos, int value, Context ctx)
+	{
+		if (!(ctx.imgOut instanceof SharedLibrary))
+		{
+			ctx.arch.genStoreVarVal(obj, null, pos, value, StdTypes.T_PTR);
+			return;
+		}
+
+		int restore = ctx.arch.prepareFreeReg(obj, value, 0, StdTypes.T_PTR);
+		int addr = ctx.arch.allocReg();
+		ctx.arch.genLoadVarAddr(addr, obj, null, pos);
+		genLibraryAssign(addr, value, ctx);
+		ctx.arch.deallocRestoreReg(addr, 0, restore);
+	}
+
+	protected static void genLibraryAssign(int addr, int value, Context ctx)
+	{
+		genLibraryAssign(addr, value, "assign", ctx);
+	}
+
+	private static void genLibraryAssign(int addr, int value, String helper, Context ctx)
+	{
+		Mthd assign = ((SharedLibrary) ctx.imgOut).arrayHelper(helper);
+		int restore = ctx.arch.ensureFreeRegs(addr, 0, addr, value);
+		ctx.arch.genPush(addr, StdTypes.T_PTR);
+		ctx.arch.genPush(value, StdTypes.T_PTR);
+		ctx.arch.genCallConst(assign, assign.parSize);
+		ctx.arch.deallocRestoreReg(0, 0, restore);
+	}
+
+	protected void genLibraryBorrow(int reg, int addr, Context ctx)
+	{
+		Mthd borrow = ((SharedLibrary) ctx.imgOut).arrayHelper("borrow");
+		int restore = ctx.arch.ensureFreeRegs(reg, addr, addr, 0);
+		Instruction done = null;
+
+		if (borrowOffset != 0)
+		{
+			// The previous borrow pins the object until export return. Never
+			// dereference a changed pointer before the runtime has pinned it.
+			Instruction miss = ctx.arch.getUnlinkedInstruction();
+			done = ctx.arch.getUnlinkedInstruction();
+			int rawRestore = ctx.arch.prepareFreeReg(addr, 0, 0, StdTypes.T_PTR);
+			int raw = ctx.arch.allocReg();
+			int savedRestore = ctx.arch.prepareFreeReg(addr, raw, 0, StdTypes.T_PTR);
+			int saved = ctx.arch.allocReg();
+			ctx.arch.genLoadVarVal(raw, addr, null, 0, StdTypes.T_PTR);
+			ctx.arch.genLoadVarVal(saved, ctx.arch.regBase, null, borrowOffset, StdTypes.T_PTR);
+			int condition = ctx.arch.genComp(raw, saved, StdTypes.T_PTR, Ops.C_NE);
+			ctx.arch.deallocRestoreReg(saved, 0, savedRestore);
+			ctx.arch.deallocRestoreReg(raw, 0, rawRestore);
+			ctx.arch.genCondJmp(miss, condition);
+			ctx.arch.genLoadVarVal(reg, ctx.arch.regBase, null, borrowOffset, StdTypes.T_PTR);
+			ctx.arch.genJmp(done);
+			ctx.arch.appendInstruction(miss);
+		}
+
+		ctx.arch.genPush(addr, StdTypes.T_PTR);
+		ctx.arch.genCallConst(borrow, borrow.parSize);
+		ctx.arch.genMoveFromPrimary(reg, StdTypes.T_PTR);
+
+		if (done != null)
+		{
+			ctx.arch.genStoreVarVal(ctx.arch.regBase, null, borrowOffset, reg, StdTypes.T_PTR);
+			ctx.arch.appendInstruction(done);
+		}
+
+		ctx.arch.deallocRestoreReg(0, reg, restore);
+	}
+
 	public void genOutputCondJmp(Instruction jumpDest, boolean isTrue, Instruction nextToken, Context ctx)
 	{
 		int reg, restore, condHnd;

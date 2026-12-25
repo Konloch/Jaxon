@@ -31,14 +31,14 @@ public class VecLines
 		size = 0;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void add(VecChar element)
 	{
 		ensureCapacity(size + 1);
 		elements[size++] = element;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public VecChar get(int index)
 	{
 		if (index < 0 || index >= size)
@@ -47,13 +47,13 @@ public class VecLines
 		return elements[index];
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int size()
 	{
 		return size;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int capacity()
 	{
 		return elements.length;

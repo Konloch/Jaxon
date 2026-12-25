@@ -78,7 +78,7 @@ public abstract class SymbolInformer
 		{
 			ctx.out.print("variable ");
 			ctx.out.print(name);
-			ctx.out.print(" needs to be in header (use @SJC.Head) in unit ");
+			ctx.out.print(" needs to be in header (use @Head) in unit ");
 			ctx.out.println(inUnit.name);
 			return AccVar.INV_RELOFF;
 		}

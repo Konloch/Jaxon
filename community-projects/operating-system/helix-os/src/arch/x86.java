@@ -5,7 +5,7 @@ public class x86
 	/*
 	 * Enable Interrupt Flag
 	 */
-	@SJC.Inline
+	@Inline
 	public static void sti()
 	{
 		MAGIC.inline(0xFB);
@@ -14,7 +14,7 @@ public class x86
 	/*
 	 * Clear Interrupt Flag
 	 */
-	@SJC.Inline
+	@Inline
 	public static void cli()
 	{
 		MAGIC.inline(0xFA);
@@ -23,7 +23,7 @@ public class x86
 	/*
 	 * Load Interrupt Descriptor Table
 	 */
-	@SJC.Inline
+	@Inline
 	public static void ldit(int baseAddress, int tableLimit)
 	{
 		long tmp = (((long) baseAddress) << 16) | (long) tableLimit;
@@ -34,7 +34,7 @@ public class x86
 	/*
 	 * Breakpoint
 	 */
-	@SJC.Inline
+	@Inline
 	public static void breakpoint()
 	{
 		MAGIC.inline(0xCC);
@@ -43,19 +43,19 @@ public class x86
 	/*
 	 * Halt
 	 */
-	@SJC.Inline
+	@Inline
 	public static void hlt()
 	{
 		MAGIC.inline(0xF4);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int eipForFunction(int ebp)
 	{
 		return MAGIC.rMem32(ebp + 4);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int eipForInterrupt(int ebp, int numOfParams)
 	{
 		return MAGIC.rMem32(ebp + 4 * 9 + numOfParams);

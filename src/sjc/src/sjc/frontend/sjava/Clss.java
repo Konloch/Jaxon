@@ -303,6 +303,10 @@ public class Clss extends JUnit
 					Expr value = assign.ri;
 					boolean preload = last == null && !inherited && !(init.owner instanceof Intf);
 
+					if (ctx.imgOut instanceof sjc.output.SharedLibrary && field.location == Vrbl.L_CLSSREL &&
+							(field.type.arrDim == 0 || (field.modifier & Modifier.M_FIN) == 0))
+						preload = false;
+
 					if (field.init != null)
 					{
 						if (field.location == Vrbl.L_CONSTDC && !resolveConstant(field, ctx))
@@ -351,8 +355,16 @@ public class Clss extends JUnit
 					{
 						ExNew instance = (ExNew) value;
 
-						// Keep constant allocations in the image only when no earlier code can observe them.
-						if (preload && (instance.asArray || instance.par == null))
+						// Keep fixed storage even when the reference must be assigned in declaration order.
+						if (!preload && ctx.imgOut instanceof sjc.output.SharedLibrary && instance.asArray &&
+								field.type.arrDim == 1 && field.type.baseType > 0)
+						{
+							if (!instance.resolve(init.owner, init, Expr.RF_CHECKREAD, field.type, ctx))
+								return false;
+
+							assign.ri = new Boxing.Operand(instance.isCompInitConstObject(ctx) ? instance.constNew : instance);
+						}
+						else if (preload && (instance.asArray || instance.par == null))
 						{
 							if (!instance.resolve(init.owner, init, Expr.RF_CHECKREAD, field.type, ctx))
 								return false;
@@ -516,6 +528,12 @@ public class Clss extends JUnit
 			{ //this class extends another class, extsID unitDest is already resolved (but not its interface!)
 				if (!extsID.unitDest.resolveInterface(ctx))
 					return false;
+
+				if ((extsID.unitDest.marker & Marks.K_CALLBACK) != 0)
+				{
+					printPos(ctx, "cannot extend a native @Callback");
+					return false;
+				}
 
 				if (Generics.genericOwner(this))
 				{
@@ -1544,6 +1562,31 @@ public class Clss extends JUnit
 			ctx.mem.putInt(outputLocation, offset.relOff, genericOffset);
 		}
 
+		// A one-shot class can lend its method bodies to the application after its last return.
+		Object startup = null;
+		Vrbl storage = null;
+		int start = 0;
+
+		if ((marker & Marks.K_STARTUP) != 0 && ctx.writableCode && ctx.mem.streamObjects && !ctx.indirScalars)
+		{
+			storage = searchVariable("startupCode", ctx);
+
+			if ((modifier & Modifier.M_FIN) == 0 || storage == null || storage.owner != this || storage.location != Vrbl.L_CLSSREL ||
+					storage.type.baseType != StdTypes.T_INT || storage.type.arrDim != 1 || storage.init != null)
+			{
+				printPos(ctx, "@SJC.Startup requires a final class with an uninitialized static int[] startupCode");
+				ctx.out.println();
+				return false;
+			}
+
+			startup = ctx.mem.allocateArray(0, 1, 4, StdTypes.T_INT, null);
+
+			if (startup == null)
+				return false;
+
+			start = ctx.mem.getCurrentAllocAmountHint();
+		}
+
 		//create method-objects
 		mthd = mthds;
 		while (mthd != null)
@@ -1577,6 +1620,32 @@ public class Clss extends JUnit
 			}
 			mthd = mthd.nextMthd;
 		}
+
+		if (startup != null)
+		{
+			int bytes = ctx.mem.getCurrentAllocAmountHint() - start;
+			int header = ctx.rteSMthdBlock.instRelocTableEntries * ctx.arch.relocBytes + ctx.codeStart;
+
+			int size = 0;
+			for (Mthd method = mthds; method != null; method = method.nextMthd)
+			{
+				if ((method.modifier & Modifier.M_NDCODE) != 0 && method.redirect == null)
+					size += (header + method.codeSize + ctx.arch.methodPadding() + ctx.arch.allocClearBits) & ~ctx.arch.allocClearBits;
+			}
+
+			if (size != bytes || (bytes & 3) != 0 || ctx.mem.getAddrAsInt(startup, ctx.rteSArray.instScalarTableSize) != ctx.mem.getBaseAddress() + start)
+			{
+				printPos(ctx, "Startup code must occupy a contiguous array");
+				ctx.out.println();
+				return false;
+			}
+
+			ctx.mem.putInt(startup, ctx.rteSArrayLength, bytes >> 2);
+			ctx.arch.putRef(outputLocation, storage.relOff, startup, 0);
+			ctx.out.print("Reusable startup bytes: ");
+			ctx.out.println(bytes);
+		}
+
 		//enter referenced units, inheritable method pointers, pointer to first interface map and chain (if existing) interfaces of parent
 		chkIntf = enterInheritableReferences(outputLocation, lastIntf, ctx);
 		if (firstIntf != null)

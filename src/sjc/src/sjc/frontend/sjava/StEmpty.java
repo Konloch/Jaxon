@@ -40,6 +40,13 @@ import sjc.debug.CodePrinter;
 
 public class StEmpty extends Stmt
 {
+	boolean synthetic;
+
+	static boolean empty(Stmt stmt)
+	{
+		return stmt instanceof StEmpty && !((StEmpty) stmt).synthetic;
+	}
+
 	protected StEmpty(int fid, int il, int ic)
 	{
 		super(fid, il, ic);

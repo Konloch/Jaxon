@@ -6,19 +6,19 @@ import kernel.trace.Bluescreen;
 
 public class SystemInterrupts
 {
-	@SJC.Interrupt
+	@Interrupt
 	public static void ignoreHandler()
 	{
 	
 	}
 	
-	@SJC.Interrupt
+	@Interrupt
 	public static void divByZeroHandler()
 	{
 		x86.breakpoint();
 	}
 	
-	@SJC.Interrupt
+	@Interrupt
 	public static void debugHandler()
 	{
 		int ebp = 0;
@@ -28,7 +28,7 @@ public class SystemInterrupts
 		while (true);
 	}
 	
-	@SJC.Interrupt
+	@Interrupt
 	public static void nmiHandler()
 	{
 		int ebp = 0;
@@ -38,7 +38,7 @@ public class SystemInterrupts
 		while (true);
 	}
 	
-	@SJC.Interrupt
+	@Interrupt
 	public static void breakpointHandler()
 	{
 		int ebp = 0;
@@ -62,7 +62,7 @@ public class SystemInterrupts
 		while (true);
 	}
 	
-	@SJC.Interrupt
+	@Interrupt
 	public static void overflowHandler()
 	{
 		int ebp = 0;
@@ -72,7 +72,7 @@ public class SystemInterrupts
 		while (true);
 	}
 	
-	@SJC.Interrupt
+	@Interrupt
 	public static void boundRangeExceededHandler()
 	{
 		int ebp = 0;
@@ -82,7 +82,7 @@ public class SystemInterrupts
 		while (true);
 	}
 	
-	@SJC.Interrupt
+	@Interrupt
 	public static void invalidOpcodeHandler()
 	{
 		int ebp = 0;
@@ -92,7 +92,7 @@ public class SystemInterrupts
 		while (true);
 	}
 	
-	@SJC.Interrupt
+	@Interrupt
 	public static void reservedHandler()
 	{
 		int ebp = 0;
@@ -102,7 +102,7 @@ public class SystemInterrupts
 		while (true);
 	}
 	
-	@SJC.Interrupt
+	@Interrupt
 	public static void doubleFaultHandler()
 	{
 		int ebp = 0;
@@ -112,7 +112,7 @@ public class SystemInterrupts
 		while (true);
 	}
 	
-	@SJC.Interrupt
+	@Interrupt
 	public static void generalProtectionFaultHandler()
 	{
 		int ebp = 0;
@@ -122,7 +122,7 @@ public class SystemInterrupts
 		while (true);
 	}
 	
-	@SJC.Interrupt
+	@Interrupt
 	public static void pageFaultHandler()
 	{
 		

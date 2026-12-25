@@ -38,6 +38,11 @@ class Host
 		}
 	}
 
+	static String versionHash()
+	{
+		return "";
+	}
+
 	static String separator()
 	{
 		return File.separator;
@@ -301,7 +306,7 @@ class Host
 			os = "windows";
 		else if (os.equals("Mac OS X"))
 			os = "macos";
-		else if (!os.equals("Linux"))
+		else if (!os.equals("Linux") && !os.equals("FreeBSD"))
 			throw new IOException("Unsupported Jaxon platform: " + os);
 
 		if (arch.equals("i386") || arch.equals("i486") || arch.equals("i586") || arch.equals("i686"))

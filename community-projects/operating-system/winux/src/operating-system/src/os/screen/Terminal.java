@@ -54,7 +54,7 @@ public class Terminal extends OutStream
 		}
 	}
 	
-	@SJC.Inline
+	@Inline
 	private int calculateMemValue(char c)
 	{
 		return (color << 8) | c;
@@ -121,7 +121,7 @@ public class Terminal extends OutStream
 	/*
 	 * ------- BLINKING CURSOR SECTION ----------
 	 */
-	@SJC.Inline
+	@Inline
 	private void writeCursor(int b1, int b2)
 	{
 		MAGIC.wIOs8(0x03D4, (byte) b1);
@@ -159,7 +159,7 @@ public class Terminal extends OutStream
 		writeCursor(0x0E, pos >>> 8);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void updateCursorPos()
 	{
 		moveCursor(x, y);
@@ -208,13 +208,13 @@ public class Terminal extends OutStream
 		}
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int getX()
 	{
 		return x;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int getY()
 	{
 		return y;

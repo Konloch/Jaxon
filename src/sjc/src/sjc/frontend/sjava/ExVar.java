@@ -144,6 +144,8 @@ public class ExVar extends ExAccVrbl
 
 		if (allowSpecialWriteAccess && dest.location == AccVar.L_LOCAL && dest instanceof Vrbl)
 			((Vrbl) dest).addressTaken = true;
+		else if (allowSpecialWriteAccess && dest.location == AccVar.L_PARAM && dest instanceof Param)
+			((Param) dest).addressTaken = true;
 
 		if (dest instanceof CatchBlock.Parameter)
 			((CatchBlock.Parameter) dest).assigned = true;
@@ -460,7 +462,17 @@ public class ExVar extends ExAccVrbl
 			}
 		}
 
+		if (!asDeRef)
+			borrow(null, mthdContext, resolveFlags, ctx);
+
 		return asDeRef || checkRead(resolveFlags, ctx);
+	}
+
+	void borrow(Expr receiver, Mthd method, int flags, Context ctx)
+	{
+		if ((flags & RF_CHECKREAD) != 0 && libraryReference(dest, ctx) && (dest.modifier & (Modifier.M_VOLAT | Modifier.M_FIN)) == 0 &&
+				method instanceof JMthd && (receiver == null || receiver instanceof ExVar))
+			((JMthd) method).borrow(this, receiver);
 	}
 
 	private boolean forwardReference(Vrbl field, Context ctx)
@@ -487,6 +499,24 @@ public class ExVar extends ExAccVrbl
 	{
 		return read == null && initOwner == null && constType == 0 && outerLevel == 0 && isAddrOnStack() &&
 				dest.relOff != AccVar.INV_RELOFF && dest.type.baseType == type && dest.type.arrDim == 0 && propagatedValue() == null;
+	}
+
+	boolean isFrameReference()
+	{
+		return read == null && initOwner == null && constType == 0 && outerLevel == 0 && isAddrOnStack() &&
+				dest.relOff != AccVar.INV_RELOFF && bufferLength == null && typeSpecial == TypeRef.S_NOSPECIAL &&
+				dest.type.typeSpecial == TypeRef.S_NOSPECIAL && dest.type.baseType == baseType && dest.type.arrDim == arrDim &&
+				(arrDim == 1 || arrDim == 0 && baseType == StdTypes.T_QID && !isIntfType()) && !addressTaken();
+	}
+
+	boolean addressTaken()
+	{
+		return dest instanceof Vrbl && ((Vrbl) dest).addressTaken || dest instanceof Param && ((Param) dest).addressTaken;
+	}
+
+	boolean isIntConstant()
+	{
+		return read == null && initOwner == null && constType == StdTypes.T_INT;
 	}
 
 	// These values are available only during emission. They are not Java constant expressions.

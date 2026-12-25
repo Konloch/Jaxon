@@ -1,0 +1,92 @@
+name: AWTGallery
+main: com.konloch.jaxon.awtgallery.Main
+version: 1.0.0
+
+sources:
+  - src
+
+targets:
+  xbox360:
+    version: 1.1.4
+    output: build/xbox360/AWTGallery.xex
+  ios-arm64:
+    version: 1.1.5
+    package: com.konloch.jaxon.awtgallery
+    output: build/ios-arm64/AWTGallery.ipa
+  android-arm64:
+    version: 1.1.5
+    package: com.konloch.jaxon.awtgallery
+    output: build/android-arm64/AWTGallery.apk
+  windows-x86:
+    version: 1.1.4
+    console: false
+    output: build/windows/AWTGallery.exe
+  windows-amd64:
+    version: 1.1.4
+    console: false
+    output: build/windows-amd64/AWTGallery.exe
+  linux-x86:
+    version: 1.1.4
+    output: build/linux/AWTGallery
+  linux-amd64:
+    version: 1.1.4
+    output: build/linux-amd64/AWTGallery
+  linux-arm64:
+    version: 1.1.4
+    output: build/linux-arm64/AWTGallery
+  freebsd-x86:
+    version: 1.1.5
+    output: build/freebsd-x86/AWTGallery
+  freebsd-amd64:
+    version: 1.1.5
+    output: build/freebsd-amd64/AWTGallery
+  freebsd-arm64:
+    version: 1.1.5
+    output: build/freebsd-arm64/AWTGallery
+  macos-arm64:
+    version: 1.1.4
+    output: build/macos-arm64/AWTGallery
+  macos-amd64:
+    version: 1.1.4
+    output: build/macos-amd64/AWTGallery
+  wasm32:
+    version: 1.1.4
+    platform: js
+    output: build/web/AWTGallery.wasm
+    export: html
+  gba:
+    version: 1.1.4
+    output: build/gba/AWTGallery.gba
+  nds:
+    version: 1.1.4
+    output: build/nds/AWTGallery.nds
+  3ds:
+    version: 1.1.4
+    output: build/3ds/AWTGallery.3dsx
+  n64:
+    version: 1.1.4
+    output: build/n64/AWTGallery.z64
+  gamecube:
+    version: 1.1.4
+    output: build/gamecube/AWTGallery.dol
+  wii:
+    version: 1.1.4
+    output: build/wii/AWTGallery.dol
+  wiiu:
+    version: 1.1.4
+    output: build/wiiu/AWTGallery.rpx
+  switch:
+    version: 1.1.4
+    output: build/switch/AWTGallery.nro
+  psp:
+    version: 1.1.4
+    output: build/psp/EBOOT.PBP
+  vita:
+    version: 1.1.4
+    output: build/vita/AWTGallery.vpk
+  ps1:
+    version: 1.1.4
+    output: build/ps1/AWTGallery.exe
+  ps2:
+    version: 1.1.4
+    output: build/ps2/AWTGallery.elf

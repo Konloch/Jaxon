@@ -23,6 +23,8 @@ class WebModules
 		names.add("__proto__");
 		builtin("awt");
 		builtin("input");
+		builtin("jaxonHttp");
+		builtin("webgl");
 		builtin("websocket");
 	}
 

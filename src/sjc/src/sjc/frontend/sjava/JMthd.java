@@ -117,7 +117,16 @@ public class JMthd extends Mthd
 	protected boolean needsConcatSlot;
 	protected int dimensionSize;
 	int bufferOffset;
+	boolean needsArraySlot;
+	boolean usesArena;
+	int arrayOffset;
+	int loopDepth;
+	private Borrow borrows;
 	private JMthd delegatedConstructor;
+	private JMthd arenaMethod, regionMethod;
+	private boolean regionBody;
+	boolean regionChecked;
+	private boolean libraryStackPrepared;
 	boolean resolvingConstructorCall;
 	private boolean tryProfiling, tryStackExtreme;
 	private UnitList runtimeClass;
@@ -150,6 +159,13 @@ public class JMthd extends Mthd
 		super.resetResolveState();
 		parameterChecks = null;
 		delegatedConstructor = null;
+		arenaMethod = null;
+		regionMethod = null;
+		regionBody = false;
+		regionChecked = false;
+		libraryStackPrepared = false;
+		loopDepth = 0;
+		borrows = null;
 	}
 	
 	public Mthd copy()
@@ -169,6 +185,88 @@ public class JMthd extends Mthd
 		return n;
 	}
 	
+	// Stack offsets live on the resolved expressions. Finalize them once before
+	// emitting a body or copying its frame size, regardless of emission order.
+	private void prepareLibraryStack(Context ctx)
+	{
+		if (libraryStackPrepared || !ctx.desktopStack && !(ctx.imgOut instanceof SharedLibrary))
+			return;
+
+		libraryStackPrepared = true;
+
+		if (ctx.indirScalars || block == null || isConstructor || needsConcatSlot || dimensionSize != 0 || (marker & Marks.K_NOPT) != 0)
+			return;
+
+		if (ctx.desktopStack)
+			LibraryStack.reserve(this, ctx);
+		else if (owner != ctx.startUnit)
+			LibraryOwnership.analyze(this, ctx);
+	}
+
+	// Share the resolved tree, but keep heap ownership operations in the original method.
+	JMthd arenaCopy(Context ctx)
+	{
+		if (arenaMethod == null)
+			arenaMethod = libraryCopy(ctx);
+
+		return arenaMethod;
+	}
+
+	JMthd regionCopy(Context ctx)
+	{
+		if (regionMethod == null)
+		{
+			regionMethod = libraryCopy(ctx);
+			regionMethod.regionBody = true;
+		}
+
+		return regionMethod;
+	}
+
+	private JMthd libraryCopy(Context ctx)
+	{
+		prepareLibraryStack(ctx);
+		JMthd method = (JMthd) copy();
+		method.libraryStackPrepared = true;
+		method.owner = owner;
+		method.marker = marker;
+		method.isConstructor = isConstructor;
+		method.delegatedConstructor = delegatedConstructor;
+		method.varSize = varSize;
+		method.retRegType = retRegType;
+		method.typeArgSize = typeArgSize;
+		method.parameterChecks = parameterChecks;
+		method.arrayOffset = arrayOffset;
+		method.needsArraySlot = needsArraySlot;
+		method.nextMthd = ctx.arenaMethods;
+		ctx.arenaMethods = method;
+		return method;
+	}
+
+	private static class Borrow
+	{
+		Expr access;
+		AccVar receiver;
+		Borrow next;
+	}
+
+	void borrow(Expr access, Expr receiver)
+	{
+		if (loopDepth == 0 || this == owner.initDyna || this == owner.initStat)
+			return;
+
+		Borrow item = new Borrow();
+		item.access = access;
+		item.receiver = receiver == null ? null : receiver.getDestVar();
+		item.next = borrows;
+		borrows = item;
+	}
+
+	private boolean callbackType(TypeRef type)
+	{
+		return type.arrDim == 0 && (type.baseType >= StdTypes.T_BYTE && type.baseType <= StdTypes.T_BOOL || type.isStructType());
+	}
+
 	public boolean checkNameAndType(Unit inUnit, Context ctx)
 	{
 		Mthd om;
@@ -288,6 +386,25 @@ public class JMthd extends Mthd
 			parCnt++;
 		}
 		parSize = -offset;
+
+		if ((inUnit.marker & Marks.K_CALLBACK) != 0)
+		{
+			if (Generics.genericSignature(this) || throwsList != null ||
+					retType.baseType != StdTypes.T_VOID && !callbackType(retType))
+			{
+				printPos(ctx, "expected a concrete primitive, STRUCT or void @Callback result");
+				return false;
+			}
+
+			for (Param p = param; p != null; p = p.nextParam)
+			{
+				if (p.varargs || !callbackType(p.type))
+				{
+					printPos(ctx, "expected primitive or STRUCT @Callback parameters");
+					return false;
+				}
+			}
+		}
 
 		if (((modifier & Modifier.M_NAT) != 0 || (marker & (Marks.K_INTR | Marks.K_NTCB)) != 0) && Generics.genericSignature(this))
 		{
@@ -423,8 +540,12 @@ public class JMthd extends Mthd
 
 			if (ctx.imgOut instanceof sjc.output.MIPSObject)
 				valid = ((sjc.output.MIPSObject) ctx.imgOut).valid(this);
+			else if (ctx.imgOut instanceof sjc.output.XboxImage)
+				valid = sjc.output.XboxImage.valid(this);
 			else if (ctx.imgOut instanceof sjc.output.PPCObject)
 				valid = sjc.output.PPCObject.valid(this);
+			else if (ctx.imgOut instanceof sjc.output.AMD64Object)
+				valid = sjc.output.AMD64Object.valid(this);
 			else if (ctx.imgOut instanceof sjc.output.ARM64Object)
 				valid = sjc.output.ARM64Object.valid(this);
 			else
@@ -434,6 +555,14 @@ public class JMthd extends Mthd
 			{
 				String limit = ctx.imgOut instanceof sjc.output.ARMObject ? "four" : "eight";
 				printPos(ctx, "@Link requires an ASCII symbol and up to " + limit + " integer arguments with an integer or void result");
+				return false;
+			}
+		}
+		else if (importModule != null)
+		{
+			if (ctx.arch instanceof sjc.backend.arm.ARM64 && parCnt > 16)
+			{
+				printPos(ctx, "ARM64 library imports support up to 16 parameters");
 				return false;
 			}
 		}
@@ -534,6 +663,23 @@ public class JMthd extends Mthd
 					setWriteCheckState(true);
 				return false;
 			}
+		}
+
+		// Keep pins separate from locals and the scratch slot used by invalid indices.
+		for (Borrow item = borrows; item != null; item = item.next)
+		{
+			if (item.receiver != null && item.receiver.finalWrites != 0)
+				continue;
+
+			varSize = (varSize + ctx.arch.relocBytes + ctx.arch.stackClearBits) & ~ctx.arch.stackClearBits;
+			item.access.borrowOffset = -varSize;
+		}
+
+		// Reserve space for an out-of-range primitive element after all locals.
+		if (needsArraySlot)
+		{
+			varSize = (varSize + 8 + ctx.arch.stackClearBits) & ~ctx.arch.stackClearBits;
+			arrayOffset = -varSize;
 		}
 
 		if (isConstructor && dimensionSize < ((JMthd) owner.initDyna).dimensionSize)
@@ -884,7 +1030,10 @@ public class JMthd extends Mthd
 		if (saveInstContext)
 			ctx.arch.genSaveInstContext();
 
+		boolean previous = ctx.regionBody;
+		ctx.regionBody = regionBody;
 		block.genOutput(ctx, inits);
+		ctx.regionBody = previous;
 
 		if (saveInstContext && !ctx.err)
 		{
@@ -915,6 +1064,8 @@ public class JMthd extends Mthd
 				ctx.err = true;
 				return;
 			}
+
+			prepareLibraryStack(ctx);
 			inGenOutput = true;
 			ctx.arch.prepareMethodCoding(this);
 			if (tryStackExtreme && (marker & (Marks.K_NSPC | Marks.K_INTR)) == 0)
@@ -945,8 +1096,11 @@ public class JMthd extends Mthd
 			ctx.arch.codeEpilog(null);
 			ctx.arch.finalizeMethodCoding();
 			codeSize = ctx.arch.getMethodSize();
+
 			//allocate space for method-block
-			if ((obj = ctx.mem.allocate(ctx.rteSMthdBlock.instScalarTableSize + codeSize, 0, ctx.rteSMthdBlock.instRelocTableEntries, ctx.leanRTE ? null : ctx.rteSMthdBlock.outputLocation)) == null)
+			int size = ctx.rteSMthdBlock.instScalarTableSize + codeSize + ctx.arch.methodPadding();
+
+			if ((obj = ctx.mem.allocate(size, 0, ctx.rteSMthdBlock.instRelocTableEntries, ctx.leanRTE ? null : ctx.rteSMthdBlock.outputLocation)) == null)
 			{
 				ctx.out.println("error while allocating memory for method code");
 				ctx.err = true;
@@ -975,6 +1129,8 @@ public class JMthd extends Mthd
 				ctx.err = true;
 				return;
 			}
+
+			prepareLibraryStack(ctx);
 			inGenOutput = true;
 			outline = ctx.arch.prepareMethodCoding(this);
 			ctx.arch.codeProlog();

@@ -6,9 +6,9 @@ package java.lang;
  */
 public class String
 {
-	//@SJC.InlineArrayVar
+	//@InlineArrayVar
 	public byte[] value;
-	//@SJC.InlineArrayCount
+	//@InlineArrayCount
 	public int count;
 	
 	public String()

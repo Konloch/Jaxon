@@ -9,7 +9,7 @@ public class Handler
 	public static int time = 0;
 	
 	// 0x00
-	@SJC.Interrupt
+	@Interrupt
 	public static void divByZero()
 	{
 		StaticV24.println("Div by 0");
@@ -17,7 +17,7 @@ public class Handler
 	}
 	
 	// 0x01
-	@SJC.Interrupt
+	@Interrupt
 	public static void debug()
 	{
 		StaticV24.println("Debug Exception");
@@ -25,7 +25,7 @@ public class Handler
 	}
 	
 	// 0x02
-	@SJC.Interrupt
+	@Interrupt
 	public static void nmi()
 	{
 		StaticV24.println("NMI Exception");
@@ -33,7 +33,7 @@ public class Handler
 	}
 	
 	// 0x03
-	@SJC.Interrupt
+	@Interrupt
 	public static void breakpoint()
 	{
 		int ebp = 0;
@@ -49,7 +49,7 @@ public class Handler
 	}
 	
 	// 0x04
-	@SJC.Interrupt
+	@Interrupt
 	public static void intoOverflow()
 	{
 		StaticV24.println("INTO Overflow");
@@ -57,7 +57,7 @@ public class Handler
 	}
 	
 	// 0x05
-	@SJC.Interrupt
+	@Interrupt
 	public static void indexOutOfRange()
 	{
 		StaticV24.println("Index Out Of Range");
@@ -65,7 +65,7 @@ public class Handler
 	}
 	
 	// 0x06
-	@SJC.Interrupt
+	@Interrupt
 	public static void invalidOpcode()
 	{
 		StaticV24.println("Invalid Opcode");
@@ -73,7 +73,7 @@ public class Handler
 	}
 	
 	// 0x08
-	@SJC.Interrupt
+	@Interrupt
 	public static void doubleFault()
 	{
 		StaticV24.println("Double fault");
@@ -81,7 +81,7 @@ public class Handler
 	}
 	
 	// 0x0D
-	@SJC.Interrupt
+	@Interrupt
 	public static void generalProtectionError()
 	{
 		StaticV24.println("General Protection Error");
@@ -89,7 +89,7 @@ public class Handler
 	}
 	
 	// 0x0E
-	@SJC.Interrupt
+	@Interrupt
 	public static void pageFault()
 	{
 		StaticV24.println("Page Fault");
@@ -97,7 +97,7 @@ public class Handler
 	}
 	
 	// 0x20
-	@SJC.Interrupt
+	@Interrupt
 	public static void timer()
 	{
 		Handler.time++;
@@ -105,7 +105,7 @@ public class Handler
 	}
 	
 	// 0x21
-	@SJC.Interrupt
+	@Interrupt
 	public static void keyboard()
 	{
 		KeyboardController.processIOBuffer();
@@ -113,7 +113,7 @@ public class Handler
 	}
 	
 	// 0x22 - ...
-	@SJC.Interrupt
+	@Interrupt
 	public static void otherDevices()
 	{
 		StaticV24.println("Other Devices");
@@ -121,7 +121,7 @@ public class Handler
 	}
 	
 	// 0x22 device
-	@SJC.Interrupt
+	@Interrupt
 	public static void dev_22()
 	{
 		StaticV24.println("Device 0x22");
@@ -129,7 +129,7 @@ public class Handler
 	}
 	
 	// 0x23 device
-	@SJC.Interrupt
+	@Interrupt
 	public static void dev_23()
 	{
 		StaticV24.println("Device 0x23");
@@ -137,7 +137,7 @@ public class Handler
 	}
 	
 	// 0x24 device
-	@SJC.Interrupt
+	@Interrupt
 	public static void dev_24()
 	{
 		StaticV24.println("Device 0x24");
@@ -145,7 +145,7 @@ public class Handler
 	}
 	
 	// 0x25 device
-	@SJC.Interrupt
+	@Interrupt
 	public static void dev_25()
 	{
 		StaticV24.println("Device 0x25");
@@ -153,7 +153,7 @@ public class Handler
 	}
 	
 	// 0x26 device
-	@SJC.Interrupt
+	@Interrupt
 	public static void dev_26()
 	{
 		StaticV24.println("Device 0x26");
@@ -161,7 +161,7 @@ public class Handler
 	}
 	
 	// 0x27 device
-	@SJC.Interrupt
+	@Interrupt
 	public static void dev_27()
 	{
 		StaticV24.println("Device 0x27");
@@ -169,7 +169,7 @@ public class Handler
 	}
 	
 	// 0x28 device
-	@SJC.Interrupt
+	@Interrupt
 	public static void dev_28()
 	{
 		StaticV24.println("Device 0x28");
@@ -177,7 +177,7 @@ public class Handler
 	}
 	
 	// 0x29 device
-	@SJC.Interrupt
+	@Interrupt
 	public static void dev_29()
 	{
 		StaticV24.println("Device 0x29");
@@ -185,7 +185,7 @@ public class Handler
 	}
 	
 	// 0x2A device
-	@SJC.Interrupt
+	@Interrupt
 	public static void dev_2A()
 	{
 		StaticV24.println("Device 0x2A");
@@ -193,7 +193,7 @@ public class Handler
 	}
 	
 	// 0x2B device
-	@SJC.Interrupt
+	@Interrupt
 	public static void dev_2B()
 	{
 		StaticV24.println("Device 0x2B");
@@ -201,7 +201,7 @@ public class Handler
 	}
 	
 	// 0x2C device
-	@SJC.Interrupt
+	@Interrupt
 	public static void dev_2C()
 	{
 		StaticV24.println("Device 0x2C");
@@ -209,7 +209,7 @@ public class Handler
 	}
 	
 	// 0x2D device
-	@SJC.Interrupt
+	@Interrupt
 	public static void dev_2D()
 	{
 		StaticV24.println("Device 0x2D");
@@ -217,7 +217,7 @@ public class Handler
 	}
 	
 	// 0x2E device
-	@SJC.Interrupt
+	@Interrupt
 	public static void dev_2E()
 	{
 		StaticV24.println("Device 0x2E");
@@ -225,14 +225,14 @@ public class Handler
 	}
 	
 	// 0x2F device
-	@SJC.Interrupt
+	@Interrupt
 	public static void dev_2F()
 	{
 		StaticV24.println("Device 0x2F");
 		Cursor.staticCursor.println("Device 0x2F");
 	}
 	
-	@SJC.Interrupt
+	@Interrupt
 	public static void unhandled()
 	{
 		StaticV24.println("Unhandled");

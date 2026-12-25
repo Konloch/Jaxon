@@ -18,31 +18,31 @@ public class Object
 	public static final int FLAG_USED = 1;
 	public static final int FLAG_OTHER = 1 << 2;
 	
-	@SJC.Inline
+	@Inline
 	public void markUnused()
 	{
 		_flags &= ~FLAG_USED;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void markUsed()
 	{
 		_flags |= FLAG_USED;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public boolean isMarked()
 	{
 		return (_flags & FLAG_USED) == 1;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int relocEntriesCount()
 	{
 		return _r_relocEntries;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public Object readRelocEntry(int relocIndex)
 	{
 		if (relocIndex > relocEntriesCount() || relocIndex < 0)
@@ -57,19 +57,19 @@ public class Object
 		return MAGIC.cast2Obj(addr);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int addressTop()
 	{
 		return MAGIC.cast2Ref(this) + _r_scalarSize;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int addressBottom()
 	{
 		return MAGIC.cast2Ref(this) - _r_relocEntries * MAGIC.ptrSize;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public boolean containsAddress(int addr)
 	{
 		return addr >= addressBottom() && addr < addressTop();

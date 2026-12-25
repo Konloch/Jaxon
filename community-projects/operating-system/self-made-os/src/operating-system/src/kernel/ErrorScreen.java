@@ -25,7 +25,7 @@ public class ErrorScreen
 		showErrorScreenWithStackframe(ebp, "Breakpoint");
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static void printStackframe(int ebp)
 	{
 		//load previous ebp and eip

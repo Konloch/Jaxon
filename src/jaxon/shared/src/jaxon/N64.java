@@ -24,13 +24,13 @@ class N64 extends ConsoleSDK
 	}
 
 	@Override
-	int link(File output, File object, File elf, String version) throws IOException
+	int link(File output, File object, File elf, String version, String[] libraries) throws IOException
 	{
 		// libdragon and newlib reference each other during startup.
 		String[] args = {"-march=vr4300", "-mtune=vr4300", "-mabi=o64", object.getPath(), "-L" + script.getParentFile(),
 				"-Wl,--start-group", "-ldragon", "-lm", "-ldragonsys", "-lc", "-lgcc", "-Wl,--end-group",
 				"-T", script.getPath(), "-Wl,--gc-sections,--wrap=__do_global_ctors,--strip-debug", "-o", elf.getPath()};
-		int status = Host.run(gcc, args);
+		int status = runLink(gcc, args, object, libraries);
 		if (status != 0)
 			return status;
 

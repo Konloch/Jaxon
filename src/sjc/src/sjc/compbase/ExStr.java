@@ -54,6 +54,7 @@ import sjc.debug.CodePrinter;
 public class ExStr extends ExConstInitObj
 {
 	public String value;
+	public boolean unique;
 	
 	public ExStr(String is, int fid, int il, int ic)
 	{
@@ -166,17 +167,22 @@ public class ExStr extends ExConstInitObj
 		if (inFlash != doFlash)
 			return true;
 
-		outputLocation = ctx.stringLiterals.get(value);
+		if (!unique)
+		{
+			outputLocation = ctx.stringLiterals.get(value);
 
-		if (outputLocation != null)
-			return true;
+			if (outputLocation != null)
+				return true;
+		}
 
 		int memoryHint = ctx.mem.getCurrentAllocAmountHint();
 
 		if ((outputLocation = ctx.allocateString(value)) == null)
 			return false;
 
-		ctx.stringLiterals.put(value, outputLocation);
+		if (!unique)
+			ctx.stringLiterals.put(value, outputLocation);
+
 		ctx.stringCount++;
 		ctx.stringChars += value.length();
 		ctx.stringMemBytes += ctx.mem.getCurrentAllocAmountHint() - memoryHint;

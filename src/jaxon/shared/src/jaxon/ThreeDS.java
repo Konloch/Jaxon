@@ -23,11 +23,11 @@ class ThreeDS extends ConsoleSDK
 	}
 
 	@Override
-	int link(File output, File object, File elf, String version) throws IOException
+	int link(File output, File object, File elf, String version, String[] libraries) throws IOException
 	{
 		String[] args = {"-march=armv6k", "-mtune=mpcore", "-mfloat-abi=hard", "-mtp=soft", "-specs=3dsx.specs",
 				object.getPath(), library.getPath(), "-lm", "-o", elf.getPath()};
-		int status = Host.run(gcc, args);
+		int status = runLink(gcc, args, object, libraries);
 		if (status != 0)
 			return status;
 

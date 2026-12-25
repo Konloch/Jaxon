@@ -16,44 +16,44 @@ public class TM3Brush
 		setBg(bg);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void set(byte fg, byte bg)
 	{
 		setFg(fg);
 		setBg(bg);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void setFg(byte fg)
 	{
 		this._color = TM3Color.setFg(this._color, fg);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void setBg(byte bg)
 	{
 		this._color = TM3Color.setBg(this._color, bg);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void setFgBright(boolean isBright)
 	{
 		this._color = TM3Color.setFgBright(this._color, isBright);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void setBgBright(boolean isBright)
 	{
 		this._color = TM3Color.setBgBright(this._color, isBright);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public byte color()
 	{
 		return _color;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void setColor(byte color)
 	{
 		this._color = color;

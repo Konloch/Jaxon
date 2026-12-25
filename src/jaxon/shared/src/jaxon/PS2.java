@@ -28,11 +28,11 @@ class PS2 extends ConsoleSDK
 	}
 
 	@Override
-	int link(File output, File object, File elf, String version) throws IOException
+	int link(File output, File object, File elf, String version, String[] libraries) throws IOException
 	{
 		// Link the native code in PS2SDK's fat objects without invoking the GCC LTO compiler.
 		String[] args = {"-T", script.getPath(), "-G0", "-fno-lto", "-Wl,-zmax-page-size=128", "-L" + library.getPath(),
 				object.getPath(), "-ldraw", "-lgraph", "-ldma", "-lpad", "-o", elf.getPath()};
-		return Host.run(gcc, args);
+		return runLink(gcc, args, object, libraries);
 	}
 }

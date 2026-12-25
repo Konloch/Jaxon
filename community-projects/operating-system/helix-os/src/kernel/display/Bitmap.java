@@ -46,7 +46,7 @@ public class Bitmap
 		return pixelData[index];
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void setPixel(int x, int y, int color)
 	{
 		if (x < 0 || y < 0 || x >= width || y >= height)
@@ -57,7 +57,7 @@ public class Bitmap
 		pixelData[x + y * width] = color;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void darken(int amount)
 	{
 		for (int i = 0; i < pixelData.length; i++)
@@ -192,7 +192,7 @@ public class Bitmap
 		return new Bitmap(newWidth, newHeight, newPixelData);
 	}
 	
-	@SJC.Inline
+	@Inline
 	private int blend(int withAlpha, int noAlpha)
 	{
 		int alpha = (withAlpha >> 24) & 0xFF;
@@ -210,13 +210,13 @@ public class Bitmap
 		return 0xFF000000 | (r << 16) | (g << 8) | b;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int row(int y)
 	{
 		return y * width;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int index(int x, int y)
 	{
 		return x + y * width;

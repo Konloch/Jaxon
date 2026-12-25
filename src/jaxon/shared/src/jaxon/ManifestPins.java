@@ -130,6 +130,22 @@ class ManifestPins
 			replace(old, version);
 	}
 
+	void selectFirmware(String name) throws IOException
+	{
+		Yaml targets = ProjectBuild.manifest(source).get("targets");
+
+		if (targets == null || targets.type() != Yaml.MAPPING)
+			throw new IOException("Expected a target mapping for firmware");
+
+		if (targets.get(name) != null)
+			return;
+
+		if (starter && targets.size() == 0)
+			replace(targets.startOffset() - 1, targets.endOffset(), newline + "  " + name + ':' + newline + "    sdk: .");
+		else
+			insert(targets, name + ": {sdk: .}", name + ':' + newline + indent(targets) + "  sdk: .");
+	}
+
 	private static String entry(String key, String value)
 	{
 		return key + ": " + value;

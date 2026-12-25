@@ -3,6 +3,7 @@ package jaxon.project;
 import java.io.*;
 import jaxon.DesktopContext;
 import jaxon.HostIO;
+import jaxon.IosIpa;
 import sjc.backend.ImageReferences;
 import sjc.compbase.Context;
 import sjc.memory.ImageContainer;
@@ -16,8 +17,10 @@ import sjc.output.OutputFormat;
  */
 public class NativeMac extends OutputFormat
 {
-	public static int compile(String[] roots, boolean arm, HostIO host, boolean symbols) throws IOException
+	public static int compile(String[] roots, String profile, HostIO host, boolean symbols) throws IOException
 	{
+		boolean ios = profile.equals("ios-arm64");
+		boolean arm = profile.endsWith("-arm64");
 		Context compiler = new DesktopContext(host);
 		String[] args = new String[roots.length + (arm ? 13 : 11)];
 		int n = 0;
@@ -34,7 +37,7 @@ public class NativeMac extends OutputFormat
 		args[n++] = arm ? "macho" : "nsop";
 		args[n++] = "-l";
 		args[n++] = "-s";
-		args[n++] = "16m";
+		args[n++] = host.imageSize == null ? "16m" : host.imageSize;
 		args[n++] = "-a";
 		args[n++] = String.valueOf(MacMachO.IMAGE);
 		args[n++] = "-Z";
@@ -46,7 +49,7 @@ public class NativeMac extends OutputFormat
 			args[n++] = root;
 
 		compiler.imgOut = new NativeMac();
-		int status = compiler.compile(args, arm ? "macos-arm64" : "macos-amd64");
+		int status = compiler.compile(args, ios ? profile : arm ? "macos-arm64" : "macos-amd64");
 		if (status != 0)
 			return status;
 
@@ -54,16 +57,22 @@ public class NativeMac extends OutputFormat
 			host.analysis.measure(compiler, host);
 
 		ImageReferences layout = arm ? (ImageReferences) compiler.arch : null;
-		byte[] image = MacMachO.executable(compiler.bootMem, compiler.codeImageOffset, layout);
-		FileOutputStream out = new FileOutputStream(new File(host.output, "build"));
+		byte[] image = MacMachO.executable(compiler.bootMem, compiler.codeImageOffset, layout, ios);
 
-		try
+		if (ios)
+			IosIpa.write(host, image);
+		else
 		{
-			out.write(image, 0, image.length);
-		}
-		finally
-		{
-			out.close();
+			FileOutputStream out = new FileOutputStream(new File(host.output, "build"));
+
+			try
+			{
+				out.write(image, 0, image.length);
+			}
+			finally
+			{
+				out.close();
+			}
 		}
 
 		if(symbols)

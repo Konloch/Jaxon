@@ -19,6 +19,7 @@
 package sjc.backend.x86;
 
 import sjc.backend.Instruction;
+import sjc.compbase.AccVar;
 import sjc.compbase.Marks;
 import sjc.compbase.Mthd;
 import sjc.compbase.Ops;
@@ -498,9 +499,17 @@ public class IA32 extends X86Registers
 	
 	public void genLoadVarAddr(int dst, int src, Object loc, int off)
 	{
-		int pos = variableAddress(loc, off);
 		if ((dst = getReg(1, dst, StdTypes.T_PTR, true)) == 0)
 			return;
+
+		if (loc instanceof AccVar)
+		{
+			genStateAddress(dst, (AccVar) loc);
+			return;
+		}
+
+		int pos = variableAddress(loc, off);
+
 		if (src == 0)
 		{
 			ins(I_MOVregimm, dst, 0, 0, pos);
@@ -1999,6 +2008,17 @@ public class IA32 extends X86Registers
 	@Override
 	public void genCallNative(Object loc, int off, boolean relative, int parSize, int resultType)
 	{
+		callNative(loc, off, relative, parSize, null);
+	}
+
+	@Override
+	public void genCallImport(Mthd dest, int resultType)
+	{
+		callNative(null, 0, false, dest.parSize, dest);
+	}
+
+	private void callNative(Object loc, int off, boolean relative, int parSize, Mthd dest)
+	{
 		// EBX survives both cdecl and stdcall. Restore ESP independently of callee cleanup.
 		ins(I_PUSHreg, R_EBX);
 		ins(I_MOVregreg, R_EBX, R_ESP);
@@ -2013,7 +2033,14 @@ public class IA32 extends X86Registers
 			ins(I_MOVmemreg, R_ESP, R_EAX, offset);
 		}
 
-		if (relative)
+		if (dest != null && dest.importModule == null)
+		{
+			ins(I_MOVregmem, R_EAX, R_EBX, parSize + 4);
+			ins(I_CALLreg, R_EAX).type = I_INTCALL;
+		}
+		else if (dest != null)
+			insImportCall(dest);
+		else if (relative)
 			ins(I_CALLmem, R_EDI, 0, off, 0, parSize);
 		else
 			ins(I_CALLmem, 0, 0, mem.getAddrAsInt(loc, off), 0, parSize);

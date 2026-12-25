@@ -13,11 +13,14 @@ import json.Json;
 class SourceRepository
 {
 	private final File repository;
+	private final boolean pinned;
 	private final byte[] buffer = new byte[8192];
 	private static final String HEX = "0123456789abcdef";
 
 	SourceRepository() throws IOException
 	{
+		pinned = false;
+
 		String path = Host.environment("JAXON_REPOSITORY");
 		if(path == null)
 		{
@@ -29,6 +32,19 @@ class SourceRepository
 		}
 		else
 			repository = new File(path);
+	}
+
+	SourceRepository(SourceRepository parent, String source) throws IOException
+	{
+		pinned = true;
+		repository = directory(directory(directory(parent.repository), ".github"), sourceKey(source));
+	}
+
+	private static String sourceKey(String source)
+	{
+		Sha256 key = new Sha256();
+		update(key, source);
+		return hex(key.digest());
 	}
 
 	static boolean validDigest(String value)
@@ -165,19 +181,19 @@ class SourceRepository
 		if(!local && !SourceCatalog.remote(name, version, source))
 			throw new IOException("Invalid package source for " + name);
 
-		if (expected != null)
+		if (expected != null && !pinned)
 		{
 			File cached = cached(name, version, expected);
 			if (cached != null)
 				return cached;
 		}
 
-		Sha256 key = new Sha256();
-		update(key, source);
-
 		File parent = coordinate(name, version);
-		File dest = new File(parent, hex(key.digest()));
+		File dest = new File(parent, pinned ? "tree" : sourceKey(source));
 		Host.checkPath(dest);
+
+		if (pinned && expected != null && dest.isDirectory() && expected.equals(digest(dest)))
+			return dest;
 
 		File from = null;
 		boolean project = false;

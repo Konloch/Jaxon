@@ -17,7 +17,7 @@ public class RTC
 	/*
 	 * Read current hours in integer format.
 	 */
-	@SJC.Inline
+	@Inline
 	public static int readHour()
 	{
 		int hours = readHourBCD();
@@ -28,7 +28,7 @@ public class RTC
 	/*
 	 * Read current minutes in integer format.
 	 */
-	@SJC.Inline
+	@Inline
 	public static int readMinute()
 	{
 		int minutes = readMinuteBCD();
@@ -39,7 +39,7 @@ public class RTC
 	/*
 	 * Read current seconds in integer format.
 	 */
-	@SJC.Inline
+	@Inline
 	public static int readSecond()
 	{
 		int seconds = readSecondBCD();
@@ -50,7 +50,7 @@ public class RTC
 	/*
 	 * Read current day in integer format.
 	 */
-	@SJC.Inline
+	@Inline
 	public static int readDayOfMonth()
 	{
 		int day = readDay();
@@ -61,7 +61,7 @@ public class RTC
 	/*
 	 * Read current month in integer format.
 	 */
-	@SJC.Inline
+	@Inline
 	public static int readMonthOfYear()
 	{
 		int month = readMonth();
@@ -73,7 +73,7 @@ public class RTC
 	 * Read current year in integer format.
 	 * The year is the last two digits of the year.
 	 */
-	@SJC.Inline
+	@Inline
 	public static int readYearOfCentury()
 	{
 		int year = readYear();
@@ -81,43 +81,43 @@ public class RTC
 		return year;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int readSecondBCD()
 	{
 		return readRTC((byte) 0);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int readMinuteBCD()
 	{
 		return readRTC((byte) 2);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int readHourBCD()
 	{
 		return readRTC((byte) 4);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int readDay()
 	{
 		return readRTC((byte) 7);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int readMonth()
 	{
 		return readRTC((byte) 8);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int readYear()
 	{
 		return readRTC((byte) 9);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int readRTC(byte field)
 	{
 		MAGIC.wIOs8(RTC_BASE, field);
@@ -125,14 +125,14 @@ public class RTC
 		return value;
 	}
 	
-	@SJC.Inline
+	@Inline
 	private static int bcdToBinary(int value)
 	{
 		value = (value & 0xF) + ((value >> 4) * 10);
 		return value;
 	}
 	
-	@SJC.Inline
+	@Inline
 	private static int hourBcdToBinary(int hours)
 	{
 		hours = (hours & 0xF) + ((hours & 0x70) >> 4) * 10 + (hours & 0x80);

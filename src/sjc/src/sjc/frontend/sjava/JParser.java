@@ -18,6 +18,7 @@
 
 package sjc.frontend.sjava;
 
+import sjc.backend.riscv.RISCV;
 import sjc.compbase.*;
 import sjc.frontend.ExVal;
 import sjc.frontend.SScanner;
@@ -262,7 +263,7 @@ public class JParser extends ScannerTokens
 				if ((mod & M_PUB) == 0)
 					mod |= Modifier.M_PACP; //default: package private
 
-				if ((c = intfDecl(pack, impt, mod, syl, syc)) == null)
+				if ((c = intfDecl(pack, impt, mod, mark, syl, syc)) == null)
 					return false;
 			}
 			else if (accept(S_OKE, O_ANDC))
@@ -337,6 +338,28 @@ public class JParser extends ScannerTokens
 	
 	//---###--- eaters ---###---
 	
+	private String compilerAnnotation(StringList name)
+	{
+		if (name.str.equals("SJC"))
+		{
+			if (name.next == null)
+				return "";
+
+			return name.next.str;
+		}
+
+		if (name.next != null)
+			return null;
+
+		String value = name.str;
+		if (value.equals("Import") || value.equals("Export") || value.equals("Interrupt") || value.equals("NativeCallback") ||
+				value.equals("Inline") || value.equals("NoInline") || value.equals("NoOptimization") || value.equals("Flash") ||
+				value.equals("RefToFlash") || value.equals("Head") || value.equals("Ref") || value.equals("InlineArrayVar") || value.equals("InlineArrayCount"))
+			return value;
+
+		return null;
+	}
+
 	private boolean getModifier(boolean allowAllModifiers, boolean allowFinalModifier)
 	{
 		int i;
@@ -362,6 +385,14 @@ public class JParser extends ScannerTokens
 						&& type.name.next.next != null && type.name.next.next.str.equals("Override") && type.name.next.next.next == null)
 				{
 					parserError("@Override requires a method");
+					return false;
+				}
+
+				String aName = compilerAnnotation(type.name);
+
+				if (aName != null && type.name.next != null && type.name.next.next != null)
+				{
+					parserError("invalid SJC-annotation");
 					return false;
 				}
 
@@ -401,7 +432,18 @@ public class JParser extends ScannerTokens
 						mod_compileTime = true;
 					}
 				}
-				else if (type.name.str.equals("Export") && type.name.next == null &&
+				else if (type.name.str.equals("Callback") && type.name.next == null &&
+						(ctx.imgOut instanceof SharedLibrary || ctx.arch instanceof RISCV))
+				{
+					if ((mod_marker & Marks.K_CALLBACK) != 0 || has(S_ENC, E_RO))
+					{
+						parserError("expected a single @Callback without arguments");
+						return false;
+					}
+
+					mod_marker |= Marks.K_CALLBACK;
+				}
+				else if (aName != null && aName.equals("Export") &&
 						(ctx.imgOut instanceof SharedLibrary || ctx.imgOut instanceof sjc.backend.wasm.WasmModule))
 				{
 					if (curClass == null || !allowAllModifiers)
@@ -422,7 +464,8 @@ public class JParser extends ScannerTokens
 				{
 					if (curClass == null || !allowAllModifiers || mod_import != null ||
 							!(ctx.imgOut instanceof sjc.output.ARMObject) && !(ctx.imgOut instanceof sjc.output.ARM64Object) &&
-							!(ctx.imgOut instanceof sjc.output.MIPSObject) && !(ctx.imgOut instanceof sjc.output.PPCObject))
+							!(ctx.imgOut instanceof sjc.output.MIPSObject) && !(ctx.imgOut instanceof sjc.output.PPCObject) &&
+							!(ctx.imgOut instanceof sjc.output.XboxImage) && !(ctx.imgOut instanceof sjc.output.AMD64Object))
 					{
 						parserError("@Link requires a console object target and a static native method");
 						return false;
@@ -444,7 +487,7 @@ public class JParser extends ScannerTokens
 						}
 					}
 				}
-				else if (type.name.str.equals("Import") && type.name.next == null)
+				else if (aName != null && aName.equals("Import"))
 				{
 					if (curClass == null || !allowAllModifiers || mod_import != null || !accept(S_ENC, E_RO) || !has(S_SCT))
 					{
@@ -479,23 +522,8 @@ public class JParser extends ScannerTokens
 						return false;
 					}
 				}
-				else if (type.name.str.equals("SJC"))
-				{ //SJC-annotation
-					String aName;
-
-					if (type.name.next == null)
-						aName = "";
-					else
-					{
-						if (type.name.next.next != null)
-						{
-							parserError("invalid SJC-annotation");
-							return false;
-						}
-
-						aName = type.name.next.str;
-					}
-
+				else if (aName != null && !aName.equals("Export"))
+				{
 					boolean annoDone = false;
 					if (!has(S_ENC, E_RO))
 					{ //trivial annotation to switch a flag
@@ -508,6 +536,8 @@ public class JParser extends ScannerTokens
 							mod_marker |= Marks.K_FINL;
 						else if (aName.equals("NoInline"))
 							mod_marker |= Marks.K_NINL;
+						else if (aName.equals("Startup"))
+							mod_marker |= Marks.K_STARTUP | Marks.K_FOCD | Marks.K_NINL;
 						else if (aName.equals("Profile"))
 							mod_marker |= Marks.K_PROF;
 						else if (aName.equals("NoProfile"))
@@ -611,6 +641,12 @@ public class JParser extends ScannerTokens
 				}
 			}
 		}
+		if ((mod_marker & Marks.K_CALLBACK) != 0 && !has(S_OKE, O_INTF))
+		{
+			parserError("@Callback requires an interface");
+			return false;
+		}
+
 		//check modifier: only one of public/protected/private
 		i = 0;
 		if ((mod_modifier & M_PUB) != 0)
@@ -1372,12 +1408,15 @@ public class JParser extends ScannerTokens
 									return false;
 								}
 
-								binding.address.owner = c;
-								binding.address.nextVrbl = c.vars;
-								c.vars = binding.address;
+								if (binding.address != null)
+								{
+									binding.address.owner = c;
+									binding.address.nextVrbl = c.vars;
+									c.vars = binding.address;
 
-								if (lv == null)
-									lv = binding.address;
+									if (lv == null)
+										lv = binding.address;
+								}
 							}
 						}
 
@@ -1487,7 +1526,7 @@ public class JParser extends ScannerTokens
 					return false;
 				}
 				mod |= M_STAT; //inner interfaces are implicitly static
-				if ((inner = intfDecl(outer.pack, outer.impt, mod, syl, syc)) == null)
+				if ((inner = intfDecl(outer.pack, outer.impt, mod, mark, syl, syc)) == null)
 					return false;
 				break;
 			case O_ANDC: //inner annotation
@@ -1756,7 +1795,9 @@ public class JParser extends ScannerTokens
 					if ((ai = arrayInit()) == null)
 						return null;
 
-					now.init = ExArrayValues.create(ai, varType, true, (now.modifier & Modifier.M_STAT) != 0);
+					boolean shared = (now.modifier & Modifier.M_STAT) != 0 &&
+							(!(ctx.imgOut instanceof SharedLibrary) || varType.arrDim == 1 && varType.baseType > 0);
+					now.init = ExArrayValues.create(ai, varType, true, shared);
 
 					if (!accept(S_ENC, E_BC))
 					{
@@ -1782,16 +1823,25 @@ public class JParser extends ScannerTokens
 		return first;
 	}
 	
-	private Intf intfDecl(QualID ip, QualIDList ii, int ia, int il, int ic)
+	private JUnit intfDecl(QualID ip, QualIDList ii, int ia, int mark, int il, int ic)
 	{
-		Intf r;
+		JUnit r;
 		
 		if (!has(S_ID))
 		{
 			parserError("identifier expected after \"interface\"");
 			return null;
 		}
-		(r = new Intf(ip, ii, ia, curFID, il, ic)).name = s.nxtSym.strBuf;
+
+		// A native callback has one pointer, without the Java interface map.
+		boolean callback = (mark & Marks.K_CALLBACK) != 0;
+
+		if (callback)
+			r = new Clss(ip, ii, ia | M_ABSTR | M_STAT, mark, curFID, il, ic);
+		else
+			r = new Intf(ip, ii, ia, curFID, il, ic);
+
+		r.name = s.nxtSym.strBuf;
 		accept();
 
 		if (accept(S_CMP, C_LW) && (r.typeParams = typeParameters(0)) == null)
@@ -1805,8 +1855,22 @@ public class JParser extends ScannerTokens
 			parserError("missing \"{\" after interface-identifier");
 			return null;
 		}
+
 		if (!intfFields(r))
 			return null;
+
+		if (callback)
+		{
+			if (r.typeParams != null || r.extsImplIDList != null || r.vars != null || r.mthds == null ||
+					r.mthds.nextMthd != null || (r.mthds.modifier & M_STAT) != 0)
+			{
+				parserError("@Callback requires a single instance method");
+				return null;
+			}
+
+			r.mthds.modifier |= M_ABSTR;
+		}
+
 		if (!accept(S_ENC, E_BC))
 		{
 			parserError("missing \"}\" after interface-fields");
@@ -1859,7 +1923,7 @@ public class JParser extends ScannerTokens
 		return a;
 	}
 	
-	private boolean intfFields(Intf c)
+	private boolean intfFields(JUnit c)
 	{
 		int mod, mark, syl, syc;
 		TypeRef trf;
@@ -2008,6 +2072,21 @@ public class JParser extends ScannerTokens
 		return b;
 	}
 	
+	// Establish the iteration scope before parsing its exits. A block added
+	// after resolution would be missing from the cleanup chain.
+	private Stmt loopBody(StLoop loop)
+	{
+		if (!(ctx.imgOut instanceof SharedLibrary) || has(S_ENC, E_BO))
+			return stmt(loop, true);
+
+		StBlock block = new StBlock(loop, null, curFID, s.nxtSym.syline, s.nxtSym.sycol);
+
+		if ((block.stmts = stmt(block, true)) == null)
+			return null;
+
+		return block;
+	}
+
 	private Stmt stmt(StBreakable outer, boolean noVarDecl)
 	{
 		int syl, syc, syp;
@@ -2166,7 +2245,7 @@ public class JParser extends ScannerTokens
 						return null;
 					}
 					loopLevel++;
-					if ((sl.loStmt = stmt(sl, true)) == null)
+					if ((sl.loStmt = loopBody(sl)) == null)
 						return null;
 					loopLevel--;
 					sl.srcLength = s.endOfLastSymbol - syp;
@@ -2188,7 +2267,7 @@ public class JParser extends ScannerTokens
 						return null;
 					}
 					loopLevel++;
-					if ((sw.loStmt = stmt(sw, true)) == null)
+					if ((sw.loStmt = loopBody(sw)) == null)
 						return null;
 					loopLevel--;
 					sw.srcLength = s.endOfLastSymbol - syp;
@@ -2256,7 +2335,7 @@ public class JParser extends ScannerTokens
 					(sw = new StWhile(outer, labels, curFID, syl, syc)).inclusiveWhile = true;
 					sw.srcStart = syp;
 					loopLevel++;
-					if ((sw.loStmt = stmt(sw, true)) == null)
+					if ((sw.loStmt = loopBody(sw)) == null)
 						return null;
 					loopLevel--;
 					if (!accept(S_FLC, F_WHILE))
@@ -2314,6 +2393,7 @@ public class JParser extends ScannerTokens
 					return ss;
 				case F_TRY: //try-catch-finally
 					accept();
+
 					ctx.throwUsed = true;
 					if (!accept(S_ENC, E_BO))
 					{
@@ -2559,19 +2639,17 @@ public class JParser extends ScannerTokens
 				if (type == null)
 					return null;
 
-				if (type.name.str.equals("SJC"))
-				{ //SJC-annotation
-					if (type.name.next != null && type.name.next.str.equals("Flash"))
-					{
+				String aName = compilerAnnotation(type.name);
+
+				if (aName != null)
+				{
+					if (aName.equals("Flash"))
 						mod |= Modifier.MM_FLASH;
-					}
-					else if (type.name.next != null && type.name.next.str.equals("RefToFlash"))
-					{
+					else if (aName.equals("RefToFlash"))
 						mod |= Modifier.MM_REFTOFLASH;
-					}
 					else
 					{
-						parserError("only SJC.Flash-/RefToFlash-annotation or non-SJC-annotation allowed here");
+						parserError("only @Flash and @RefToFlash compiler annotations allowed here");
 						return null;
 					}
 				}

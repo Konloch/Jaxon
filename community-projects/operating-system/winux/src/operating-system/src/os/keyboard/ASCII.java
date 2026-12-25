@@ -2,7 +2,7 @@ package os.keyboard;
 
 public class ASCII
 {
-	@SJC.Inline
+	@Inline
 	public static boolean isPrintable(int code)
 	{
 		return code == TAB || code == NEW_LINE || (SPACE <= code && code <= TILDE);

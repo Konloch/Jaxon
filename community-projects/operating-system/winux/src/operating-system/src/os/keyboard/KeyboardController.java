@@ -160,7 +160,7 @@ public class KeyboardController
 	 *
 	 * @return Byte at IO Buffer 0x60
 	 */
-	@SJC.Inline
+	@Inline
 	public static byte readIOBuffer()
 	{
 		return MAGIC.rIOs8(0x60);
@@ -226,7 +226,7 @@ public class KeyboardController
 	 *
 	 * @param b Byte to write
 	 */
-	@SJC.Inline
+	@Inline
 	public static void writeIOBuffer(byte b)
 	{
 		// make sure input buffer is empty
@@ -250,7 +250,7 @@ public class KeyboardController
 	 *
 	 * @return Byte at status register 0x64
 	 */
-	@SJC.Inline
+	@Inline
 	public static byte readStatusRegister()
 	{
 		return MAGIC.rIOs8(0x64);
@@ -264,7 +264,7 @@ public class KeyboardController
 	 *
 	 * @param b Byte command, see above
 	 */
-	@SJC.Inline
+	@Inline
 	public static void writeStatusRegister(byte b)
 	{
 		MAGIC.wIOs8(0x64, b);

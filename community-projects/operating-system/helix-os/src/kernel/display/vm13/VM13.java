@@ -36,13 +36,13 @@ public class VM13
 		Memory.Memset(MAGIC.addr(_backBuffer[0]), SIZE, (byte) 0);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static void pixel(int x, int y, byte color)
 	{
 		_backBuffer[offset(x, y)] = color;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int offset(int x, int y)
 	{
 		return WIDTH * y + x;

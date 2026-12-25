@@ -73,9 +73,39 @@ class Packages
 		}
 	}
 
-	static String[] outdated(SourceCatalog catalog, String source, boolean yes) throws IOException
+	static Pin dependency(Yaml dependency) throws IOException
+	{
+		String name = dependency.key();
+		SourceCatalog.checkName(name);
+
+		if (ProjectBuild.targetName(name) != null || SourceCatalog.shared(name))
+			throw new IOException("Reserved SDK name in dependencies: " + name);
+
+		if (dependency.type() != Yaml.MAPPING)
+			return new Pin(name, dependency.stringValue());
+
+		if (name.equals("jdk"))
+			throw new IOException("Reserved SDK name in dependencies: " + name);
+
+		String version = ProjectBuild.option(dependency, "version");
+		String source = ProjectBuild.option(dependency, "source");
+
+		if (dependency.size() != 2 || version == null || source == null)
+			throw new IOException("Expected version and source for " + name);
+
+		SourceCatalog.checkVersion(version);
+		PackageDownload.checkTree(source);
+
+		Pin pin = new Pin(name, version);
+		pin.source = source;
+		return pin;
+	}
+
+	static String[] outdated(Deploy resolver, String source, boolean yes) throws IOException
 	{
 		Yaml project = ProjectBuild.manifest(source);
+		String bundled = Host.version();
+
 		SourcePaths updates = new SourcePaths();
 		for (ProjectBuild target : ProjectBuild.targets(project))
 		{
@@ -86,29 +116,28 @@ class Packages
 			{
 				SourceCatalog.checkVersion(target.version);
 
-				if (SourceCatalog.newer(ProjectBuild.BUNDLED_VERSION, target.version))
+				if (SourceCatalog.newer(bundled, target.version))
 				{
-					System.out.println(target.id + " " + target.version + " -> " + ProjectBuild.BUNDLED_VERSION);
+					System.out.println(target.id + " " + target.version + " -> " + bundled);
 					updates.add(target.id);
 				}
-				else if (!target.version.equals(ProjectBuild.BUNDLED_VERSION))
+				else if (!target.version.equals(bundled))
 					throw new IOException(target.id + " requires a newer bundled SDK " + target.version);
 			}
 			else
-				check(catalog, updates, target.id, target.name, target.version);
+				check(resolver.latestCatalog(), updates, target.id, target.sdkName(), target.version);
 		}
 
 		Yaml dependencies = project.get("dependencies");
 		if(dependencies != null && dependencies.type() == Yaml.MAPPING)
 			for(Yaml dependency : dependencies)
 			{
-				String name = dependency.key();
-				SourceCatalog.checkName(name);
+				Pin pin = dependency(dependency);
 
-				if(ProjectBuild.targetName(name) != null || SourceCatalog.shared(name))
-					throw new IOException("Reserved SDK name in dependencies: " + name);
-
-				check(catalog, updates, name, name, dependency.stringValue());
+				if (pin.source == null)
+					check(resolver.latestCatalog(), updates, pin.name, pin.name, pin.version);
+				else
+					System.out.println(pin.name + " " + pin.version + " pinned to " + pin.source);
 			}
 
 		if(updates.size() == 0)

@@ -41,7 +41,13 @@ public class OutputFactory
 		v.println(" boot - write a bootable image, parameters are:");
 		BootOut.printValidParameters(v);
 		v.println(" pe64 - Windows AMD64 executable, subsystem console or gui");
-		v.println(" elf64 - Linux AMD64 executable");
+		v.println(" elf32 - FreeBSD IA32 executable");
+		v.println(" elf64 - Linux or FreeBSD AMD64 or ARM64 executable");
+		v.println(" riscvelf - Linux RISC-V 64-bit executable");
+		v.println(" riscvvirt - RISC-V 32-bit or 64-bit ELF for QEMU virt");
+		v.println(" esp32-c3 - ESP32-C3 flash image");
+		v.println(" rp2040 - Raspberry Pi Pico ARMv6-M UF2 image");
+		v.println(" pico2 - Raspberry Pi Pico 2 RISC-V UF2 image");
 	}
 	
 	public static OutputFormat getOutputFormat(String name)
@@ -56,8 +62,20 @@ public class OutputFactory
 			return new BootOut();
 		if (name.equals("pe64"))
 			return new Win64();
+		if (name.equals("elf32"))
+			return new ELF32();
 		if (name.equals("elf64"))
 			return new ELF64();
+		if (name.equals("riscvelf"))
+			return new RISCVElf(true);
+		if (name.equals("riscvvirt"))
+			return new RISCVElf(false);
+		if (name.equals("esp32-c3"))
+			return new ESP32C3();
+		if (name.equals("rp2040"))
+			return new RP2040();
+		if (name.equals("pico2"))
+			return new Pico2();
 		return null;
 	}
 }

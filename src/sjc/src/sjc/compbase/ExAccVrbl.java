@@ -18,6 +18,8 @@
 
 package sjc.compbase;
 
+import sjc.output.SharedLibrary;
+
 /**
  * ExAccVrbl: expression referring to a memory-variable
  *
@@ -133,6 +135,12 @@ public abstract class ExAccVrbl extends Expr
 		return true;
 	}
 	
+	private boolean libraryField(Context ctx)
+	{
+		return ctx.imgOut instanceof SharedLibrary && dest != null &&
+				(dest.location == AccVar.L_CLSSSCL || dest.location == AccVar.L_CLSSREL);
+	}
+
 	public void genOutputAddr(int reg, Context ctx)
 	{
 		genOutputAddr(reg, 0, ctx);
@@ -153,6 +161,12 @@ public abstract class ExAccVrbl extends Expr
 
 		if (initOwner != null)
 			initOwner.genInitCall(reg, importedClass, ctx);
+
+		if (libraryField(ctx))
+		{
+			ctx.arch.genLoadVarAddr(reg, 0, dest, 0);
+			return;
+		}
 
 		switch (dest.location)
 		{
@@ -299,6 +313,28 @@ public abstract class ExAccVrbl extends Expr
 		if (initOwner != null)
 			initOwner.genInitCall(reg, importedClass, ctx);
 
+		if (ctx.imgOut instanceof SharedLibrary && arrDim == 1 && baseType > 0 &&
+				(constObject || dest.location == AccVar.L_CLSSREL && dest.getConstInitObj(ctx) != null))
+		{
+			ctx.arch.genLoadVarAddr(reg, 0, dest, 0);
+			return;
+		}
+
+		if (libraryField(ctx))
+		{
+			restore = ctx.arch.prepareFreeReg(reg, 0, 0, StdTypes.T_PTR);
+			int addr = ctx.arch.allocReg();
+			ctx.arch.genLoadVarAddr(addr, 0, dest, 0);
+
+			if (libraryReference(dest, ctx))
+				genFieldBorrow(reg, addr, ctx);
+			else
+				ctx.arch.genLoadVarVal(reg, addr, null, 0, getRegType(ctx));
+
+			ctx.arch.deallocRestoreReg(addr, 0, restore);
+			return;
+		}
+
 		if (constObject && (!ctx.dynaMem || isStructType()))
 		{ //in dynaMem-mode outputLocation may only be used for constant structs
 			coi = dest.getConstInitObj(ctx);
@@ -390,7 +426,18 @@ public abstract class ExAccVrbl extends Expr
 						obj = genDeOuter(reg, obj, ctx);
 					if ((typeSpecial == S_FLASHREF || typeSpecial == S_FLASHINLARR) && (dest.modifier & Modifier.MM_REFTOFLASH) == 0)
 						ctx.arch.nextValInFlash();
-					ctx.arch.genLoadVarVal(reg, obj, null, dest.relOff, regType);
+
+					if (libraryReference(dest, ctx))
+					{
+						restore = ctx.arch.prepareFreeReg(obj, 0, reg, StdTypes.T_PTR);
+						int addr = ctx.arch.allocReg();
+						ctx.arch.genLoadVarAddr(addr, obj, null, dest.relOff);
+						genFieldBorrow(reg, addr, ctx);
+						ctx.arch.deallocRestoreReg(addr, reg, restore);
+					}
+					else
+						ctx.arch.genLoadVarVal(reg, obj, null, dest.relOff, regType);
+
 					if (outerLevel > 0)
 						cleanUpDeOuter(reg, ctx);
 					break;
@@ -429,6 +476,42 @@ public abstract class ExAccVrbl extends Expr
 		//everything ok
 	}
 	
+	@Override
+	public void genOutputPrepareAssignTo(int destReg, int newValueReg, Expr newValue, Context ctx)
+	{
+		if (initOwner == null || !libraryField(ctx) || newValue.storeTarget() != newValue)
+		{
+			super.genOutputPrepareAssignTo(destReg, newValueReg, newValue, ctx);
+			return;
+		}
+
+		// A simple static store initializes the declaring class after evaluating the value.
+		newValue.genOutputVal(newValueReg, ctx);
+		int type = newValue.getRegType(ctx);
+		ctx.arch.genSaveFloating(type);
+		genOutputAddr(destReg, ctx);
+		ctx.arch.genRestFloating(type, false);
+	}
+
+	private void genFieldBorrow(int reg, int addr, Context ctx)
+	{
+		// The receiver or declaring class keeps its final references alive.
+		boolean fixed = (dest.modifier & (Modifier.M_FIN | Modifier.M_VOLAT)) == Modifier.M_FIN;
+
+		if (arenaAccess || fixed || ctx.arenaBody && dest.location == AccVar.L_INSTREL)
+			ctx.arch.genLoadVarVal(reg, addr, null, 0, StdTypes.T_PTR);
+		else
+			genLibraryBorrow(reg, addr, ctx);
+
+		if (dest.type.getRegType(ctx) == StdTypes.T_DPTR)
+		{
+			// Library interfaces dispatch by type number and have no map pointer.
+			ctx.arch.genPush(reg, StdTypes.T_PTR);
+			ctx.arch.genLoadConstVal(reg, 0, StdTypes.T_DPTR);
+			ctx.arch.genPop(reg, StdTypes.T_PTR);
+		}
+	}
+
 	public void genOutputAssignTo(int newValueReg, Expr newValue, Context ctx)
 	{
 		genOutputAssignTo(0, newValueReg, newValue, ctx);
@@ -447,6 +530,13 @@ public abstract class ExAccVrbl extends Expr
 			ctx.out.println();
 			return;
 		}
+
+		if (libraryField(ctx))
+		{
+			super.genOutputAssignTo(newValueReg, newValue, ctx);
+			return;
+		}
+
 		regType = dest.type.getRegType(ctx);
 		switch (dest.location)
 		{
@@ -560,7 +650,10 @@ public abstract class ExAccVrbl extends Expr
 			obj = ctx.arch.allocReg();
 			ctx.arch.genLoadVarVal(obj, oldObj2, null, ctx.indirScalarAddrOff, StdTypes.T_PTR);
 		}
-		if (newValueReg == 0 && (newValueCalcConstType = newValue.calcConstantType(ctx)) != 0)
+
+		boolean reference = libraryReference(dest, ctx);
+
+		if (!reference && newValueReg == 0 && (newValueCalcConstType = newValue.calcConstantType(ctx)) != 0)
 		{ //result is never read and constant, so assign directly
 			if (initOwner != null)
 				initOwner.genInitCall(0, importedClass, ctx);
@@ -594,7 +687,13 @@ public abstract class ExAccVrbl extends Expr
 				ctx.arch.genRestFloating(regType, false);
 			}
 
-			ctx.arch.genStoreVarVal(obj, loc, pos, newValueReg, regType); //store the value
+			if (reference && (arenaAccess || ctx.arenaBody && dest.location == AccVar.L_INSTREL))
+				ctx.arch.genStoreVarVal(obj, loc, pos, newValueReg, StdTypes.T_PTR);
+			else if (reference)
+				genReferenceField(obj, pos, newValueReg, ctx);
+			else
+				ctx.arch.genStoreVarVal(obj, loc, pos, newValueReg, regType);
+
 			if (deallocNewValueReg)
 				ctx.arch.deallocRestoreReg(newValueReg, 0, newValueRestore);
 		}

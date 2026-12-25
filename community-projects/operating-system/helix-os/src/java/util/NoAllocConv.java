@@ -59,7 +59,7 @@ public class NoAllocConv
 	 * 10..36 -> 'A'..'Z'
 	 * Other values -> '\0'
 	 */
-	@SJC.Inline
+	@Inline
 	public static char iToC(int n)
 	{
 		if (n >= 0 && n <= 9)

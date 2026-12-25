@@ -79,25 +79,25 @@ public class MemoryManager
 		}
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static Object getStaticAllocRoot()
 	{
 		return MAGIC.cast2Obj(BOOT_IMAGE.firstHeapObject);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static DynamicAllocRoot getDynamicAllocRoot()
 	{
 		return _dynamicAllocRoot;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static EmptyObject getEmptyObjectRoot()
 	{
 		return _emptyObjectRoot;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int objectSize(Object o)
 	{
 		return o._r_scalarSize + o._r_relocEntries * MAGIC.ptrSize;
@@ -107,7 +107,7 @@ public class MemoryManager
 	 * Invalidates the last allocation address.
 	 * Will be needed for garbage collection.
 	 */
-	@SJC.Inline
+	@Inline
 	public static void invalidateLastAlloc()
 	{
 		_lastAllocationAddress = -1;
@@ -119,7 +119,7 @@ public class MemoryManager
 	 *
 	 * @return The last allocated object.
 	 */
-	@SJC.Inline
+	@Inline
 	public static Object lastAlloc()
 	{
 		if (_lastAllocationAddress != -1)
@@ -141,7 +141,7 @@ public class MemoryManager
 	/**
 	 * Sets the last allocated object cache value.
 	 */
-	@SJC.Inline
+	@Inline
 	public static void setLastAlloc(Object o)
 	{
 		if (o != null)
@@ -344,7 +344,7 @@ public class MemoryManager
 		return obj;
 	}
 	
-	@SJC.Inline
+	@Inline
 	private static void insertIntoNextChain(Object insertAfter, Object o)
 	{
 		MAGIC.assign(o._r_next, insertAfter._r_next);
@@ -441,7 +441,7 @@ public class MemoryManager
 		return compactedObjects;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static void removeFromEmptyObjectChain(EmptyObject emptyObj)
 	{
 		if (_emptyObjectRoot == emptyObj)
@@ -457,7 +457,7 @@ public class MemoryManager
 		}
 	}
 	
-	@SJC.Inline
+	@Inline
 	private static EmptyObject findEmptyObjectFitting(int objectSize)
 	{
 		EmptyObject emptyObj = _emptyObjectRoot;

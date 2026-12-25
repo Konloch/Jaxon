@@ -309,19 +309,19 @@ public class BIOS
 			error = false;
 		}
 		
-		@SJC.Inline
+		@Inline
 		public static boolean isDone()
 		{
 			return done;
 		}
 		
-		@SJC.Inline
+		@Inline
 		public static boolean hasError()
 		{
 			return error;
 		}
 		
-		@SJC.Inline
+		@Inline
 		public static boolean isTypeFree()
 		{
 			return type == MEMSEG_TYPE_FREE;

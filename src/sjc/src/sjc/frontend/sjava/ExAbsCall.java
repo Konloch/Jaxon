@@ -226,6 +226,9 @@ public abstract class ExAbsCall extends Expr
 		if ((accessLevel = methodAccess(unitContext, dest, dest, allowExtension, ctx)) == Modifier.M_ERROR)
 			return false;
 
+		if (ctx.imgOut instanceof sjc.output.SharedLibrary && !LibraryArena.call(this, mthdContext, ctx))
+			return false;
+
 		dest.modifier |= accessLevel | Modifier.MA_ACCSSD;
 
 		if ((resolveFlags & RF_DEAD_CODE) == 0)
@@ -514,7 +517,8 @@ public abstract class ExAbsCall extends Expr
 			invocation.genArgument(ctx);
 
 		pa = par;
-		if ((dest.modifier & Modifier.M_NAT) != 0 && !(ctx.imgOut instanceof sjc.backend.wasm.WasmModule))
+		if ((dest.owner.marker & Marks.K_CALLBACK) != 0 ||
+				(dest.modifier & Modifier.M_NAT) != 0 && !(ctx.imgOut instanceof sjc.backend.wasm.WasmModule))
 		{ //special case: C-style parameter order
 			ctx.arch.genReserveNativeStack(dest.parSize); //allocate space for parameters
 			off = 0; //start at stack pointer offset +0
@@ -630,7 +634,18 @@ public abstract class ExAbsCall extends Expr
 		int type;
 		boolean forceInline;
 		
-		if (dest.linkSymbol != null)
+		// Synthesized calls such as floating-point remainder can bypass the region proof.
+		if (this instanceof ExCall && (dest.modifier & Modifier.M_STAT) != 0 && (((ExCall) this).regionCall || ctx.regionBody) &&
+				dest instanceof JMthd && ((JMthd) dest).regionChecked)
+			ctx.arch.genCallConst(((JMthd) dest).regionCopy(ctx), dest.parSize);
+		else if ((arenaAccess || ctx.arenaBody) && (dest.modifier & Modifier.M_STAT) == 0)
+		{
+			if (LibraryArena.virtual(dest))
+				LibraryDispatch.call(dest, true, ctx);
+			else
+				ctx.arch.genCallConst(((JMthd) dest).arenaCopy(ctx), dest.parSize);
+		}
+		else if (dest.linkSymbol != null)
 		{
 			if (ctx.imgOut instanceof sjc.output.ARM64Object)
 				((sjc.backend.arm.ARM64) ctx.arch).genLinkCall(dest);
@@ -638,9 +653,21 @@ public abstract class ExAbsCall extends Expr
 				((sjc.backend.ppc.PPC) ctx.arch).genLinkCall(dest);
 			else if (ctx.imgOut instanceof sjc.output.MIPSObject)
 				((sjc.backend.mips.MIPS) ctx.arch).genLinkCall(dest);
+			else if (ctx.imgOut instanceof sjc.output.AMD64Object)
+			{
+				int address = ((sjc.output.AMD64Object) ctx.imgOut).external(dest.linkSymbol);
+				ctx.arch.genCallNative(null, address, false, dest.parSize, reg == 0 ? 0 : getRegType(ctx));
+			}
+			else if (ctx.imgOut instanceof sjc.output.XboxImage)
+			{
+				int address = ((sjc.output.XboxImage) ctx.imgOut).external(dest.linkSymbol);
+				ctx.arch.genCallNative(null, address, false, dest.parSize, reg == 0 ? 0 : getRegType(ctx));
+			}
 			else
 				((sjc.backend.arm.ARM7) ctx.arch).genLinkCall(dest);
 		}
+		else if (dest.importModule != null)
+			ctx.arch.genCallImport(dest, reg == 0 ? 0 : getRegType(ctx));
 		else if ((dest.modifier & Modifier.M_NAT) != 0 && !(ctx.imgOut instanceof sjc.backend.wasm.WasmModule))
 		{ //call native method
 			ctx.arch.genCallNative(!ctx.embedded ? dest.nativeAddress.owner.outputLocation : ctx.ramLoc,
@@ -659,7 +686,7 @@ public abstract class ExAbsCall extends Expr
 			}
 			forceInline = (dest.marker & Marks.K_FINL) != 0 && (forwardTarget == null || (dest.modifier & Modifier.M_OVERLD) == 0);
 
-			if (forceInline && ctx.arch.mayInline() && !dest.inGenOutput)
+			if (forceInline && !ctx.arenaBody && ctx.arch.mayInline() && !dest.inGenOutput)
 			{
 				dest.genInlineOutput(ctx);
 			}
@@ -678,10 +705,14 @@ public abstract class ExAbsCall extends Expr
 						((dest.modifier & (Modifier.M_STAT | Modifier.M_FIN | Modifier.M_PRIV)) != 0 ||
 						(dest.modifier & Modifier.M_OVERLD) == 0 || inheritedByFinalClass()))
 					ctx.arch.genCallConst(dest, dest.parSize);
+				else if (ctx.imgOut instanceof sjc.output.SharedLibrary)
+					LibraryDispatch.call(dest, false, ctx);
 				else
 					ctx.arch.genCall(dest.relOff, ctx.arch.regClss, dest.parSize);
 			}
 		}
+		else if (ctx.imgOut instanceof sjc.output.SharedLibrary)
+			LibraryDispatch.call(dest, false, ctx);
 		else
 		{ //call via interface-object (only from ExDeRef)
 			ctx.arch.genCallIndexed(obj, ctx.rteSIntfMap.instScalarTableSize + dest.relOff * 4, dest.parSize);

@@ -34,7 +34,7 @@ public class Kernel
 		}
 	}
 	
-	@SJC.Inline
+	@Inline
 	private static void initRAM()
 	{ //initialize RAM
 		short m, src, dst;

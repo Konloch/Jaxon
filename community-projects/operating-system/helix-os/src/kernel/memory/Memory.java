@@ -27,7 +27,7 @@ public class Memory
 	 *
 	 * Cannot be inlined since it has fixed offsets to function argument pointers.
 	 */
-	@SJC.NoInline
+	@NoInline
 	public static void Memset32(int start, int numberOf32BitBlocks, int value)
 	{
 		MAGIC.inlineBlock("memset32");
@@ -61,7 +61,7 @@ public class Memory
 	 *
 	 * Cannot be inlined since it has fixed offsets to function argument pointers.
 	 */
-	@SJC.NoInline
+	@NoInline
 	public static void Memcopy32(int from, int to, int cnt)
 	{
 		MAGIC.inlineBlock("memcopy32");

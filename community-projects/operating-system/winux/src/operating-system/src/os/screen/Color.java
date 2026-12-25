@@ -20,7 +20,7 @@ public class Color
 		DEFAULT = mix(GRAY, BLACK);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int mix(int foreground, int background)
 	{
 		return (((background & 0x0F) << 4) | (foreground & 0x0F));

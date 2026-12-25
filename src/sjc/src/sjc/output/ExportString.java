@@ -27,7 +27,7 @@ final class ExportString
 
 	static byte[] literal(Mthd method, Context ctx)
 	{
-		if (method.param != null || method.owner.initGuard != null || !(method instanceof JMthd))
+		if (method.param != null || !(method instanceof JMthd))
 			return null;
 
 		String value = ((JMthd) method).constantStringResult(ctx);

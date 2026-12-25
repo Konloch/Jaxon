@@ -19,26 +19,36 @@ import sjc.real.EmulReal;
  */
 public class HostIO extends OsIO
 {
+	static final String SOFT_FLOAT = "<riscv>/rte/SoftFloat.java";
 	public boolean failed;
 	public File environment;
 	public File output;
 	public BinaryAnalysis analysis;
 	String mainClass, projectVersion, libraryName, targetPlatform, firmwareEntry;
+	String applicationName, packageName;
+	public String imageSize;
+	int versionCode = 1;
+	AndroidSigning signing;
+	boolean desktopStack;
 	SharedLibrary libraryOutput;
 	NativeDependencies libraries;
 	RuntimeSources runtime;
+	SourcePaths window;
 	String sdkRoot;
 	sjc.backend.wasm.WASM wasm;
 	File bindings;
 	boolean wasi;
 	private String kernelPath;
 	private byte[] kernelSource;
+	private byte[] arenaSource;
 
-	void library(File kernel, String name)
+	void library(File kernel, String name, String profile)
 	{
+		boolean wide = profile.endsWith("64");
 		libraryName = name;
 		kernelPath = kernel.getPath();
-		kernelSource = "package kernel; public class Kernel { public static void main() { MAGIC.doStaticInit(); } }".getBytes(StandardCharsets.UTF_8);
+		kernelSource = LibraryKernel.source(wide, targetPlatform, profile.endsWith("-arm64")).getBytes(StandardCharsets.UTF_8);
+		arenaSource = LibraryArena.source(wide).getBytes(StandardCharsets.UTF_8);
 	}
 
 	private SScanner scanner(File input, byte[] source, boolean javaSource)
@@ -77,11 +87,13 @@ public class HostIO extends OsIO
 
 	void entrypoint(File kernel, String mainClass) throws IOException
 	{
-		byte[] source = Files.readAllBytes(kernel.toPath());
+		boolean ios = targetPlatform.equals("ios");
+		String path = ios ? WebRuntime.PREFIX + "ios/src/kernel/Kernel.java" : kernel.getPath();
+		byte[] source = ios ? WebRuntime.read(path) : Files.readAllBytes(kernel.toPath());
 		SScanner scanner = scanner(kernel, source, false);
 
 		String target = mainClass == null ? "app.AppEntry.start" : mainClass + ".main";
-		String error = "Cannot bind " + target + " in " + kernel.getPath()
+		String error = "Cannot bind " + target + " in " + path
 				+ ": expected one application startup call";
 		String imported = null;
 		int call = -1, arguments = -1, close = -1, depth = 0;
@@ -166,7 +178,7 @@ public class HostIO extends OsIO
 
 		bound.write(source, close, source.length - close);
 		kernelSource = bound.toByteArray();
-		kernelPath = kernel.getPath();
+		kernelPath = path;
 		this.mainClass = mainClass;
 	}
 
@@ -188,11 +200,20 @@ public class HostIO extends OsIO
 
 	public byte[] readFile(String name)
 	{
+		if (name.equals(SOFT_FLOAT))
+			return RiscVRuntime.source;
+
+		if (arenaSource != null && name.equals(LibraryArena.PATH))
+			return arenaSource;
+
 		if (name.startsWith(DevkitARM.PREFIX))
 			return DevkitARM.read(name, mainClass);
 
 		if (name.startsWith(WebRuntime.PREFIX))
-			return WebRuntime.read(name);
+			return name.equals(kernelPath) ? kernelSource : WebRuntime.read(name);
+
+		if (name.startsWith(MicroRuntime.PREFIX))
+			return MicroRuntime.sources.get(name.substring(MicroRuntime.PREFIX.length()));
 
 		if (name.startsWith(WasmLang.PREFIX))
 			return WasmLang.read(name);
@@ -213,7 +234,22 @@ public class HostIO extends OsIO
 
 		try
 		{
-			return Files.readAllBytes(file.toPath());
+			byte[] data = Files.readAllBytes(file.toPath());
+
+			// Older pinned SDKs only expose getVersion(). Leave their snapshots untouched.
+			if (file.getName().equals("BuildInfo.java") && name.replace('\\', '/').endsWith("/java/platform/BuildInfo.java"))
+			{
+				String source = decodeUTF8(data).trim();
+
+				if (source.startsWith("package java.platform;") && source.indexOf("getVersionHash") < 0 && source.endsWith("}"))
+				{
+					source = source.substring(0, source.length() - 1) + "\tprivate static final String VERSION_HASH = \"\";\n\n"
+							+ "\tpublic String getVersionHash()\n\t{\n\t\treturn VERSION_HASH;\n\t}\n}\n";
+					return source.getBytes(StandardCharsets.UTF_8);
+				}
+			}
+
+			return data;
 		}
 		catch (IOException e)
 		{

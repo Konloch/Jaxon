@@ -9,6 +9,7 @@
 package sjc.frontend.sjava;
 
 import sjc.compbase.*;
+import sjc.output.SharedLibrary;
 
 /**
  * @author Konloch
@@ -55,6 +56,12 @@ class ExStrAssign extends Expr
 	}
 
 	@Override
+	protected Expr storeTarget()
+	{
+		return target;
+	}
+
+	@Override
 	public void genOutputPrepareAssignTo(int destReg, int newValueReg, Expr newValue, Context ctx)
 	{
 		address = destReg;
@@ -73,7 +80,12 @@ class ExStrAssign extends Expr
 		{
 			int restore = ctx.arch.prepareFreeReg(address, reg, 0, StdTypes.T_PTR);
 			int old = ctx.arch.allocReg();
-			ctx.arch.genLoadVarVal(old, address, null, 0, StdTypes.T_PTR);
+
+			if (ctx.imgOut instanceof SharedLibrary && (target instanceof ExDeArray || libraryReference(target.getDestVar(), ctx)))
+				genLibraryBorrow(old, address, ctx);
+			else
+				ctx.arch.genLoadVarVal(old, address, null, 0, StdTypes.T_PTR);
+
 			ctx.arch.genStoreVarVal(ctx.arch.regBase, null, -ctx.arch.getLocalSize(), old, StdTypes.T_PTR);
 			ctx.arch.deallocRestoreReg(old, 0, restore);
 		}

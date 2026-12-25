@@ -26,6 +26,11 @@ class Host
 		return field == null ? "bootstrap" : field.stringValue();
 	}
 
+	static String versionHash()
+	{
+		return Platform.getBuild().getVersionHash();
+	}
+
 	static String separator()
 	{
 		return Platform.fileSystem().separator() == '/' ? "/" : "\\";

@@ -168,7 +168,7 @@ public class Interrupts
 	/**
 	 * Enables the interrupts.
 	 */
-	@SJC.Inline
+	@Inline
 	public static void enableIRQs()
 	{
 		MAGIC.inline(0xFB);
@@ -177,7 +177,7 @@ public class Interrupts
 	/**
 	 * Disables the interrupts.
 	 */
-	@SJC.Inline
+	@Inline
 	public static void disableIRQs()
 	{
 		MAGIC.inline(0xFA);
@@ -189,7 +189,7 @@ public class Interrupts
 	// interrupt confirmation
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr0()
 	{
 		Interrupts.disableIRQs();
@@ -198,7 +198,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr1()
 	{
 		Interrupts.disableIRQs();
@@ -207,7 +207,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr2()
 	{
 		Interrupts.disableIRQs();
@@ -216,7 +216,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr3()
 	{
 		Interrupts.disableIRQs();
@@ -225,7 +225,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr4()
 	{
 		Interrupts.disableIRQs();
@@ -234,7 +234,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr5()
 	{
 		Interrupts.disableIRQs();
@@ -243,7 +243,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr6()
 	{
 		Interrupts.disableIRQs();
@@ -252,7 +252,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr7()
 	{
 		Interrupts.disableIRQs();
@@ -261,7 +261,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings({"UnusedDeclaration", "UnnecessaryBoxing"})
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr8(int arg)
 	{
 		Interrupts.disableIRQs();
@@ -270,7 +270,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings({"UnusedDeclaration", "UnnecessaryBoxing"})
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr9()
 	{
 		Interrupts.disableIRQs();
@@ -279,7 +279,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings({"UnusedDeclaration", "UnnecessaryBoxing"})
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr10(int arg)
 	{
 		Interrupts.disableIRQs();
@@ -288,7 +288,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings({"UnusedDeclaration", "UnnecessaryBoxing"})
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr11(int arg)
 	{
 		Interrupts.disableIRQs();
@@ -297,7 +297,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings({"UnusedDeclaration", "UnnecessaryBoxing"})
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr12(int arg)
 	{
 		Interrupts.disableIRQs();
@@ -306,7 +306,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings({"UnusedDeclaration", "UnnecessaryBoxing"})
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr13(int arg)
 	{
 		Interrupts.disableIRQs();
@@ -315,7 +315,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings({"UnusedDeclaration", "UnnecessaryBoxing"})
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr14(int arg)
 	{
 		Interrupts.disableIRQs();
@@ -324,7 +324,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr15()
 	{
 		Interrupts.disableIRQs();
@@ -333,7 +333,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr16()
 	{
 		Interrupts.disableIRQs();
@@ -342,7 +342,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr17()
 	{
 		Interrupts.disableIRQs();
@@ -351,7 +351,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr18()
 	{
 		Interrupts.disableIRQs();
@@ -360,7 +360,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr19()
 	{
 		Interrupts.disableIRQs();
@@ -369,7 +369,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr20()
 	{
 		Interrupts.disableIRQs();
@@ -378,7 +378,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr21()
 	{
 		Interrupts.disableIRQs();
@@ -387,7 +387,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr22()
 	{
 		Interrupts.disableIRQs();
@@ -396,7 +396,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr23()
 	{
 		Interrupts.disableIRQs();
@@ -405,7 +405,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr24()
 	{
 		Interrupts.disableIRQs();
@@ -414,7 +414,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr25()
 	{
 		Interrupts.disableIRQs();
@@ -423,7 +423,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr26()
 	{
 		Interrupts.disableIRQs();
@@ -432,7 +432,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr27()
 	{
 		Interrupts.disableIRQs();
@@ -441,7 +441,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr28()
 	{
 		Interrupts.disableIRQs();
@@ -450,7 +450,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr29()
 	{
 		Interrupts.disableIRQs();
@@ -459,7 +459,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr30()
 	{
 		Interrupts.disableIRQs();
@@ -468,7 +468,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr31()
 	{
 		Interrupts.disableIRQs();
@@ -477,7 +477,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr32()
 	{
 		Interrupts.disableIRQs();
@@ -487,7 +487,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr33()
 	{
 		Interrupts.disableIRQs();
@@ -497,7 +497,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr34()
 	{
 		Interrupts.disableIRQs();
@@ -507,7 +507,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr35()
 	{
 		Interrupts.disableIRQs();
@@ -517,7 +517,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr36()
 	{
 		Interrupts.disableIRQs();
@@ -527,7 +527,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr37()
 	{
 		Interrupts.disableIRQs();
@@ -537,7 +537,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr38()
 	{
 		Interrupts.disableIRQs();
@@ -547,7 +547,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr39()
 	{
 		Interrupts.disableIRQs();
@@ -557,7 +557,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr40()
 	{
 		Interrupts.disableIRQs();
@@ -568,7 +568,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr41()
 	{
 		Interrupts.disableIRQs();
@@ -579,7 +579,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr42()
 	{
 		Interrupts.disableIRQs();
@@ -590,7 +590,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr43()
 	{
 		Interrupts.disableIRQs();
@@ -601,7 +601,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr44()
 	{
 		Interrupts.disableIRQs();
@@ -612,7 +612,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr45()
 	{
 		Interrupts.disableIRQs();
@@ -623,7 +623,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr46()
 	{
 		Interrupts.disableIRQs();
@@ -634,7 +634,7 @@ public class Interrupts
 	}
 	
 	@SuppressWarnings("UnusedDeclaration")
-	@SJC.Interrupt
+	@Interrupt
 	public static void isr47()
 	{
 		Interrupts.disableIRQs();

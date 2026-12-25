@@ -22,6 +22,7 @@ import sjc.compbase.Context;
 import sjc.compbase.Expr;
 import sjc.compbase.Mthd;
 import sjc.compbase.Unit;
+import sjc.compbase.Vrbl;
 import sjc.debug.CodePrinter;
 
 /**
@@ -55,6 +56,9 @@ public class StExpr extends Stmt
 	protected final static int EF_STOP = -1;
 	
 	protected Expr ex;
+	Vrbl sharedLocal;
+	boolean sharedFresh, sharedMixed;
+	int poolOffset;
 	
 	protected StExpr(int fid, int il, int ic)
 	{
@@ -100,6 +104,8 @@ public class StExpr extends Stmt
 	{
 		if (ex.effectType == EF_STOP)
 			nextStmt = null; //kill following statements
+		else if (sharedLocal != null)
+			LibraryShares.assign(sharedLocal, ((ExBin) ex).ri, sharedFresh, sharedMixed, poolOffset, ctx);
 		else
 			ex.genOutput(ctx); //generate output, most likely generate value (discard result)
 	}

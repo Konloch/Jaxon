@@ -20,6 +20,7 @@ package sjc.frontend.sjava;
 
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
+import sjc.output.SharedLibrary;
 
 /**
  * StSync: synchronized-statement
@@ -112,6 +113,16 @@ public class StSync extends StBreakable
 				return FA_ERROR;
 		}
 
+		if (ctx.imgOut instanceof SharedLibrary)
+		{
+			if (syncType == SYNC_CLSS)
+				mthdOwnerClass = mthdContext.owner;
+			else
+				mthdContext.varSize = -(syncObjOffset = (-mthdContext.varSize - 3 * ctx.arch.relocBytes) & ~ctx.arch.stackClearBits);
+
+			syncBlock.outer = this;
+		}
+
 		if (ctx.noSyncCalls)
 			return syncBlock.resolve(flowCode, unitContext, mthdContext, ctx);
 
@@ -155,16 +166,18 @@ public class StSync extends StBreakable
 				regSyncObj = ctx.arch.allocReg();
 				syncObj.genOutputVal(regSyncObj, ctx);
 
-				if (!ctx.noSyncCalls)
-				{
+				if (ctx.imgOut instanceof SharedLibrary || !ctx.noSyncCalls)
 					ctx.arch.genStoreVarVal(ctx.arch.regBase, null, syncObjOffset, regSyncObj, StdTypes.T_PTR);
+
+				if (!ctx.noSyncCalls)
 					genOutputDoSyncCall(regSyncObj, 0, ctx);
-				}
 
 				ctx.arch.deallocRestoreReg(regSyncObj, 0, 0);
 				break;
 			case SYNC_INST:
-				if (!ctx.noSyncCalls)
+				if (ctx.imgOut instanceof SharedLibrary)
+					ctx.arch.genStoreVarVal(ctx.arch.regBase, null, syncObjOffset, ctx.arch.regInst, StdTypes.T_PTR);
+				else if (!ctx.noSyncCalls)
 					genOutputDoSyncCall(ctx.arch.regInst, 0, ctx);
 
 				break;
@@ -190,6 +203,9 @@ public class StSync extends StBreakable
 				break;
 		}
 
+		if (ctx.imgOut instanceof SharedLibrary)
+			((SharedLibrary) ctx.imgOut).monitor(true, mthdOwnerClass, syncObjOffset);
+
 		if (attempt != null)
 			attempt.genOutput(ctx);
 		else
@@ -206,6 +222,7 @@ public class StSync extends StBreakable
 		Leave(StSync sync)
 		{
 			super(sync.fileID, sync.line, sync.col);
+			synthetic = true;
 			this.sync = sync;
 		}
 
@@ -219,6 +236,13 @@ public class StSync extends StBreakable
 	protected void innerGenOutputCleanup(Context ctx)
 	{
 		int regSyncObj, restore;
+
+		if (ctx.imgOut instanceof SharedLibrary)
+		{
+			((SharedLibrary) ctx.imgOut).monitor(false, mthdOwnerClass, syncObjOffset);
+			return;
+		}
+
 		if (ctx.noSyncCalls)
 			return;
 		//get evaluated expression and call runtime for "leave"

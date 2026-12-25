@@ -54,25 +54,25 @@ public class String
 		return new String(compactValue);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int length()
 	{
 		return count;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public char charAt(int i)
 	{
 		return value[i];
 	}
 	
-	@SJC.Inline
+	@Inline
 	public char[] toCharArray()
 	{
 		return value;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public String reverse()
 	{
 		char[] rev = new char[count];
@@ -84,7 +84,7 @@ public class String
 		return new String(rev);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public String concat(String s)
 	{
 		char[] buf = new char[s.count + this.count];

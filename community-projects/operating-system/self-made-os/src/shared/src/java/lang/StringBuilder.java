@@ -44,7 +44,7 @@ public class StringBuilder
 	}
 	
 	//appending
-	@SJC.Inline
+	@Inline
 	private void appendInternal(char[] val)
 	{
 		while (length + val.length >= capacity)
@@ -55,7 +55,7 @@ public class StringBuilder
 		}
 	}
 	
-	@SJC.Inline
+	@Inline
 	private void appendInternal(char c)
 	{
 		while (length + 1 >= capacity)

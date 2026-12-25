@@ -45,7 +45,7 @@ public class KeyboardController
 		IDT.registerIrqHandler(IRQ_KEYBOARD, handlerOffset);
 	}
 	
-	@SJC.Interrupt
+	@Interrupt
 	public static void keyboardHandler()
 	{
 		KeyboardController.handle();
@@ -57,7 +57,7 @@ public class KeyboardController
 		_layout = layout;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static boolean hasNewEvent()
 	{
 		return _eventBuffer.containsNewElements();
@@ -192,7 +192,7 @@ public class KeyboardController
 	 * For E0 codes, the 8th bit is set.
 	 * For E1 codes, the 8th and 16th bits are set.
 	 */
-	@SJC.Inline
+	@Inline
 	private static int unsetBreakCode(int keyCode)
 	{
 		if (keyCode > 0xE10000)
@@ -201,13 +201,13 @@ public class KeyboardController
 			return keyCode & MASK_01111111;
 	}
 	
-	@SJC.Inline
+	@Inline
 	private static boolean isBreakCode(int keyCode)
 	{
 		return (keyCode & MASK_10000000) != 0;
 	}
 	
-	@SJC.Inline
+	@Inline
 	private static boolean isUpper()
 	{
 		if (_shiftPressed)

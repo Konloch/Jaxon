@@ -150,7 +150,10 @@ public class StEndLoop extends Stmt
 			compErr(ctx, "StEndLoop with dest==null");
 			return;
 		}
-		outer.genOutputCleanup(toEnd, ctx);
+
+		// A labeled block jumps past its normal cleanup. Loop and switch
+		// destinations handle their own exit.
+		outer.genOutputCleanup(toEnd instanceof StBlock && !(toEnd instanceof StTryCaFi) ? toEnd.outer : toEnd, ctx);
 		ctx.arch.genJmp(dest);
 	}
 }

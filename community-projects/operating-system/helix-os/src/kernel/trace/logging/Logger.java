@@ -30,31 +30,31 @@ public class Logger
 		_logTime = logTime;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static void trace(String category, String message)
 	{
 		log(category, message, TRACE);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static void info(String category, String message)
 	{
 		log(category, message, INFO);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static void warning(String category, String message)
 	{
 		log(category, message, WARNING);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static void error(String category, String message)
 	{
 		log(category, message, ERROR);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static void fatal(String category, String message)
 	{
 		log(category, message, FATAL);
@@ -106,13 +106,13 @@ public class Logger
 		}
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static LogEntry getChronologicalLog(int i)
 	{
 		return logBuffer.peekBack(i);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int logTicks()
 	{
 		return logTicks;

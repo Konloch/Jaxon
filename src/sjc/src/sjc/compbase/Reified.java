@@ -16,7 +16,6 @@ import sjc.backend.Instruction;
  *
  * @author Konloch
  * @since 12/12/2026
- * @date 12/12/2026
  */
 public class Reified
 {

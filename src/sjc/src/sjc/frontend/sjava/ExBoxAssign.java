@@ -9,6 +9,7 @@
 package sjc.frontend.sjava;
 
 import sjc.compbase.*;
+import sjc.output.SharedLibrary;
 
 /**
  * @author Konloch
@@ -110,6 +111,12 @@ class ExBoxAssign extends Expr
 	}
 
 	@Override
+	protected Expr storeTarget()
+	{
+		return target;
+	}
+
+	@Override
 	public void genOutputPrepareAssignTo(int destReg, int newValueReg, Expr newValue, Context ctx)
 	{
 		address = destReg;
@@ -125,6 +132,8 @@ class ExBoxAssign extends Expr
 
 		if (target.isAddrOnStack())
 			target.genOutputVal(old, ctx);
+		else if (ctx.imgOut instanceof SharedLibrary && (target instanceof ExDeArray || libraryReference(target.getDestVar(), ctx)))
+			genLibraryBorrow(old, address, ctx);
 		else
 			ctx.arch.genLoadVarVal(old, address, null, 0, StdTypes.T_PTR);
 

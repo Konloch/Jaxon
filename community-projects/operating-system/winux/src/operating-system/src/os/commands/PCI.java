@@ -26,7 +26,7 @@ public class PCI extends CommandTask
 	 * @param funcAddress 0-7: function address of a device
 	 * @param register    0-63: register address of function
 	 */
-	@SJC.Inline
+	@Inline
 	public static void writeAddress(int busAddress, int devNumber, int funcAddress, int register)
 	{
 		MAGIC.wIOs32(PCI_ADDRESS, 0x80000000 | (busAddress << 16) | (devNumber << 11) | (funcAddress << 8) | (register << 2));

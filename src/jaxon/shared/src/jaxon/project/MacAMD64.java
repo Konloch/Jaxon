@@ -10,6 +10,12 @@ import sjc.compbase.StdTypes;
  */
 class MacAMD64 extends AMD64
 {
+	@Override
+	public boolean supportsVectorLoops()
+	{
+		return true;
+	}
+
 	private boolean wideAddress(int base, Object location, int offset)
 	{
 		return base == 0 && (mem.getAddrAsLong(location, offset) >>> 32) != 0;

@@ -20,6 +20,7 @@ package sjc.frontend.sjava;
 
 import sjc.backend.Architecture;
 import sjc.backend.Instruction;
+import sjc.backend.riscv.RISCV;
 import sjc.backend.x86.X86Registers;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
@@ -136,8 +137,8 @@ public class Magic extends CtxBasedConfig
 	private final static int M_RIOS16 = 18;
 	private final static int M_WIOS8 = 19;
 	private final static int M_RIOS8 = 20;
-	private final static int M_CST2REF = 21;
-	private final static int M_CST2OBJ = 22;
+	final static int M_CST2REF = 21;
+	final static int M_CST2OBJ = 22;
 	private final static int M_ADDR = 23;
 	private final static int M_CLINDESC = 24;
 	private final static int M_MTHDOFF = 25;
@@ -1148,9 +1149,9 @@ public class Magic extends CtxBasedConfig
 	
 	private boolean resolveIntCallback(ExCall call, Unit unitContext, Mthd mthdContext, int resolveFlags, Context ctx)
 	{
-		if (!(ctx.imgOut instanceof SharedLibrary))
+		if (!(ctx.imgOut instanceof SharedLibrary) && !(ctx.arch instanceof RISCV))
 		{
-			call.printPos(ctx, "MAGIC.callIntCallback requires a shared library");
+			call.printPos(ctx, "MAGIC.callIntCallback requires a shared library or RISC-V target");
 			return false;
 		}
 
@@ -1271,7 +1272,14 @@ public class Magic extends CtxBasedConfig
 		}
 		//not constant, set type and return original call object
 		call.baseType = TypeRef.T_QID;
-		call.qid = obj ? ctx.objectType.qid : ctx.structClass.getQIDTo();
+
+		// A native function pointer has no Java object header for a runtime type check.
+		if (obj && ctx.arch instanceof RISCV && preferredType != null && preferredType.baseType == TypeRef.T_QID &&
+				preferredType.arrDim == 0 && (preferredType.qid.unitDest.marker & Marks.K_CALLBACK) != 0)
+			call.qid = preferredType.qid;
+		else
+			call.qid = obj ? ctx.objectType.qid : ctx.structClass.getQIDTo();
+
 		return call;
 	}
 	
@@ -1940,6 +1948,10 @@ public class Magic extends CtxBasedConfig
 			return;
 		}
 		code = list.data;
+
+		if (arch instanceof X86Registers)
+			((X86Registers) arch).markFrameAddressTaken();
+
 		len = code.length;
 		while (ind < len)
 		{
@@ -2343,6 +2355,10 @@ public class Magic extends CtxBasedConfig
 				call.printPos(ctx, "invalid variable type in MAGIC.inlineOffset");
 				return;
 		}
+
+		if (ctx.arch instanceof X86Registers)
+			((X86Registers) ctx.arch).markFrameAddressTaken();
+
 		baseValue = (pa = pa.nextParam.nextParam) != null ? pa.expr.getConstIntValue(ctx) : 0; //optional additional offset
 		ctx.arch.inlineVarOffset(inlineMode, objReg, obj, var.relOff, baseValue);
 	}

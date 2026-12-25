@@ -28,33 +28,33 @@ public class TM3
 		this.Brush = new TM3Brush();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void setCursor(int line, int column)
 	{
 		_cursorPos = index1D(line, column);
 		updateCursorCaretDisplay();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void setCursorPos(int idx)
 	{
 		_cursorPos = idx;
 		updateCursorCaretDisplay();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int cursorPos()
 	{
 		return _cursorPos;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int currentLine()
 	{
 		return _cursorPos / LINE_LENGTH;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void print(byte b)
 	{
 		setCharacterByte(b);
@@ -77,14 +77,14 @@ public class TM3
 		updateCursorCaretDisplay();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void print(char c)
 	{
 		setCharacterByte((byte) c);
 		updateCursorCaretDisplay();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void print(boolean b)
 	{
 		print(b ? "true" : "false");
@@ -103,13 +103,13 @@ public class TM3
 		updateCursorCaretDisplay();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void print(int n)
 	{
 		print(n, 10);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void printLn()
 	{
 		_cursorPos = sNewLine(_cursorPos);
@@ -117,7 +117,7 @@ public class TM3
 		updateCursorCaretDisplay();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void printLn(byte b)
 	{
 		print(b);
@@ -130,42 +130,42 @@ public class TM3
 		printLn();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void printLn(boolean b)
 	{
 		print(b);
 		printLn();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void printLn(char c)
 	{
 		print(c);
 		printLn();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void printLn(String str)
 	{
 		print(str);
 		printLn();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void printLn(int n, int base)
 	{
 		print(n, base);
 		printLn();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void printLn(int n)
 	{
 		print(n);
 		printLn();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int sPrint(char c, int position, int color)
 	{
 		VidMem.cells[position].character = (byte) c;
@@ -173,7 +173,7 @@ public class TM3
 		return position + 1;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int sPrintln(char c, int position, int color)
 	{
 		int newPos = sPrint(c, position, color);
@@ -204,7 +204,7 @@ public class TM3
 		return position + len;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int sPrintln(String s, int position, int color)
 	{
 		int newPos = sPrint(s, position, color);
@@ -245,20 +245,20 @@ public class TM3
 		return position + len;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int sPrintln(int n, int base, int leftpadBy, char leftpadChar, int position, int color)
 	{
 		int newPos = sPrint(n, base, leftpadBy, leftpadChar, position, color);
 		return sNewLine(newPos);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int sNewLine(int cursor)
 	{
 		return (cursor / LINE_LENGTH + 1) * LINE_LENGTH;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int line(int cursor)
 	{
 		return cursor / LINE_LENGTH;
@@ -275,21 +275,21 @@ public class TM3
 		MAGIC.wIOs8(0x3D5, (byte) ((pos >> 8) & 0xFF));
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static void disableCursorCaret()
 	{
 		MAGIC.wIOs8(0x3D4, (byte) 0x0A);
 		MAGIC.wIOs8(0x3D5, (byte) 0x20);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void clearScreen()
 	{
 		sClearScreen();
 		_cursorPos = 0;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static void sClearScreen()
 	{
 		byte colClear = TM3Color.set(TM3Color.GREY, TM3Color.BLACK);
@@ -356,7 +356,7 @@ public class TM3
 		}
 	}
 	
-	@SJC.Inline
+	@Inline
 	private static int index1D(int line, int column)
 	{
 		return (line * LINE_LENGTH) + column;
@@ -367,7 +367,7 @@ public class TM3
 	 * If the cursor is out of bounds, the lines are shifted and the cursor is
 	 * updated accordingly.
 	 */
-	@SJC.Inline
+	@Inline
 	private boolean shiftIfOutOfBounds()
 	{
 		if (_cursorPos >= MAX_CURSOR)

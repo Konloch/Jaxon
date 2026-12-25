@@ -19,6 +19,8 @@
 package sjc.frontend.sjava;
 
 import sjc.backend.Instruction;
+import sjc.backend.arm.Thumb;
+import sjc.backend.riscv.RISCV;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
 import sjc.frontend.ExVal;
@@ -115,6 +117,34 @@ public class ExBin extends ExCheckType
 		rank = ira;
 	}
 	
+	Expr referenceTarget()
+	{
+		Expr target = le;
+		while (target instanceof ExEnc && ((ExEnc) target).convertTo == null)
+			target = ((ExEnc) target).ex;
+
+		return target;
+	}
+
+	// Only stores that retain the new reference can outlive the allocating frame.
+	boolean retainedStore(Expr target, Context ctx)
+	{
+		if (genAssignCall || assignTarget != null || target.arenaAccess)
+			return false;
+
+		if (target instanceof ExDeArray)
+			return ((ExDeArray) target).retainedStore(ctx);
+
+		if (target instanceof ExDeRef)
+			target = ((ExDeRef) target).ri;
+
+		if (!(target instanceof ExVar) || target.arenaAccess)
+			return false;
+
+		AccVar field = target.getDestVar();
+		return libraryReference(field, ctx) && field.type.getRegType(ctx) == StdTypes.T_PTR;
+	}
+
 	public void printExpression(CodePrinter codePrnt)
 	{
 		codePrnt.exprBin(le, ri, op >>> 16, op & 0xFFFF, rank);
@@ -690,7 +720,7 @@ public class ExBin extends ExCheckType
 					case Ops.A_DIV:
 						break;
 					case Ops.A_MOD:
-						return calcConstantType(ctx) != 0 || resolveRemainder(unitContext, mthdContext, ctx);
+						return ctx.arch instanceof RISCV || ctx.arch instanceof Thumb || calcConstantType(ctx) != 0 || resolveRemainder(unitContext, mthdContext, ctx);
 					default:
 						printPos(ctx, "not a valid float/double operation");
 						return false;

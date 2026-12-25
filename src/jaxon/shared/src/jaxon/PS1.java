@@ -25,14 +25,14 @@ class PS1 extends ConsoleSDK
 	}
 
 	@Override
-	int link(File output, File object, File elf, String version) throws IOException
+	int link(File output, File object, File elf, String version, String[] libraries) throws IOException
 	{
 		// PSn00bSDK supplies the entry point and initializes the heap before calling main.
 		String[] args = {"-march=r3000", "-mtune=r3000", "-mabi=32", "-msoft-float", "-G0", "-fno-pic", "-mno-abicalls",
 				"-mno-gpopt", "-nostdlib", "-static", "-Wl,--gc-sections", "-T", script.getPath(), "-L" + library.getPath(),
 				object.getPath(), "-Wl,--start-group", "-lpsxgpu_exe_nogprel", "-lpsxetc_exe_nogprel", "-lpsxapi_exe_nogprel",
 				"-lc_exe_nogprel", "-lgcc", "-Wl,--end-group", "-o", elf.getPath()};
-		int status = Host.run(gcc, args);
+		int status = runLink(gcc, args, object, libraries);
 		if (status != 0)
 			return status;
 

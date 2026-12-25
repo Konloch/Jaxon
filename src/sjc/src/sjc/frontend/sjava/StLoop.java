@@ -38,8 +38,36 @@ public abstract class StLoop extends StBreakable
 		super(io, ila, fid, il, ic);
 	}
 	
+	@Override
+	protected void genOutput(Context ctx)
+	{
+		if (loStmt instanceof StBlock && !ctx.arenaBody && !ctx.regionBody)
+		{
+			StBlock body = (StBlock) loStmt;
+
+			if (body.carried != null || body.rewind || body.repeat)
+				LibraryIteration.prepare(body, ctx);
+
+			if (body.repeat)
+				LibraryIteration.call("openLoop", body.frameOffset, ctx);
+		}
+
+		super.genOutput(ctx);
+		innerGenOutputCleanup(ctx);
+	}
+
+	@Override
+	protected void innerGenOutputCleanup(Context ctx)
+	{
+		if (loStmt instanceof StBlock && ((StBlock) loStmt).repeat && !ctx.arenaBody && !ctx.regionBody)
+			LibraryIteration.call("closeLoop", ((StBlock) loStmt).frameOffset, ctx);
+	}
+
 	protected VrblStateList enterLoop(Mthd mthdContext, Context ctx)
 	{
+		if (mthdContext instanceof JMthd)
+			((JMthd) mthdContext).loopDepth++;
+
 		breakVars = mthdContext.vars;
 		return ctx.copyVrblListState(breakVars, mthdContext.checkInitVars);
 	}
@@ -62,6 +90,9 @@ public abstract class StLoop extends StBreakable
 
 	protected int finishLoop(int flowCode, VrblStateList preState, Mthd mthdContext, Context ctx)
 	{
+		if (mthdContext instanceof JMthd)
+			((JMthd) mthdContext).loopDepth--;
+
 		if ((flowCode & FA_NEXT_IS_UNREACHABLE) == 0)
 		{
 			for (VrblStateList state = preState; state != null; state = state.next)

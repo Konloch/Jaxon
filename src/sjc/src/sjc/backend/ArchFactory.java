@@ -20,6 +20,7 @@ package sjc.backend;
 
 import sjc.backend.arm.ARM7;
 import sjc.backend.arm.ARM64;
+import sjc.backend.arm.Thumb;
 import sjc.backend.atmel.ATmega;
 import sjc.backend.atmel.ATmegaOpti;
 import sjc.backend.dennisk.MyCPU;
@@ -78,9 +79,13 @@ public class ArchFactory
 		v.println("  atmega    - Atmel ATmega");
 		ATmega.printParameter(v);
 		v.println("  atmegaopt - optimized Atmel ATmega");
+		v.println("  thumb     - ARMv6-M integer code generation (experimental)");
 		v.println("  arm7      - ARM7 (experimental)");
 		v.println("  arm64     - AArch64 integer code generation (experimental)");
+		v.println("  riscv32   - RV32IM integer code generation (experimental)");
+		v.println("  riscv64   - RV64IM integer code generation (experimental)");
 		v.println("  ppc       - PowerPC 32-bit integer code generation");
+		v.println("  ppc64ilp32 - PowerPC 64-bit registers with 32-bit pointers");
 		v.println("  allegrex  - PSP MIPS integer code generation");
 		v.println("  vr4300    - Nintendo 64 MIPS integer code generation");
 		v.println("  r3000     - PlayStation MIPS integer code generation");
@@ -117,10 +122,16 @@ public class ArchFactory
 
 		if (name.equals("arm64"))
 			return new ARM64();
+		if (name.equals("thumb"))
+			return new Thumb();
 		if (name.equals("arm7"))
 			return new ARM7();
-		if (name.equals("ppc"))
-			return new sjc.backend.ppc.PPC();
+		if (name.equals("riscv32"))
+			return new sjc.backend.riscv.RISCV(4);
+		if (name.equals("riscv64"))
+			return new sjc.backend.riscv.RISCV(8);
+		if (name.equals("ppc") || name.equals("ppc64ilp32"))
+			return new sjc.backend.ppc.PPC(name.equals("ppc64ilp32"));
 		if (name.equals("allegrex") || name.equals("vr4300") || name.equals("r3000") || name.equals("r5900"))
 			return new sjc.backend.mips.MIPS(name);
 		if (name.equals("mycpu"))

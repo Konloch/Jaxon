@@ -668,7 +668,7 @@ public class FrontAdmin
 			ctx.out.print(name);
 			ctx.out.print(" in ");
 			ctx.out.print(inUnit.name);
-			ctx.out.println(ctx.indirScalars ? " (perhaps @SJC.Head is needed)" : "");
+			ctx.out.println(ctx.indirScalars ? " (perhaps @Head is needed)" : "");
 			return false;
 		}
 		if (checkRelOff && var.relOff != relOff)
@@ -685,7 +685,7 @@ public class FrontAdmin
 		{
 			ctx.out.print("variable ");
 			ctx.out.print(name);
-			ctx.out.print(" needs to be in header (use @SJC.Head) in unit ");
+			ctx.out.print(" needs to be in header (use @Head) in unit ");
 			ctx.out.println(inUnit.name);
 			return false;
 		}
@@ -709,7 +709,7 @@ public class FrontAdmin
 		}
 		if (var.location == Vrbl.L_INSTIDS)
 		{
-			errPrint("need header-variable (use @SJC.Head) ", name, inUnit, ctx);
+			errPrint("need header-variable (use @Head) ", name, inUnit, ctx);
 			return AccVar.INV_RELOFF;
 		}
 		return var.relOff;

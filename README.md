@@ -55,17 +55,82 @@ dependencies:
 
 ### Targets
 
+#### Desktop
+
 | Target package | Format | Default output |
 | --- | --- | --- |
-| `windows-x86` | PE | `build/<target>/build.exe` |
-| `windows-amd64` | PE | `build/<target>/build.exe` |
+| `windows-x86` | PE | `build/windows-x86/build.exe` |
+| `windows-amd64` | PE | `build/windows-amd64/build.exe` |
+| `windows-arm64` | PE | `build/windows-arm64/build.exe` |
+| `windows-x86` with `format: dll` | Windows DLL | `build/windows-x86/build.dll` |
+| `windows-amd64` with `format: dll` | Windows DLL | `build/windows-amd64/build.dll` |
+| `windows-arm64` with `format: dll` | Windows DLL | `build/windows-arm64/build.dll` |
 | `linux-x86` | ELF32 | `build/linux-x86/build` |
-| `linux-amd64` | ELF64 | `build/linux-amd64/build` |
-| `macos-amd64` | Mach-O | `build/<target>/build` |
-| `macos-arm64` | Mach-O | `build/<target>/build` |
-| `baremetal-x86` | Boot image | `build/<target>/build.img` |
+| `linux-amd64` | ELF64, including [Steam Deck](docs/steamdeck.md) | `build/linux-amd64/build` |
+| `linux-arm64` | ELF64 | `build/linux-arm64/build` |
+| `linux-riscv64` | Static ELF64 | `build/linux-riscv64/build` |
+| `linux-x86` with `format: so` | ELF shared object | `build/linux-x86/build.so` |
+| `linux-amd64` with `format: so` | ELF shared object | `build/linux-amd64/build.so` |
+| `linux-arm64` with `format: so` | ELF shared object | `build/linux-arm64/build.so` |
+| `freebsd-amd64` | ELF64 | `build/freebsd-amd64/build` |
+| `freebsd-arm64` | ELF64 | `build/freebsd-arm64/build` |
+| `macos-amd64` | Mach-O | `build/macos-amd64/build` |
+| `macos-arm64` | Mach-O | `build/macos-arm64/build` |
+| `macos-amd64` with `format: dylib` | Mach-O dynamic library | `build/macos-amd64/build.dylib` |
+| `macos-arm64` with `format: dylib` | Mach-O dynamic library | `build/macos-arm64/build.dylib` |
+
+#### Mobile
+
+| Target package | Format | Default output |
+| --- | --- | --- |
+| `android-arm64` | Signed NativeActivity APK | `build/android-arm64/build.apk` |
+| `ios-arm64` | Unsigned iPhone IPA | `build/ios-arm64/build.ipa` |
+
+#### Web
+
+| Target package | Format | Default output |
+| --- | --- | --- |
+| `wasm32` | WebAssembly module with 32-bit addresses | `build/wasm32/build.wasm` |
+| `wasm32` with `profile: wasi` | WASI Preview 1 module | `build/wasm32/build.wasm` |
+| `wasm64` | WebAssembly module with 64-bit addresses (Memory64) | `build/wasm64/build.wasm` |
+
+#### Consoles
+
+| Target package | Format | Default output |
+| --- | --- | --- |
+| `gba` | Game Boy Advance ROM | `build/gba/build.gba` |
+| `nds` | Nintendo DS ROM | `build/nds/build.nds` |
+| `3ds` | Nintendo 3DS 3DSX | `build/3ds/build.3dsx` |
+| `n64` | Nintendo 64 Z64 ROM | `build/n64/build.z64` |
+| `gamecube` | Nintendo GameCube DOL | `build/gamecube/build.dol` |
+| `wii` | Nintendo Wii DOL | `build/wii/build.dol` |
+| `wiiu` | Nintendo Wii U RPX | `build/wiiu/build.rpx` |
+| `switch` | Nintendo Switch NRO | `build/switch/build.nro` |
+| `psp` | PlayStation Portable PBP | `build/psp/EBOOT.PBP` |
+| `vita` | PlayStation Vita VPK | `build/vita/build.vpk` |
+| `ps1` | PlayStation PS-X EXE | `build/ps1/build.exe` |
+| `ps2` | PlayStation 2 ELF | `build/ps2/build.elf` |
+| `ps3` | PlayStation 3 PPU ELF | `build/ps3/sample.elf` |
+| `xbox` | Microsoft Xbox XBE | `build/xbox/default.xbe` |
+| `xbox360` | Microsoft Xbox 360 XEX | `build/xbox360/sample.xex` |
+
+#### Baremetal
+
+| Target package | Format | Default output |
+| --- | --- | --- |
+| `baremetal-x86` | Boot image | `build/baremetal-x86/build.img` |
 | `baremetal-x86` with `format: iso` | El Torito boot CD | `build/baremetal-x86/build.iso` |
-| `baremetal-amd64` | Boot image | `build/<target>/build.img` |
+| `baremetal-amd64` | Boot image | `build/baremetal-amd64/build.img` |
+| `baremetal-riscv32` | QEMU virt ELF32 | `build/baremetal-riscv32/build.elf` |
+| `baremetal-riscv64` | QEMU virt ELF64 | `build/baremetal-riscv64/build.elf` |
+
+#### Embedded
+
+| Target package | Format | Default output |
+| --- | --- | --- |
+| `esp32-c3` | ESP32-C3 ROM image | `build/esp32-c3/build.bin` |
+| `rp2040` | Raspberry Pi Pico ARMv6-M UF2 | `build/rp2040/build.uf2` |
+| `pico2` | RP2350 RISC-V UF2 | `build/pico2/build.uf2` |
 | `atmega` | Intel HEX | `build/atmega/build.hex` |
 
 #### Target notes

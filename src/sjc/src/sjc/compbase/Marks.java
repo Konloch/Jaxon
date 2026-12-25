@@ -62,4 +62,6 @@ public class Marks
 	public final static int K_NTCB = 0x40000; //native callback, to not clean up in return statement
 	public final static int K_NUCH = 0x80000; //suppress unchecked generic warnings in this method
 	public final static int K_EXPORT = 0x100000; //export through the native library interface
+	public final static int K_CALLBACK = 0x200000; //typed native function pointer
+	public final static int K_STARTUP = 0x400000; //one-shot class in writable code memory
 }

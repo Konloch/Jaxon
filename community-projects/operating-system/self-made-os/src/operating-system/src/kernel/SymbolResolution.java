@@ -21,7 +21,7 @@ public class SymbolResolution
 		bootloader.owner = cd;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static SMthdBlock findMethodBlock(int addr)
 	{
 		if (addr >= BOOTLOADER_START && addr <= BOOTLOADER_END)
@@ -29,7 +29,7 @@ public class SymbolResolution
 		return searchPackageRecursive(addr, SPackage.root);
 	}
 	
-	@SJC.Inline
+	@Inline
 	private static SMthdBlock searchPackageRecursive(int addr, SPackage pack)
 	{
 		SMthdBlock retval = null;
@@ -48,7 +48,7 @@ public class SymbolResolution
 		return null;
 	}
 	
-	@SJC.Inline
+	@Inline
 	private static SMthdBlock searchClass(int addr, SClassDesc cl)
 	{
 		SMthdBlock retval = null;
@@ -64,7 +64,7 @@ public class SymbolResolution
 		return null;
 	}
 	
-	@SJC.Inline
+	@Inline
 	private static SMthdBlock checkMethods(int addr, SMthdBlock mthd)
 	{
 		while (mthd != null)

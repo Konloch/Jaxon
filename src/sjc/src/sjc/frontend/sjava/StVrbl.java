@@ -51,10 +51,12 @@ import sjc.frontend.ExVal;
 
 public class StVrbl extends Stmt
 {
+	LibraryOwnership ownership;
+	boolean clearReferences;
 	protected Vrbl varList;
 	private Mthd method;
 	private final boolean forceInit; //needed for re-initialization of loop-variables
-	private int varCount; //last variable's nextPointer will be modified, remember how many vars belong here
+	int varCount; //last variable's nextPointer will be modified, remember how many vars belong here
 	
 	protected StVrbl(Vrbl iv, boolean ifi)
 	{
@@ -245,7 +247,7 @@ public class StVrbl extends Stmt
 				var.propagated = localConstant(var, ctx);
 
 			if (var.propagated == null)
-				var.genInitCode(forceInit, ctx);
+				var.genInitCode(forceInit || clearReferences && var.init == null && var.type.getRegType(ctx) == StdTypes.T_PTR, ctx);
 		}
 	}
 }

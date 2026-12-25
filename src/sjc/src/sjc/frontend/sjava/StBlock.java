@@ -23,6 +23,7 @@ import sjc.backend.x86.X86Registers;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
 import sjc.frontend.ExVal;
+import sjc.output.SharedLibrary;
 
 /**
  * StBlock: block of statements
@@ -66,6 +67,16 @@ import sjc.frontend.ExVal;
 public class StBlock extends StBreakable
 {
 	protected Stmt stmts;
+	private LibraryLifetime owners;
+	int poolOffset;
+	int scopeOffset;
+	int frameOffset;
+	boolean rewind;
+	boolean repeat;
+	LibraryIteration.Cache frameCaches;
+	LibraryIteration.Root carried;
+	LibraryLocalGraph.Scope scopes;
+	LibraryOwnership exits;
 	
 	protected StBlock(StBreakable io, StringList ila, int fid, int il, int ic)
 	{
@@ -248,6 +259,17 @@ public class StBlock extends StBreakable
 		return tailOperand(binary.le) && tailOperand(binary.ri);
 	}
 	
+	boolean hasOwners()
+	{
+		return owners != null;
+	}
+
+	protected void innerGenOutputCleanup(Context ctx)
+	{
+		if (owners != null)
+			LibraryLifetime.close(owners, ctx);
+	}
+
 	protected void genOutput(Context ctx, VrblList inits)
 	{
 		breakDest = ctx.arch.getUnlinkedInstruction();
@@ -276,11 +298,49 @@ public class StBlock extends StBreakable
 			}
 		}
 
+		LibraryLifetime previous = owners;
+		owners = poolOffset == 0 ? null : LibraryLifetime.pool(poolOffset, ctx);
+
+		if (frameOffset != 0 && !ctx.arenaBody && !ctx.regionBody)
+		{
+			// A cached pointer is valid only while the frame holding its pin is live.
+			for (LibraryIteration.Cache cache = frameCaches; cache != null; cache = cache.next)
+				LibraryTransferOutput.clear(cache.offset, ctx);
+
+			if (rewind)
+				LibraryShares.close("releaseSince", frameOffset, ctx);
+			else
+				owners = LibraryLifetime.frame(this, owners, ctx);
+		}
+
+		LibraryLocalGraph.Scope scope = scopes;
 		while (stmt != null)
 		{
-			stmt.genOutput(ctx);
+			if (ctx.imgOut instanceof SharedLibrary)
+			{
+				if (scope != null && scope.first == stmt)
+				{
+					owners = LibraryLifetime.scope(scopeOffset, scope.last, owners, ctx);
+					scope = scope.next;
+				}
+
+				owners = LibraryLifetime.output(stmt, owners, ctx);
+				LibraryLifetime.finish(stmt, owners, ctx);
+
+				for (LibraryOwnership exit = exits; exit != null; exit = exit.next)
+					if (exit.last == stmt)
+						LibraryLifetime.exit(exit, ctx);
+			}
+			else
+				stmt.genOutput(ctx);
+
 			stmt = stmt.nextStmt;
 		}
+
+		if (owners != null)
+			LibraryLifetime.close(owners, ctx);
+
+		owners = previous;
 
 		if (tail != null)
 			tail.tailDest = null;

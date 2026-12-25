@@ -59,6 +59,8 @@ import sjc.debug.CodePrinter;
 public class ExCall extends ExAbsCall
 {
 	protected String id;
+	boolean regionCall;
+	int poolArguments;
 	protected int magicType; //==0 if not a magic call
 	private boolean noCall; //only used for dummy-super()-calls
 	private ExRead read;

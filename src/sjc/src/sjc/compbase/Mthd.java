@@ -94,6 +94,7 @@ public abstract class Mthd extends Token
 	public Overload extraOverrides, extraSlots;
 	public Mthd redirect; //will be null if the method is not redirected
 	public String linkSymbol;
+	public String importModule, importSymbol;
 	public Vrbl nativeAddress; //will be null if method if not native
 	public QualIDList throwsList; //will be null if method does not throw anything
 	//required fields for interface-checks, overloading and code-generation

@@ -137,7 +137,7 @@ public class SJava extends Language
 		//store required variables
 		ctx = iCtx;
 		inText = new TextReader();
-		s = new SScanner();
+		s = ctx.newJavaScanner();
 		p = new JParser();
 		strTmp = new StringList(null, "java");
 		strTmp.next = new StringList(null, "lang");

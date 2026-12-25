@@ -266,7 +266,7 @@ class ExArrayValues extends ExNew
 			if (!prepare(unitContext, mthdContext, resolveFlags, ctx))
 				return false;
 
-			if (!constant || !shared && !hasArrayDeepCopy(ctx))
+			if (!constant || !shared && (ctx.imgOut instanceof sjc.output.SharedLibrary || !hasArrayDeepCopy(ctx)))
 				return super.resolve(unitContext, mthdContext, resolveFlags, preferredType, ctx);
 
 			if (shared)

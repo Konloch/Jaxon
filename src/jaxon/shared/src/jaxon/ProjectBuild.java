@@ -2,6 +2,7 @@ package jaxon;
 
 import java.io.*;
 import java.util.HashSet;
+import java.util.Properties;
 import java.util.Set;
 import yaml.Yaml;
 
@@ -12,23 +13,26 @@ import yaml.Yaml;
 class ProjectBuild
 {
 	static final String DEFAULT_MAIN = "app.Main";
-	static final String BUNDLED_VERSION = "1.1.4";
 	private static final String[] PROJECT_FIELDS = {"name", "main", "version", "symbols", "sources", "runtime", "targets", "dependencies", "javascript", "html", "resources"};
-	private static final String[] TARGET_FIELDS = {"version", "arch", "console", "format", "profile", "backend", "sdk", "bootloader", "output", "native", "bindings", "platform", "export", "embed", "sources"};
+	private static final String[] TARGET_FIELDS = {"version", "arch", "console", "format", "profile", "backend", "sdk", "bootloader", "output", "native", "bindings", "platform", "export", "embed", "sources", "software", "libraries", "package", "versionCode", "signing", "imageSize"};
+	private String imageSize;
+	private int versionCode = 1;
+	private AndroidSigning signing;
 	private WebExport web;
+	private SourcePaths window;
 	String id, name, version;
-	private String profile, qualified, mainClass, projectVersion;
+	private String profile, qualified, mainClass, projectVersion, applicationName, packageName;
 	private File output, map, bootloader, header;
 	private File[] auxiliary = new File[0];
 	private NativeDependencies libraries;
-	private boolean symbols, library, analyze;
-	private String[] sourceRoots;
+	private boolean symbols, library, analyze, release;
+	private String[] sourceRoots, consoleLibraries;
 	private RuntimeSources runtime;
 	private String backend;
 	File localSdk;
 	private SourcePaths inputs = new SourcePaths();
 
-	static int run(String selection, String[] arguments, boolean analyze)
+	static int run(String selection, String[] arguments, boolean analyze, boolean release)
 	{
 		try
 		{
@@ -44,6 +48,20 @@ class ProjectBuild
 				Yaml manifest = manifest(source);
 				ProjectBuild[] builds = targets(manifest);
 				selected = select(builds, selection, arguments == null ? null : Host.target());
+
+				if (release)
+				{
+					if (selected == null && builds.length == 1)
+						selected = builds[0];
+
+					if (selected == null || !selected.name.equals("android"))
+						throw new IOException("Usage: jaxon build android-arm64 --release");
+
+					if (selected.signing == null)
+						throw new IOException("Android release builds require signing in jaxon.yaml");
+
+					selected.release = true;
+				}
 
 				for (ProjectBuild build : builds)
 					build.analyze = analyze;
@@ -88,8 +106,9 @@ class ProjectBuild
 			if (target == null)
 				target = Host.target();
 
-			if (!desktop(target))
-				throw new IOException("Expected a desktop target, for example windows-amd64. Got " + target);
+			if (!desktop(target) && !target.equals("android-arm64") && !target.equals("android") &&
+					!target.equals("ios-arm64") && !target.equals("ios"))
+				throw new IOException("Expected a desktop, Android or iOS target. Got " + target);
 
 			ProjectBuild build = new ProjectBuild();
 			build.analyze = analyze;
@@ -98,11 +117,13 @@ class ProjectBuild
 			build.map = new File(build.output.getPath() + ".sym.txt");
 			build.mainClass = new HostIO().singleMain(source, name);
 
+			build.application(name);
+
 			Closeable handle = Host.lockProject();
 
 			try
 			{
-				Deploy packages = Deploy.sdk(build.name, build.id);
+				Deploy packages = Deploy.sdk(build.sdkName(), build.id);
 				build.sources(packages, null, null, source);
 
 				int code = compile(new ProjectBuild[]{build}, packages);
@@ -232,7 +253,7 @@ class ProjectBuild
 
 			if (handheld(build.name))
 			{
-				int result = DevkitARM.build(build.name, build.inputs, build.mainClass, build.output, build.analyze, build.projectVersion);
+				int result = DevkitARM.build(build.name, build.inputs, build.mainClass, build.output, build.analyze, build.projectVersion, build.consoleLibraries);
 				if (result != 0)
 					return result;
 
@@ -246,9 +267,17 @@ class ProjectBuild
 
 			HostIO host = new HostIO();
 			host.projectVersion = build.projectVersion;
+			host.applicationName = build.applicationName;
+			host.packageName = build.packageName;
+			host.versionCode = build.versionCode;
+			host.imageSize = build.imageSize;
+			host.signing = build.release ? build.signing : null;
 			host.targetPlatform = build.name;
+			host.desktopStack = desktop(build.name) && !build.library && build.localSdk == null && build.backend == null &&
+					(build.qualified.endsWith("-x86") || build.qualified.endsWith("-amd64"));
 			host.libraries = build.libraries;
 			host.runtime = build.inputs.runtime;
+			host.window = build.window;
 
 			if (sdk != null && build.libraries != null)
 				host.sdkRoot = sdk.getPath() + Host.separator();
@@ -277,7 +306,10 @@ class ProjectBuild
 				}
 
 				if (build.library)
-					host.library(kernel, build.output.getName());
+				{
+					host.library(kernel, build.output.getName(), build.profile);
+					build.inputs.add(LibraryArena.PATH);
+				}
 				else if (build.mainClass != null || kernel.isFile())
 					host.entrypoint(kernel, build.mainClass);
 			}
@@ -368,7 +400,9 @@ class ProjectBuild
 			if (target.type() == Yaml.MAPPING)
 				build.web = WebExport.configure(manifest, target, build.profile, build.output, build.header);
 
-			boolean application = build.name.equals("baremetal") || build.localSdk != null;
+			build.application(projectName);
+
+			boolean application = build.name.equals("baremetal") || build.name.equals("android") || build.name.equals("ios") || build.localSdk != null;
 			if (desktop(build.name) || wasm(build.name) || handheld(build.name) || application)
 				build.mainClass = mainClass;
 
@@ -396,11 +430,14 @@ class ProjectBuild
 
 		for (ProjectBuild image : builds)
 		{
-			if (image.bootloader == null && image.libraries == null)
+			if (image.bootloader == null && image.libraries == null && image.signing == null)
 				continue;
 
 			for (ProjectBuild build : builds)
 			{
+				if (image.signing != null && build.overlaps(image.signing.keystore))
+					throw new IOException("Target output would replace the Android keystore");
+
 				if (image.bootloader != null && build.overlaps(image.bootloader))
 					throw new IOException("Target output would replace bootloader: " + image.bootloader.getPath());
 
@@ -431,11 +468,14 @@ class ProjectBuild
 	{
 		String value = Jaxon.lower(key);
 
-		if (value.equals("stdlib-windows") || value.equals("stdlib-linux") || value.equals("stdlib-macos"))
+		if (value.equals("stdlib-windows") || value.equals("stdlib-linux") || value.equals("stdlib-macos") || value.equals("stdlib-baremetal"))
 			return value.substring(7);
 
 		if (value.equals("os-baremetal"))
 			return "baremetal";
+
+		if (firmwareBoard(value))
+			return value;
 
 		String name = platform(value);
 		int dash = value.indexOf('-');
@@ -451,14 +491,24 @@ class ProjectBuild
 		return name;
 	}
 
+	private void application(String projectName) throws IOException
+	{
+		if (!name.equals("android") && !name.equals("ios"))
+			return;
+
+		applicationName = projectName == null ? "Jaxon" : projectName;
+		packageName = name.equals("ios") ? IosIpa.identifier(applicationName, packageName) : AndroidApk.packageName(applicationName, packageName);
+	}
+
 	static String platform(String key)
 	{
-		if (wasm(key) || handheld(key))
+		if (wasm(key) || handheld(key) || firmwareBoard(key))
 			return key;
 
 		int dash = key.indexOf('-');
 		String name = dash < 0 ? key : key.substring(0, dash);
-		if(name.equals("windows") || name.equals("linux") || name.equals("macos") || name.equals("baremetal") || name.equals("atmega"))
+		if (name.equals("windows") || name.equals("linux") || name.equals("macos") || name.equals("freebsd") || name.equals("android") || name.equals("ios") ||
+				name.equals("baremetal") || name.equals("atmega"))
 			return name;
 
 		if(name.equals("mac"))
@@ -467,6 +517,11 @@ class ProjectBuild
 			return "baremetal";
 
 		return null;
+	}
+
+	private static boolean firmwareBoard(String name)
+	{
+		return name.equals("esp32-c3") || name.equals("pico2") || name.equals("rp2040");
 	}
 
 	static boolean bundled(String name)
@@ -478,11 +533,15 @@ class ProjectBuild
 	{
 		return name.equals("gba") || name.equals("nds") || name.equals("switch") || name.equals("3ds") ||
 				name.equals("vita") || name.equals("psp") || name.equals("n64") || name.equals("gamecube") ||
-				name.equals("wii") || name.equals("wiiu") || name.equals("ps1") || name.equals("ps2");
+				name.equals("wii") || name.equals("wiiu") || name.equals("ps1") || name.equals("ps2") || name.equals("ps3") ||
+				name.equals("xbox") || name.equals("xbox360") || Console64.supports(name);
 	}
 
 	private static String handheldFormat(String name)
 	{
+		if (Console64.supports(name))
+			return name.equals("ps4") ? "pkg" : "appx";
+
 		if (name.equals("switch"))
 			return "nro";
 
@@ -507,8 +566,14 @@ class ProjectBuild
 		if (name.equals("ps1"))
 			return "exe";
 
-		if (name.equals("ps2"))
+		if (name.equals("ps2") || name.equals("ps3"))
 			return "elf";
+
+		if (name.equals("xbox"))
+			return "xbe";
+
+		if (name.equals("xbox360"))
+			return "xex";
 
 		return name;
 	}
@@ -521,7 +586,7 @@ class ProjectBuild
 	static boolean desktop(String key)
 	{
 		String id = targetName(key);
-		return id != null && (id.startsWith("windows") || id.startsWith("linux") || id.startsWith("macos"));
+		return id != null && (id.startsWith("windows") || id.startsWith("linux") || id.startsWith("macos") || id.startsWith("freebsd"));
 	}
 
 	static int versionSuffix(String key)
@@ -533,6 +598,12 @@ class ProjectBuild
 		return -1;
 	}
 
+	static String hostArchitecture() throws IOException
+	{
+		String host = Host.target();
+		return host.substring(host.indexOf('-') + 1);
+	}
+
 	private static String architecture(String name, String arch)
 	{
 		if (name == null || wasm(name) || handheld(name))
@@ -540,6 +611,16 @@ class ProjectBuild
 
 		if (name.equals("atmega"))
 			return arch.equals("avr") ? arch : null;
+
+		if (name.equals("android") || name.equals("ios"))
+			return arch.equals("arm64") ? arch : null;
+
+		if (firmwareBoard(name))
+			return arch.equals(name.equals("rp2040") ? "thumb" : "riscv32") ? arch : null;
+
+		if (arch.equals("riscv64") && (name.equals("linux") || name.equals("baremetal")) ||
+				arch.equals("riscv32") && name.equals("baremetal"))
+			return arch;
 
 		if (arch.equals("ia32"))
 			arch = "x86";
@@ -633,6 +714,81 @@ class ProjectBuild
 		return value;
 	}
 
+	static boolean forceSoftware() throws IOException
+	{
+		String value = System.getenv("JAXON_SOFTWARE");
+
+		if (value == null)
+		{
+			File file = new File("jaxon.properties");
+			Host.checkPath(file);
+
+			if (!file.isFile())
+				return false;
+
+			Properties properties = new Properties();
+			FileInputStream input = new FileInputStream(file);
+
+			try
+			{
+				properties.load(input);
+			}
+			finally
+			{
+				input.close();
+			}
+
+			value = properties.getProperty("jaxon.software", "false");
+		}
+
+		return value.equals("1") || value.equalsIgnoreCase("true");
+	}
+
+	private Yaml renderSources(Yaml options) throws IOException
+	{
+		Yaml software = options.get("software"), libraries = options.get("libraries");
+
+		if (software != null && forceSoftware())
+			return software;
+
+		if (libraries != null)
+		{
+			if (!handheld(name) || libraries.type() != Yaml.SEQUENCE)
+				throw new IOException("libraries must be a list of console linker inputs");
+
+			SourcePaths inputs = new SourcePaths();
+			for (Yaml item : libraries)
+			{
+				String value = item.stringValue();
+
+				if (value.startsWith("-l") && value.length() > 2 && !badPathChar(value))
+					inputs.append(value);
+				else
+				{
+					File file = projectPath(null, value, "Console archive");
+
+					if (!value.endsWith(".a"))
+						throw new IOException("Expected an archive or -l library: " + value);
+
+					if (!file.isFile())
+					{
+						if (software == null)
+							throw new IOException("Missing console archive " + file);
+
+						System.out.println("Missing " + file + ", using software rendering for " + name);
+						return software;
+					}
+
+					inputs.append(file.toPath().toRealPath().toString());
+				}
+			}
+
+			consoleLibraries = inputs.array();
+		}
+
+		return options.get("sources");
+	}
+
 	private void configure(String key, Yaml options) throws IOException
 	{
 		id = targetName(key);
@@ -654,7 +810,7 @@ class ProjectBuild
 			fields(options, TARGET_FIELDS);
 			version = option(options, "version");
 
-			Yaml sources = options.get("sources");
+			Yaml sources = renderSources(options);
 			if (sources != null)
 			{
 				if (sourceRoots == null && new File("src").isDirectory())
@@ -665,6 +821,26 @@ class ProjectBuild
 		}
 
 		String arch = option(options, "arch"), format = option(options, "format");
+		packageName = option(options, "package");
+
+		if (packageName != null && !name.equals("android") && !name.equals("ios"))
+			throw new IOException("package is only supported by Android and iOS");
+
+		imageSize = option(options, "imageSize");
+		if (imageSize != null && !name.equals("android") && !name.equals("ios"))
+			throw new IOException("imageSize is only supported by Android and iOS");
+
+		if (options != null && (options.get("versionCode") != null || options.get("signing") != null))
+		{
+			if (!name.equals("android"))
+				throw new IOException("versionCode and signing are only supported by Android");
+
+			versionCode = AndroidManifest.versionCode(option(options, "versionCode"));
+
+			if (options.get("signing") != null)
+				signing = new AndroidSigning(options.get("signing"));
+		}
+
 		String selected = option(options, "profile");
 		String bindings = option(options, "bindings");
 		String loader = option(options, "bootloader");
@@ -687,8 +863,8 @@ class ProjectBuild
 
 		if (sdk != null)
 		{
-			if (!name.equals("baremetal") && !name.equals("atmega"))
-				throw new IOException("A local SDK is only supported by baremetal and atmega");
+			if (!name.equals("baremetal") && !name.equals("atmega") && !firmwareBoard(name))
+				throw new IOException("A local SDK is only supported by baremetal, atmega, esp32-c3, pico2 and rp2040");
 
 			if (version != null)
 				throw new IOException("Choose either sdk or version for " + id);
@@ -712,7 +888,9 @@ class ProjectBuild
 		}
 
 		int dash = id.indexOf('-');
-		if (dash >= 0)
+		if (firmwareBoard(name))
+			arch = name.equals("rp2040") ? "thumb" : "riscv32";
+		else if (dash >= 0)
 		{
 			String suffix = id.substring(dash + 1);
 			if (arch != null && !arch.equals(suffix))
@@ -722,7 +900,7 @@ class ProjectBuild
 		}
 		else if (wasm(name))
 			arch = name;
-		else if (name.equals("switch"))
+		else if (name.equals("switch") || name.equals("android") || name.equals("ios"))
 			arch = "arm64";
 		else if (name.equals("3ds"))
 			arch = "arm11";
@@ -732,34 +910,53 @@ class ProjectBuild
 			arch = "mips";
 		else if (name.equals("n64") || name.equals("ps2"))
 			arch = "mips64";
-		else if (name.equals("gamecube") || name.equals("wii") || name.equals("wiiu"))
+		else if (name.equals("gamecube") || name.equals("wii") || name.equals("wiiu") || name.equals("ps3") || name.equals("xbox360"))
 			arch = "powerpc";
+		else if (name.equals("xbox"))
+			arch = "x86";
+		else if (Console64.supports(name))
+			arch = "amd64";
 		else if (handheld(name))
 			arch = name.equals("nds") ? "arm9" : "arm7";
 		else if (arch == null && name.equals("atmega"))
 			arch = "avr";
+		else if (arch == null && name.equals("baremetal"))
+			arch = "amd64";
 		else if (arch == null)
-			arch = name.equals("macos") || name.equals("baremetal") ? "amd64" : "x86";
+		{
+			arch = hostArchitecture();
 
-		qualified = dash >= 0 || wasm(name) ? id : name + '-' + arch;
+			if (name.equals("macos") && arch.equals("x86"))
+				arch = "amd64";
+		}
+
+		qualified = dash >= 0 || wasm(name) || firmwareBoard(name) ? id : name + '-' + arch;
 		String required = "pe";
 		library = format != null && (name.equals("windows") && format.equals("dll") ||
 				name.equals("linux") && format.equals("so") || name.equals("macos") && format.equals("dylib"));
 
-		if (library)
+		if (arch.equals("riscv32") || arch.equals("riscv64") || arch.equals("thumb"))
 		{
-			if (arch.equals("arm64") && !name.equals("macos"))
-				throw new IOException("ARM64 shared library output is only supported on macOS");
+			if (library || libs != null)
+				throw new IOException("Firmware and RISC-V targets do not support shared libraries or native dependencies");
 
+			if (!name.equals("linux") && localSdk == null)
+				throw new IOException("Specify a local sdk for " + qualified);
+
+			required = name.equals("esp32-c3") ? "bin" : firmwareBoard(name) ? "uf2" : "elf";
+			profile = name.equals("linux") ? "lin-riscv64" : name.equals("baremetal") ? "os-" + arch : name;
+		}
+		else if (library)
+		{
 			if (console != null || backend != null || libs != null)
 				throw new IOException("Shared library targets do not support console, backend or native");
 
 			required = format;
 
 			if (name.equals("windows"))
-				profile = arch.equals("amd64") ? "win-dll64" : "win-dll";
+				profile = arch.equals("arm64") ? "win-dll-arm64" : arch.equals("amd64") ? "win-dll64" : "win-dll";
 			else if (name.equals("linux"))
-				profile = arch.equals("amd64") ? "lin-so64" : "lin-so";
+				profile = arch.equals("arm64") ? "lin-so-arm64" : arch.equals("amd64") ? "lin-so64" : "lin-so";
 			else
 				profile = arch.equals("arm64") ? "mac-dylib-arm64" : "mac-dylib-amd64";
 		}
@@ -778,6 +975,21 @@ class ProjectBuild
 		{
 			required = "wasm";
 			profile = selected != null && selected.equals("wasi") ? selected : name;
+		}
+		else if (name.equals("android"))
+		{
+			profile = "android-arm64";
+			required = "apk";
+		}
+		else if (name.equals("ios"))
+		{
+			profile = "ios-arm64";
+			required = "ipa";
+		}
+		else if (name.equals("freebsd"))
+		{
+			required = "elf";
+			profile = "freebsd-" + arch;
 		}
 		else if(name.equals("linux"))
 		{
@@ -844,6 +1056,9 @@ class ProjectBuild
 			throw new IOException(name + " requires format " + required);
 
 		String standard = bootloader == null ? defaultOutput(id, "build") : "build/" + id + "/build.iso";
+		if (profile.startsWith("os-riscv"))
+			standard = defaultOutput(qualified, "build");
+
 		if (library)
 			standard = "build/" + id + "/build." + required;
 
@@ -910,12 +1125,24 @@ class ProjectBuild
 
 		if (name.equals("windows"))
 			file += ".exe";
+		else if (name.equals("android"))
+			file += ".apk";
+		else if (name.equals("ios"))
+			file += ".ipa";
+		else if (name.equals("esp32-c3"))
+			file += ".bin";
+		else if (name.equals("pico2") || name.equals("rp2040"))
+			file += ".uf2";
+		else if (id.startsWith("baremetal-riscv"))
+			file += ".elf";
 		else if (name.equals("baremetal"))
 			file += ".img";
 		else if (name.equals("atmega"))
 			file += ".hex";
 		else if (name.equals("psp"))
 			file = "EBOOT.PBP";
+		else if (name.equals("xbox"))
+			file = "default.xbe";
 		else if (handheld(name))
 			file += "." + handheldFormat(name);
 		else if (wasm(name))
@@ -938,6 +1165,12 @@ class ProjectBuild
 			suffixes = new String[]{".o", ".elf", ".tmp"};
 		else if (name.equals("ps2"))
 			suffixes = new String[]{".o"};
+		else if (name.equals("ps3"))
+			suffixes = new String[]{".o", ".c", ".S", ".ld", ".ppu.o"};
+		else if (Console64.supports(name))
+			suffixes = new String[]{".bin", ".s", ".o", ".elf", ".eboot.bin"};
+		else if (name.equals("xbox"))
+			suffixes = new String[]{".c", ".s", ".bin", ".obj", ".start.obj", ".exe", ".map"};
 		else
 			suffixes = new String[]{".o", ".elf"};
 
@@ -979,13 +1212,27 @@ class ProjectBuild
 		return a.equals(b) || a.startsWith(b + Host.separator()) || b.startsWith(a + Host.separator());
 	}
 
+	String sdkName()
+	{
+		return name.equals("android") || name.equals("freebsd") ? "linux" : name.equals("ios") ? "macos" : name;
+	}
+
 	private String runtimeArch()
 	{
+		if (name.equals("android") || name.equals("ios"))
+			return "arm64";
+
+		if (name.equals("freebsd"))
+			return profile.substring(8);
+
 		if (backend != null || !name.equals("windows") && !name.equals("linux"))
 			return null;
 
 		if (profile.endsWith("-arm64"))
 			return "arm64";
+
+		if (profile.equals("lin-riscv64"))
+			return "riscv64";
 
 		return profile.endsWith("64") ? "amd64" : null;
 	}
@@ -1001,13 +1248,37 @@ class ProjectBuild
 			WasmRuntime.sources(inputs, profile.equals("wasi"), name.equals("wasm64"));
 		else if (handheld(name))
 			DevkitARM.sources(inputs, name);
+		else if (profile.startsWith("os-riscv") || firmwareBoard(name))
+		{
+			File board = new File(localSdk, "arch/" + (firmwareBoard(name) ? name : "virt") + "/src");
+
+			if (board.isDirectory())
+				inputs.add(board.getPath());
+		}
 		else if (localSdk == null)
 			packages.addSources(id, name, backend == null ? inputs : new SourcePaths(), selected, runtimeArch());
 
-		if (web != null)
-			WebRuntime.sources(inputs, "js");
-		else if (backend == null && (profile.equals("win-exe") || profile.equals("win-app") || profile.equals("llb")) && packages.desktopFrame(id))
-			WebRuntime.sources(inputs, name);
+		boolean desktop64 = profile.equals("win-exe64") || profile.equals("win-app64") ||
+				profile.equals("win-exe-arm64") || profile.equals("win-app-arm64") ||
+				profile.equals("lin64") || profile.equals("lin-arm64") || profile.equals("llb64") || profile.equals("llb-arm64") ||
+				profile.equals("freebsd-amd64") || profile.equals("freebsd-arm64") ||
+				profile.equals("mac-amd64") || profile.equals("mac-arm64");
+
+		if (name.equals("android") || name.equals("ios"))
+		{
+			window = new SourcePaths();
+			WebRuntime.sources(window, name, name.equals("android"));
+		}
+		else if (web != null)
+			WebRuntime.sources(inputs, "js", false);
+		else if (backend == null && (desktop64 || profile.equals("win-exe") || profile.equals("win-app") || profile.equals("llb") ||
+				profile.equals("lin") || profile.equals("freebsd-x86")) && packages.desktopFrame(id))
+		{
+			if (desktop64 || profile.equals("lin"))
+				window = new SourcePaths();
+
+			WebRuntime.sources(window != null ? window : inputs, name, desktop64);
+		}
 
 		if (backend != null)
 			addSourceDirectory(backend, "OS backend");
@@ -1041,9 +1312,9 @@ class ProjectBuild
 		if (web != null)
 			web.collect(packages, selected);
 
-		if(name.equals("macos"))
+		if (name.equals("macos"))
 		{
-			String arch = profile.equals("mac-arm64") || profile.equals("mac-dylib-arm64") ? "arm64" : "amd64";
+			String arch = profile.endsWith("-arm64") ? "arm64" : "amd64";
 			String[] roots = inputs.array();
 			inputs = new SourcePaths();
 

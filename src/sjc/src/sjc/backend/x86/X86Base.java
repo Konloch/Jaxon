@@ -323,6 +323,8 @@ public abstract class X86Base extends Architecture
 	protected final static int I_POPdummy = 0xFFFA; //POPdummy is used only in IA32 and equals "POP ECX"
 	protected final static int I_INTCALL = 0xFFFB;
 	protected final static int I_MOVarray = 0xFFFC;
+	protected final static int I_STATE = 0xFFFD;
+	protected final static int I_MOVQ = 0xFFFE;
 	
 	//helper for the register coding
 	protected final static int RS_L = 0x1; //AL, BL, ...
@@ -604,6 +606,36 @@ public abstract class X86Base extends Architecture
 		return mem.getAddrAsInt(loc, off);
 	}
 
+	protected void genStateAddress(int dst, AccVar field)
+	{
+		// IA32 uses the return address of a call to the next instruction as its base.
+		if (relocBytes == 4)
+			ins(I_PUSHip);
+
+		Instruction i = getUnlinkedInstruction();
+		appendInstruction(i);
+		i.type = I_STATE;
+		i.reg0 = dst;
+		i.iPar1 = ((SharedLibrary) ctx.imgOut).field(field);
+
+		int reg = dst >> 4 & 7;
+
+		if (relocBytes == 4)
+		{
+			i.putByte(0x58 | reg);
+			i.putByte(0x8D);
+			i.putByte(0x80 | reg << 3 | reg);
+		}
+		else
+		{
+			i.putByte((dst & AMD64.NRG) == 0 ? 0x48 : 0x4C);
+			i.putByte(0x8D);
+			i.putByte(0x05 | reg << 3);
+		}
+
+		i.putInt(0);
+	}
+
 	private void simplifyBranches(Instruction first)
 	{
 		for (Instruction branch = first; branch != null; branch = branch.next)
@@ -681,6 +713,8 @@ public abstract class X86Base extends Architecture
 			{
 				if (i.type == I_INTCALL)
 					i.type = I_CALLreg;
+				else if (i.type == I_STATE)
+					library.access(mthdContainer, i.iPar1, offset + 3, relocBytes == 4 ? offset : offset + i.size);
 				else if (i.type == I_CALLimm && i.refMthd != null)
 					library.call(mthdContainer, i.refMthd, offset + 1);
 				else if (i.type == I_CALLreg || i.type == I_CALLmem || i.type == I_MAGC)
@@ -733,8 +767,11 @@ public abstract class X86Base extends Architecture
 	{
 		if ((src = getReg(1, src, StdTypes.T_PTR, false)) == 0)
 			return;
+
 		ins(I_MOVregreg, rInst, src);
-		ins(I_MOVregmem, rClss, src, -relocBytes);
+
+		if (!(ctx.imgOut instanceof SharedLibrary))
+			ins(I_MOVregmem, rClss, src, -relocBytes);
 	}
 	
 	public void genSaveInstContext()
@@ -779,6 +816,41 @@ public abstract class X86Base extends Architecture
 		ins(I_CALLreg, target).type = I_INTCALL;
 		ins(I_MOVregreg, stack, saved);
 		appendInstruction(done);
+	}
+
+	@Override
+	public void genCallCallback(Mthd dest, int resultType)
+	{
+		Instruction invoke = getUnlinkedInstruction();
+		Instruction done = getUnlinkedInstruction();
+		int target = mPtr | R_AX, stack = mPtr | R_SP;
+
+		// The receiver was saved before evaluating the native arguments.
+		ins(I_MOVregmem, target, stack, dest.parSize);
+		ins(I_ORregreg, target, target);
+		insJump(invoke, Ops.C_NE);
+
+		if (resultType == StdTypes.T_FLT || resultType == StdTypes.T_DBL)
+			genLoadConstVal(curFPUReg, 0, StdTypes.T_FLT);
+		else if (relocBytes == 4 && resultType == StdTypes.T_LONG)
+			ins(I_XORregreg, R_EDX, R_EDX);
+
+		if (dest.parSize > 0)
+			ins(I_ADDregimm, stack, 0, 0, dest.parSize);
+
+		insJump(done, 0);
+		appendInstruction(invoke);
+		genCallImport(dest, resultType);
+
+		// i386 returns floating-point values on the x87 stack even when unused.
+		if (relocBytes == 4 && resultType == 0 && (dest.retType.baseType == StdTypes.T_FLT || dest.retType.baseType == StdTypes.T_DBL))
+		{
+			ins(I_FFREE);
+			ins(I_FINCSTP);
+		}
+
+		appendInstruction(done);
+		ins(I_ADDregimm, stack, 0, 0, relocBytes);
 	}
 
 	protected void genSignedDivision(int dividend, int divisor, int extend)
@@ -1253,6 +1325,17 @@ public abstract class X86Base extends Architecture
 		dest.isDest = true;
 	}
 	
+	protected void insImportCall(Mthd dest)
+	{
+		// Only the shared library linker knows the final address of the import thunk.
+		Instruction i = getUnlinkedInstruction();
+		appendInstruction(i);
+		i.type = I_CALLimm;
+		i.refMthd = dest;
+		i.putByte(0xE8);
+		i.size += fullIPChangeBytes;
+	}
+
 	public void insPatchedCall(Mthd refMthd, int par)
 	{
 		Instruction i;
@@ -1487,6 +1570,10 @@ public abstract class X86Base extends Architecture
 				case I_POPA:
 					curStackUsage -= 8;
 					break;
+				case I_STATE:
+					if (relocBytes == 4)
+						curStackUsage--;
+					break;
 				case I_POPF:
 				case I_POPreg:
 					curStackUsage--;
@@ -1702,6 +1789,8 @@ public abstract class X86Base extends Architecture
 		}
 		switch (i.type)
 		{
+			case I_STATE:
+			case I_MOVQ:
 			case I_MAGC:
 				v.print(asmMode ? "db" : "MAGIC");
 				for (cnt = 0; cnt < i.size; cnt++)

@@ -102,7 +102,7 @@ public abstract class OutStream
 	}
 	
 	// println overloads
-	@SJC.Inline
+	@Inline
 	public void println()
 	{
 		print('\n');

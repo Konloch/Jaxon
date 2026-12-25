@@ -3,11 +3,13 @@ package jaxon;
 import java.io.File;
 import java.util.HashMap;
 import java.util.HashSet;
+import jaxon.project.Sha256;
 import sjc.compbase.*;
 import sjc.backend.wasm.WasmModule;
 import sjc.frontend.SScanner;
 import sjc.osio.TextReader;
 import sjc.output.BootOut;
+import sjc.output.ELF64;
 import sjc.output.SharedLibrary;
 import sjc.output.Win64;
 import sjc.symbols.RTESymbols;
@@ -21,17 +23,23 @@ public class DesktopContext extends Context
 	private final String mainClass, projectVersion, libraryName;
 	private final NativeDependencies libraries;
 	private final RuntimeSources runtime;
+	private final WindowScanner window;
 	private final String sdkRoot;
+	private String versionHash;
+	private Object hashLocation;
+	private int hashOffset;
 
 	public DesktopContext(HostIO host)
 	{
 		super(host);
 		mainClass = host.mainClass;
 		targetPlatform = host.targetPlatform;
+		desktopStack = host.desktopStack;
 		projectVersion = host.projectVersion;
 		libraryName = host.libraryName;
 		libraries = host.libraries;
 		runtime = host.runtime;
+		window = host.window == null ? null : new WindowScanner(host.window.array());
 		sdkRoot = host.sdkRoot;
 		imgOut = host.libraryOutput;
 
@@ -58,21 +66,108 @@ public class DesktopContext extends Context
 	}
 
 	@Override
+	public SScanner newJavaScanner()
+	{
+		return window == null ? super.newJavaScanner() : window;
+	}
+
+	@Override
 	protected boolean beforeUnitResolving()
 	{
 		if (imgOut instanceof BootOut && !loadRuntimeDependencies())
 			return false;
 
-		if (projectVersion != null)
+		if (window != null && window.required)
 		{
-			Unit info = root.searchUnit(StringList.buildStringList("java.platform.BuildInfo"));
-			Vrbl version = info == null ? null : info.searchVariable("VERSION", this);
+			if (targetPlatform != null && targetPlatform.equals("linux"))
+			{
+				if (imgOut instanceof ELF64)
+				{
+					if (!imgOut.setParameter("dynamic", out))
+						return false;
+				}
+				else if (imgOut instanceof BootOut)
+				{
+					// The x86 dynamic loader has a larger header. Set the image base before allocating objects.
+					imgOut = new BootOut();
 
-			if (version != null && version.init instanceof ExStr)
+					if (!imgOut.setParameter("#llb", out) || !imgOut.checkParameter(osio, out))
+						return false;
+
+					bootMem.init(bootMem.memBlock.length, Build.LINUX_LIB_BASE, true, null, this);
+				}
+			}
+
+			boolean vulkan = window.vulkan, metal = window.metal;
+			for (String path : window.sources)
+			{
+				if (!vulkan && path.startsWith(WebRuntime.PREFIX + "vulkan/"))
+					continue;
+
+				if (!metal && path.startsWith(WebRuntime.PREFIX + "metal/"))
+					continue;
+
+				if (!fa.scanparse(path))
+					return false;
+			}
+		}
+
+		if (root.searchUnit(StringList.buildStringList("java.platform.FrameBuffer")) != null &&
+				root.searchUnit(StringList.buildStringList("java.platform.AwtRenderer")) == null)
+		{
+			if (sdkRoot != null && targetPlatform != null && (targetPlatform.equals("xbox360") || Console64.supports(targetPlatform)))
+			{
+				if (!fa.scanparse(sdkRoot + "AwtRenderer.java") || !fa.scanparse(sdkRoot + "DrawBackend.java"))
+					return false;
+			}
+			else if (!fa.scanparse(WebRuntime.PREFIX + "window/software/java/platform/AwtRenderer.java"))
+				return false;
+		}
+
+		Unit info = root.searchUnit(StringList.buildStringList("java.platform.BuildInfo"));
+
+		if (info != null)
+		{
+			Vrbl version = info.searchVariable("VERSION", this);
+			Vrbl hash = info.searchVariable("VERSION_HASH", this);
+
+			if (projectVersion != null && version != null && version.init instanceof ExStr)
 				((ExStr) version.init).value = projectVersion;
+
+			if (hash != null && hash.init instanceof ExStr)
+			{
+				// The patch must never change another literal with the same initial bytes.
+				ExStr literal = (ExStr) hash.init;
+				literal.unique = true;
+				literal.value = versionHash = new String(new char[64]);
+			}
 		}
 
 		return true;
+	}
+
+	@Override
+	protected void writeString(String what, Object dest, int destOff)
+	{
+		if (what == versionHash)
+		{
+			hashLocation = dest;
+			hashOffset = destOff;
+		}
+
+		super.writeString(what, dest, destOff);
+	}
+
+	@Override
+	protected void afterImageFinalization()
+	{
+		if (hashLocation == null)
+			return;
+
+		// Hash the image with the reserved characters still zero, before packaging or signing.
+		Sha256 hash = new Sha256();
+		hash.update(bootMem.memBlock, 0, bootMem.memBlockLen);
+		super.writeString(SourceRepository.hex(hash.digest()), hashLocation, hashOffset);
 	}
 
 	// Boot images may supply their own core classes alongside individual library sources.

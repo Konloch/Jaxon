@@ -58,25 +58,25 @@ public class IDT
 		writeTableEntry(irq + 32, handlerAddr);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static void enable()
 	{
 		x86.sti();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static void disable()
 	{
 		x86.cli();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static void loadTableProtectedMode()
 	{
 		x86.ldit(MemoryLayout.IDT_BASE, MemoryLayout.IDT_SIZE - 1);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static void loadTableRealMode()
 	{
 		x86.ldit(0, 1023);

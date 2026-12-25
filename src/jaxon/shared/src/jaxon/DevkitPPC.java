@@ -37,14 +37,14 @@ class DevkitPPC extends ConsoleSDK
 	}
 
 	@Override
-	int link(File output, File object, File elf, String version) throws IOException
+	int link(File output, File object, File elf, String version, String[] libraries) throws IOException
 	{
 		String path = "-L" + library.getParentFile();
 		String[] args = wii ? new String[]{"-mrvl", "-mcpu=750", "-meabi", "-mhard-float", object.getPath(),
 				path, "-lwiiuse", "-lbte", "-logc", "-lm", "-o", elf.getPath()} :
 				new String[]{"-mogc", "-mcpu=750", "-meabi", "-mhard-float", object.getPath(),
 						path, "-logc", "-lm", "-o", elf.getPath()};
-		int status = Host.run(gcc, args);
+		int status = runLink(gcc, args, object, libraries);
 		if (status != 0)
 			return status;
 

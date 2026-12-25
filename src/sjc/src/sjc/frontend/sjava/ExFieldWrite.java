@@ -13,7 +13,6 @@ import sjc.compbase.*;
 /**
  * @author Konloch
  * @since 12/12/2026
- * @date 12/12/2026
  */
 class ExFieldWrite extends Expr
 {
@@ -57,6 +56,12 @@ class ExFieldWrite extends Expr
 	public boolean resolve(Unit unitContext, Mthd mthdContext, int resolveFlags, TypeRef preferredType, Context ctx)
 	{
 		return true;
+	}
+
+	@Override
+	public AccVar getDestVar()
+	{
+		return field;
 	}
 
 	@Override

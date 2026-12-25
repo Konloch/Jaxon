@@ -227,7 +227,7 @@ public class QWERTZ extends ALayout
 		// @formatter:on
 	}
 	
-	@SJC.Inline
+	@Inline
 	private static char key(boolean shift, boolean alt, char keyLower, char keyUpper, char keyAlt)
 	{
 		if (alt)
@@ -239,7 +239,7 @@ public class QWERTZ extends ALayout
 		return keyLower;
 	}
 	
-	@SJC.Inline
+	@Inline
 	private static char key(boolean shift, boolean alt, char keyLower, char keyUpper)
 	{
 		if (shift)
@@ -248,7 +248,7 @@ public class QWERTZ extends ALayout
 		return keyLower;
 	}
 	
-	@SJC.Inline
+	@Inline
 	private static char key(boolean shift, boolean alt, char key)
 	{
 		return key;

@@ -23,7 +23,7 @@ public class PIT
 		IDT.registerIrqHandler(IRQ_PIT, handlerOffset);
 	}
 	
-	@SJC.Interrupt
+	@Interrupt
 	public static void timerHandler()
 	{
 		Timer.doTick();
@@ -50,7 +50,7 @@ public class PIT
 	 *
 	 * @return The current rate in Hz.
 	 */
-	@SJC.Inline
+	@Inline
 	public static double rateHz()
 	{
 		return _rateHz;

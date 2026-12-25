@@ -15,8 +15,10 @@ public class Help
 		System.out.println("Project Management");
 		System.out.println("  new <name> [targets and libraries]  Create a project from its parent folder");
 		System.out.println("  build [target]                      Build all configured targets or one named target");
-		System.out.println("  build <file.java> [--target <target>]  Compile one file for the host or a desktop target");
+		System.out.println("  build <file.java> [--target <target>]  Compile one file for desktop, Android or iOS");
 		System.out.println("  build <profile> <sources...>        Build explicit source paths");
+		System.out.println("  key new android <file.p12>          Create an Android release keystore");
+		System.out.println("  build android-arm64 --release       Sign an APK with the configured release key");
 		System.out.println("  build --analyze                     Show binary sizes for each built target");
 		System.out.println("  run [arguments...]                  Build and run the project with these arguments");
 		System.out.println("  run <file.java> [arguments...]      Run one file outside a project");
@@ -24,9 +26,13 @@ public class Help
 		System.out.println("  toolchain list                      Show SDK locations");
 		System.out.println("  toolchain check <toolchain>         Check the toolchain");
 		System.out.println("  toolchain set <toolchain> <folder>  Save the absolute SDK path");
-		System.out.println("  Targets: windows-x86, windows-amd64, windows-arm64, linux-x86, linux-amd64, linux-arm64, macos-arm64, macos-amd64, wasm32, wasm64, gba, nds, switch, 3ds, vita, psp, n64, gamecube, wii, wiiu, ps1, ps2, baremetal-x86, baremetal-amd64, atmega");
+		System.out.println("  toolchain prepare <target> <Jaxon3D>  Prepare ps4, xboxone, xboxseries or xbox360");
+		System.out.println("  Targets: windows-x86, windows-amd64, windows-arm64, linux-x86, linux-amd64, linux-arm64, linux-riscv64, freebsd-x86, freebsd-amd64, freebsd-arm64, macos-arm64, macos-amd64, android-arm64, ios-arm64, " +
+				"wasm32, wasm64, gba, nds, switch, 3ds, vita, psp, n64, gamecube, wii, wiiu, ps1, ps2, ps3, ps4, xbox, xbox360, xboxone, xboxseries, baremetal-x86, baremetal-amd64, baremetal-riscv32, baremetal-riscv64, atmega, esp32-c3, pico2, rp2040");
 		System.out.println("  Example: jaxon new MyApp windows-amd64 mac-arm64 mac-amd64 json");
-		System.out.println("  Browser: jaxon new MyApp html");
+		System.out.println("  iOS: jaxon new MyApp ios-arm64 or jaxon add ios-arm64 (unsigned IPA)");
+		System.out.println("  Raspberry Pi Pico: jaxon new Blink rp2040");
+		System.out.println("  RISC-V: jaxon new MyBoard esp32-c3 or jaxon new MyPico pico2");
 		System.out.println();
 
 		System.out.println("Packages");

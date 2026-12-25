@@ -32,7 +32,7 @@ public class VecByte
 		size = 0;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void add(byte element)
 	{
 		ensureCapacity(size + 1);
@@ -49,7 +49,7 @@ public class VecByte
 		size += toAdd.length;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public byte get(int index)
 	{
 		if (index < 0 || index >= size)
@@ -58,13 +58,13 @@ public class VecByte
 		return elements[index];
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int size()
 	{
 		return size;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int capacity()
 	{
 		return elements.length;

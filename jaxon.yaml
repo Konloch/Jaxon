@@ -1,6 +1,6 @@
 name: Jaxon
 main: jaxon.Jaxon
-version: 1.1.4
+version: 1.1.5
 
 sources:
   - src/sjc/src
@@ -9,46 +9,61 @@ sources:
 
 targets:
   windows-x86:
-    version: 1.1.4
+    version: 1.1.5
     native:
       - winhttp.dll
     output: build/%version%/jaxon-%version%-windows-x86.exe
   windows-amd64:
-    version: 1.1.4
+    version: 1.1.5
     native:
       - winhttp.dll
     output: build/%version%/jaxon-%version%-windows-amd64.exe
   windows-arm64:
-    version: 1.1.4
+    version: 1.1.5
     native:
       - winhttp.dll
     output: build/%version%/jaxon-%version%-windows-arm64.exe
   linux-x86:
-    version: 1.1.4
+    version: 1.1.5
     native:
       - libcurl.so.4
     output: build/%version%/jaxon-%version%-linux-x86
   linux-amd64:
-    version: 1.1.4
+    version: 1.1.5
     native:
       - libcurl.so.4
     output: build/%version%/jaxon-%version%-linux-amd64
   linux-arm64:
-    version: 1.1.4
+    version: 1.1.5
     native:
       - libcurl.so.4
     output: build/%version%/jaxon-%version%-linux-arm64
+  freebsd-x86:
+    version: 1.1.5
+    native:
+      - libcurl.so.4
+    output: build/%version%/jaxon-%version%-freebsd-x86
+  freebsd-amd64:
+    version: 1.1.5
+    native:
+      - libcurl.so.4
+    output: build/%version%/jaxon-%version%-freebsd-amd64
+  freebsd-arm64:
+    version: 1.1.5
+    native:
+      - libcurl.so.4
+    output: build/%version%/jaxon-%version%-freebsd-arm64
   macos-amd64:
-    version: 1.1.4
+    version: 1.1.5
     native:
       - /usr/lib/libcurl.4.dylib
     output: build/%version%/jaxon-%version%-macos-amd64
   macos-arm64:
-    version: 1.1.4
+    version: 1.1.5
     native:
       - /usr/lib/libcurl.4.dylib
     output: build/%version%/jaxon-%version%-macos-arm64
 
 dependencies:
-  json: 1.0.0
-  yaml: 1.0.0
+  json: 1.1.0
+  yaml: 1.1.0

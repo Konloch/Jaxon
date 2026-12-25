@@ -62,23 +62,31 @@ class WebRuntime
 		selected.put("java/awt/event/MouseListener.java", PREFIX + "window/src/java/awt/event/MouseListener.java");
 		selected.put("java/awt/event/MouseMotionAdapter.java", PREFIX + "window/src/java/awt/event/MouseMotionAdapter.java");
 		selected.put("java/awt/event/MouseMotionListener.java", PREFIX + "window/src/java/awt/event/MouseMotionListener.java");
+		selected.put("java/awt/event/MouseWheelEvent.java", PREFIX + "window/src/java/awt/event/MouseWheelEvent.java");
+		selected.put("java/awt/event/MouseWheelListener.java", PREFIX + "window/src/java/awt/event/MouseWheelListener.java");
 		selected.put("java/awt/event/TextEvent.java", PREFIX + "window/src/java/awt/event/TextEvent.java");
 		selected.put("java/awt/event/TextListener.java", PREFIX + "window/src/java/awt/event/TextListener.java");
+		selected.put("java/awt/event/TouchEvent.java", PREFIX + "window/src/java/awt/event/TouchEvent.java");
+		selected.put("java/awt/event/TouchListener.java", PREFIX + "window/src/java/awt/event/TouchListener.java");
 		selected.put("java/awt/event/WindowAdapter.java", PREFIX + "window/src/java/awt/event/WindowAdapter.java");
 		selected.put("java/awt/event/WindowEvent.java", PREFIX + "window/src/java/awt/event/WindowEvent.java");
 		selected.put("java/awt/event/WindowListener.java", PREFIX + "window/src/java/awt/event/WindowListener.java");
 		selected.put("java/awt/image/BufferedImage.java", PREFIX + "window/src/java/awt/image/BufferedImage.java");
 		selected.put("java/awt/image/DataBuffer.java", PREFIX + "window/src/java/awt/image/DataBuffer.java");
 		selected.put("java/awt/image/DataBufferInt.java", PREFIX + "window/src/java/awt/image/DataBufferInt.java");
+		selected.put("java/awt/image/DrawingSurface.java", PREFIX + "window/src/java/awt/image/DrawingSurface.java");
 		selected.put("java/awt/image/ImageObserver.java", PREFIX + "window/src/java/awt/image/ImageObserver.java");
 		selected.put("java/awt/image/Raster.java", PREFIX + "window/src/java/awt/image/Raster.java");
 		selected.put("java/awt/image/WritableRaster.java", PREFIX + "window/src/java/awt/image/WritableRaster.java");
+		selected.put("java/platform/Clipboard.java", PREFIX + "window/src/java/platform/Clipboard.java");
 		selected.put("java/platform/DisplayBuffer.java", PREFIX + "window/src/java/platform/DisplayBuffer.java");
 		selected.put("java/platform/FrameBuffer.java", PREFIX + "window/src/java/platform/FrameBuffer.java");
 		selected.put("java/platform/FrameBufferBackend.java", PREFIX + "window/src/java/platform/FrameBufferBackend.java");
 		selected.put("java/platform/GameBuffer.java", PREFIX + "window/src/java/platform/GameBuffer.java");
 		selected.put("java/platform/GameCanvas.java", PREFIX + "window/src/java/platform/GameCanvas.java");
 		selected.put("java/platform/ImageBuffer.java", PREFIX + "window/src/java/platform/ImageBuffer.java");
+		selected.put("java/awt/PlatformFont.java", PREFIX + "window/portable/java/awt/PlatformFont.java");
+		selected.put("java/platform/ClipboardBackend.java", PREFIX + "window/portable/java/platform/ClipboardBackend.java");
 		selected.put("java/lang/NativeMath.java", PREFIX + "console/src/java/lang/NativeMath.java");
 		selected.put("java/platform/NativeConsole.java", PREFIX + "console/src/java/platform/NativeConsole.java");
 		selected.put("java/platform/SystemBackend.java", PREFIX + "console/src/java/platform/SystemBackend.java");
@@ -94,9 +102,15 @@ class WebRuntime
 			selected.put("rte/DynamicAri.java", PREFIX + "arm/src/rte/DynamicAri.java");
 			selected.put("rte/ThrowFrame.java", PREFIX + "arm/src/rte/ThrowFrame.java");
 		}
-		else if (target.equals("gamecube") || target.equals("wii") || target.equals("wiiu"))
+		else if (target.equals("ps3") || target.equals("gamecube") || target.equals("wii") || target.equals("wiiu"))
 		{
 			selected.put("rte/ThrowFrame.java", PREFIX + "ppc/runtime/rte/ThrowFrame.java");
+		}
+		else if (target.equals("xbox") || target.equals("xbox360"))
+		{
+			selected.put("rte/ThrowFrame.java", PREFIX + (target.equals("xbox360") ? "ppc/runtime/" : "shared/src/") + "rte/ThrowFrame.java");
+			selected.put("java/platform/ConsoleClock.java", PREFIX + "xbox/src/java/platform/ConsoleClock.java");
+			selected.put("java/platform/Screen.java", PREFIX + "xbox/src/java/platform/Screen.java");
 		}
 		else if (!target.equals("switch"))
 		{
@@ -113,7 +127,7 @@ class WebRuntime
 		{
 			selected.put("java/platform/GameCanvas.java", PREFIX + "console/direct/java/platform/GameCanvas.java");
 		}
-		else if (!target.equals("ps2") && !target.equals("wiiu"))
+		else if (!target.equals("ps2") && !target.equals("ps3") && !target.equals("wiiu") && !target.equals("xbox") && !target.equals("xbox360"))
 		{
 			selected.put("java/platform/GameBuffer.java", PREFIX + "console/partial/java/platform/GameBuffer.java");
 		}
@@ -211,6 +225,12 @@ class WebRuntime
 			selected.put("ps2/Video.java", PREFIX + "ps2/src/ps2/Video.java");
 		}
 
+		if (target.equals("ps3"))
+		{
+			selected.put("java/platform/ConsoleClock.java", PREFIX + "ps3/src/java/platform/ConsoleClock.java");
+			selected.put("java/platform/Screen.java", PREFIX + "ps3/src/java/platform/Screen.java");
+		}
+
 		if (target.equals("wiiu"))
 		{
 			selected.put("java/platform/ConsoleClock.java", PREFIX + "wiiu/src/java/platform/ConsoleClock.java");
@@ -233,7 +253,86 @@ class WebRuntime
 			paths.add(source);
 	}
 
-	static void sources(SourcePaths paths, String platform)
+	static void freebsd(SourcePaths paths, String arch)
+	{
+		paths.add(PREFIX + "freebsd/src/kernel/Backend.java");
+		paths.add(PREFIX + "freebsd/src/kernel/linux/LinClock.java");
+		paths.add(PREFIX + "freebsd/src/kernel/linux/LinLibraries.java");
+		paths.add(PREFIX + "freebsd/src/kernel/linux/LinSocket.java");
+		paths.add(PREFIX + "freebsd/src/rte/LinFile.java");
+		paths.add(PREFIX + "freebsd/src/rte/LinNative.java");
+		paths.add(PREFIX + "freebsd/src/rte/LinServices.java");
+
+		if (arch.equals("x86"))
+		{
+			paths.add(PREFIX + "freebsd/arch/x86/src/kernel/linux/Linux.java");
+			paths.add(PREFIX + "freebsd/arch/x86/src/rte/DynamicRuntime.java");
+		}
+		else if (arch.equals("arm64"))
+		{
+			paths.add(PREFIX + "freebsd/arch/arm64/src/kernel/linux/Linux.java");
+			paths.add(PREFIX + "freebsd/arch/arm64/src/rte/DynamicRuntime.java");
+		}
+		else
+		{
+			paths.add(PREFIX + "freebsd/arch/amd64/src/kernel/linux/Linux.java");
+			paths.add(PREFIX + "freebsd/arch/amd64/src/rte/DynamicRuntime.java");
+		}
+	}
+
+	static boolean freebsdOverride(String path)
+	{
+		return path.equals("kernel/Backend.java") ||
+				path.equals("kernel/linux/LinClock.java") ||
+				path.equals("kernel/linux/LinLibraries.java") ||
+				path.equals("kernel/linux/LinSocket.java") ||
+				path.equals("rte/LinFile.java") ||
+				path.equals("rte/LinNative.java") ||
+				path.equals("rte/LinServices.java") ||
+				path.equals("kernel/linux/Linux.java") ||
+				path.equals("rte/DynamicRuntime.java");
+	}
+
+	static void mobile(SourcePaths paths, String target)
+	{
+		if (target.equals("ios"))
+		{
+			paths.add(PREFIX + "ios/src/kernel/Backend.java");
+			paths.add(PREFIX + "ios/src/kernel/Kernel.java");
+			paths.add(PREFIX + "ios/src/rte/IosServices.java");
+		}
+		else
+		{
+			paths.add(PREFIX + "android/src/kernel/Backend.java");
+			paths.add(PREFIX + "android/src/kernel/android/Android.java");
+			paths.add(PREFIX + "android/src/kernel/linux/Linux.java");
+			paths.add(PREFIX + "android/src/kernel/linux/Native.java");
+			paths.add(PREFIX + "android/src/rte/AndroidConsole.java");
+			paths.add(PREFIX + "android/src/rte/AndroidServices.java");
+		}
+	}
+
+	static boolean mobileOverride(String path, String target)
+	{
+		if (target.equals("ios"))
+			return path.equals("java/platform/IOS.java") ||
+					path.equals("java/platform/IosSurface.java") ||
+					path.equals("java/platform/WindowBackend.java") ||
+					path.equals("kernel/Backend.java") ||
+					path.equals("kernel/Kernel.java") ||
+					path.equals("rte/IosServices.java");
+
+		return path.equals("java/platform/HttpRequestHandle.java") ||
+				path.equals("java/platform/WindowBackend.java") ||
+				path.equals("kernel/Backend.java") ||
+				path.equals("kernel/android/Android.java") ||
+				path.equals("kernel/linux/Linux.java") ||
+				path.equals("kernel/linux/Native.java") ||
+				path.equals("rte/AndroidConsole.java") ||
+				path.equals("rte/AndroidServices.java");
+	}
+
+	static void sources(SourcePaths paths, String platform, boolean desktop64)
 	{
 		paths.add(PREFIX + "window/src/java/awt/ActionListeners.java");
 		paths.add(PREFIX + "window/src/java/awt/BitmapFont.java");
@@ -282,17 +381,23 @@ class WebRuntime
 		paths.add(PREFIX + "window/src/java/awt/event/MouseListener.java");
 		paths.add(PREFIX + "window/src/java/awt/event/MouseMotionAdapter.java");
 		paths.add(PREFIX + "window/src/java/awt/event/MouseMotionListener.java");
+		paths.add(PREFIX + "window/src/java/awt/event/MouseWheelEvent.java");
+		paths.add(PREFIX + "window/src/java/awt/event/MouseWheelListener.java");
 		paths.add(PREFIX + "window/src/java/awt/event/TextEvent.java");
 		paths.add(PREFIX + "window/src/java/awt/event/TextListener.java");
+		paths.add(PREFIX + "window/src/java/awt/event/TouchEvent.java");
+		paths.add(PREFIX + "window/src/java/awt/event/TouchListener.java");
 		paths.add(PREFIX + "window/src/java/awt/event/WindowAdapter.java");
 		paths.add(PREFIX + "window/src/java/awt/event/WindowEvent.java");
 		paths.add(PREFIX + "window/src/java/awt/event/WindowListener.java");
 		paths.add(PREFIX + "window/src/java/awt/image/BufferedImage.java");
 		paths.add(PREFIX + "window/src/java/awt/image/DataBuffer.java");
 		paths.add(PREFIX + "window/src/java/awt/image/DataBufferInt.java");
+		paths.add(PREFIX + "window/src/java/awt/image/DrawingSurface.java");
 		paths.add(PREFIX + "window/src/java/awt/image/ImageObserver.java");
 		paths.add(PREFIX + "window/src/java/awt/image/Raster.java");
 		paths.add(PREFIX + "window/src/java/awt/image/WritableRaster.java");
+		paths.add(PREFIX + "window/src/java/platform/Clipboard.java");
 		paths.add(PREFIX + "window/src/java/platform/DisplayBuffer.java");
 		paths.add(PREFIX + "window/src/java/platform/FrameBuffer.java");
 		paths.add(PREFIX + "window/src/java/platform/FrameBufferBackend.java");
@@ -301,21 +406,116 @@ class WebRuntime
 		paths.add(PREFIX + "window/src/java/platform/ImageBuffer.java");
 		paths.add(PREFIX + "window/desktop/java/platform/WindowSystem.java");
 
+		if (platform.equals("ios") || platform.equals("macos"))
+		{
+			paths.add(PREFIX + "metal/shared/java/platform/MetalRenderer.java");
+		}
+
+		if (desktop64)
+		{
+			paths.add(PREFIX + "vulkan/shared/java/platform/VulkanCanvas.java");
+			paths.add(PREFIX + "vulkan/shared/java/platform/VulkanFrame.java");
+			paths.add(PREFIX + "vulkan/shared/java/vulkan/VulkanBuffer.java");
+			paths.add(PREFIX + "vulkan/shared/java/vulkan/VulkanDevice.java");
+			paths.add(PREFIX + "vulkan/shared/java/vulkan/VulkanException.java");
+			paths.add(PREFIX + "vulkan/shared/java/vulkan/VulkanPipeline.java");
+			paths.add(PREFIX + "vulkan/shared/java/vulkan/VulkanRenderer.java");
+			paths.add(PREFIX + "vulkan/shared/java/vulkan/VulkanSurface.java");
+			paths.add(PREFIX + "vulkan/shared/java/vulkan/VulkanSwapchain.java");
+			paths.add(PREFIX + "vulkan/shared/java/vulkan/VulkanTarget.java");
+
+			if (platform.equals("windows"))
+			{
+				paths.add(PREFIX + "vulkan/windows/java/platform/VulkanWindow.java");
+				paths.add(PREFIX + "vulkan/windows/java/vulkan/VK.java");
+			}
+			else if (platform.equals("linux") || platform.equals("freebsd"))
+			{
+				paths.add(PREFIX + "vulkan/linux/java/platform/VulkanWindow.java");
+				paths.add(PREFIX + "vulkan/linux/java/vulkan/VK.java");
+			}
+			else if (platform.equals("macos"))
+			{
+				paths.add(PREFIX + "vulkan/macos/java/platform/VulkanWindow.java");
+				paths.add(PREFIX + "vulkan/macos/java/vulkan/VK.java");
+			}
+			else if (platform.equals("android"))
+			{
+				paths.add(PREFIX + "vulkan/android/java/platform/VulkanWindow.java");
+				paths.add(PREFIX + "vulkan/android/java/vulkan/VK.java");
+			}
+		}
+
+		if (platform.equals("js") || platform.equals("android"))
+		{
+			paths.add(PREFIX + "http/src/java/net/AsyncHttp.java");
+		}
+
 		if (platform.equals("js"))
 		{
+			paths.add(PREFIX + "window/portable/java/awt/PlatformFont.java");
+			paths.add(PREFIX + "window/portable/java/platform/ClipboardBackend.java");
 			paths.add(PREFIX + "js/src/java/net/WebSocket.java");
+			paths.add(PREFIX + "js/src/java/platform/HttpRequestHandle.java");
+			paths.add(PREFIX + "js/src/java/platform/WebGL.java");
 			paths.add(PREFIX + "js/src/java/platform/WebSocketHandle.java");
 			paths.add(PREFIX + "js/src/java/platform/WindowBackend.java");
 		}
-		else if (platform.equals("linux"))
+		else if (platform.equals("ios"))
 		{
-			paths.add(PREFIX + "window/linux/java/platform/LinWindow.java");
+			paths.add(PREFIX + "window/portable/java/awt/PlatformFont.java");
+			paths.add(PREFIX + "window/portable/java/platform/ClipboardBackend.java");
+			paths.add(PREFIX + "ios/src/java/platform/IOS.java");
+			paths.add(PREFIX + "ios/src/java/platform/IosSurface.java");
+			paths.add(PREFIX + "ios/src/java/platform/WindowBackend.java");
+			paths.add(PREFIX + "metal/ios/java/platform/MetalWindow.java");
+		}
+		else if (platform.equals("android"))
+		{
+			paths.add(PREFIX + "window/portable/java/awt/PlatformFont.java");
+			paths.add(PREFIX + "window/portable/java/platform/ClipboardBackend.java");
+			paths.add(PREFIX + "android/src/java/platform/HttpRequestHandle.java");
+			paths.add(PREFIX + "android/src/java/platform/WindowBackend.java");
+		}
+		else if (platform.equals("linux") || platform.equals("freebsd"))
+		{
+			paths.add(PREFIX + "window/portable/java/awt/PlatformFont.java");
+			paths.add(PREFIX + "window/portable/java/platform/ClipboardBackend.java");
 			paths.add(PREFIX + "window/linux/java/platform/WindowBackend.java");
+
+			if (platform.equals("freebsd"))
+				paths.add(PREFIX + (desktop64 ? "window/freebsd64/java/platform/LinWindow.java" : "window/freebsd/java/platform/LinWindow.java"));
+			else if (desktop64)
+				paths.add(PREFIX + "window/linux64/java/platform/LinWindow.java");
+			else
+				paths.add(PREFIX + "window/linux/java/platform/LinWindow.java");
+		}
+		else if (platform.equals("macos"))
+		{
+			paths.add(PREFIX + "window/portable/java/awt/PlatformFont.java");
+			paths.add(PREFIX + "window/portable/java/platform/ClipboardBackend.java");
+			paths.add(PREFIX + "window/macos/java/platform/MacWindow.java");
+			paths.add(PREFIX + "window/macos/java/platform/WindowBackend.java");
+			paths.add(PREFIX + "metal/macos/java/platform/MetalWindow.java");
 		}
 		else
 		{
-			paths.add(PREFIX + "window/windows/java/platform/WinWindow.java");
-			paths.add(PREFIX + "window/windows/java/platform/WindowBackend.java");
+			paths.add(PREFIX + "window/windows-common/java/awt/PlatformFont.java");
+			paths.add(PREFIX + "window/windows-common/java/platform/ClipboardBackend.java");
+			paths.add(PREFIX + "window/windows-common/java/platform/WindowBackend.java");
+
+			if (desktop64)
+			{
+				paths.add(PREFIX + "window/windows-amd64/java/awt/WinFont.java");
+				paths.add(PREFIX + "window/windows-amd64/java/platform/WinClipboard.java");
+				paths.add(PREFIX + "window/windows-amd64/java/platform/WinWindow.java");
+			}
+			else
+			{
+				paths.add(PREFIX + "window/windows/java/awt/WinFont.java");
+				paths.add(PREFIX + "window/windows/java/platform/WinClipboard.java");
+				paths.add(PREFIX + "window/windows/java/platform/WinWindow.java");
+			}
 		}
 	}
 
@@ -336,455 +536,704 @@ class WebRuntime
 		if (path.equals("js/js/input.js"))
 			return file1();
 
-		if (path.equals("js/js/loader.js"))
+		if (path.equals("js/js/jaxonHttp.js"))
 			return file2();
 
-		if (path.equals("js/js/websocket.js"))
+		if (path.equals("js/js/loader.js"))
 			return file3();
 
-		if (path.equals("js/src/java/net/WebSocket.java"))
+		if (path.equals("js/js/webgl.js"))
 			return file4();
 
-		if (path.equals("js/src/java/platform/WebSocketHandle.java"))
+		if (path.equals("js/js/websocket.js"))
 			return file5();
 
-		if (path.equals("js/src/java/platform/WindowBackend.java"))
+		if (path.equals("js/src/java/net/WebSocket.java"))
 			return file6();
 
-		if (path.equals("js/starter/app/Main.java"))
+		if (path.equals("js/src/java/platform/HttpRequestHandle.java"))
 			return file7();
 
-		if (path.equals("js/templates/index.html"))
+		if (path.equals("js/src/java/platform/WebGL.java"))
 			return file8();
 
-		if (path.equals("window/desktop/java/platform/WindowSystem.java"))
+		if (path.equals("js/src/java/platform/WebSocketHandle.java"))
 			return file9();
 
-		if (path.equals("window/src/java/awt/ActionListeners.java"))
+		if (path.equals("js/src/java/platform/WindowBackend.java"))
 			return file10();
 
-		if (path.equals("window/src/java/awt/BitmapFont.java"))
+		if (path.equals("js/starter/app/Main.java"))
 			return file11();
 
-		if (path.equals("window/src/java/awt/Button.java"))
+		if (path.equals("js/templates/index.html"))
 			return file12();
 
-		if (path.equals("window/src/java/awt/Canvas.java"))
+		if (path.equals("window/desktop/java/platform/WindowSystem.java"))
 			return file13();
 
-		if (path.equals("window/src/java/awt/Checkbox.java"))
+		if (path.equals("window/software/java/platform/AwtRenderer.java"))
 			return file14();
 
-		if (path.equals("window/src/java/awt/CheckboxGroup.java"))
+		if (path.equals("window/src/java/awt/ActionListeners.java"))
 			return file15();
 
-		if (path.equals("window/src/java/awt/Choice.java"))
+		if (path.equals("window/src/java/awt/BitmapFont.java"))
 			return file16();
 
-		if (path.equals("window/src/java/awt/Component.java"))
+		if (path.equals("window/src/java/awt/Button.java"))
 			return file17();
 
-		if (path.equals("window/src/java/awt/Dialog.java"))
+		if (path.equals("window/src/java/awt/Canvas.java"))
 			return file18();
 
-		if (path.equals("window/src/java/awt/Dimension.java"))
+		if (path.equals("window/src/java/awt/Checkbox.java"))
 			return file19();
 
-		if (path.equals("window/src/java/awt/Frame.java"))
+		if (path.equals("window/src/java/awt/CheckboxGroup.java"))
 			return file20();
 
-		if (path.equals("window/src/java/awt/Graphics.java"))
+		if (path.equals("window/src/java/awt/Choice.java"))
 			return file21();
 
-		if (path.equals("window/src/java/awt/Image.java"))
+		if (path.equals("window/src/java/awt/Component.java"))
 			return file22();
 
-		if (path.equals("window/src/java/awt/ItemControl.java"))
+		if (path.equals("window/src/java/awt/Dialog.java"))
 			return file23();
 
-		if (path.equals("window/src/java/awt/ItemSelectable.java"))
+		if (path.equals("window/src/java/awt/Dimension.java"))
 			return file24();
 
-		if (path.equals("window/src/java/awt/Label.java"))
+		if (path.equals("window/src/java/awt/Frame.java"))
 			return file25();
 
-		if (path.equals("window/src/java/awt/List.java"))
+		if (path.equals("window/src/java/awt/Graphics.java"))
 			return file26();
 
-		if (path.equals("window/src/java/awt/Listeners.java"))
+		if (path.equals("window/src/java/awt/Image.java"))
 			return file27();
 
-		if (path.equals("window/src/java/awt/Panel.java"))
+		if (path.equals("window/src/java/awt/ItemControl.java"))
 			return file28();
 
-		if (path.equals("window/src/java/awt/ScreenKeyboard.java"))
+		if (path.equals("window/src/java/awt/ItemSelectable.java"))
 			return file29();
 
-		if (path.equals("window/src/java/awt/Scrollbar.java"))
+		if (path.equals("window/src/java/awt/Label.java"))
 			return file30();
 
-		if (path.equals("window/src/java/awt/TextArea.java"))
+		if (path.equals("window/src/java/awt/List.java"))
 			return file31();
 
-		if (path.equals("window/src/java/awt/TextComponent.java"))
+		if (path.equals("window/src/java/awt/Listeners.java"))
 			return file32();
 
-		if (path.equals("window/src/java/awt/TextField.java"))
+		if (path.equals("window/src/java/awt/Panel.java"))
 			return file33();
 
-		if (path.equals("window/src/java/awt/Widget.java"))
+		if (path.equals("window/src/java/awt/ScreenKeyboard.java"))
 			return file34();
 
-		if (path.equals("window/src/java/awt/Window.java"))
+		if (path.equals("window/src/java/awt/Scrollbar.java"))
 			return file35();
 
-		if (path.equals("window/src/java/awt/event/ActionEvent.java"))
+		if (path.equals("window/src/java/awt/TextArea.java"))
 			return file36();
 
-		if (path.equals("window/src/java/awt/event/ActionListener.java"))
+		if (path.equals("window/src/java/awt/TextComponent.java"))
 			return file37();
 
-		if (path.equals("window/src/java/awt/event/AdjustmentEvent.java"))
+		if (path.equals("window/src/java/awt/TextField.java"))
 			return file38();
 
-		if (path.equals("window/src/java/awt/event/AdjustmentListener.java"))
+		if (path.equals("window/src/java/awt/Widget.java"))
 			return file39();
 
-		if (path.equals("window/src/java/awt/event/ComponentAdapter.java"))
+		if (path.equals("window/src/java/awt/Window.java"))
 			return file40();
 
-		if (path.equals("window/src/java/awt/event/ComponentEvent.java"))
+		if (path.equals("window/src/java/awt/event/ActionEvent.java"))
 			return file41();
 
-		if (path.equals("window/src/java/awt/event/ComponentListener.java"))
+		if (path.equals("window/src/java/awt/event/ActionListener.java"))
 			return file42();
 
-		if (path.equals("window/src/java/awt/event/FocusAdapter.java"))
+		if (path.equals("window/src/java/awt/event/AdjustmentEvent.java"))
 			return file43();
 
-		if (path.equals("window/src/java/awt/event/FocusEvent.java"))
+		if (path.equals("window/src/java/awt/event/AdjustmentListener.java"))
 			return file44();
 
-		if (path.equals("window/src/java/awt/event/FocusListener.java"))
+		if (path.equals("window/src/java/awt/event/ComponentAdapter.java"))
 			return file45();
 
-		if (path.equals("window/src/java/awt/event/InputEvent.java"))
+		if (path.equals("window/src/java/awt/event/ComponentEvent.java"))
 			return file46();
 
-		if (path.equals("window/src/java/awt/event/ItemEvent.java"))
+		if (path.equals("window/src/java/awt/event/ComponentListener.java"))
 			return file47();
 
-		if (path.equals("window/src/java/awt/event/ItemListener.java"))
+		if (path.equals("window/src/java/awt/event/FocusAdapter.java"))
 			return file48();
 
-		if (path.equals("window/src/java/awt/event/KeyAdapter.java"))
+		if (path.equals("window/src/java/awt/event/FocusEvent.java"))
 			return file49();
 
-		if (path.equals("window/src/java/awt/event/KeyEvent.java"))
+		if (path.equals("window/src/java/awt/event/FocusListener.java"))
 			return file50();
 
-		if (path.equals("window/src/java/awt/event/KeyListener.java"))
+		if (path.equals("window/src/java/awt/event/InputEvent.java"))
 			return file51();
 
-		if (path.equals("window/src/java/awt/event/MouseAdapter.java"))
+		if (path.equals("window/src/java/awt/event/ItemEvent.java"))
 			return file52();
 
-		if (path.equals("window/src/java/awt/event/MouseEvent.java"))
+		if (path.equals("window/src/java/awt/event/ItemListener.java"))
 			return file53();
 
-		if (path.equals("window/src/java/awt/event/MouseListener.java"))
+		if (path.equals("window/src/java/awt/event/KeyAdapter.java"))
 			return file54();
 
-		if (path.equals("window/src/java/awt/event/MouseMotionAdapter.java"))
+		if (path.equals("window/src/java/awt/event/KeyEvent.java"))
 			return file55();
 
-		if (path.equals("window/src/java/awt/event/MouseMotionListener.java"))
+		if (path.equals("window/src/java/awt/event/KeyListener.java"))
 			return file56();
 
-		if (path.equals("window/src/java/awt/event/TextEvent.java"))
+		if (path.equals("window/src/java/awt/event/MouseAdapter.java"))
 			return file57();
 
-		if (path.equals("window/src/java/awt/event/TextListener.java"))
+		if (path.equals("window/src/java/awt/event/MouseEvent.java"))
 			return file58();
 
-		if (path.equals("window/src/java/awt/event/WindowAdapter.java"))
+		if (path.equals("window/src/java/awt/event/MouseListener.java"))
 			return file59();
 
-		if (path.equals("window/src/java/awt/event/WindowEvent.java"))
+		if (path.equals("window/src/java/awt/event/MouseMotionAdapter.java"))
 			return file60();
 
-		if (path.equals("window/src/java/awt/event/WindowListener.java"))
+		if (path.equals("window/src/java/awt/event/MouseMotionListener.java"))
 			return file61();
 
-		if (path.equals("window/src/java/awt/image/BufferedImage.java"))
+		if (path.equals("window/src/java/awt/event/MouseWheelEvent.java"))
 			return file62();
 
-		if (path.equals("window/src/java/awt/image/DataBuffer.java"))
+		if (path.equals("window/src/java/awt/event/MouseWheelListener.java"))
 			return file63();
 
-		if (path.equals("window/src/java/awt/image/DataBufferInt.java"))
+		if (path.equals("window/src/java/awt/event/TextEvent.java"))
 			return file64();
 
-		if (path.equals("window/src/java/awt/image/ImageObserver.java"))
+		if (path.equals("window/src/java/awt/event/TextListener.java"))
 			return file65();
 
-		if (path.equals("window/src/java/awt/image/Raster.java"))
+		if (path.equals("window/src/java/awt/event/TouchEvent.java"))
 			return file66();
 
-		if (path.equals("window/src/java/awt/image/WritableRaster.java"))
+		if (path.equals("window/src/java/awt/event/TouchListener.java"))
 			return file67();
 
-		if (path.equals("window/src/java/platform/DisplayBuffer.java"))
+		if (path.equals("window/src/java/awt/event/WindowAdapter.java"))
 			return file68();
 
-		if (path.equals("window/src/java/platform/FrameBuffer.java"))
+		if (path.equals("window/src/java/awt/event/WindowEvent.java"))
 			return file69();
 
-		if (path.equals("window/src/java/platform/FrameBufferBackend.java"))
+		if (path.equals("window/src/java/awt/event/WindowListener.java"))
 			return file70();
 
-		if (path.equals("window/src/java/platform/GameBuffer.java"))
+		if (path.equals("window/src/java/awt/image/BufferedImage.java"))
 			return file71();
 
-		if (path.equals("window/src/java/platform/GameCanvas.java"))
+		if (path.equals("window/src/java/awt/image/DataBuffer.java"))
 			return file72();
 
-		if (path.equals("window/src/java/platform/ImageBuffer.java"))
+		if (path.equals("window/src/java/awt/image/DataBufferInt.java"))
 			return file73();
 
-		if (path.equals("window/windows/java/platform/WinWindow.java"))
+		if (path.equals("window/src/java/awt/image/DrawingSurface.java"))
 			return file74();
 
-		if (path.equals("window/windows/java/platform/WindowBackend.java"))
+		if (path.equals("window/src/java/awt/image/ImageObserver.java"))
 			return file75();
 
-		if (path.equals("gba/src/gba/Input.java"))
+		if (path.equals("window/src/java/awt/image/Raster.java"))
 			return file76();
 
-		if (path.equals("gba/src/gba/Video.java"))
+		if (path.equals("window/src/java/awt/image/WritableRaster.java"))
 			return file77();
 
-		if (path.equals("gba/src/java/platform/ConsoleClock.java"))
+		if (path.equals("window/src/java/platform/Clipboard.java"))
 			return file78();
 
-		if (path.equals("gba/src/java/platform/DisplayBuffer.java"))
+		if (path.equals("window/src/java/platform/DisplayBuffer.java"))
 			return file79();
 
-		if (path.equals("gba/src/java/platform/Handheld.java"))
+		if (path.equals("window/src/java/platform/FrameBuffer.java"))
 			return file80();
 
-		if (path.equals("nds/src/java/platform/ConsoleClock.java"))
+		if (path.equals("window/src/java/platform/FrameBufferBackend.java"))
 			return file81();
 
-		if (path.equals("nds/src/java/platform/Handheld.java"))
+		if (path.equals("window/src/java/platform/GameBuffer.java"))
 			return file82();
 
-		if (path.equals("nds/src/nds/Input.java"))
+		if (path.equals("window/src/java/platform/GameCanvas.java"))
 			return file83();
 
-		if (path.equals("nds/src/nds/Video.java"))
+		if (path.equals("window/src/java/platform/ImageBuffer.java"))
 			return file84();
 
-		if (path.equals("switch/src/java/platform/ConsoleClock.java"))
+		if (path.equals("window/windows/java/awt/WinFont.java"))
 			return file85();
 
-		if (path.equals("switch/src/java/platform/FrameBufferBackend.java"))
+		if (path.equals("window/windows/java/platform/WinClipboard.java"))
 			return file86();
 
-		if (path.equals("switch/src/java/platform/NativeConsole.java"))
+		if (path.equals("window/windows/java/platform/WinWindow.java"))
 			return file87();
 
-		if (path.equals("switch/src/java/platform/Screen.java"))
+		if (path.equals("gba/src/gba/Input.java"))
 			return file88();
 
-		if (path.equals("switch/src/nx/Console.java"))
+		if (path.equals("gba/src/gba/Video.java"))
 			return file89();
 
-		if (path.equals("switch/src/nx/Input.java"))
+		if (path.equals("gba/src/java/platform/ConsoleClock.java"))
 			return file90();
 
-		if (path.equals("switch/src/rte/DynamicRuntime.java"))
+		if (path.equals("gba/src/java/platform/DisplayBuffer.java"))
 			return file91();
 
-		if (path.equals("switch/src/rte/ThrowFrame.java"))
+		if (path.equals("gba/src/java/platform/Handheld.java"))
 			return file92();
 
-		if (path.equals("window/linux/java/platform/LinWindow.java"))
+		if (path.equals("nds/src/java/platform/ConsoleClock.java"))
 			return file93();
 
-		if (path.equals("window/linux/java/platform/WindowBackend.java"))
+		if (path.equals("nds/src/java/platform/Handheld.java"))
 			return file94();
 
-		if (path.equals("console/src/java/lang/NativeMath.java"))
+		if (path.equals("nds/src/nds/Input.java"))
 			return file95();
 
-		if (path.equals("console/src/java/platform/NativeConsole.java"))
+		if (path.equals("nds/src/nds/Video.java"))
 			return file96();
 
-		if (path.equals("console/src/java/platform/SystemBackend.java"))
+		if (path.equals("switch/src/java/platform/ConsoleClock.java"))
 			return file97();
 
-		if (path.equals("console/src/java/platform/WindowSystem.java"))
+		if (path.equals("switch/src/java/platform/FrameBufferBackend.java"))
 			return file98();
 
-		if (path.equals("console/src/rte/DynamicRuntime.java"))
+		if (path.equals("switch/src/java/platform/NativeConsole.java"))
 			return file99();
 
-		if (path.equals("3ds/src/ctr/Input.java"))
+		if (path.equals("switch/src/java/platform/Screen.java"))
 			return file100();
 
-		if (path.equals("3ds/src/java/platform/ConsoleClock.java"))
+		if (path.equals("switch/src/nx/Console.java"))
 			return file101();
 
-		if (path.equals("3ds/src/java/platform/Screen.java"))
+		if (path.equals("switch/src/nx/Input.java"))
 			return file102();
 
-		if (path.equals("vita/src/java/platform/ConsoleClock.java"))
+		if (path.equals("switch/src/rte/DynamicRuntime.java"))
 			return file103();
 
-		if (path.equals("vita/src/java/platform/Screen.java"))
+		if (path.equals("switch/src/rte/ThrowFrame.java"))
 			return file104();
 
-		if (path.equals("vita/src/vita/Input.java"))
+		if (path.equals("window/linux/java/platform/LinWindow.java"))
 			return file105();
 
-		if (path.equals("psp/src/java/platform/ConsoleClock.java"))
+		if (path.equals("window/linux/java/platform/WindowBackend.java"))
 			return file106();
 
-		if (path.equals("psp/src/java/platform/FrameBufferBackend.java"))
+		if (path.equals("console/src/java/lang/NativeMath.java"))
 			return file107();
 
-		if (path.equals("psp/src/java/platform/Screen.java"))
+		if (path.equals("console/src/java/platform/NativeConsole.java"))
 			return file108();
 
-		if (path.equals("psp/src/psp/Console.java"))
+		if (path.equals("console/src/java/platform/SystemBackend.java"))
 			return file109();
 
-		if (path.equals("psp/src/psp/Input.java"))
+		if (path.equals("console/src/java/platform/WindowSystem.java"))
 			return file110();
 
-		if (path.equals("psp/src/psp/Kernel.java"))
+		if (path.equals("console/src/rte/DynamicRuntime.java"))
 			return file111();
 
-		if (path.equals("psp/src/psp/Video.java"))
+		if (path.equals("3ds/src/ctr/Input.java"))
 			return file112();
 
-		if (path.equals("n64/src/java/platform/ConsoleClock.java"))
+		if (path.equals("3ds/src/java/platform/ConsoleClock.java"))
 			return file113();
 
-		if (path.equals("n64/src/java/platform/FrameBufferBackend.java"))
+		if (path.equals("3ds/src/java/platform/Screen.java"))
 			return file114();
 
-		if (path.equals("n64/src/java/platform/Handheld.java"))
+		if (path.equals("vita/src/java/platform/ConsoleClock.java"))
 			return file115();
 
-		if (path.equals("n64/src/java/platform/Screen.java"))
+		if (path.equals("vita/src/java/platform/Screen.java"))
 			return file116();
 
-		if (path.equals("n64/src/n64/Console.java"))
+		if (path.equals("vita/src/vita/Input.java"))
 			return file117();
 
-		if (path.equals("n64/src/n64/Input.java"))
+		if (path.equals("psp/src/java/platform/ConsoleClock.java"))
 			return file118();
 
-		if (path.equals("ps1/src/java/platform/ConsoleClock.java"))
+		if (path.equals("psp/src/java/platform/FrameBufferBackend.java"))
 			return file119();
 
-		if (path.equals("ps1/src/java/platform/FrameBufferBackend.java"))
+		if (path.equals("psp/src/java/platform/Screen.java"))
 			return file120();
 
-		if (path.equals("ps1/src/java/platform/Handheld.java"))
+		if (path.equals("psp/src/psp/Console.java"))
 			return file121();
 
-		if (path.equals("ps1/src/java/platform/NativeConsole.java"))
+		if (path.equals("psp/src/psp/Input.java"))
 			return file122();
 
-		if (path.equals("ps1/src/java/platform/Screen.java"))
+		if (path.equals("psp/src/psp/Kernel.java"))
 			return file123();
 
-		if (path.equals("ps1/src/ps1/Input.java"))
+		if (path.equals("psp/src/psp/Video.java"))
 			return file124();
 
-		if (path.equals("ps1/src/ps1/Video.java"))
+		if (path.equals("n64/src/java/platform/ConsoleClock.java"))
 			return file125();
 
-		if (path.equals("ps2/src/java/platform/ConsoleClock.java"))
+		if (path.equals("n64/src/java/platform/FrameBufferBackend.java"))
 			return file126();
 
-		if (path.equals("ps2/src/java/platform/Screen.java"))
+		if (path.equals("n64/src/java/platform/Handheld.java"))
 			return file127();
 
-		if (path.equals("ps2/src/ps2/Input.java"))
+		if (path.equals("n64/src/java/platform/Screen.java"))
 			return file128();
 
-		if (path.equals("ps2/src/ps2/Video.java"))
+		if (path.equals("n64/src/n64/Console.java"))
 			return file129();
 
-		if (path.equals("wiiu/src/java/platform/ConsoleClock.java"))
+		if (path.equals("n64/src/n64/Input.java"))
 			return file130();
 
-		if (path.equals("wiiu/src/java/platform/Screen.java"))
+		if (path.equals("ps1/src/java/platform/ConsoleClock.java"))
 			return file131();
 
-		if (path.equals("wiiu/src/wiiu/GamePad.java"))
+		if (path.equals("ps1/src/java/platform/FrameBufferBackend.java"))
 			return file132();
 
-		if (path.equals("wiiu/src/wiiu/Video.java"))
+		if (path.equals("ps1/src/java/platform/Handheld.java"))
 			return file133();
 
-		if (path.equals("ppc/src/java/platform/ConsoleClock.java"))
+		if (path.equals("ps1/src/java/platform/NativeConsole.java"))
 			return file134();
 
-		if (path.equals("ppc/src/java/platform/FrameBufferBackend.java"))
+		if (path.equals("ps1/src/java/platform/Screen.java"))
 			return file135();
 
-		if (path.equals("ppc/src/java/platform/Screen.java"))
+		if (path.equals("ps1/src/ps1/Input.java"))
 			return file136();
 
-		if (path.equals("ppc/src/ogc/Console.java"))
+		if (path.equals("ps1/src/ps1/Video.java"))
 			return file137();
 
-		if (path.equals("ppc/src/ogc/Input.java"))
+		if (path.equals("ps2/src/java/platform/ConsoleClock.java"))
 			return file138();
 
-		if (path.equals("ppc/src/ogc/Video.java"))
+		if (path.equals("ps2/src/java/platform/Screen.java"))
 			return file139();
 
-		if (path.equals("ppc/runtime/rte/ThrowFrame.java"))
+		if (path.equals("ps2/src/ps2/Input.java"))
 			return file140();
 
-		if (path.equals("mips/src/rte/ThrowFrame.java"))
+		if (path.equals("ps2/src/ps2/Video.java"))
 			return file141();
 
-		if (path.equals("ppc/gamecube/ogc/Remote.java"))
+		if (path.equals("ps3/src/java/platform/ConsoleClock.java"))
 			return file142();
 
-		if (path.equals("ppc/wii/ogc/Remote.java"))
+		if (path.equals("ps3/src/java/platform/Screen.java"))
 			return file143();
 
-		if (path.equals("arm/src/java/platform/FrameBufferBackend.java"))
+		if (path.equals("wiiu/src/java/platform/ConsoleClock.java"))
 			return file144();
 
-		if (path.equals("arm/src/rte/DynamicAri.java"))
+		if (path.equals("wiiu/src/java/platform/Screen.java"))
 			return file145();
 
-		if (path.equals("arm/src/rte/ThrowFrame.java"))
+		if (path.equals("wiiu/src/wiiu/GamePad.java"))
 			return file146();
 
-		if (path.equals("console/direct/java/platform/GameCanvas.java"))
+		if (path.equals("wiiu/src/wiiu/Video.java"))
 			return file147();
 
-		if (path.equals("console/partial/java/platform/GameBuffer.java"))
+		if (path.equals("ppc/src/java/platform/ConsoleClock.java"))
 			return file148();
 
-		if (path.equals("console/handheld/java/platform/FrameBufferBackend.java"))
+		if (path.equals("ppc/src/java/platform/FrameBufferBackend.java"))
 			return file149();
 
-		if (path.equals("console/handheld/java/platform/GameCanvas.java"))
+		if (path.equals("ppc/src/java/platform/Screen.java"))
 			return file150();
 
-		if (path.equals("console/handheld/java/platform/Screen.java"))
+		if (path.equals("ppc/src/ogc/Console.java"))
 			return file151();
+
+		if (path.equals("ppc/src/ogc/Input.java"))
+			return file152();
+
+		if (path.equals("ppc/src/ogc/Video.java"))
+			return file153();
+
+		if (path.equals("ppc/runtime/rte/ThrowFrame.java"))
+			return file154();
+
+		if (path.equals("mips/src/rte/ThrowFrame.java"))
+			return file155();
+
+		if (path.equals("ppc/gamecube/ogc/Remote.java"))
+			return file156();
+
+		if (path.equals("ppc/wii/ogc/Remote.java"))
+			return file157();
+
+		if (path.equals("arm/src/java/platform/FrameBufferBackend.java"))
+			return file158();
+
+		if (path.equals("arm/src/rte/DynamicAri.java"))
+			return file159();
+
+		if (path.equals("arm/src/rte/ThrowFrame.java"))
+			return file160();
+
+		if (path.equals("console/direct/java/platform/GameCanvas.java"))
+			return file161();
+
+		if (path.equals("console/partial/java/platform/GameBuffer.java"))
+			return file162();
+
+		if (path.equals("console/handheld/java/platform/FrameBufferBackend.java"))
+			return file163();
+
+		if (path.equals("console/handheld/java/platform/GameCanvas.java"))
+			return file164();
+
+		if (path.equals("console/handheld/java/platform/Screen.java"))
+			return file165();
+
+		if (path.equals("window/portable/java/awt/PlatformFont.java"))
+			return file166();
+
+		if (path.equals("window/portable/java/platform/ClipboardBackend.java"))
+			return file167();
+
+		if (path.equals("window/windows-common/java/awt/PlatformFont.java"))
+			return file168();
+
+		if (path.equals("window/windows-common/java/platform/ClipboardBackend.java"))
+			return file169();
+
+		if (path.equals("window/windows-common/java/platform/WindowBackend.java"))
+			return file170();
+
+		if (path.equals("window/windows-amd64/java/awt/WinFont.java"))
+			return file171();
+
+		if (path.equals("window/windows-amd64/java/platform/WinClipboard.java"))
+			return file172();
+
+		if (path.equals("window/windows-amd64/java/platform/WinWindow.java"))
+			return file173();
+
+		if (path.equals("window/linux64/java/platform/LinWindow.java"))
+			return file174();
+
+		if (path.equals("window/macos/java/platform/MacWindow.java"))
+			return file175();
+
+		if (path.equals("window/macos/java/platform/WindowBackend.java"))
+			return file176();
+
+		if (path.equals("android/src/java/platform/HttpRequestHandle.java"))
+			return file177();
+
+		if (path.equals("android/src/java/platform/WindowBackend.java"))
+			return file178();
+
+		if (path.equals("android/src/kernel/Backend.java"))
+			return file179();
+
+		if (path.equals("android/src/kernel/android/Android.java"))
+			return file180();
+
+		if (path.equals("android/src/kernel/linux/Linux.java"))
+			return file181();
+
+		if (path.equals("android/src/kernel/linux/Native.java"))
+			return file182();
+
+		if (path.equals("android/src/rte/AndroidConsole.java"))
+			return file183();
+
+		if (path.equals("android/src/rte/AndroidServices.java"))
+			return file184();
+
+		if (path.equals("vulkan/shared/java/platform/VulkanCanvas.java"))
+			return file185();
+
+		if (path.equals("vulkan/shared/java/platform/VulkanFrame.java"))
+			return file186();
+
+		if (path.equals("vulkan/shared/java/vulkan/VulkanBuffer.java"))
+			return file187();
+
+		if (path.equals("vulkan/shared/java/vulkan/VulkanDevice.java"))
+			return file188();
+
+		if (path.equals("vulkan/shared/java/vulkan/VulkanException.java"))
+			return file189();
+
+		if (path.equals("vulkan/shared/java/vulkan/VulkanPipeline.java"))
+			return file190();
+
+		if (path.equals("vulkan/shared/java/vulkan/VulkanRenderer.java"))
+			return file191();
+
+		if (path.equals("vulkan/shared/java/vulkan/VulkanSurface.java"))
+			return file192();
+
+		if (path.equals("vulkan/shared/java/vulkan/VulkanSwapchain.java"))
+			return file193();
+
+		if (path.equals("vulkan/shared/java/vulkan/VulkanTarget.java"))
+			return file194();
+
+		if (path.equals("vulkan/windows/java/platform/VulkanWindow.java"))
+			return file195();
+
+		if (path.equals("vulkan/windows/java/vulkan/VK.java"))
+			return file196();
+
+		if (path.equals("vulkan/linux/java/platform/VulkanWindow.java"))
+			return file197();
+
+		if (path.equals("vulkan/linux/java/vulkan/VK.java"))
+			return file198();
+
+		if (path.equals("vulkan/macos/java/platform/VulkanWindow.java"))
+			return file199();
+
+		if (path.equals("vulkan/macos/java/vulkan/VK.java"))
+			return file200();
+
+		if (path.equals("vulkan/android/java/platform/VulkanWindow.java"))
+			return file201();
+
+		if (path.equals("vulkan/android/java/vulkan/VK.java"))
+			return file202();
+
+		if (path.equals("freebsd/src/kernel/Backend.java"))
+			return file203();
+
+		if (path.equals("freebsd/src/kernel/linux/LinClock.java"))
+			return file204();
+
+		if (path.equals("freebsd/src/kernel/linux/LinLibraries.java"))
+			return file205();
+
+		if (path.equals("freebsd/src/kernel/linux/LinSocket.java"))
+			return file206();
+
+		if (path.equals("freebsd/src/rte/LinFile.java"))
+			return file207();
+
+		if (path.equals("freebsd/src/rte/LinNative.java"))
+			return file208();
+
+		if (path.equals("freebsd/src/rte/LinServices.java"))
+			return file209();
+
+		if (path.equals("freebsd/arch/amd64/src/kernel/linux/Linux.java"))
+			return file210();
+
+		if (path.equals("freebsd/arch/amd64/src/rte/DynamicRuntime.java"))
+			return file211();
+
+		if (path.equals("freebsd/arch/arm64/src/kernel/linux/Linux.java"))
+			return file212();
+
+		if (path.equals("freebsd/arch/arm64/src/rte/DynamicRuntime.java"))
+			return file213();
+
+		if (path.equals("freebsd/arch/x86/src/kernel/linux/Linux.java"))
+			return file214();
+
+		if (path.equals("freebsd/arch/x86/src/rte/DynamicRuntime.java"))
+			return file215();
+
+		if (path.equals("window/freebsd/java/platform/LinWindow.java"))
+			return file216();
+
+		if (path.equals("window/freebsd64/java/platform/LinWindow.java"))
+			return file217();
+
+		if (path.equals("ios/src/java/platform/IOS.java"))
+			return file218();
+
+		if (path.equals("ios/src/java/platform/IosSurface.java"))
+			return file219();
+
+		if (path.equals("ios/src/java/platform/WindowBackend.java"))
+			return file220();
+
+		if (path.equals("ios/src/kernel/Backend.java"))
+			return file221();
+
+		if (path.equals("ios/src/kernel/Kernel.java"))
+			return file222();
+
+		if (path.equals("ios/src/rte/IosServices.java"))
+			return file223();
+
+		if (path.equals("metal/shared/java/platform/MetalRenderer.java"))
+			return file224();
+
+		if (path.equals("metal/ios/java/platform/MetalWindow.java"))
+			return file225();
+
+		if (path.equals("metal/macos/java/platform/MetalWindow.java"))
+			return file226();
+
+		if (path.equals("xbox/src/java/platform/ConsoleClock.java"))
+			return file227();
+
+		if (path.equals("xbox/src/java/platform/Screen.java"))
+			return file228();
+
+		if (path.equals("http/src/java/net/AsyncHttp.java"))
+			return file229();
+
+		if (path.equals("shared/src/rte/ThrowFrame.java"))
+			return file230();
+
+		if (path.equals("xbox/start.c"))
+			return file231();
+
+		if (path.equals("ps3/start.c"))
+			return file232();
+
+		if (path.equals("ps3/ppu.S"))
+			return file233();
+
+		if (path.equals("ps3/ppu.ld"))
+			return file234();
 
 		return null;
 	}
@@ -809,39 +1258,67 @@ class WebRuntime
 
 	private static String file1()
 	{
-		StringBuilder source = new StringBuilder(6970);
+		StringBuilder source = new StringBuilder(9464);
 		source.append("(context) =>\n{\n\tconst codes = {\n\t\tBackspace: 8, Tab: 9, Enter: 10, NumpadEnter: 10, ShiftLeft: 16, ShiftRight: 16,\n\t\tControlLeft: 17, ControlRight: 17, AltLeft: 18, AltRight: 18, Pause: 19, CapsLock: 20,\n\t\tEscape: 27, Space: 32, PageUp: 33, PageDown: 34, ");
 		source.append("End: 35, Home: 36,\n\t\tArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Comma: 44, Minus: 45,\n\t\tPeriod: 46, Slash: 47, Semicolon: 59, Equal: 61, BracketLeft: 91, Backslash: 92,\n\t\tBracketRight: 93, NumpadMultiply: 106, NumpadAdd: 107, NumpadSubtrac");
 		source.append("t: 109,\n\t\tNumpadDecimal: 110, NumpadDivide: 111, Delete: 127, NumLock: 144, ScrollLock: 145,\n\t\tPrintScreen: 154, Insert: 155, MetaLeft: 157, MetaRight: 157, Backquote: 192, Quote: 222\n\t};\n\tconst characters = { Enter: 10, NumpadEnter: 10, Backspace: 8, Tab");
-		source.append(": 9, Escape: 27, Delete: 127 };\n\tconst pressed = new Map();\n\tconst buttons = [1024, 2048, 4096];\n\tlet canvas, listeners, focused, locked, mask, x, y;\n\tlet wheelDelta, wheelTime, wheelDirection;\n\n\tfunction modifiers(event)\n\t{\n\t\treturn mask | (event.shiftKe");
-		source.append("y ? 64 : 0) | (event.ctrlKey ? 128 : 0) |\n\t\t\t(event.metaKey ? 256 : 0) | (event.altKey ? 512 : 0) |\n\t\t\t(event.getModifierState?.(\"AltGraph\") ? 8192 : 0);\n\t}\n\n\tfunction keyCode(code)\n\t{\n\t\tif (/^Key[A-Z]$/.test(code))\n\t\t\treturn code.charCodeAt(3);\n\n\t\tif (/^");
-		source.append("Digit[0-9]$/.test(code))\n\t\t\treturn code.charCodeAt(5);\n\n\t\tif (/^Numpad[0-9]$/.test(code))\n\t\t\treturn 96 + Number(code[6]);\n\n\t\tif (/^F([1-9]|1[0-2])$/.test(code))\n\t\t\treturn 111 + Number(code.slice(1));\n\n\t\treturn codes[code] || 0;\n\t}\n\n\tfunction key(event)\n\t{");
-		source.append("\n\t\tconst code = keyCode(event.code);\n\t\tconst character = event.key.length === 1 ? event.key.charCodeAt(0) : characters[event.code] ?? 65535;\n\t\tconst flags = modifiers(event);\n\n\t\tif (code >= 32 && code <= 40)\n\t\t\tevent.preventDefault();\n\n\t\tif (event.type ==");
-		source.append("= \"keyup\")\n\t\t{\n\t\t\tif (pressed.delete(event.code))\n\t\t\t\tcontext.exports.awtKey(402, code, character, flags);\n\n\t\t\treturn;\n\t\t}\n\n\t\tpressed.set(event.code, code);\n\t\tconst consumed = context.exports.awtKey(401, code, character, flags);\n\n\t\tif (consumed)\n\t\t\tevent.");
-		source.append("preventDefault();\n\n\t\tconst shortcut = (event.ctrlKey || event.metaKey) && !(flags & 8192);\n\t\tif (listeners && pressed.has(event.code) && character !== 65535 && !shortcut)\n\t\t{\n\t\t\tif (context.exports.awtKey(400, 0, character, flags))\n\t\t\t\tevent.preventDefaul");
-		source.append("t();\n\t\t}\n\t}\n\n\tfunction release()\n\t{\n\t\tfor (const code of pressed.values())\n\t\t\tcontext.exports.awtKey(402, code, 65535, 0);\n\n\t\tpressed.clear();\n\n\t\tfor (let i = 0; i < buttons.length; i++)\n\t\t{\n\t\t\tif ((mask & buttons[i]) === 0)\n\t\t\t\tcontinue;\n\n\t\t\tmask &= ~but");
-		source.append("tons[i];\n\t\t\tcontext.exports.awtMouse(502, x, y, i + 1, mask, 0, 0);\n\t\t}\n\t}\n\n\tfunction focus()\n\t{\n\t\tconst active = document.activeElement === canvas && !document.hidden && document.hasFocus();\n\t\tif (active === focused)\n\t\t\treturn;\n\n\t\tfocused = active;\n\n\t\tif");
-		source.append(" (!active)\n\t\t\trelease();\n\n\t\tcontext.exports.awtFocus(active);\n\t}\n\n\tfunction mouse(event)\n\t{\n\t\tif (event.target !== canvas && !locked && !mask)\n\t\t\treturn;\n\n\t\tif (!locked)\n\t\t{\n\t\t\tconst bounds = canvas.getBoundingClientRect();\n\n\t\t\tif (bounds.width && bounds.");
-		source.append("height)\n\t\t\t{\n\t\t\t\tx = Math.floor((event.clientX - bounds.left) * context.width / bounds.width);\n\t\t\t\ty = Math.floor((event.clientY - bounds.top) * context.height / bounds.height);\n\t\t\t}\n\t\t}\n\n\t\tif (event.type === \"wheel\")\n\t\t{\n\t\t\tif (event.ctrlKey || !event.de");
-		source.append("ltaY || !context.exports.awtWheel)\n\t\t\t\treturn;\n\n\t\t\t// Respond immediately, then accumulate small trackpad deltas within a gesture.\n\t\t\tconst delta = event.deltaMode === 1 ? event.deltaY : event.deltaMode === 2 ? event.deltaY * 8 : event.deltaY / 100;\n\t\t\tco");
-		source.append("nst direction = Math.sign(delta);\n\t\t\tif (event.timeStamp - wheelTime > 200 || wheelDirection !== direction)\n\t\t\t{\n\t\t\t\twheelDirection = direction;\n\t\t\t\twheelDelta = Math.abs(delta) < 1 ? direction : delta;\n\t\t\t}\n\t\t\telse\n\t\t\t\twheelDelta += delta;\n\n\t\t\twheelTime ");
-		source.append("= event.timeStamp;\n\t\t\tconst steps = Math.trunc(wheelDelta);\n\t\t\twheelDelta -= steps;\n\n\t\t\tif (!steps || context.exports.awtWheel(x, y, steps))\n\t\t\t\tevent.preventDefault();\n\t\t\telse\n\t\t\t\twheelDirection = 0;\n\n\t\t\treturn;\n\t\t}\n\n\t\tif (event.type === \"mousemove\")\n\t\t{");
-		source.append("\n\t\t\tcontext.exports.awtMouse(mask ? 506 : 503, x, y, 0, modifiers(event), event.movementX, event.movementY);\n\t\t\treturn;\n\t\t}\n\n\t\tif (event.type === \"mouseenter\" || event.type === \"mouseleave\")\n\t\t{\n\t\t\tcontext.exports.awtMouse(event.type === \"mouseenter\" ? 50");
-		source.append("4 : 505, x, y, 0, modifiers(event), 0, 0);\n\t\t\treturn;\n\t\t}\n\n\t\tconst bit = buttons[event.button];\n\t\tif (!bit)\n\t\t\treturn;\n\n\t\tconst button = event.button + 1;\n\n\t\tif (event.type === \"mousedown\")\n\t\t{\n\t\t\trequestFocus();\n\t\t\tmask |= bit;\n\t\t\tcontext.exports.awtMous");
-		source.append("e(501, x, y, button, modifiers(event), 0, 0);\n\t\t}\n\t\telse if (mask & bit)\n\t\t{\n\t\t\tmask &= ~bit;\n\t\t\tcontext.exports.awtMouse(502, x, y, button, modifiers(event), 0, 0);\n\n\t\t\tif (listeners && (event.target === canvas || locked))\n\t\t\t\tcontext.exports.awtMouse(50");
-		source.append("0, x, y, button, modifiers(event), 0, 0);\n\t\t}\n\t}\n\n\tfunction requestFocus()\n\t{\n\t\tcanvas.focus({ preventScroll: true });\n\t\tfocus();\n\t}\n\n\tfunction setPointerLock(enabled)\n\t{\n\t\tif (enabled)\n\t\t{\n\t\t\tif (document.pointerLockElement !== canvas)\n\t\t\t{\n\t\t\t\t// Browse");
-		source.append("rs may decline capture when called outside a user gesture.\n\t\t\t\tconst request = canvas.requestPointerLock?.();\n\t\t\t\tif (request)\n\t\t\t\t\trequest.catch(() => {});\n\t\t\t}\n\t\t}\n\t\telse if (document.pointerLockElement === canvas)\n\t\t\tdocument.exitPointerLock();\n\t}\n\n\tfu");
-		source.append("nction pointerLockChanged()\n\t{\n\t\tconst previous = locked;\n\t\tlocked = document.pointerLockElement === canvas;\n\n\t\tif (previous && !locked)\n\t\t\trelease();\n\t}\n\n\tfunction start()\n\t{\n\t\tif (listeners)\n\t\t\treturn;\n\n\t\tcanvas = context.canvas;\n\t\tcanvas.tabIndex = 0;\n");
-		source.append("\t\tlisteners = new AbortController();\n\t\tfocused = false;\n\t\tlocked = document.pointerLockElement === canvas;\n\t\tmask = x = y = 0;\n\t\twheelDelta = wheelTime = wheelDirection = 0;\n\n\t\tconst options = { signal: listeners.signal };\n\t\tcanvas.addEventListener(\"keydo");
-		source.append("wn\", key, options);\n\t\tcanvas.addEventListener(\"keyup\", key, options);\n\t\tcanvas.addEventListener(\"mousedown\", mouse, options);\n\t\tcanvas.addEventListener(\"wheel\", mouse, { signal: listeners.signal, passive: false });\n\t\tcanvas.addEventListener(\"mouseenter\", ");
-		source.append("mouse, options);\n\t\tcanvas.addEventListener(\"mouseleave\", mouse, options);\n\t\tcanvas.addEventListener(\"contextmenu\", event => event.preventDefault(), options);\n\t\twindow.addEventListener(\"mousemove\", mouse, options);\n\t\twindow.addEventListener(\"mouseup\", mous");
-		source.append("e, options);\n\t\twindow.addEventListener(\"focus\", focus, options);\n\t\twindow.addEventListener(\"blur\", focus, options);\n\t\tcanvas.addEventListener(\"focus\", focus, options);\n\t\tcanvas.addEventListener(\"blur\", focus, options);\n\t\tdocument.addEventListener(\"visibil");
-		source.append("itychange\", focus, options);\n\t\tdocument.addEventListener(\"pointerlockchange\", pointerLockChanged, options);\n\t}\n\n\tfunction stop()\n\t{\n\t\tif (!listeners)\n\t\t\treturn;\n\n\t\tlisteners.abort();\n\t\tlisteners = null;\n\t\tpressed.clear();\n\t\tsetPointerLock(false);\n\t}\n\n\tcon");
-		source.append("text.input = { start, stop, requestFocus, setPointerLock };\n\treturn context.input;\n}\n");
+		source.append(": 9, Escape: 27, Delete: 127 };\n\tconst pressed = new Map();\n\tconst touches = new Map();\n\tconst buttons = [1024, 2048, 4096];\n\tlet dispatch, primary;\n\tlet canvas, listeners, focused, locked, mask, x, y;\n\n\tfunction modifiers(event)\n\t{\n\t\treturn mask | (event");
+		source.append(".shiftKey ? 64 : 0) | (event.ctrlKey ? 128 : 0) |\n\t\t\t(event.metaKey ? 256 : 0) | (event.altKey ? 512 : 0) |\n\t\t\t(event.getModifierState?.(\"AltGraph\") ? 8192 : 0);\n\t}\n\n\tfunction keyCode(code)\n\t{\n\t\tif (/^Key[A-Z]$/.test(code))\n\t\t\treturn code.charCodeAt(3);\n\n");
+		source.append("\t\tif (/^Digit[0-9]$/.test(code))\n\t\t\treturn code.charCodeAt(5);\n\n\t\tif (/^Numpad[0-9]$/.test(code))\n\t\t\treturn 96 + Number(code[6]);\n\n\t\tif (/^F([1-9]|1[0-2])$/.test(code))\n\t\t\treturn 111 + Number(code.slice(1));\n\n\t\treturn codes[code] || 0;\n\t}\n\n\tfunction key(e");
+		source.append("vent)\n\t{\n\t\tconst code = keyCode(event.code);\n\t\tconst character = event.key.length === 1 ? event.key.charCodeAt(0) : characters[event.code] ?? 65535;\n\t\tconst flags = modifiers(event);\n\n\t\tif (code >= 32 && code <= 40)\n\t\t\tevent.preventDefault();\n\n\t\tif (event");
+		source.append(".type === \"keyup\")\n\t\t{\n\t\t\tif (pressed.delete(event.code))\n\t\t\t\tcontext.exports.awtKey(402, code, character, flags);\n\n\t\t\treturn;\n\t\t}\n\n\t\tpressed.set(event.code, code);\n\t\tconst consumed = context.exports.awtKey(401, code, character, flags);\n\n\t\tif (consumed)\n\t");
+		source.append("\t\tevent.preventDefault();\n\n\t\tconst shortcut = (event.ctrlKey || event.metaKey) && !(flags & 8192);\n\t\tif (listeners && pressed.has(event.code) && character !== 65535 && !shortcut)\n\t\t{\n\t\t\tif (context.exports.awtKey(400, 0, character, flags))\n\t\t\t\tevent.preve");
+		source.append("ntDefault();\n\t\t}\n\t}\n\n\tfunction release()\n\t{\n\t\tcancelTouches();\n\n\t\tfor (const code of pressed.values())\n\t\t\tcontext.exports.awtKey(402, code, 65535, 0);\n\n\t\tpressed.clear();\n\n\t\tfor (let i = 0; i < buttons.length; i++)\n\t\t{\n\t\t\tif ((mask & buttons[i]) === 0)\n\t\t");
+		source.append("\t\tcontinue;\n\n\t\t\tmask &= ~buttons[i];\n\t\t\tcontext.exports.awtMouse(502, x, y, i + 1, mask, 0, 0);\n\t\t}\n\t}\n\n\tfunction focus()\n\t{\n\t\tconst active = document.activeElement === canvas && !document.hidden && document.hasFocus();\n\t\tif (active === focused)\n\t\t\treturn");
+		source.append(";\n\n\t\tfocused = active;\n\n\t\tif (!active)\n\t\t\trelease();\n\n\t\tif (dispatch === context.exports.awtTouch)\n\t\t\tcontext.exports.awtFocus(active);\n\t}\n\n\tfunction cancelTouches()\n\t{\n\t\tprimary = null;\n\t\tfor (const [pointer, point] of touches)\n\t\t{\n\t\t\ttouches.delete(poin");
+		source.append("ter);\n\t\t\tdispatch(1503, pointer, point.x, point.y);\n\t\t}\n\t}\n\n\tfunction touch(event)\n\t{\n\t\tevent.preventDefault();\n\n\t\tconst id = event.type === \"touchstart\" ? 1500 : event.type === \"touchmove\" ? 1501 : event.type === \"touchend\" ? 1502 : 1503;\n\t\tconst bounds ");
+		source.append("= canvas.getBoundingClientRect();\n\t\tconst current = listeners;\n\n\t\tif (id === 1500)\n\t\t\trequestFocus();\n\n\t\tfor (const contact of event.changedTouches)\n\t\t{\n\t\t\tif (listeners !== current)\n\t\t\t\treturn;\n\n\t\t\tconst pointer = contact.identifier;\n\t\t\tlet point = touch");
+		source.append("es.get(pointer);\n\n\t\t\tif (id === 1500)\n\t\t\t{\n\t\t\t\tif (point || !bounds.width || !bounds.height)\n\t\t\t\t\tcontinue;\n\n\t\t\t\tif (!touches.size && dispatch === context.exports.awtTouch && !(mask & buttons[0]))\n\t\t\t\t\tprimary = pointer;\n\n\t\t\t\tpoint = { x: 0, y: 0 };\n\t\t\t\tt");
+		source.append("ouches.set(pointer, point);\n\t\t\t}\n\t\t\telse if (!point)\n\t\t\t\tcontinue;\n\n\t\t\tconst lastX = point.x, lastY = point.y;\n\t\t\tif (bounds.width && bounds.height)\n\t\t\t{\n\t\t\t\tpoint.x = Math.floor((contact.clientX - bounds.left) * context.width / bounds.width);\n\t\t\t\tpoint.y");
+		source.append(" = Math.floor((contact.clientY - bounds.top) * context.height / bounds.height);\n\t\t\t}\n\n\t\t\tif (id >= 1502)\n\t\t\t\ttouches.delete(pointer);\n\n\t\t\tdispatch(id, pointer, point.x, point.y);\n\n\t\t\tif (listeners !== current || pointer !== primary)\n\t\t\t\tcontinue;\n\n\t\t\t// O");
+		source.append("nly the first contact drives legacy mouse listeners.\n\t\t\tx = point.x;\n\t\t\ty = point.y;\n\n\t\t\tif (id === 1500)\n\t\t\t{\n\t\t\t\tmask |= buttons[0];\n\t\t\t\tcontext.exports.awtMouse(501, x, y, 1, modifiers(event), 0, 0);\n\t\t\t}\n\t\t\telse if (id === 1501)\n\t\t\t\tcontext.exports.aw");
+		source.append("tMouse(506, x, y, 0, modifiers(event), x - lastX, y - lastY);\n\t\t\telse\n\t\t\t{\n\t\t\t\tprimary = null;\n\t\t\t\tmask &= ~buttons[0];\n\t\t\t\tcontext.exports.awtMouse(502, x, y, 1, modifiers(event), 0, 0);\n\n\t\t\t\tif (id === 1502 && listeners === current && x >= 0 && y >= 0 &");
+		source.append("& x < context.width && y < context.height)\n\t\t\t\t\tcontext.exports.awtMouse(500, x, y, 1, modifiers(event), 0, 0);\n\t\t\t}\n\t\t}\n\t}\n\n\tfunction mouse(event)\n\t{\n\t\tif (event.target !== canvas && !locked && !mask)\n\t\t\treturn;\n\n\t\tif (!locked)\n\t\t{\n\t\t\tconst bounds = canv");
+		source.append("as.getBoundingClientRect();\n\n\t\t\tif (bounds.width && bounds.height)\n\t\t\t{\n\t\t\t\tx = Math.floor((event.clientX - bounds.left) * context.width / bounds.width);\n\t\t\t\ty = Math.floor((event.clientY - bounds.top) * context.height / bounds.height);\n\t\t\t}\n\t\t}\n\n\t\tif (ev");
+		source.append("ent.type === \"wheel\")\n\t\t{\n\t\t\tif (event.ctrlKey || !event.deltaY || !context.exports.awtWheelDelta)\n\t\t\t\treturn;\n\n\t\t\tconst delta = event.deltaMode === 1 ? event.deltaY : event.deltaMode === 2 ? event.deltaY * 8 : event.deltaY / 100;\n\t\t\tconst units = Math.ro");
+		source.append("und(delta * 120);\n\n\t\t\tif (context.exports.awtWheelDelta(x, y, units, modifiers(event)) || Math.abs(units) < 120)\n\t\t\t\tevent.preventDefault();\n\n\t\t\treturn;\n\t\t}\n\n\t\tif (event.type === \"mousemove\")\n\t\t{\n\t\t\tcontext.exports.awtMouse(mask ? 506 : 503, x, y, 0, modi");
+		source.append("fiers(event), event.movementX, event.movementY);\n\t\t\treturn;\n\t\t}\n\n\t\tif (event.type === \"mouseenter\" || event.type === \"mouseleave\")\n\t\t{\n\t\t\tcontext.exports.awtMouse(event.type === \"mouseenter\" ? 504 : 505, x, y, 0, modifiers(event), 0, 0);\n\t\t\treturn;\n\t\t}\n\n\t");
+		source.append("\tconst bit = buttons[event.button];\n\t\tif (!bit)\n\t\t\treturn;\n\n\t\tconst button = event.button + 1;\n\n\t\tif (event.type === \"mousedown\")\n\t\t{\n\t\t\trequestFocus();\n\t\t\tmask |= bit;\n\t\t\tcontext.exports.awtMouse(501, x, y, button, modifiers(event), 0, 0);\n\t\t}\n\t\telse if ");
+		source.append("(mask & bit)\n\t\t{\n\t\t\tmask &= ~bit;\n\t\t\tcontext.exports.awtMouse(502, x, y, button, modifiers(event), 0, 0);\n\n\t\t\tif (listeners && (event.target === canvas || locked))\n\t\t\t\tcontext.exports.awtMouse(500, x, y, button, modifiers(event), 0, 0);\n\t\t}\n\t}\n\n\tfunction ");
+		source.append("requestFocus()\n\t{\n\t\tcanvas.focus({ preventScroll: true });\n\t\tfocus();\n\t}\n\n\tfunction setPointerLock(enabled)\n\t{\n\t\tif (enabled)\n\t\t{\n\t\t\tif (document.pointerLockElement !== canvas)\n\t\t\t{\n\t\t\t\t// Browsers may decline capture when called outside a user gesture.\n\t");
+		source.append("\t\t\tconst request = canvas.requestPointerLock?.();\n\t\t\t\tif (request)\n\t\t\t\t\trequest.catch(() => {});\n\t\t\t}\n\t\t}\n\t\telse if (document.pointerLockElement === canvas)\n\t\t\tdocument.exitPointerLock();\n\t}\n\n\tfunction pointerLockChanged()\n\t{\n\t\tconst previous = locked;\n\t\t");
+		source.append("locked = document.pointerLockElement === canvas;\n\n\t\tif (previous && !locked)\n\t\t\trelease();\n\t}\n\n\tfunction startTouch()\n\t{\n\t\tif (listeners)\n\t\t\treturn;\n\n\t\tcanvas = context.canvas;\n\t\tcanvas.tabIndex = 0;\n\t\tlisteners = new AbortController();\n\t\tfocused = false;");
+		source.append("\n\t\tlocked = document.pointerLockElement === canvas;\n\t\tmask = x = y = 0;\n\t\tprimary = null;\n\t\tdispatch = context.exports.webglTouch;\n\n\t\tconst options = { signal: listeners.signal, passive: false };\n\t\tcanvas.addEventListener(\"touchstart\", touch, options);\n\t\t");
+		source.append("canvas.addEventListener(\"touchmove\", touch, options);\n\t\tcanvas.addEventListener(\"touchend\", touch, options);\n\t\tcanvas.addEventListener(\"touchcancel\", touch, options);\n\t\twindow.addEventListener(\"blur\", focus, options);\n\t\tcanvas.addEventListener(\"blur\", foc");
+		source.append("us, options);\n\t\tdocument.addEventListener(\"visibilitychange\", focus, options);\n\t}\n\n\tfunction start()\n\t{\n\t\tif (listeners)\n\t\t\treturn;\n\n\t\tstartTouch();\n\t\tdispatch = context.exports.awtTouch;\n\n\t\tconst options = { signal: listeners.signal };\n\t\tcanvas.addEventL");
+		source.append("istener(\"keydown\", key, options);\n\t\tcanvas.addEventListener(\"keyup\", key, options);\n\t\tcanvas.addEventListener(\"mousedown\", mouse, options);\n\t\tcanvas.addEventListener(\"wheel\", mouse, { signal: listeners.signal, passive: false });\n\t\tcanvas.addEventListener(");
+		source.append("\"mouseenter\", mouse, options);\n\t\tcanvas.addEventListener(\"mouseleave\", mouse, options);\n\t\tcanvas.addEventListener(\"contextmenu\", event => event.preventDefault(), options);\n\t\twindow.addEventListener(\"mousemove\", mouse, options);\n\t\twindow.addEventListener(\"");
+		source.append("mouseup\", mouse, options);\n\t\twindow.addEventListener(\"focus\", focus, options);\n\t\tcanvas.addEventListener(\"focus\", focus, options);\n\t\tdocument.addEventListener(\"pointerlockchange\", pointerLockChanged, options);\n\t}\n\n\tfunction stop()\n\t{\n\t\tif (!listeners)\n\t\t\t");
+		source.append("return;\n\n\t\tlisteners.abort();\n\t\tlisteners = null;\n\t\tcancelTouches();\n\t\tpressed.clear();\n\t\tsetPointerLock(false);\n\t}\n\n\tfunction gamepads()\n\t{\n\t\tif (typeof navigator === \"undefined\" || !navigator.getGamepads)\n\t\t\treturn [];\n\n\t\ttry\n\t\t{\n\t\t\treturn navigator.get");
+		source.append("Gamepads();\n\t\t}\n\t\tcatch (error)\n\t\t{\n\t\t\t// Embedded documents can have gamepad access disabled.\n\t\t\tif (error.name != \"SecurityError\")\n\t\t\t\tthrow error;\n\n\t\t\treturn [];\n\t\t}\n\t}\n\n\tcontext.input = { start, startTouch, stop, requestFocus, setPointerLock, gamepads");
+		source.append(" };\n\treturn context.input;\n}\n");
 		return source.toString();
 	}
 
 	private static String file2()
+	{
+		StringBuilder source = new StringBuilder(2896);
+		source.append("(context) =>\n{\n\tconst requests = new Map();\n\tlet next = 1;\n\n\tfunction abort(entry)\n\t{\n\t\tclearTimeout(entry.timer);\n\t\tentry.status = -1;\n\t\tentry.controller.abort();\n\t}\n\n\tasync function receive(entry, options)\n\t{\n\t\ttry\n\t\t{\n\t\t\tconst response = await fetch(en");
+		source.append("try.url, options);\n\n\t\t\t// Enforce the limit on decoded bytes, including streamed and compressed responses.\n\t\t\tif (response.body)\n\t\t\t{\n\t\t\t\tconst reader = response.body.getReader();\n\n\t\t\t\ttry\n\t\t\t\t{\n\t\t\t\t\twhile (entry.status === 0)\n\t\t\t\t\t{\n\t\t\t\t\t\tconst chunk = a");
+		source.append("wait reader.read();\n\n\t\t\t\t\t\tif (chunk.done)\n\t\t\t\t\t\t\tbreak;\n\n\t\t\t\t\t\tif (chunk.value.length > entry.data.length - entry.size)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tabort(entry);\n\t\t\t\t\t\t\treturn;\n\t\t\t\t\t\t}\n\n\t\t\t\t\t\tentry.data.set(chunk.value, entry.size);\n\t\t\t\t\t\tentry.size += chunk.value.le");
+		source.append("ngth;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\tfinally\n\t\t\t\t{\n\t\t\t\t\treader.releaseLock();\n\t\t\t\t}\n\t\t\t}\n\n\t\t\tif (entry.status === 0)\n\t\t\t\tentry.status = response.status || -1;\n\t\t}\n\t\tcatch\n\t\t{\n\t\t\tentry.status = -1;\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tclearTimeout(entry.timer);\n\t\t}\n\t}\n\n\treturn {\n\t\tcrea");
+		source.append("te(capacity)\n\t\t{\n\t\t\twhile (requests.has(next))\n\t\t\t\tnext = next === 2147483647 ? 1 : next + 1;\n\n\t\t\tconst handle = next;\n\t\t\tnext = next === 2147483647 ? 1 : next + 1;\n\n\t\t\ttry\n\t\t\t{\n\t\t\t\trequests.set(handle, {\n\t\t\t\t\turl: \"\", controller: new AbortController(), d");
+		source.append("ata: new Uint8Array(capacity),\n\t\t\t\t\tsize: 0, status: 0, timer: null\n\t\t\t\t});\n\t\t\t\treturn handle;\n\t\t\t}\n\t\t\tcatch\n\t\t\t{\n\t\t\t\treturn -1;\n\t\t\t}\n\t\t},\n\n\t\tappend(handle, unit)\n\t\t{\n\t\t\tconst entry = requests.get(handle);\n\n\t\t\tif (entry)\n\t\t\t\tentry.url += String.fromCharCo");
+		source.append("de(unit);\n\t\t},\n\n\t\tsend(handle, address, length, timeout)\n\t\t{\n\t\t\tconst entry = requests.get(handle);\n\n\t\t\tif (!entry || entry.timer !== null)\n\t\t\t\treturn 0;\n\n\t\t\tconst options = {\n\t\t\t\tsignal: entry.controller.signal, cache: \"no-store\", redirect: \"error\", cred");
+		source.append("entials: \"omit\"\n\t\t\t};\n\n\t\t\ttry\n\t\t\t{\n\t\t\t\tif (length >= 0)\n\t\t\t\t{\n\t\t\t\t\toptions.method = \"POST\";\n\t\t\t\t\toptions.headers = { \"Content-Type\": \"application/octet-stream\" };\n\t\t\t\t\toptions.body = new Uint8Array(context.exports.memory.buffer, Number(address), length).s");
+		source.append("lice();\n\t\t\t\t}\n\n\t\t\t\tentry.timer = setTimeout(() => abort(entry), timeout);\n\t\t\t\treceive(entry, options);\n\t\t\t\treturn 1;\n\t\t\t}\n\t\t\tcatch\n\t\t\t{\n\t\t\t\treturn 0;\n\t\t\t}\n\t\t},\n\n\t\tpoll(handle, address, capacity)\n\t\t{\n\t\t\tconst entry = requests.get(handle);\n\n\t\t\tif (!entry ||");
+		source.append(" entry.size > capacity)\n\t\t\t\treturn -1;\n\n\t\t\t// Memory may have grown since send. Only touch the current view on a synchronous poll.\n\t\t\tif (entry.status > 0)\n\t\t\t\tnew Uint8Array(context.exports.memory.buffer, Number(address), entry.size).set(entry.data.subar");
+		source.append("ray(0, entry.size));\n\n\t\t\treturn entry.status;\n\t\t},\n\n\t\tlength(handle)\n\t\t{\n\t\t\tconst entry = requests.get(handle);\n\t\t\treturn entry && entry.status > 0 ? entry.size : 0;\n\t\t},\n\n\t\trelease(handle)\n\t\t{\n\t\t\tconst entry = requests.get(handle);\n\n\t\t\tif (!entry)\n\t\t\t\tre");
+		source.append("turn;\n\n\t\t\trequests.delete(handle);\n\n\t\t\tif (entry.status === 0)\n\t\t\t\tabort(entry);\n\t\t}\n\t};\n}\n");
+		return source.toString();
+	}
+
+	private static String file3()
 	{
 		StringBuilder source = new StringBuilder(3406);
 		source.append("function system()\n{\n\tconst lines = [\"\", \"\", \"\"];\n\tconst output = typeof document === \"undefined\" ? null : document.getElementById(\"jaxon-console\");\n\tlet queued = false;\n\n\tfunction flush(stream)\n\t{\n\t\tconst line = lines[stream];\n\t\tlines[stream] = \"\";\n\n\t\tif ");
@@ -861,7 +1338,33 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file3()
+	private static String file4()
+	{
+		StringBuilder source = new StringBuilder(5073);
+		source.append("(context) =>\n{\n\tconst canvas = context.canvas;\n\tconst objects = [null], remove = [null], free = [];\n\tconst decoder = new TextDecoder(\"utf-16le\");\n\tlet gl = null, request = null, restored = false, running = false;\n\n\tfunction bytes(address, size)\n\t{\n\t\tretur");
+		source.append("n new Uint8Array(context.exports.memory.buffer, Number(address), size);\n\t}\n\n\tfunction text(address, length)\n\t{\n\t\treturn decoder.decode(bytes(address, length * 2));\n\t}\n\n\tfunction store(object, destroy)\n\t{\n\t\tif (!object)\n\t\t\tthrow new Error(\"WebGL object una");
+		source.append("vailable\");\n\n\t\tconst handle = free.length ? free.pop() : objects.length;\n\t\tobjects[handle] = object;\n\t\tremove[handle] = destroy;\n\t\treturn handle;\n\t}\n\n\tfunction release(handle)\n\t{\n\t\tif (!objects[handle])\n\t\t\treturn;\n\n\t\tif (remove[handle])\n\t\t\tremove[handle].");
+		source.append("call(gl, objects[handle]);\n\n\t\tobjects[handle] = null;\n\t\tremove[handle] = null;\n\t\tfree.push(handle);\n\t}\n\n\tfunction reset()\n\t{\n\t\tobjects.length = remove.length = 1;\n\t\tfree.length = 0;\n\t}\n\n\tfunction frame(time)\n\t{\n\t\trequest = null;\n\n\t\tif (!gl || gl.isContext");
+		source.append("Lost())\n\t\t\treturn;\n\n\t\tcontext.exports.webglFrame(restored ? 1 : 0);\n\t\trestored = false;\n\n\t\tif (gl && context.onFrame)\n\t\t\tcontext.onFrame(time);\n\n\t\tif (running)\n\t\t\tstart();\n\t}\n\n\tfunction start()\n\t{\n\t\trunning = true;\n\n\t\tif (gl && request === null && !gl.isC");
+		source.append("ontextLost())\n\t\t\trequest = requestAnimationFrame(frame);\n\t}\n\n\tfunction cancel()\n\t{\n\t\tif (request !== null)\n\t\t\tcancelAnimationFrame(request);\n\n\t\trequest = null;\n\t}\n\n\tfunction lost(event)\n\t{\n\t\tevent.preventDefault();\n\t\tcancel();\n\t\treset();\n\t}\n\n\tfunction res");
+		source.append("tore()\n\t{\n\t\trestored = true;\n\n\t\tif (running)\n\t\t\tstart();\n\t}\n\n\tfunction pageHide(event)\n\t{\n\t\tif (!event.persisted)\n\t\t\tclose();\n\t}\n\n\tfunction open(title, length, width, height)\n\t{\n\t\tif (!canvas || gl || width <= 0 || height <= 0)\n\t\t\treturn false;\n\n\t\tgl = ca");
+		source.append("nvas.getContext(\"webgl2\", {alpha: false, antialias: false, depth: true});\n\n\t\tif (!gl)\n\t\t\treturn false;\n\n\t\tcanvas.width = width;\n\t\tcanvas.height = height;\n\t\tcontext.width = width;\n\t\tcontext.height = height;\n\t\tcanvas.hidden = false;\n\t\tdocument.title = text(");
+		source.append("title, length);\n\t\tcanvas.addEventListener(\"webglcontextlost\", lost);\n\t\tcanvas.addEventListener(\"webglcontextrestored\", restore);\n\t\twindow.addEventListener(\"pagehide\", pageHide);\n\t\treturn true;\n\t}\n\n\tfunction close()\n\t{\n\t\tif (!gl)\n\t\t\treturn;\n\n\t\tcancel();\n\t\t");
+		source.append("canvas.removeEventListener(\"webglcontextlost\", lost);\n\t\tcanvas.removeEventListener(\"webglcontextrestored\", restore);\n\t\twindow.removeEventListener(\"pagehide\", pageHide);\n\t\tcontext.input?.stop();\n\t\tcontext.exports.webglClosed?.();\n\n\t\tgl.useProgram(null);\n\t\t");
+		source.append("for (let i = 1; i < objects.length; i++)\n\t\t\trelease(i);\n\n\t\treset();\n\t\tgl = null;\n\t\trunning = restored = false;\n\t}\n\n\tfunction attach(program, type, address, length)\n\t{\n\t\tconst shader = gl.createShader(type);\n\n\t\ttry\n\t\t{\n\t\t\tgl.shaderSource(shader, text(addre");
+		source.append("ss, length));\n\t\t\tgl.compileShader(shader);\n\n\t\t\tif (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))\n\t\t\t\tthrow new Error(gl.getShaderInfoLog(shader));\n\n\t\t\tgl.attachShader(program, shader);\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tgl.deleteShader(shader);\n\t\t}\n\t}\n\n\tfunction p");
+		source.append("rogram(vertex, vertexLength, fragment, fragmentLength)\n\t{\n\t\tconst result = gl.createProgram();\n\n\t\ttry\n\t\t{\n\t\t\tattach(result, gl.VERTEX_SHADER, vertex, vertexLength);\n\t\t\tattach(result, gl.FRAGMENT_SHADER, fragment, fragmentLength);\n\t\t\tgl.linkProgram(result)");
+		source.append(";\n\n\t\t\tif (!gl.getProgramParameter(result, gl.LINK_STATUS))\n\t\t\t\tthrow new Error(gl.getProgramInfoLog(result));\n\n\t\t\treturn store(result, gl.deleteProgram);\n\t\t}\n\t\tcatch (error)\n\t\t{\n\t\t\tgl.deleteProgram(result);\n\t\t\tthrow error;\n\t\t}\n\t}\n\n\treturn {\n\t\topen, start,");
+		source.append(" close, program, release,\n\t\tuseProgram: handle => gl.useProgram(objects[handle]),\n\t\tuniform: (handle, name, length) => store(gl.getUniformLocation(objects[handle], text(name, length)), null),\n\t\tuniformMatrix4fv: (handle, address) => gl.uniformMatrix4fv(ob");
+		source.append("jects[handle], false, new Float32Array(context.exports.memory.buffer, Number(address), 16)),\n\t\tuniform1i: (handle, value) => gl.uniform1i(objects[handle], value),\n\t\tcreateBuffer: () => store(gl.createBuffer(), gl.deleteBuffer),\n\t\tbindBuffer: (target, hand");
+		source.append("le) => gl.bindBuffer(target, objects[handle]),\n\t\tbufferData: (target, address, size, usage) => gl.bufferData(target, bytes(address, size), usage),\n\t\tenableVertexAttribArray: index => gl.enableVertexAttribArray(index),\n\t\tvertexAttribPointer: (...args) => g");
+		source.append("l.vertexAttribPointer(...args),\n\t\tcreateTexture: () => store(gl.createTexture(), gl.deleteTexture),\n\t\tbindTexture: (target, handle) => gl.bindTexture(target, objects[handle]),\n\t\ttexParameteri: (...args) => gl.texParameteri(...args),\n\t\ttexImageRGBA: (width");
+		source.append(", height, address) => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes(address, width * height * 4)),\n\t\tenable: capability => gl.enable(capability),\n\t\tdisable: capability => gl.disable(capability),\n\t\tviewport: (.");
+		source.append("..args) => gl.viewport(...args),\n\t\tclearColor: (...args) => gl.clearColor(...args),\n\t\tclear: mask => gl.clear(mask),\n\t\tdrawElements: (...args) => gl.drawElements(...args),\n\t\tdrawArrays: (...args) => gl.drawArrays(...args)\n\t};\n}\n");
+		return source.toString();
+	}
+
+	private static String file5()
 	{
 		StringBuilder source = new StringBuilder(3113);
 		source.append("(context) =>\n{\n\tconst sockets = new Map();\n\tlet next = 1;\n\n\tfunction close(socket)\n\t{\n\t\tif (socket && socket.readyState < 2)\n\t\t\tsocket.close();\n\t}\n\n\tfunction message(handle)\n\t{\n\t\tconst entry = sockets.get(handle);\n\t\treturn entry && entry.messages[entry.he");
@@ -880,7 +1383,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file4()
+	private static String file6()
 	{
 		StringBuilder source = new StringBuilder(2016);
 		source.append("package java.net;\n\nimport java.io.Closeable;\nimport java.platform.WebSocketHandle;\n\n/**\n * A nonblocking text connection. Poll isOpen() before sending and call close()\n * when the application no longer needs the connection or its queued messages.\n *\n * @a");
@@ -894,7 +1397,42 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file5()
+	private static String file7()
+	{
+		StringBuilder source = new StringBuilder(1687);
+		source.append("package java.platform;\n\nimport rte.WasmHost;\n\n/**\n * @author Konloch\n * @date 12/24/2026\n */\npublic final class HttpRequestHandle\n{\n\tprivate int fd = -1;\n\n\tprivate static long address(byte[] buffer)\n\t{\n\t\tlong address = WasmHost.__jaxon_data(buffer);\n\n\t\tif");
+		source.append(" (MAGIC.ptrSize == 4)\n\t\t\taddress &= 0xFFFFFFFFL;\n\n\t\treturn address;\n\t}\n\n\tpublic boolean start(String url, byte[] body, int length, int capacity, int timeout)\n\t{\n\t\tif (fd != -1 || url == null || capacity < 0 || timeout <= 0)\n\t\t\treturn false;\n\n\t\tif (body ==");
+		source.append(" null ? length != 0 : length < 0 || length > body.length)\n\t\t\treturn false;\n\n\t\tfd = create(capacity);\n\t\tif (fd == -1)\n\t\t\treturn false;\n\n\t\tfor (int i = 0; i < url.length(); i++)\n\t\t\tappend(fd, url.charAt(i));\n\n\t\tif (send(fd, body == null ? 0L : address(body)");
+		source.append(", body == null ? -1 : length, timeout) == 0)\n\t\t{\n\t\t\tclose();\n\t\t\treturn false;\n\t\t}\n\n\t\treturn true;\n\t}\n\n\tpublic int poll(byte[] response)\n\t{\n\t\tif (fd == -1 || response == null)\n\t\t\treturn -1;\n\n\t\treturn poll(fd, address(response), response.length);\n\t}\n\n\tpubli");
+		source.append("c int length()\n\t{\n\t\treturn fd == -1 ? 0 : length(fd);\n\t}\n\n\tpublic void close()\n\t{\n\t\tif (fd == -1)\n\t\t\treturn;\n\n\t\tint handle = fd;\n\t\tfd = -1;\n\t\trelease(handle);\n\t}\n\n\t@Import(\"jaxonHttp\")\n\tprivate static native int create(int capacity);\n\n\t@Import(\"jaxonHttp\"");
+		source.append(")\n\tprivate static native void append(int handle, int character);\n\n\t@Import(\"jaxonHttp\")\n\tprivate static native int send(int handle, long address, int length, int timeout);\n\n\t@Import(\"jaxonHttp\")\n\tprivate static native int poll(int handle, long address, in");
+		source.append("t capacity);\n\n\t@Import(\"jaxonHttp\")\n\tprivate static native int length(int handle);\n\n\t@Import(\"jaxonHttp\")\n\tprivate static native void release(int handle);\n}\n");
+		return source.toString();
+	}
+
+	private static String file8()
+	{
+		StringBuilder source = new StringBuilder(3934);
+		source.append("package java.platform;\n\nimport java.awt.Canvas;\nimport rte.WasmHost;\n\n/**\n * WebGL 2 on the JavaScript platform. Buffer offsets and sizes are in bytes.\n * Object handles belong to one context and expire on context loss.\n *\n * @author Konloch\n * @date 12/2");
+		source.append("1/2026\n */\npublic final class WebGL\n{\n\tprivate static Canvas target;\n\n\tprivate WebGL()\n\t{\n\t}\n\n\tpublic static long address(Object array)\n\t{\n\t\tlong address = WasmHost.__jaxon_data(array);\n\n\t\tif (MAGIC.ptrSize == 4)\n\t\t\taddress &= 0xFFFFFFFFL;\n\n\t\treturn addre");
+		source.append("ss;\n\t}\n\n\tprivate static char[] chars(String value)\n\t{\n\t\tchar[] text = new char[value.length() + 1];\n\t\tfor (int i = 0; i < value.length(); i++)\n\t\t\ttext[i] = value.charAt(i);\n\n\t\treturn text;\n\t}\n\n\tpublic static boolean open(String title, int width, int heigh");
+		source.append("t)\n\t{\n\t\tchar[] text = chars(title);\n\t\treturn open(address(text), title.length(), width, height);\n\t}\n\n\tpublic static boolean open(String title, int width, int height, Canvas canvas)\n\t{\n\t\tif (canvas == null)\n\t\t\tthrow new NullPointerException(\"Missing WebGL ");
+		source.append("canvas\");\n\n\t\tif (!open(title, width, height))\n\t\t\treturn false;\n\n\t\tcanvas.setSize(width, height);\n\t\ttarget = canvas;\n\t\tstartTouch();\n\t\treturn true;\n\t}\n\n\t@Import(\"input\")\n\tprivate static native void startTouch();\n\n\t@Export\n\tpublic static void webglTouch(int");
+		source.append(" id, int pointerId, int x, int y)\n\t{\n\t\tif (target != null)\n\t\t\ttarget.dispatchTouch(id, pointerId, x, y);\n\t}\n\n\t@Export\n\tpublic static void webglClosed()\n\t{\n\t\ttarget = null;\n\t}\n\n\tpublic static int program(String vertex, String fragment)\n\t{\n\t\tchar[] v = char");
+		source.append("s(vertex), f = chars(fragment);\n\t\treturn program(address(v), vertex.length(), address(f), fragment.length());\n\t}\n\n\tpublic static int uniform(int program, String name)\n\t{\n\t\tchar[] text = chars(name);\n\t\treturn uniform(program, address(text), name.length());");
+		source.append("\n\t}\n\n\t@Import(\"webgl\")\n\tprivate static native boolean open(long title, int length, int width, int height);\n\n\t@Import(\"webgl\")\n\tprivate static native int program(long vertex, int vertexLength, long fragment, int fragmentLength);\n\n\t@Import(\"webgl\")\n\tprivate");
+		source.append(" static native int uniform(int program, long name, int length);\n\n\t@Import(\"webgl\")\n\tpublic static native void start();\n\n\t@Import(\"webgl\")\n\tpublic static native void close();\n\n\t@Import(\"webgl\")\n\tpublic static native void useProgram(int program);\n\n\t@Import(");
+		source.append("\"webgl\")\n\tpublic static native void uniformMatrix4fv(int location, long address);\n\n\t@Import(\"webgl\")\n\tpublic static native void uniform1i(int location, int value);\n\n\t@Import(\"webgl\")\n\tpublic static native int createBuffer();\n\n\t@Import(\"webgl\")\n\tpublic sta");
+		source.append("tic native void bindBuffer(int target, int buffer);\n\n\t@Import(\"webgl\")\n\tpublic static native void bufferData(int target, long address, int size, int usage);\n\n\t@Import(\"webgl\")\n\tpublic static native void enableVertexAttribArray(int index);\n\n\t@Import(\"webgl");
+		source.append("\")\n\tpublic static native void vertexAttribPointer(int index, int size, int type, boolean normalized, int stride, int offset);\n\n\t@Import(\"webgl\")\n\tpublic static native int createTexture();\n\n\t@Import(\"webgl\")\n\tpublic static native void bindTexture(int targe");
+		source.append("t, int texture);\n\n\t@Import(\"webgl\")\n\tpublic static native void texParameteri(int target, int name, int value);\n\n\t@Import(\"webgl\")\n\tpublic static native void texImageRGBA(int width, int height, long address);\n\n\t@Import(\"webgl\")\n\tpublic static native void e");
+		source.append("nable(int capability);\n\n\t@Import(\"webgl\")\n\tpublic static native void disable(int capability);\n\n\t@Import(\"webgl\")\n\tpublic static native void viewport(int x, int y, int width, int height);\n\n\t@Import(\"webgl\")\n\tpublic static native void clearColor(float red, ");
+		source.append("float green, float blue, float alpha);\n\n\t@Import(\"webgl\")\n\tpublic static native void clear(int mask);\n\n\t@Import(\"webgl\")\n\tpublic static native void drawElements(int mode, int count, int type, int offset);\n\n\t@Import(\"webgl\")\n\tpublic static native void draw");
+		source.append("Arrays(int mode, int first, int count);\n\n\t@Import(\"webgl\")\n\tpublic static native void release(int handle);\n}\n");
+		return source.toString();
+	}
+
+	private static String file9()
 	{
 		StringBuilder source = new StringBuilder(2425);
 		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/19/2026\n */\npublic final class WebSocketHandle\n{\n\tprivate int fd = -1;\n\n\tpublic WebSocketHandle(String address)\n\t{\n\t\tboolean ready = false;\n\t\tfd = create();\n\t\tif (fd == -1)\n\t\t\tthrow new IllegalSta");
@@ -910,22 +1448,23 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file6()
+	private static String file10()
 	{
-		StringBuilder source = new StringBuilder(2114);
+		StringBuilder source = new StringBuilder(2526);
 		source.append("package java.platform;\n\nimport rte.WasmHost;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\nclass WindowBackend\n{\n\t@Import(\"awt\")\n\tprivate static native boolean open(int width, int height);\n\n\t@Import(\"awt\")\n\tprivate static native void titleChar(int chara");
 		source.append("cter);\n\n\t@Import(\"awt\")\n\tprivate static native void present(long address, int width, int height);\n\n\t@Import(\"awt\")\n\tstatic native void resize(int width, int height);\n\n\t@Import(\"awt\")\n\tstatic native void close();\n\n\t@Import(\"awt\")\n\tprivate static native voi");
-		source.append("d start();\n\n\t@Import(\"input\")\n\tprivate static native void requestFocus();\n\n\t@Import(\"input\")\n\tstatic native void setPointerLock(boolean lock);\n\n\tstatic void open(String title, int width, int height)\n\t{\n\t\tif (!open(width, height))\n\t\t\tthrow new RuntimeExcep");
-		source.append("tion(\"Could not open the browser canvas\");\n\n\t\tsetTitle(title);\n\t}\n\n\tstatic void run()\n\t{\n\t\trequestFocus();\n\n\t\tif (WindowSystem.isOpen())\n\t\t\tstart();\n\t}\n\n\tstatic void setTitle(String title)\n\t{\n\t\tfor (int i = 0; i < title.length(); i++)\n\t\t\ttitleChar(title.c");
-		source.append("harAt(i));\n\n\t\ttitleChar(-1);\n\t}\n\n\tstatic void present(int[] rgba, int offset, int width, int height)\n\t{\n\t\tlong address = WasmHost.__jaxon_data(rgba);\n\n\t\tif (MAGIC.ptrSize == 4)\n\t\t\taddress &= 0xFFFFFFFFL;\n\n\t\tpresent(address + offset * 4L, width, height);\n\t");
-		source.append("}\n\n\t@Export\n\tpublic static void awtFrame()\n\t{\n\t\tWindowSystem.dispatchFrame();\n\t}\n\n\t@Export\n\tpublic static boolean awtKey(int id, int code, int character, int modifiers)\n\t{\n\t\treturn WindowSystem.dispatchKey(id, code, character, modifiers);\n\t}\n\n\t@Export\n\tpu");
-		source.append("blic static boolean awtWheel(int x, int y, int steps)\n\t{\n\t\treturn WindowSystem.dispatchWheel(x, y, steps);\n\t}\n\n\t@Export\n\tpublic static void awtMouse(int id, int x, int y, int button, int modifiers, int dx, int dy)\n\t{\n\t\tWindowSystem.dispatchMouse(id, x, y,");
-		source.append(" button, modifiers, dx, dy);\n\t}\n\n\t@Export\n\tpublic static void awtClose()\n\t{\n\t\tWindowSystem.dispatchClose();\n\t}\n\n\t@Export\n\tpublic static void awtResize(int width, int height)\n\t{\n\t\tWindowSystem.dispatchResize(width, height);\n\t}\n\n\t@Export\n\tpublic static void");
-		source.append(" awtFocus(boolean focused)\n\t{\n\t\tWindowSystem.dispatchFocus(focused);\n\t}\n}\n");
+		source.append("d start();\n\n\t@Import(\"input\")\n\tprivate static native void requestFocus();\n\n\t@Import(\"input\")\n\tstatic native void setPointerLock(boolean lock);\n\n\tstatic void setKeyboardVisible(boolean visible)\n\t{\n\t\t// The browser manages the virtual keyboard for editable ");
+		source.append("elements.\n\t}\n\n\tstatic void open(String title, int width, int height)\n\t{\n\t\tif (!open(width, height))\n\t\t\tthrow new RuntimeException(\"Could not open the browser canvas\");\n\n\t\tsetTitle(title);\n\t}\n\n\tstatic void run()\n\t{\n\t\trequestFocus();\n\n\t\tif (WindowSystem.isO");
+		source.append("pen())\n\t\t\tstart();\n\t}\n\n\tstatic void setTitle(String title)\n\t{\n\t\tfor (int i = 0; i < title.length(); i++)\n\t\t\ttitleChar(title.charAt(i));\n\n\t\ttitleChar(-1);\n\t}\n\n\tstatic void present(int[] rgba, int offset, int width, int height)\n\t{\n\t\tlong address = WasmHost.");
+		source.append("__jaxon_data(rgba);\n\n\t\tif (MAGIC.ptrSize == 4)\n\t\t\taddress &= 0xFFFFFFFFL;\n\n\t\tpresent(address + offset * 4L, width, height);\n\t}\n\n\t@Export\n\tpublic static void awtFrame()\n\t{\n\t\tWindowSystem.dispatchFrame();\n\t}\n\n\t@Export\n\tpublic static boolean awtKey(int id, i");
+		source.append("nt code, int character, int modifiers)\n\t{\n\t\treturn WindowSystem.dispatchKey(id, code, character, modifiers);\n\t}\n\n\t@Export\n\tpublic static boolean awtWheel(int x, int y, int steps)\n\t{\n\t\treturn WindowSystem.dispatchWheel(x, y, steps);\n\t}\n\n\t@Export\n\tpublic st");
+		source.append("atic boolean awtWheelDelta(int x, int y, int delta, int modifiers)\n\t{\n\t\treturn WindowSystem.dispatchWheel(x, y, delta, modifiers);\n\t}\n\n\t@Export\n\tpublic static void awtTouch(int id, int pointerId, int x, int y)\n\t{\n\t\tWindowSystem.dispatchTouch(id, pointerId");
+		source.append(", x, y);\n\t}\n\n\t@Export\n\tpublic static void awtMouse(int id, int x, int y, int button, int modifiers, int dx, int dy)\n\t{\n\t\tWindowSystem.dispatchMouse(id, x, y, button, modifiers, dx, dy);\n\t}\n\n\t@Export\n\tpublic static void awtClose()\n\t{\n\t\tWindowSystem.dispatc");
+		source.append("hClose();\n\t}\n\n\t@Export\n\tpublic static void awtResize(int width, int height)\n\t{\n\t\tWindowSystem.dispatchResize(width, height);\n\t}\n\n\t@Export\n\tpublic static void awtFocus(boolean focused)\n\t{\n\t\tWindowSystem.dispatchFocus(focused);\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file7()
+	private static String file11()
 	{
 		StringBuilder source = new StringBuilder(925);
 		source.append("package app;\n\nimport java.awt.Canvas;\nimport java.awt.Color;\nimport java.awt.Frame;\nimport java.awt.Graphics;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic class Main extends Canvas\n{\n\tprivate final Color background = new Color(0x101C2E);\n\tprivat");
@@ -935,7 +1474,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file8()
+	private static String file12()
 	{
 		StringBuilder source = new StringBuilder(990);
 		source.append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n\t<meta charset=\"utf-8\">\n\t<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\t<title>%title%</title>\n\t<style>\n\t\tbody { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #");
@@ -945,30 +1484,42 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file9()
+	private static String file13()
 	{
-		StringBuilder source = new StringBuilder(4096);
+		StringBuilder source = new StringBuilder(4757);
 		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\n\n/**\n * Routes events and drawing calls for the active frame.\n *\n * @author Konloch\n * @date 12/17/2026\n */\npublic class WindowSystem\n");
-		source.append("{\n\tpublic static final int IMAGE_TYPE = BufferedImage.TYPE_INT_ABGR;\n\tpublic static final boolean HAS_KEYBOARD = true, RETAINS_FRAME = false;\n\tstatic final boolean HAS_POINTER = true;\n\n\tprivate static Frame frame;\n\tprivate static int[] converted;\n\n\tpublic");
-		source.append(" static boolean isOpen()\n\t{\n\t\treturn frame != null;\n\t}\n\n\tpublic static void open(Frame window, String title, int width, int height)\n\t{\n\t\tif (window == null || width <= 0 || height <= 0)\n\t\t\tthrow new IllegalArgumentException(\"Invalid window\");\n\n\t\tif (frame");
-		source.append(" != null)\n\t\t\tthrow new IllegalStateException(\"A window is already open\");\n\n\t\t// Opening a window can deliver focus and size events synchronously.\n\t\tboolean opened = false;\n\t\tframe = window;\n\n\t\ttry\n\t\t{\n\t\t\tWindowBackend.open(title == null ? \"\" : title, widt");
-		source.append("h, height);\n\t\t\topened = true;\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tif (!opened && frame == window)\n\t\t\t\tframe = null;\n\t\t}\n\t}\n\n\tpublic static void close()\n\t{\n\t\tif (frame == null)\n\t\t\treturn;\n\n\t\tframe = null;\n\t\tconverted = null;\n\t\tWindowBackend.close();\n\t}\n\n\tpublic static vo");
-		source.append("id setTitle(String title)\n\t{\n\t\tif (frame != null)\n\t\t\tWindowBackend.setTitle(title == null ? \"\" : title);\n\t}\n\n\tpublic static void resize(int width, int height)\n\t{\n\t\tif (width <= 0 || height <= 0)\n\t\t\tthrow new IllegalArgumentException(\"Invalid window size\")");
-		source.append(";\n\n\t\tif (frame != null)\n\t\t\tWindowBackend.resize(width, height);\n\t}\n\n\tpublic static void setPointerLock(boolean lock)\n\t{\n\t\tif (frame != null)\n\t\t\tWindowBackend.setPointerLock(lock);\n\t}\n\n\tpublic static void present(BufferedImage image)\n\t{\n\t\tif (frame == null");
-		source.append(")\n\t\t\treturn;\n\n\t\tDataBufferInt buffer = image.getRaster().getDataBuffer();\n\t\tint[] pixels = buffer.getData();\n\t\tint offset = buffer.getOffset();\n\t\tint type = image.getType();\n\n\t\tif (type == BufferedImage.TYPE_INT_ABGR)\n\t\t{\n\t\t\tpresent(pixels, offset, image.");
-		source.append("getWidth(), image.getHeight());\n\t\t\treturn;\n\t\t}\n\n\t\tint count = buffer.getSize();\n\t\tif (converted == null || converted.length < count)\n\t\t\tconverted = new int[count];\n\n\t\tint alpha = type == BufferedImage.TYPE_INT_ARGB ? 0 : 0xFF000000;\n\t\tfor (int i = 0; i < ");
-		source.append("count; i++)\n\t\t{\n\t\t\tint color = pixels[offset + i] | alpha;\n\t\t\tif (type != BufferedImage.TYPE_INT_BGR)\n\t\t\t\tcolor = (color & 0xFF00FF00) | (color & 255) << 16 | (color >> 16 & 255);\n\n\t\t\tconverted[i] = color;\n\t\t}\n\n\t\tpresent(converted, 0, image.getWidth(), im");
-		source.append("age.getHeight());\n\t}\n\n\t// Pixels are packed as 0xAABBGGRR. The offset is measured in pixels.\n\tprivate static void present(int[] pixels, int offset, int width, int height)\n\t{\n\t\tif (pixels == null || offset < 0 || width <= 0 || height <= 0 || height > (pixe");
-		source.append("ls.length - offset) / width)\n\t\t\tthrow new IndexOutOfBoundsException(\"Invalid framebuffer\");\n\n\t\tif (frame != null)\n\t\t\tWindowBackend.present(pixels, offset, width, height);\n\t}\n\n\tpublic static void run()\n\t{\n\t\tif (frame != null)\n\t\t\tWindowBackend.run();\n\t}\n\n\ts");
-		source.append("tatic void dispatchFrame()\n\t{\n\t\tif (frame != null)\n\t\t\tframe.dispatchFrame();\n\t}\n\n\tstatic boolean dispatchKey(int id, int code, int character, int modifiers)\n\t{\n\t\treturn frame != null && frame.dispatchKey(id, code, character, modifiers);\n\t}\n\n\tstatic boolea");
-		source.append("n dispatchWheel(int x, int y, int steps)\n\t{\n\t\treturn frame != null && frame.dispatchWheel(x, y, steps);\n\t}\n\n\tstatic void dispatchMouse(int id, int x, int y, int button, int modifiers)\n\t{\n\t\tif (frame != null)\n\t\t\tframe.dispatchMouse(id, x, y, button, modifi");
-		source.append("ers);\n\t}\n\n\tstatic void dispatchMouse(int id, int x, int y, int button, int modifiers, int dx, int dy)\n\t{\n\t\tif (frame != null)\n\t\t\tframe.dispatchMouse(id, x, y, button, modifiers, dx, dy);\n\t}\n\n\tstatic void dispatchResize(int width, int height)\n\t{\n\t\tif (fram");
-		source.append("e != null && width > 0 && height > 0)\n\t\t\tframe.dispatchResize(width, height);\n\t}\n\n\tstatic void dispatchFocus(boolean focused)\n\t{\n\t\tif (frame != null)\n\t\t\tframe.dispatchFocus(focused);\n\t}\n\n\tstatic void dispatchClose()\n\t{\n\t\tif (frame != null)\n\t\t\tframe.dispat");
-		source.append("chClose();\n\t}\n}\n");
+		source.append("{\n\tpublic static final int IMAGE_TYPE = BufferedImage.TYPE_INT_ABGR;\n\tpublic static final boolean HAS_KEYBOARD = true, RETAINS_FRAME = false;\n\tstatic final boolean HAS_POINTER = true;\n\n\tprivate static Frame frame;\n\tprivate static int[] converted;\n\n\tstatic");
+		source.append(" Frame frame()\n\t{\n\t\treturn frame;\n\t}\n\n\tpublic static boolean isOpen()\n\t{\n\t\treturn frame != null;\n\t}\n\n\tpublic static void open(Frame window, String title, int width, int height)\n\t{\n\t\tif (window == null || width <= 0 || height <= 0)\n\t\t\tthrow new IllegalArgu");
+		source.append("mentException(\"Invalid window\");\n\n\t\tif (frame != null)\n\t\t\tthrow new IllegalStateException(\"A window is already open\");\n\n\t\t// Opening a window can deliver focus and size events synchronously.\n\t\tboolean opened = false;\n\t\tframe = window;\n\n\t\ttry\n\t\t{\n\t\t\tWindow");
+		source.append("Backend.open(title == null ? \"\" : title, width, height);\n\t\t\topened = true;\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tif (!opened && frame == window)\n\t\t\t\tframe = null;\n\t\t}\n\t}\n\n\tpublic static void close()\n\t{\n\t\tif (frame == null)\n\t\t\treturn;\n\n\t\tAwtRenderer.close();\n\t\tframe = null");
+		source.append(";\n\t\tWindowBackend.close();\n\t}\n\n\tpublic static void setTitle(String title)\n\t{\n\t\tif (frame != null)\n\t\t\tWindowBackend.setTitle(title == null ? \"\" : title);\n\t}\n\n\tpublic static void resize(int width, int height)\n\t{\n\t\tif (width <= 0 || height <= 0)\n\t\t\tthrow new");
+		source.append(" IllegalArgumentException(\"Invalid window size\");\n\n\t\tif (frame != null)\n\t\t\tWindowBackend.resize(width, height);\n\t}\n\n\tpublic static void setKeyboardVisible(boolean visible)\n\t{\n\t\tif (frame != null)\n\t\t\tWindowBackend.setKeyboardVisible(visible);\n\t}\n\n\tpublic s");
+		source.append("tatic void setPointerLock(boolean lock)\n\t{\n\t\tif (frame != null)\n\t\t\tWindowBackend.setPointerLock(lock);\n\t}\n\n\tpublic static void present(BufferedImage image)\n\t{\n\t\tif (frame == null)\n\t\t\treturn;\n\n\t\tAwtRenderer.software();\n\t\tDataBufferInt buffer = image.getRas");
+		source.append("ter().getDataBuffer();\n\t\tint[] pixels = buffer.getData();\n\t\tint offset = buffer.getOffset();\n\t\tint type = image.getType();\n\n\t\tif (type == BufferedImage.TYPE_INT_ABGR)\n\t\t{\n\t\t\tpresent(pixels, offset, image.getWidth(), image.getHeight());\n\t\t\treturn;\n\t\t}\n\n\t\t/");
+		source.append("/ Every pixel is replaced before presenting, even after reopening the window.\n\t\tconverted = DataBufferInt.ensureCapacity(converted, image.getWidth(), image.getHeight());\n\n\t\tint count = buffer.getSize();\n\t\tint alpha = type == BufferedImage.TYPE_INT_ARGB ? ");
+		source.append("0 : 0xFF000000;\n\t\tfor (int i = 0; i < count; i++)\n\t\t{\n\t\t\tint color = pixels[offset + i] | alpha;\n\t\t\tif (type != BufferedImage.TYPE_INT_BGR)\n\t\t\t\tcolor = (color & 0xFF00FF00) | (color & 255) << 16 | (color >> 16 & 255);\n\n\t\t\tconverted[i] = color;\n\t\t}\n\n\t\tpres");
+		source.append("ent(converted, 0, image.getWidth(), image.getHeight());\n\t}\n\n\t// Pixels are packed as 0xAABBGGRR. The offset is measured in pixels.\n\tprivate static void present(int[] pixels, int offset, int width, int height)\n\t{\n\t\tif (pixels == null || offset < 0 || width");
+		source.append(" <= 0 || height <= 0 || height > (pixels.length - offset) / width)\n\t\t\tthrow new IndexOutOfBoundsException(\"Invalid framebuffer\");\n\n\t\tif (frame != null)\n\t\t\tWindowBackend.present(pixels, offset, width, height);\n\t}\n\n\tpublic static void run()\n\t{\n\t\tif (frame !");
+		source.append("= null)\n\t\t\tWindowBackend.run();\n\t}\n\n\tstatic void dispatchFrame()\n\t{\n\t\tif (frame != null)\n\t\t\tframe.dispatchFrame();\n\t}\n\n\tstatic boolean dispatchKey(int id, int code, int character, int modifiers)\n\t{\n\t\treturn frame != null && frame.dispatchKey(id, code, cha");
+		source.append("racter, modifiers);\n\t}\n\n\tstatic boolean dispatchWheel(int x, int y, int steps)\n\t{\n\t\treturn frame != null && frame.dispatchWheel(x, y, steps);\n\t}\n\n\tstatic boolean dispatchWheel(int x, int y, int delta, int modifiers)\n\t{\n\t\treturn frame != null && frame.disp");
+		source.append("atchWheel(x, y, delta, modifiers);\n\t}\n\n\tstatic void dispatchTouch(int id, int pointerId, int x, int y)\n\t{\n\t\tif (frame != null)\n\t\t\tframe.dispatchTouch(id, pointerId, x, y);\n\t}\n\n\tstatic void cancelTouches()\n\t{\n\t\tif (frame != null)\n\t\t\tframe.cancelTouches();\n");
+		source.append("\t}\n\n\tstatic void dispatchMouse(int id, int x, int y, int button, int modifiers)\n\t{\n\t\tif (frame != null)\n\t\t\tframe.dispatchMouse(id, x, y, button, modifiers);\n\t}\n\n\tstatic void dispatchMouse(int id, int x, int y, int button, int modifiers, int dx, int dy)\n\t{");
+		source.append("\n\t\tif (frame != null)\n\t\t\tframe.dispatchMouse(id, x, y, button, modifiers, dx, dy);\n\t}\n\n\tstatic void dispatchResize(int width, int height)\n\t{\n\t\tif (frame != null && width > 0 && height > 0)\n\t\t\tframe.dispatchResize(width, height);\n\t}\n\n\tstatic void dispatchF");
+		source.append("ocus(boolean focused)\n\t{\n\t\tif (frame != null)\n\t\t\tframe.dispatchFocus(focused);\n\t}\n\n\tstatic void dispatchClose()\n\t{\n\t\tif (frame != null)\n\t\t\tframe.dispatchClose();\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file10()
+	private static String file14()
+	{
+		StringBuilder source = new StringBuilder(854);
+		source.append("package java.platform;\n\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DrawingSurface;\n\n/**\n * Default drawing surface when a project supplies no renderer.\n *\n * @author Konloch\n * @date 12/22/2026\n */\npublic final class AwtRenderer\n{\n\tpublic ");
+		source.append("static boolean open(int width, int height)\n\t{\n\t\treturn false;\n\t}\n\n\tpublic static void close()\n\t{\n\t}\n\n\tpublic static void software()\n\t{\n\t}\n\n\tpublic static FrameBuffer allocate(int width, int height)\n\t{\n\t\treturn DisplayBuffer.allocate(width, height);\n\t}\n\n\tp");
+		source.append("ublic static FrameBuffer wrap(DrawingSurface surface, FrameBuffer previous)\n\t{\n\t\treturn surface.buffer;\n\t}\n\n\tpublic static boolean image(FrameBuffer buffer, BufferedImage source, int x, int y)\n\t{\n\t\treturn false;\n\t}\n\n\tpublic static void pixels(FrameBuffer ");
+		source.append("buffer)\n\t{\n\t}\n\n\tpublic static boolean render(FrameBuffer buffer)\n\t{\n\t\treturn false;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file15()
 	{
 		StringBuilder source = new StringBuilder(752);
 		source.append("package java.awt;\n\nimport java.awt.event.ActionEvent;\nimport java.awt.event.ActionListener;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class ActionListeners\n{\n\tprivate final Listeners listeners = new Listeners();\n\tprivate final ActionEvent even");
@@ -977,9 +1528,9 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file11()
+	private static String file16()
 	{
-		StringBuilder source = new StringBuilder(4222);
+		StringBuilder source = new StringBuilder(4453);
 		source.append("package java.awt;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class BitmapFont\n{\n\t// Printable ASCII, one byte per row, top row in the low byte and bit 4 on the left.\n\tprivate static final int[] GLYPHS = {\n\t\t0x00000000, 0x00000000, // space\n\t\t0x");
 		source.append("04040404, 0x00040004, // !\n\t\t0x000A0A0A, 0x00000000, // \"\n\t\t0x0A1F0A0A, 0x000A0A1F, // #\n\t\t0x0E140F04, 0x00041E05, // $\n\t\t0x04021918, 0x00031308, // %\n\t\t0x0814120C, 0x000D1215, // &\n\t\t0x00080404, 0x00000000, // '\n\t\t0x08080402, 0x00020408, // (\n\t\t0x0202040");
 		source.append("8, 0x00080402, // )\n\t\t0x0E150400, 0x00000415, // *\n\t\t0x1F040400, 0x00000404, // +\n\t\t0x00000000, 0x00080404, // ,\n\t\t0x1F000000, 0x00000000, // -\n\t\t0x00000000, 0x00040000, // .\n\t\t0x04020100, 0x00001008, // /\n\t\t0x1513110E, 0x000E1119, // 0\n\t\t0x04040C04, 0x00");
@@ -993,14 +1544,15 @@ class WebRuntime
 		source.append(" j\n\t\t0x14121010, 0x00121418, // k\n\t\t0x0404040C, 0x000E0404, // l\n\t\t0x151A0000, 0x00151515, // m\n\t\t0x19160000, 0x00111111, // n\n\t\t0x110E0000, 0x000E1111, // o\n\t\t0x111E0000, 0x0010101E, // p\n\t\t0x110F0000, 0x0001010F, // q\n\t\t0x19160000, 0x00101010, // r\n\t\t0x");
 		source.append("100F0000, 0x001E010E, // s\n\t\t0x081C0808, 0x00060908, // t\n\t\t0x11110000, 0x000D1311, // u\n\t\t0x11110000, 0x00040A11, // v\n\t\t0x11110000, 0x000A1515, // w\n\t\t0x0A110000, 0x00110A04, // x\n\t\t0x11110000, 0x000E010F, // y\n\t\t0x021F0000, 0x001F0804, // z\n\t\t0x0804040");
 		source.append("2, 0x00020404, // {\n\t\t0x04040404, 0x00040404, // |\n\t\t0x02040408, 0x00080404, // }\n\t\t0x15090000, 0x00000012 // ~\n\t};\n\n\tstatic void draw(Graphics graphics, String text, int x, int baseline, int scale)\n\t{\n\t\tif (text == null || baseline <= 0 || scale <= 0 || ");
-		source.append("scale > 0x7FFFFFFF / 7)\n\t\t\treturn;\n\n\t\tint top = baseline - 7 * scale;\n\t\tint advance = 6 * scale;\n\t\tfor (int i = 0; i < text.length(); i++)\n\t\t{\n\t\t\tif (x > 0x7FFFFFFF - advance)\n\t\t\t\treturn;\n\n\t\t\tif (x > -advance)\n\t\t\t\tdrawChar(graphics, text.charAt(i), x, top");
-		source.append(", scale);\n\n\t\t\tx += advance;\n\t\t}\n\t}\n\n\tstatic void drawChar(Graphics graphics, int code, int x, int top, int scale)\n\t{\n\t\tif (code == 32)\n\t\t\treturn;\n\n\t\tif (code < 32 || code > 126)\n\t\t\tcode = '?';\n\n\t\tint index = (code - 32) * 2;\n\t\tfor (int row = 0; row < 7; r");
-		source.append("ow++)\n\t\t{\n\t\t\tint bits = GLYPHS[index + (row >> 2)] >> ((row & 3) * 8) & 31;\n\t\t\tint col = 0;\n\t\t\twhile (bits != 0)\n\t\t\t{\n\t\t\t\twhile ((bits & 16) == 0)\n\t\t\t\t{\n\t\t\t\t\tbits <<= 1;\n\t\t\t\t\tcol++;\n\t\t\t\t}\n\n\t\t\t\tint start = col;\n\t\t\t\twhile ((bits & 16) != 0)\n\t\t\t\t{\n\t\t\t\t\tbits ");
-		source.append("= bits << 1 & 31;\n\t\t\t\t\tcol++;\n\t\t\t\t}\n\n\t\t\t\tgraphics.fillRect(x + start * scale, top + row * scale, (col - start) * scale, scale);\n\t\t\t}\n\t\t}\n\t}\n}\n");
+		source.append("scale > 0x7FFFFFFF / 7)\n\t\t\treturn;\n\n\t\tint top = baseline - 7 * scale;\n\t\tint advance = 6 * scale;\n\t\tfor (int i = 0; i < text.length(); i++)\n\t\t{\n\t\t\tif (x > 0x7FFFFFFF - advance)\n\t\t\t\treturn;\n\n\t\t\tint code = text.charAt(i);\n\n\t\t\tif (code >= 0xD800 && code <= 0x");
+		source.append("DBFF)\n\t\t\t{\n\t\t\t\tcode = text.codePointAt(i);\n\n\t\t\t\tif (code > 0xFFFF)\n\t\t\t\t\ti++;\n\t\t\t}\n\n\t\t\tif (x > -advance)\n\t\t\t\tdrawChar(graphics, code, x, top, scale);\n\n\t\t\tx += advance;\n\t\t}\n\t}\n\n\tstatic void drawChar(Graphics graphics, int code, int x, int top, int scale)\n\t{");
+		source.append("\n\t\tif (code == 32)\n\t\t\treturn;\n\n\t\tif (code < 32 || code > 126)\n\t\t{\n\t\t\tif (code > 126 && PlatformFont.draw(graphics, code, x, top, scale))\n\t\t\t\treturn;\n\n\t\t\tcode = '?';\n\t\t}\n\n\t\tint index = (code - 32) * 2;\n\t\tfor (int row = 0; row < 7; row++)\n\t\t{\n\t\t\tint bits = ");
+		source.append("GLYPHS[index + (row >> 2)] >> ((row & 3) * 8) & 31;\n\t\t\tint col = 0;\n\t\t\twhile (bits != 0)\n\t\t\t{\n\t\t\t\twhile ((bits & 16) == 0)\n\t\t\t\t{\n\t\t\t\t\tbits <<= 1;\n\t\t\t\t\tcol++;\n\t\t\t\t}\n\n\t\t\t\tint start = col;\n\t\t\t\twhile ((bits & 16) != 0)\n\t\t\t\t{\n\t\t\t\t\tbits = bits << 1 & 31;\n\t\t\t\t\tc");
+		source.append("ol++;\n\t\t\t\t}\n\n\t\t\t\tgraphics.fillRect(x + start * scale, top + row * scale, (col - start) * scale, scale);\n\t\t\t}\n\t\t}\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file12()
+	private static String file17()
 	{
 		StringBuilder source = new StringBuilder(1504);
 		source.append("package java.awt;\n\nimport java.awt.event.ActionListener;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class Button extends Widget\n{\n\tprivate final ActionListeners actions = new ActionListeners(this);\n\tprivate String label, command;\n\tprivate Stri");
@@ -1012,15 +1564,16 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file13()
+	private static String file18()
 	{
-		StringBuilder source = new StringBuilder(495);
+		StringBuilder source = new StringBuilder(580);
 		source.append("package java.awt;\n\nimport java.awt.image.BufferedImage;\nimport java.platform.WindowSystem;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic class Canvas extends Component\n{\n\t@Override\n\tprotected String themeName()\n\t{\n\t\treturn \"Canvas\";\n\t}\n\n\tpublic v");
-		source.append("oid setPointerLock(boolean lock)\n\t{\n\t\tif (isShowing())\n\t\t\tWindowSystem.setPointerLock(lock);\n\t}\n\n\t// Present the entire image scaled to the window's current client area.\n\tpublic void present(BufferedImage image)\n\t{\n\t\tshowImage(image);\n\t}\n}\n");
+		source.append("oid setPointerLock(boolean lock)\n\t{\n\t\tif (isShowing())\n\t\t\tWindowSystem.setPointerLock(lock);\n\t}\n\n\t// Present the entire image scaled to the window's current client area.\n\t// A panel lends its live image for this call. Copy pixels here to keep a snapshot.\n");
+		source.append("\tpublic void present(BufferedImage image)\n\t{\n\t\tshowImage(image);\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file14()
+	private static String file19()
 	{
 		StringBuilder source = new StringBuilder(2719);
 		source.append("package java.awt;\n\nimport java.awt.event.ItemEvent;\nimport java.awt.event.ItemListener;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class Checkbox extends Widget implements ItemSelectable\n{\n\tprivate final Listeners items = new Listeners();\n\tpri");
@@ -1037,7 +1590,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file15()
+	private static String file20()
 	{
 		StringBuilder source = new StringBuilder(347);
 		source.append("package java.awt;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class CheckboxGroup\n{\n\tprivate Checkbox selected;\n\n\tpublic Checkbox getSelectedCheckbox()\n\t{\n\t\treturn selected;\n\t}\n\n\tpublic void setSelectedCheckbox(Checkbox checkbox)\n\t{\n\t\tif (check");
@@ -1045,59 +1598,74 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file16()
+	private static String file21()
 	{
-		StringBuilder source = new StringBuilder(2311);
-		source.append("package java.awt;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class Choice extends ItemControl\n{\n\tprivate boolean open;\n\tprivate int highlight;\n\n\t@Override\n\tpublic void add(String item)\n\t{\n\t\tsuper.add(item);\n\n\t\tif (selected < 0)\n\t\t\tselect(0);\n\t");
-		source.append("}\n\n\t@Override\n\tpublic void removeAll()\n\t{\n\t\tsuper.removeAll();\n\t\tdismiss();\n\t}\n\n\t@Override\n\tpublic boolean contains(int px, int py)\n\t{\n\t\treturn super.contains(px, py) || open && px >= x && px < x + w && py >= y - count * h && py < y;\n\t}\n\n\t@Override\n\tboole");
-		source.append("an popup()\n\t{\n\t\treturn open;\n\t}\n\n\t@Override\n\tvoid dismiss()\n\t{\n\t\topen = false;\n\t}\n\n\t@Override\n\tvoid activate()\n\t{\n\t\tif (count == 0)\n\t\t\treturn;\n\n\t\tif (open)\n\t\t{\n\t\t\tdismiss();\n\t\t\tchoose(highlight);\n\t\t}\n\t\telse\n\t\t{\n\t\t\thighlight = selected;\n\t\t\topen = true;\n\t\t}");
-		source.append("\n\t}\n\n\t@Override\n\tboolean arrow(int delta)\n\t{\n\t\tif (count == 0)\n\t\t\treturn false;\n\n\t\tif (open)\n\t\t\thighlight = Math.max(0, Math.min(count - 1, highlight + delta));\n\t\telse\n\t\t\tchoose(Math.max(0, Math.min(count - 1, selected + delta)));\n\n\t\treturn true;\n\t}\n\n\t@Ov");
-		source.append("erride\n\tvoid press(int px, int py)\n\t{\n\t\tdrag(px, py);\n\t}\n\n\t@Override\n\tvoid drag(int px, int py)\n\t{\n\t\tif (open && py < y && contains(px, py))\n\t\t\thighlight = (py - y + count * h) / h;\n\t}\n\n\t@Override\n\tprotected String themeName()\n\t{\n\t\treturn \"Choice\";\n\t}\n\n\t@");
-		source.append("Override\n\tpublic void paint(Graphics g)\n\t{\n\t\tTheme theme = getTheme();\n\t\tColor foreground = theme.getForeground();\n\t\tColor background = theme.getBackground();\n\t\tint padding = theme.getInt(\"padding\");\n\n\t\tbox(g, pressed ? theme.getColor(\"inactiveBackground\"");
-		source.append(") : background, x, y, w, h);\n\n\t\tif (selected >= 0)\n\t\t\ttext(g, foreground, getSelectedItem(), x + padding, y + (h - 7) / 2);\n\n\t\tint middle = y + h / 2;\n\t\tfor (int i = 0; i < 5; i++)\n\t\t{\n\t\t\tint line = open ? middle + 2 - i : middle - 2 + i;\n\t\t\tfill(g, foreg");
-		source.append("round, x + w - 14 + i, line, 1, 1);\n\t\t\tfill(g, foreground, x + w - 6 - i, line, 1, 1);\n\t\t}\n\n\t\tif (!open)\n\t\t\treturn;\n\n\t\tint top = y - count * h;\n\t\tbox(g, background, x, top, w, count * h + 1);\n\n\t\tfor (int i = 0; i < count; i++)\n\t\t{\n\t\t\tint row = top + i * h");
-		source.append(";\n\t\t\tColor color = foreground;\n\n\t\t\tif (i == highlight)\n\t\t\t{\n\t\t\t\tfill(g, theme.getColor(\"selectionBackground\"), x + 1, row + 1, w - 2, h - 1);\n\t\t\t\tcolor = theme.getColor(\"selectionForeground\");\n\t\t\t}\n\n\t\t\ttext(g, color, getItem(i), x + padding, row + (h - 7)");
-		source.append(" / 2);\n\t\t}\n\t}\n}\n");
+		StringBuilder source = new StringBuilder(2920);
+		source.append("package java.awt;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class Choice extends ItemControl\n{\n\tprivate boolean open;\n\tprivate int highlight, first;\n\n\t@Override\n\tpublic void add(String item)\n\t{\n\t\tsuper.add(item);\n\n\t\tif (selected < 0)\n\t\t\tselec");
+		source.append("t(0);\n\t}\n\n\t@Override\n\tpublic void removeAll()\n\t{\n\t\tsuper.removeAll();\n\t\tdismiss();\n\t}\n\n\t@Override\n\tpublic boolean contains(int px, int py)\n\t{\n\t\treturn super.contains(px, py) || open && px >= x && px < x + w && py >= y - rows() * h && py < y;\n\t}\n\n\tprivate ");
+		source.append("int rows()\n\t{\n\t\treturn h > 0 ? Math.min(count, Math.max(1, y / h)) : 0;\n\t}\n\n\tprivate void reveal()\n\t{\n\t\tint rows = rows();\n\t\tfirst = Math.max(0, Math.min(first, count - rows));\n\n\t\tif (highlight < first)\n\t\t\tfirst = highlight;\n\t\telse if (highlight >= first ");
+		source.append("+ rows)\n\t\t\tfirst = highlight - rows + 1;\n\t}\n\n\t@Override\n\tboolean popup()\n\t{\n\t\treturn open;\n\t}\n\n\t@Override\n\tvoid dismiss()\n\t{\n\t\topen = false;\n\t}\n\n\t@Override\n\tvoid activate()\n\t{\n\t\tif (count == 0)\n\t\t\treturn;\n\n\t\tif (open)\n\t\t{\n\t\t\tdismiss();\n\t\t\tchoose(highlight");
+		source.append(");\n\t\t}\n\t\telse\n\t\t{\n\t\t\thighlight = selected;\n\t\t\treveal();\n\t\t\topen = true;\n\t\t}\n\t}\n\n\t@Override\n\tboolean arrow(int delta)\n\t{\n\t\tif (count == 0)\n\t\t\treturn false;\n\n\t\tif (open)\n\t\t{\n\t\t\thighlight = Math.max(0, Math.min(count - 1, highlight + delta));\n\t\t\treveal();\n\t\t");
+		source.append("}\n\t\telse\n\t\t\tchoose(Math.max(0, Math.min(count - 1, selected + delta)));\n\n\t\treturn true;\n\t}\n\n\t@Override\n\tboolean scroll(int steps)\n\t{\n\t\tint previous = open ? highlight : selected;\n\t\tif (!arrow(steps) || previous == (open ? highlight : selected))\n\t\t\treturn ");
+		source.append("false;\n\n\t\tchanged();\n\t\treturn true;\n\t}\n\n\t@Override\n\tvoid press(int px, int py)\n\t{\n\t\tdrag(px, py);\n\t}\n\n\t@Override\n\tvoid drag(int px, int py)\n\t{\n\t\tif (open && py < y && contains(px, py))\n\t\t\thighlight = first + (py - y + rows() * h) / h;\n\t}\n\n\t@Override\n\tprot");
+		source.append("ected String themeName()\n\t{\n\t\treturn \"Choice\";\n\t}\n\n\t@Override\n\tpublic void paint(Graphics g)\n\t{\n\t\tTheme theme = getTheme();\n\t\tColor foreground = theme.getForeground();\n\t\tColor background = theme.getBackground();\n\t\tint padding = theme.getInt(\"padding\");\n\n\t");
+		source.append("\tbox(g, pressed ? theme.getColor(\"inactiveBackground\") : background, x, y, w, h);\n\n\t\tif (selected >= 0)\n\t\t\ttext(g, foreground, getSelectedItem(), x + padding, y + (h - 7) / 2);\n\n\t\tint middle = y + h / 2;\n\t\tfor (int i = 0; i < 5; i++)\n\t\t{\n\t\t\tint line = ope");
+		source.append("n ? middle + 2 - i : middle - 2 + i;\n\t\t\tfill(g, foreground, x + w - 14 + i, line, 1, 1);\n\t\t\tfill(g, foreground, x + w - 6 - i, line, 1, 1);\n\t\t}\n\n\t\tif (!open)\n\t\t\treturn;\n\n\t\treveal();\n\t\tint rows = rows();\n\t\tint top = y - rows * h;\n\t\tbox(g, background, x, to");
+		source.append("p, w, rows * h + 1);\n\n\t\tfor (int i = 0; i < rows; i++)\n\t\t{\n\t\t\tint row = top + i * h;\n\t\t\tColor color = foreground;\n\n\t\t\tif (first + i == highlight)\n\t\t\t{\n\t\t\t\tfill(g, theme.getColor(\"selectionBackground\"), x + 1, row + 1, w - 2, h - 1);\n\t\t\t\tcolor = theme.getC");
+		source.append("olor(\"selectionForeground\");\n\t\t\t}\n\n\t\t\ttext(g, color, getItem(first + i), x + padding, row + (h - 7) / 2);\n\t\t}\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file17()
+	private static String file22()
 	{
-		StringBuilder source = new StringBuilder(7590);
+		StringBuilder source = new StringBuilder(10745);
 		source.append("package java.awt;\n\nimport java.awt.event.*;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.ImageObserver;\nimport java.platform.Platform;\nimport java.platform.WindowSystem;\nimport java.util.ArrayList;\n\n/**\n * @author Konloch\n * @date 12/17/2026");
 		source.append("\n */\npublic class Component implements ImageObserver\n{\n\tWindow parent;\n\tboolean visible = true;\n\n\tprivate int width, height;\n\tprivate Dimension preferred;\n\tprivate Graphics graphics;\n\tprivate boolean focused;\n\tprivate boolean enabled = true, focusable = t");
-		source.append("rue;\n\tprivate Theme theme;\n\n\tprivate final ArrayList<KeyListener> keys = new ArrayList<>();\n\tprivate final ArrayList<MouseListener> buttons = new ArrayList<>();\n\tprivate final ArrayList<MouseMotionListener> motion = new ArrayList<>();\n\tprivate final Array");
-		source.append("List<FocusListener> focus = new ArrayList<>();\n\tprivate final ArrayList<ComponentListener> components = new ArrayList<>();\n\n\tprivate final KeyEvent keyEvent = new KeyEvent(this, 0, 0, (char) 0);\n\tprivate final MouseEvent mouseEvent = new MouseEvent(this, ");
-		source.append("0, 0, 0, 0);\n\tprivate final FocusEvent focusEvent = new FocusEvent(this, 0);\n\tprivate final ComponentEvent componentEvent = new ComponentEvent(this, 0);\n\n\tprotected String themeName()\n\t{\n\t\treturn \"Component\";\n\t}\n\n\tpublic Theme getTheme()\n\t{\n\t\tif (theme ==");
-		source.append(" null)\n\t\t\ttheme = new Theme(Platform.getTheme(), themeName());\n\n\t\treturn theme;\n\t}\n\n\tpublic Color getBackground()\n\t{\n\t\treturn getTheme().getBackground();\n\t}\n\n\tpublic void setBackground(Color color)\n\t{\n\t\tgetTheme().setBackground(color);\n\t}\n\n\tpublic Color g");
-		source.append("etForeground()\n\t{\n\t\treturn getTheme().getForeground();\n\t}\n\n\tpublic void setForeground(Color color)\n\t{\n\t\tgetTheme().setForeground(color);\n\t}\n\n\tpublic int getWidth()\n\t{\n\t\treturn width;\n\t}\n\n\tpublic int getHeight()\n\t{\n\t\treturn height;\n\t}\n\n\tpublic Dimension ge");
-		source.append("tSize()\n\t{\n\t\treturn new Dimension(width, height);\n\t}\n\n\tpublic Dimension getSize(Dimension size)\n\t{\n\t\tif (size == null)\n\t\t\treturn getSize();\n\n\t\tsize.width = width;\n\t\tsize.height = height;\n\t\treturn size;\n\t}\n\n\tpublic void setSize(int width, int height)\n\t{\n\t\t");
-		source.append("if (width < 0 || height < 0)\n\t\t\tthrow new IllegalArgumentException(\"Invalid component size\");\n\n\t\tif (this.width == width && this.height == height)\n\t\t\treturn;\n\n\t\tthis.width = width;\n\t\tthis.height = height;\n\t\tcomponentChanged(ComponentEvent.COMPONENT_RESIZE");
-		source.append("D);\n\t}\n\n\tpublic void setSize(Dimension size)\n\t{\n\t\tsetSize(size.width, size.height);\n\t}\n\n\tpublic void setPreferredSize(Dimension size)\n\t{\n\t\tpreferred = size;\n\t}\n\n\tpublic boolean isPreferredSizeSet()\n\t{\n\t\treturn preferred != null;\n\t}\n\n\tpublic Dimension getP");
-		source.append("referredSize()\n\t{\n\t\tif (preferred == null)\n\t\t\treturn getSize();\n\n\t\treturn new Dimension(preferred.width, preferred.height);\n\t}\n\n\tpublic boolean isVisible()\n\t{\n\t\treturn visible;\n\t}\n\n\tpublic boolean isShowing()\n\t{\n\t\treturn visible && parent != null && paren");
-		source.append("t.isShowing();\n\t}\n\n\tpublic void setVisible(boolean visible)\n\t{\n\t\tif (this.visible == visible)\n\t\t\treturn;\n\n\t\tthis.visible = visible;\n\t\tfocusabilityChanged();\n\t\tcomponentChanged(visible ? ComponentEvent.COMPONENT_SHOWN : ComponentEvent.COMPONENT_HIDDEN);\n\t}");
-		source.append("\n\n\tpublic boolean isEnabled()\n\t{\n\t\treturn enabled;\n\t}\n\n\tpublic void setEnabled(boolean enabled)\n\t{\n\t\tif (this.enabled == enabled)\n\t\t\treturn;\n\n\t\tthis.enabled = enabled;\n\t\tfocusabilityChanged();\n\t}\n\n\tpublic boolean isFocusable()\n\t{\n\t\treturn focusable;\n\t}\n\n\t");
-		source.append("public void setFocusable(boolean focusable)\n\t{\n\t\tif (this.focusable == focusable)\n\t\t\treturn;\n\n\t\tthis.focusable = focusable;\n\t\tfocusabilityChanged();\n\t}\n\n\tvoid focusabilityChanged()\n\t{\n\t}\n\n\tpublic void requestFocus()\n\t{\n\t\trequestFocusInWindow();\n\t}\n\n\tpubli");
-		source.append("c boolean requestFocusInWindow()\n\t{\n\t\treturn hasFocus();\n\t}\n\n\tpublic boolean hasFocus()\n\t{\n\t\treturn focused;\n\t}\n\n\tpublic Graphics getGraphics()\n\t{\n\t\tif (graphics == null)\n\t\t\tgraphics = new Graphics(this);\n\n\t\treturn graphics;\n\t}\n\n\tpublic void paint(Graphic");
-		source.append("s g)\n\t{\n\t}\n\n\tpublic void repaint()\n\t{\n\t\tif (!isShowing() || width <= 0 || height <= 0)\n\t\t\treturn;\n\n\t\tGraphics g = getGraphics();\n\t\tpaint(g);\n\t\tg.dispose();\n\t}\n\n\t@Override\n\tpublic boolean imageUpdate(Image image, int flags, int x, int y, int width, int hei");
-		source.append("ght)\n\t{\n\t\treturn false;\n\t}\n\n\tvoid showImage(BufferedImage image)\n\t{\n\t\tif (isShowing())\n\t\t\tWindowSystem.present(image);\n\t}\n\n\tpublic void addKeyListener(KeyListener listener)\n\t{\n\t\tif (listener != null)\n\t\t\tkeys.add(listener);\n\t}\n\n\tpublic void removeKeyListen");
-		source.append("er(KeyListener listener)\n\t{\n\t\tkeys.remove(listener);\n\t}\n\n\tpublic void addMouseListener(MouseListener listener)\n\t{\n\t\tif (listener != null)\n\t\t\tbuttons.add(listener);\n\t}\n\n\tpublic void removeMouseListener(MouseListener listener)\n\t{\n\t\tbuttons.remove(listener);");
-		source.append("\n\t}\n\n\tpublic void addMouseMotionListener(MouseMotionListener listener)\n\t{\n\t\tif (listener != null)\n\t\t\tmotion.add(listener);\n\t}\n\n\tpublic void removeMouseMotionListener(MouseMotionListener listener)\n\t{\n\t\tmotion.remove(listener);\n\t}\n\n\tpublic void addFocusList");
-		source.append("ener(FocusListener listener)\n\t{\n\t\tif (listener != null)\n\t\t\tfocus.add(listener);\n\t}\n\n\tpublic void removeFocusListener(FocusListener listener)\n\t{\n\t\tfocus.remove(listener);\n\t}\n\n\tpublic void addComponentListener(ComponentListener listener)\n\t{\n\t\tif (listener !");
-		source.append("= null)\n\t\t\tcomponents.add(listener);\n\t}\n\n\tpublic void removeComponentListener(ComponentListener listener)\n\t{\n\t\tcomponents.remove(listener);\n\t}\n\n\tboolean key(int id, int code, int character, int modifiers)\n\t{\n\t\tkeyEvent.reset(id, code, (char) character, mo");
-		source.append("difiers);\n\n\t\tfor (int i = 0; i < keys.size(); i++)\n\t\t{\n\t\t\tKeyListener listener = keys.get(i);\n\n\t\t\tif (id == KeyEvent.KEY_PRESSED)\n\t\t\t\tlistener.keyPressed(keyEvent);\n\t\t\telse if (id == KeyEvent.KEY_RELEASED)\n\t\t\t\tlistener.keyReleased(keyEvent);\n\t\t\telse if (i");
-		source.append("d == KeyEvent.KEY_TYPED)\n\t\t\t\tlistener.keyTyped(keyEvent);\n\t\t}\n\n\t\treturn keyEvent.isConsumed();\n\t}\n\n\tboolean wheel(int x, int y, int steps)\n\t{\n\t\treturn false;\n\t}\n\n\tvoid mouse(int id, int x, int y, int button, int modifiers, int dx, int dy)\n\t{\n\t\tmouseEvent.");
-		source.append("reset(id, x, y, button, modifiers, dx, dy);\n\n\t\tif (id == MouseEvent.MOUSE_MOVED || id == MouseEvent.MOUSE_DRAGGED)\n\t\t{\n\t\t\tfor (int i = 0; i < motion.size(); i++)\n\t\t\t{\n\t\t\t\tMouseMotionListener listener = motion.get(i);\n\n\t\t\t\tif (id == MouseEvent.MOUSE_MOVED)");
-		source.append("\n\t\t\t\t\tlistener.mouseMoved(mouseEvent);\n\t\t\t\telse\n\t\t\t\t\tlistener.mouseDragged(mouseEvent);\n\t\t\t}\n\n\t\t\treturn;\n\t\t}\n\n\t\tfor (int i = 0; i < buttons.size(); i++)\n\t\t{\n\t\t\tMouseListener listener = buttons.get(i);\n\n\t\t\tif (id == MouseEvent.MOUSE_PRESSED)\n\t\t\t\tlistener.m");
-		source.append("ousePressed(mouseEvent);\n\t\t\telse if (id == MouseEvent.MOUSE_RELEASED)\n\t\t\t\tlistener.mouseReleased(mouseEvent);\n\t\t\telse if (id == MouseEvent.MOUSE_CLICKED)\n\t\t\t\tlistener.mouseClicked(mouseEvent);\n\t\t\telse if (id == MouseEvent.MOUSE_ENTERED)\n\t\t\t\tlistener.mouse");
-		source.append("Entered(mouseEvent);\n\t\t\telse if (id == MouseEvent.MOUSE_EXITED)\n\t\t\t\tlistener.mouseExited(mouseEvent);\n\t\t}\n\t}\n\n\tvoid focusChanged(boolean focused)\n\t{\n\t\tif (this.focused == focused)\n\t\t\treturn;\n\n\t\tthis.focused = focused;\n\t\tfocusEvent.reset(focused ? FocusEve");
-		source.append("nt.FOCUS_GAINED : FocusEvent.FOCUS_LOST);\n\n\t\tfor (int i = 0; i < focus.size(); i++)\n\t\t{\n\t\t\tFocusListener listener = focus.get(i);\n\n\t\t\tif (focused)\n\t\t\t\tlistener.focusGained(focusEvent);\n\t\t\telse\n\t\t\t\tlistener.focusLost(focusEvent);\n\t\t}\n\t}\n\n\tprivate void comp");
-		source.append("onentChanged(int id)\n\t{\n\t\tcomponentEvent.reset(id);\n\n\t\tfor (int i = 0; i < components.size(); i++)\n\t\t{\n\t\t\tComponentListener listener = components.get(i);\n\n\t\t\tif (id == ComponentEvent.COMPONENT_RESIZED)\n\t\t\t\tlistener.componentResized(componentEvent);\n\t\t\tels");
-		source.append("e if (id == ComponentEvent.COMPONENT_SHOWN)\n\t\t\t\tlistener.componentShown(componentEvent);\n\t\t\telse if (id == ComponentEvent.COMPONENT_HIDDEN)\n\t\t\t\tlistener.componentHidden(componentEvent);\n\t\t}\n\t}\n}\n");
+		source.append("rue;\n\tprivate int wheelDelta;\n\tprivate int[] pointers;\n\tprivate int pointerCount;\n\tprivate TouchEvent touchEvent;\n\tprivate ArrayList<TouchListener> touches;\n\tprivate Theme theme;\n\n\tprivate final ArrayList<KeyListener> keys = new ArrayList<>();\n\tprivate fi");
+		source.append("nal ArrayList<MouseListener> buttons = new ArrayList<>();\n\tprivate final ArrayList<MouseMotionListener> motion = new ArrayList<>();\n\tprivate final ArrayList<MouseWheelListener> wheels = new ArrayList<>();\n\tprivate final ArrayList<FocusListener> focus = ne");
+		source.append("w ArrayList<>();\n\tprivate final ArrayList<ComponentListener> components = new ArrayList<>();\n\n\tprivate final KeyEvent keyEvent = new KeyEvent(this, 0, 0, (char) 0);\n\tprivate final MouseEvent mouseEvent = new MouseEvent(this, 0, 0, 0, 0);\n\tprivate final Mo");
+		source.append("useWheelEvent wheelEvent = new MouseWheelEvent(this, 0, 0, 0, 0);\n\tprivate final FocusEvent focusEvent = new FocusEvent(this, 0);\n\tprivate final ComponentEvent componentEvent = new ComponentEvent(this, 0);\n\n\tprotected String themeName()\n\t{\n\t\treturn \"Compo");
+		source.append("nent\";\n\t}\n\n\tpublic Theme getTheme()\n\t{\n\t\tif (theme == null)\n\t\t\ttheme = new Theme(Platform.getTheme(), themeName());\n\n\t\treturn theme;\n\t}\n\n\tpublic Color getBackground()\n\t{\n\t\treturn getTheme().getBackground();\n\t}\n\n\tpublic void setBackground(Color color)\n\t{\n\t");
+		source.append("\tgetTheme().setBackground(color);\n\t}\n\n\tpublic Color getForeground()\n\t{\n\t\treturn getTheme().getForeground();\n\t}\n\n\tpublic void setForeground(Color color)\n\t{\n\t\tgetTheme().setForeground(color);\n\t}\n\n\tpublic int getWidth()\n\t{\n\t\treturn width;\n\t}\n\n\tpublic int get");
+		source.append("Height()\n\t{\n\t\treturn height;\n\t}\n\n\tpublic Dimension getSize()\n\t{\n\t\treturn new Dimension(width, height);\n\t}\n\n\tpublic Dimension getSize(Dimension size)\n\t{\n\t\tif (size == null)\n\t\t\treturn getSize();\n\n\t\tsize.width = width;\n\t\tsize.height = height;\n\t\treturn size;\n");
+		source.append("\t}\n\n\tpublic void setSize(int width, int height)\n\t{\n\t\tif (width < 0 || height < 0)\n\t\t\tthrow new IllegalArgumentException(\"Invalid component size\");\n\n\t\tif (this.width == width && this.height == height)\n\t\t\treturn;\n\n\t\tthis.width = width;\n\t\tthis.height = heigh");
+		source.append("t;\n\t\tcomponentChanged(ComponentEvent.COMPONENT_RESIZED);\n\t}\n\n\tpublic void setSize(Dimension size)\n\t{\n\t\tsetSize(size.width, size.height);\n\t}\n\n\tpublic void setPreferredSize(Dimension size)\n\t{\n\t\tpreferred = size;\n\t}\n\n\tpublic boolean isPreferredSizeSet()\n\t{\n\t");
+		source.append("\treturn preferred != null;\n\t}\n\n\tpublic Dimension getPreferredSize()\n\t{\n\t\tif (preferred == null)\n\t\t\treturn getSize();\n\n\t\treturn new Dimension(preferred.width, preferred.height);\n\t}\n\n\tpublic boolean isVisible()\n\t{\n\t\treturn visible;\n\t}\n\n\tpublic boolean isSho");
+		source.append("wing()\n\t{\n\t\treturn visible && parent != null && parent.isShowing();\n\t}\n\n\tpublic void setVisible(boolean visible)\n\t{\n\t\tif (this.visible == visible)\n\t\t\treturn;\n\n\t\tthis.visible = visible;\n\t\tfocusabilityChanged();\n\t\tcomponentChanged(visible ? ComponentEvent.C");
+		source.append("OMPONENT_SHOWN : ComponentEvent.COMPONENT_HIDDEN);\n\t}\n\n\tpublic boolean isEnabled()\n\t{\n\t\treturn enabled;\n\t}\n\n\tpublic void setEnabled(boolean enabled)\n\t{\n\t\tif (this.enabled == enabled)\n\t\t\treturn;\n\n\t\tthis.enabled = enabled;\n\t\tfocusabilityChanged();\n\t}\n\n\tpubl");
+		source.append("ic boolean isFocusable()\n\t{\n\t\treturn focusable;\n\t}\n\n\tpublic void setFocusable(boolean focusable)\n\t{\n\t\tif (this.focusable == focusable)\n\t\t\treturn;\n\n\t\tthis.focusable = focusable;\n\t\tfocusabilityChanged();\n\t}\n\n\tvoid focusabilityChanged()\n\t{\n\t}\n\n\tpublic void r");
+		source.append("equestFocus()\n\t{\n\t\trequestFocusInWindow();\n\t}\n\n\tpublic boolean requestFocusInWindow()\n\t{\n\t\treturn hasFocus();\n\t}\n\n\tpublic boolean hasFocus()\n\t{\n\t\treturn focused;\n\t}\n\n\tpublic Graphics getGraphics()\n\t{\n\t\tif (graphics == null)\n\t\t\tgraphics = new Graphics(this");
+		source.append(");\n\n\t\treturn graphics;\n\t}\n\n\tpublic void paint(Graphics g)\n\t{\n\t}\n\n\tpublic void repaint()\n\t{\n\t\tif (!isShowing() || width <= 0 || height <= 0)\n\t\t\treturn;\n\n\t\tGraphics g = getGraphics();\n\t\tpaint(g);\n\t\tg.dispose();\n\t}\n\n\t@Override\n\tpublic boolean imageUpdate(Ima");
+		source.append("ge image, int flags, int x, int y, int width, int height)\n\t{\n\t\treturn false;\n\t}\n\n\tvoid showImage(BufferedImage image)\n\t{\n\t\tif (isShowing())\n\t\t\tWindowSystem.present(image);\n\t}\n\n\tpublic void addKeyListener(KeyListener listener)\n\t{\n\t\tif (listener != null)\n\t\t");
+		source.append("\tkeys.add(listener);\n\t}\n\n\tpublic void removeKeyListener(KeyListener listener)\n\t{\n\t\tkeys.remove(listener);\n\t}\n\n\tpublic void addTouchListener(TouchListener listener)\n\t{\n\t\tif (listener == null)\n\t\t\treturn;\n\n\t\tif (touches == null)\n\t\t{\n\t\t\ttouches = new ArrayLis");
+		source.append("t<>();\n\t\t\ttouchEvent = new TouchEvent(this, 0, 0, 0, 0);\n\t\t}\n\n\t\ttouches.add(listener);\n\t}\n\n\tpublic void removeTouchListener(TouchListener listener)\n\t{\n\t\tif (touches != null)\n\t\t\ttouches.remove(listener);\n\t}\n\n\tpublic void addMouseListener(MouseListener list");
+		source.append("ener)\n\t{\n\t\tif (listener != null)\n\t\t\tbuttons.add(listener);\n\t}\n\n\tpublic void removeMouseListener(MouseListener listener)\n\t{\n\t\tbuttons.remove(listener);\n\t}\n\n\tpublic void addMouseMotionListener(MouseMotionListener listener)\n\t{\n\t\tif (listener != null)\n\t\t\tmoti");
+		source.append("on.add(listener);\n\t}\n\n\tpublic void removeMouseMotionListener(MouseMotionListener listener)\n\t{\n\t\tmotion.remove(listener);\n\t}\n\n\tpublic void addMouseWheelListener(MouseWheelListener listener)\n\t{\n\t\tif (listener != null)\n\t\t\twheels.add(listener);\n\t}\n\n\tpublic vo");
+		source.append("id removeMouseWheelListener(MouseWheelListener listener)\n\t{\n\t\twheels.remove(listener);\n\t}\n\n\tpublic void addFocusListener(FocusListener listener)\n\t{\n\t\tif (listener != null)\n\t\t\tfocus.add(listener);\n\t}\n\n\tpublic void removeFocusListener(FocusListener listener");
+		source.append(")\n\t{\n\t\tfocus.remove(listener);\n\t}\n\n\tpublic void addComponentListener(ComponentListener listener)\n\t{\n\t\tif (listener != null)\n\t\t\tcomponents.add(listener);\n\t}\n\n\tpublic void removeComponentListener(ComponentListener listener)\n\t{\n\t\tcomponents.remove(listener);");
+		source.append("\n\t}\n\n\tboolean key(int id, int code, int character, int modifiers)\n\t{\n\t\tkeyEvent.reset(id, code, (char) character, modifiers);\n\n\t\tfor (int i = 0; i < keys.size(); i++)\n\t\t{\n\t\t\tKeyListener listener = keys.get(i);\n\n\t\t\tif (id == KeyEvent.KEY_PRESSED)\n\t\t\t\tliste");
+		source.append("ner.keyPressed(keyEvent);\n\t\t\telse if (id == KeyEvent.KEY_RELEASED)\n\t\t\t\tlistener.keyReleased(keyEvent);\n\t\t\telse if (id == KeyEvent.KEY_TYPED)\n\t\t\t\tlistener.keyTyped(keyEvent);\n\t\t}\n\n\t\treturn keyEvent.isConsumed();\n\t}\n\n\tint wheelSteps(int delta)\n\t{\n\t\twheelDel");
+		source.append("ta += delta;\n\t\tint steps = wheelDelta / MouseWheelEvent.WHEEL_DELTA;\n\t\twheelDelta %= MouseWheelEvent.WHEEL_DELTA;\n\t\treturn steps;\n\t}\n\n\tboolean wheel(int x, int y, int delta, int modifiers)\n\t{\n\t\treturn wheel(x, y, wheelSteps(delta), delta, modifiers);\n\t}\n\n");
+		source.append("\tboolean wheel(int x, int y, int steps, int delta, int modifiers)\n\t{\n\t\twheelEvent.reset(x, y, steps, delta, modifiers);\n\n\t\tfor (int i = 0; i < wheels.size(); i++)\n\t\t{\n\t\t\tMouseWheelListener listener = wheels.get(i);\n\t\t\tlistener.mouseWheelMoved(wheelEvent);");
+		source.append("\n\t\t}\n\n\t\treturn wheelEvent.isConsumed() || steps != 0 && scroll(steps);\n\t}\n\n\tboolean scroll(int steps)\n\t{\n\t\treturn false;\n\t}\n\n\tpublic void dispatchTouch(int id, int pointerId, int x, int y)\n\t{\n\t\t// Store the ID and last position together so cancellation ne");
+		source.append("eds no native event.\n\t\tint index = 0;\n\t\twhile (index < pointerCount && pointers[index * 3] != pointerId)\n\t\t\tindex++;\n\n\t\tif (id == TouchEvent.TOUCH_PRESSED)\n\t\t{\n\t\t\tif (index < pointerCount || x < 0 || y < 0 || x >= width || y >= height)\n\t\t\t\treturn;\n\n\t\t\tif ");
+		source.append("(pointers == null)\n\t\t\t\tpointers = new int[32 * 3];\n\n\t\t\tif (index * 3 == pointers.length)\n\t\t\t\treturn;\n\n\t\t\tpointers[index * 3] = pointerId;\n\t\t\tpointerCount++;\n\t\t}\n\t\telse if (index == pointerCount)\n\t\t\treturn;\n\n\t\tif (id == TouchEvent.TOUCH_RELEASED || id == T");
+		source.append("ouchEvent.TOUCH_CANCELLED)\n\t\t{\n\t\t\tpointerCount--;\n\t\t\tfor (int i = 0; i < 3; i++)\n\t\t\t\tpointers[index * 3 + i] = pointers[pointerCount * 3 + i];\n\t\t}\n\t\telse\n\t\t{\n\t\t\tpointers[index * 3 + 1] = x;\n\t\t\tpointers[index * 3 + 2] = y;\n\t\t}\n\n\t\ttouch(id, pointerId, x, y)");
+		source.append(";\n\t}\n\n\tpublic void cancelTouches()\n\t{\n\t\twhile (pointerCount > 0)\n\t\t{\n\t\t\tint index = --pointerCount * 3;\n\t\t\ttouch(TouchEvent.TOUCH_CANCELLED, pointers[index], pointers[index + 1], pointers[index + 2]);\n\t\t}\n\t}\n\n\tvoid touch(int id, int pointerId, int x, int ");
+		source.append("y)\n\t{\n\t\tif (touches == null)\n\t\t\treturn;\n\n\t\ttouchEvent.reset(id, pointerId, x, y);\n\n\t\tfor (int i = 0; i < touches.size(); i++)\n\t\t{\n\t\t\tTouchListener listener = touches.get(i);\n\n\t\t\tif (id == TouchEvent.TOUCH_PRESSED)\n\t\t\t\tlistener.touchPressed(touchEvent);\n\t\t");
+		source.append("\telse if (id == TouchEvent.TOUCH_MOVED)\n\t\t\t\tlistener.touchMoved(touchEvent);\n\t\t\telse if (id == TouchEvent.TOUCH_RELEASED)\n\t\t\t\tlistener.touchReleased(touchEvent);\n\t\t\telse if (id == TouchEvent.TOUCH_CANCELLED)\n\t\t\t\tlistener.touchCancelled(touchEvent);\n\t\t}\n\t}");
+		source.append("\n\n\tvoid mouse(int id, int x, int y, int button, int modifiers, int dx, int dy)\n\t{\n\t\tmouseEvent.reset(id, x, y, button, modifiers, dx, dy);\n\n\t\tif (id == MouseEvent.MOUSE_MOVED || id == MouseEvent.MOUSE_DRAGGED)\n\t\t{\n\t\t\tfor (int i = 0; i < motion.size(); i++");
+		source.append(")\n\t\t\t{\n\t\t\t\tMouseMotionListener listener = motion.get(i);\n\n\t\t\t\tif (id == MouseEvent.MOUSE_MOVED)\n\t\t\t\t\tlistener.mouseMoved(mouseEvent);\n\t\t\t\telse\n\t\t\t\t\tlistener.mouseDragged(mouseEvent);\n\t\t\t}\n\n\t\t\treturn;\n\t\t}\n\n\t\tfor (int i = 0; i < buttons.size(); i++)\n\t\t{\n\t\t\t");
+		source.append("MouseListener listener = buttons.get(i);\n\n\t\t\tif (id == MouseEvent.MOUSE_PRESSED)\n\t\t\t\tlistener.mousePressed(mouseEvent);\n\t\t\telse if (id == MouseEvent.MOUSE_RELEASED)\n\t\t\t\tlistener.mouseReleased(mouseEvent);\n\t\t\telse if (id == MouseEvent.MOUSE_CLICKED)\n\t\t\t\tli");
+		source.append("stener.mouseClicked(mouseEvent);\n\t\t\telse if (id == MouseEvent.MOUSE_ENTERED)\n\t\t\t\tlistener.mouseEntered(mouseEvent);\n\t\t\telse if (id == MouseEvent.MOUSE_EXITED)\n\t\t\t\tlistener.mouseExited(mouseEvent);\n\t\t}\n\t}\n\n\tvoid focusChanged(boolean focused)\n\t{\n\t\tif (this.");
+		source.append("focused == focused)\n\t\t\treturn;\n\n\t\tthis.focused = focused;\n\t\tfocusEvent.reset(focused ? FocusEvent.FOCUS_GAINED : FocusEvent.FOCUS_LOST);\n\n\t\tfor (int i = 0; i < focus.size(); i++)\n\t\t{\n\t\t\tFocusListener listener = focus.get(i);\n\n\t\t\tif (focused)\n\t\t\t\tlistener.");
+		source.append("focusGained(focusEvent);\n\t\t\telse\n\t\t\t\tlistener.focusLost(focusEvent);\n\t\t}\n\t}\n\n\tprivate void componentChanged(int id)\n\t{\n\t\tcomponentEvent.reset(id);\n\n\t\tfor (int i = 0; i < components.size(); i++)\n\t\t{\n\t\t\tComponentListener listener = components.get(i);\n\n\t\t\tif");
+		source.append(" (id == ComponentEvent.COMPONENT_RESIZED)\n\t\t\t\tlistener.componentResized(componentEvent);\n\t\t\telse if (id == ComponentEvent.COMPONENT_SHOWN)\n\t\t\t\tlistener.componentShown(componentEvent);\n\t\t\telse if (id == ComponentEvent.COMPONENT_HIDDEN)\n\t\t\t\tlistener.compone");
+		source.append("ntHidden(componentEvent);\n\t\t}\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file18()
+	private static String file23()
 	{
 		StringBuilder source = new StringBuilder(1346);
 		source.append("package java.awt;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class Dialog extends Widget\n{\n\tprivate String title, message, detail;\n\tfinal Button cancel, confirm;\n\n\tpublic Dialog(String title, String message, String detail, Button cancel, Butto");
@@ -1109,7 +1677,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file19()
+	private static String file24()
 	{
 		StringBuilder source = new StringBuilder(566);
 		source.append("package java.awt;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic class Dimension\n{\n\tpublic int width, height;\n\n\tpublic Dimension()\n\t{\n\t}\n\n\tpublic Dimension(Dimension size)\n\t{\n\t\tthis(size.width, size.height);\n\t}\n\n\tpublic Dimension(int width, int he");
@@ -1118,52 +1686,59 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file20()
+	private static String file25()
 	{
-		StringBuilder source = new StringBuilder(3039);
-		source.append("package java.awt;\n\nimport java.awt.event.WindowEvent;\nimport java.platform.WindowSystem;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic class Frame extends Window\n{\n\tprivate String title;\n\tprivate boolean closing;\n\n\tpublic Frame()\n\t{\n\t\tthis(\"\");\n\t");
-		source.append("}\n\n\tpublic Frame(String title)\n\t{\n\t\tsetTitle(title);\n\t}\n\n\t@Override\n\tprotected String themeName()\n\t{\n\t\treturn \"Frame\";\n\t}\n\n\tpublic String getTitle()\n\t{\n\t\treturn title;\n\t}\n\n\tpublic void setTitle(String title)\n\t{\n\t\tthis.title = title == null ? \"\" : title;\n\n");
-		source.append("\t\tif (isVisible())\n\t\t\tWindowSystem.setTitle(this.title);\n\t}\n\n\t@Override\n\tpublic void setSize(int width, int height)\n\t{\n\t\tif (getWidth() == width && getHeight() == height)\n\t\t\treturn;\n\n\t\tif (isVisible())\n\t\t\tWindowSystem.resize(width, height);\n\n\t\tdispatchRes");
-		source.append("ize(width, height);\n\t}\n\n\t@Override\n\tpublic void setVisible(boolean visible)\n\t{\n\t\tif (isVisible() == visible)\n\t\t\treturn;\n\n\t\tif (!visible)\n\t\t{\n\t\t\tdispose();\n\t\t\treturn;\n\t\t}\n\n\t\tif (getWidth() == 0 || getHeight() == 0)\n\t\t\tpack();\n\n\t\tWindowSystem.open(this, tit");
-		source.append("le, getWidth(), getHeight());\n\t\tsuper.setVisible(true);\n\n\t\tif (isVisible())\n\t\t\twindowChanged(WindowEvent.WINDOW_OPENED);\n\t}\n\n\t// Schedule browser frames or enter the desktop message loop.\n\tpublic void run()\n\t{\n\t\tif (!isVisible())\n\t\t\tthrow new IllegalState");
-		source.append("Exception(\"Frame is not visible\");\n\n\t\tWindowSystem.run();\n\t}\n\n\t@Override\n\tpublic void dispose()\n\t{\n\t\tif (!isVisible())\n\t\t\treturn;\n\n\t\tWindowSystem.close();\n\t\tsuper.setVisible(false);\n\t\tdispatchFocus(false);\n\t\twindowChanged(WindowEvent.WINDOW_CLOSED);\n\t}\n\n\t");
-		source.append("public void dispatchFrame()\n\t{\n\t\tif (canvas != null)\n\t\t\tcanvas.repaint();\n\t\telse\n\t\t\trepaint();\n\t}\n\n\tpublic void dispatchResize(int width, int height)\n\t{\n\t\tsuper.setSize(width, height);\n\n\t\tif (canvas != null)\n\t\t\tcanvas.setSize(width, height);\n\t}\n\n\tpublic v");
-		source.append("oid dispatchClose()\n\t{\n\t\tif (closing || !isVisible())\n\t\t\treturn;\n\n\t\tclosing = true;\n\n\t\ttry\n\t\t{\n\t\t\twindowChanged(WindowEvent.WINDOW_CLOSING);\n\t\t\tdispose();\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tclosing = false;\n\t\t}\n\t}\n\n\tpublic void dispatchFocus(boolean focused)\n\t{\n\t\tif (h");
-		source.append("asFocus() == focused)\n\t\t\treturn;\n\n\t\tfocusChanged(focused);\n\n\t\tif (canvas != null)\n\t\t\tcanvas.focusChanged(focused);\n\n\t\twindowChanged(focused ? WindowEvent.WINDOW_ACTIVATED : WindowEvent.WINDOW_DEACTIVATED);\n\t}\n\n\tpublic boolean dispatchKey(int id, int code,");
-		source.append(" int character, int modifiers)\n\t{\n\t\tif (canvas != null && canvas.isShowing() && canvas.key(id, code, character, modifiers))\n\t\t\treturn true;\n\n\t\treturn isVisible() && key(id, code, character, modifiers);\n\t}\n\n\tpublic boolean dispatchWheel(int x, int y, int s");
-		source.append("teps)\n\t{\n\t\treturn canvas != null && canvas.isShowing() && canvas.wheel(x, y, steps);\n\t}\n\n\tpublic void dispatchMouse(int id, int x, int y, int button, int modifiers)\n\t{\n\t\tdispatchMouse(id, x, y, button, modifiers, 0, 0);\n\t}\n\n\tpublic void dispatchMouse(int ");
-		source.append("id, int x, int y, int button, int modifiers, int dx, int dy)\n\t{\n\t\tif (canvas != null && canvas.isShowing())\n\t\t\tcanvas.mouse(id, x, y, button, modifiers, dx, dy);\n\n\t\tif (isVisible())\n\t\t\tmouse(id, x, y, button, modifiers, dx, dy);\n\t}\n}\n");
+		StringBuilder source = new StringBuilder(3636);
+		source.append("package java.awt;\n\nimport java.awt.event.MouseWheelEvent;\nimport java.awt.event.WindowEvent;\nimport java.platform.WindowSystem;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic class Frame extends Window\n{\n\tprivate String title;\n\tprivate boolean clo");
+		source.append("sing;\n\n\tpublic Frame()\n\t{\n\t\tthis(\"\");\n\t}\n\n\tpublic Frame(String title)\n\t{\n\t\tsetTitle(title);\n\t}\n\n\t@Override\n\tprotected String themeName()\n\t{\n\t\treturn \"Frame\";\n\t}\n\n\tpublic String getTitle()\n\t{\n\t\treturn title;\n\t}\n\n\tpublic void setTitle(String title)\n\t{\n\t\tthi");
+		source.append("s.title = title == null ? \"\" : title;\n\n\t\tif (isVisible())\n\t\t\tWindowSystem.setTitle(this.title);\n\t}\n\n\t@Override\n\tpublic void setSize(int width, int height)\n\t{\n\t\tif (getWidth() == width && getHeight() == height)\n\t\t\treturn;\n\n\t\tif (isVisible())\n\t\t\tWindowSyste");
+		source.append("m.resize(width, height);\n\n\t\tdispatchResize(width, height);\n\t}\n\n\t@Override\n\tpublic void setVisible(boolean visible)\n\t{\n\t\tif (isVisible() == visible)\n\t\t\treturn;\n\n\t\tif (!visible)\n\t\t{\n\t\t\tdispose();\n\t\t\treturn;\n\t\t}\n\n\t\tif (getWidth() == 0 || getHeight() == 0)\n\t\t");
+		source.append("\tpack();\n\n\t\tWindowSystem.open(this, title, getWidth(), getHeight());\n\t\tsuper.setVisible(true);\n\n\t\tif (isVisible())\n\t\t\twindowChanged(WindowEvent.WINDOW_OPENED);\n\t}\n\n\t// Schedule browser frames or enter the desktop message loop.\n\tpublic void run()\n\t{\n\t\tif (");
+		source.append("!isVisible())\n\t\t\tthrow new IllegalStateException(\"Frame is not visible\");\n\n\t\tWindowSystem.run();\n\t}\n\n\t@Override\n\tpublic void dispose()\n\t{\n\t\tif (!isVisible())\n\t\t\treturn;\n\n\t\tcancelTouches();\n\n\t\tif (!isVisible())\n\t\t\treturn;\n\n\t\tWindowSystem.close();\n\t\tsuper.s");
+		source.append("etVisible(false);\n\t\tdispatchFocus(false);\n\t\twindowChanged(WindowEvent.WINDOW_CLOSED);\n\t}\n\n\tpublic void dispatchFrame()\n\t{\n\t\tif (canvas != null)\n\t\t\tcanvas.repaint();\n\t\telse\n\t\t\trepaint();\n\t}\n\n\tpublic void dispatchResize(int width, int height)\n\t{\n\t\tsuper.set");
+		source.append("Size(width, height);\n\n\t\tif (canvas != null)\n\t\t\tcanvas.setSize(width, height);\n\t}\n\n\tpublic void dispatchClose()\n\t{\n\t\tif (closing || !isVisible())\n\t\t\treturn;\n\n\t\tclosing = true;\n\n\t\ttry\n\t\t{\n\t\t\twindowChanged(WindowEvent.WINDOW_CLOSING);\n\t\t\tdispose();\n\t\t}\n\t\tfin");
+		source.append("ally\n\t\t{\n\t\t\tclosing = false;\n\t\t}\n\t}\n\n\tpublic void dispatchFocus(boolean focused)\n\t{\n\t\tif (!focused)\n\t\t\tcancelTouches();\n\n\t\tif (hasFocus() == focused)\n\t\t\treturn;\n\n\t\tfocusChanged(focused);\n\n\t\tif (canvas != null)\n\t\t\tcanvas.focusChanged(focused);\n\n\t\twindowCha");
+		source.append("nged(focused ? WindowEvent.WINDOW_ACTIVATED : WindowEvent.WINDOW_DEACTIVATED);\n\t}\n\n\tpublic boolean dispatchKey(int id, int code, int character, int modifiers)\n\t{\n\t\tif (canvas != null && canvas.isShowing() && canvas.key(id, code, character, modifiers))\n\t\t\t");
+		source.append("return true;\n\n\t\treturn isVisible() && key(id, code, character, modifiers);\n\t}\n\n\tpublic boolean dispatchWheel(int x, int y, int steps)\n\t{\n\t\treturn dispatchWheel(x, y, steps * MouseWheelEvent.WHEEL_DELTA, 0);\n\t}\n\n\tpublic boolean dispatchWheel(int x, int y, ");
+		source.append("int delta, int modifiers)\n\t{\n\t\tif (delta == 0)\n\t\t\treturn false;\n\n\t\tif (canvas != null && canvas.isShowing() && canvas.wheel(x, y, delta, modifiers))\n\t\t\treturn true;\n\n\t\treturn isVisible() && wheel(x, y, delta, modifiers);\n\t}\n\n\t@Override\n\tvoid touch(int id,");
+		source.append(" int pointerId, int x, int y)\n\t{\n\t\tif (canvas != null && canvas.isShowing())\n\t\t\tcanvas.touch(id, pointerId, x, y);\n\n\t\tif (isVisible())\n\t\t\tsuper.touch(id, pointerId, x, y);\n\t}\n\n\tpublic void dispatchMouse(int id, int x, int y, int button, int modifiers)\n\t{\n");
+		source.append("\t\tdispatchMouse(id, x, y, button, modifiers, 0, 0);\n\t}\n\n\tpublic void dispatchMouse(int id, int x, int y, int button, int modifiers, int dx, int dy)\n\t{\n\t\tif (canvas != null && canvas.isShowing())\n\t\t\tcanvas.mouse(id, x, y, button, modifiers, dx, dy);\n\n\t\tif ");
+		source.append("(isVisible())\n\t\t\tmouse(id, x, y, button, modifiers, dx, dy);\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file21()
+	private static String file26()
 	{
-		StringBuilder source = new StringBuilder(5233);
-		source.append("package java.awt;\n\nimport java.awt.image.BufferedImage;\nimport java.awt.image.ImageObserver;\nimport java.platform.FrameBuffer;\nimport java.platform.WindowSystem;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class Graphics\n{\n\tprivate FrameBuffer ");
-		source.append("buffer;\n\tprivate Component component;\n\tprivate BufferedImage target, pending;\n\tprivate int stride, rows;\n\tprivate Color color = Color.WHITE;\n\tprivate boolean dirty;\n\n\tGraphics(int width, int height)\n\t{\n\t\tstride = width;\n\t\trows = height;\n\t\tbuffer = FrameBu");
-		source.append("ffer.create(width, height);\n\t}\n\n\tvoid present(Canvas canvas)\n\t{\n\t\tbuffer.present(canvas);\n\t}\n\n\tGraphics(Component component)\n\t{\n\t\tthis.component = component;\n\t}\n\n\tpublic Graphics(BufferedImage image)\n\t{\n\t\tif (image == null)\n\t\t\tthrow new NullPointerExcepti");
-		source.append("on(\"Missing image\");\n\n\t\tsetTarget(image);\n\t}\n\n\tprivate void setTarget(BufferedImage image)\n\t{\n\t\ttarget = image;\n\t\tbuffer = FrameBuffer.wrap(image);\n\t\tstride = image.getWidth();\n\t\trows = image.getHeight();\n\t}\n\n\tpublic Color getColor()\n\t{\n\t\treturn color;\n\t}");
-		source.append("\n\n\tpublic void setColor(Color color)\n\t{\n\t\tif (color != null)\n\t\t\tthis.color = color;\n\t}\n\n\t// Keep full-frame draws zero-copy unless another drawing operation follows.\n\tprivate void surface()\n\t{\n\t\tif (component == null)\n\t\t\treturn;\n\n\t\tint width = component.g");
-		source.append("etWidth(), height = component.getHeight();\n\n\t\tif (target == null || stride != width || rows != height)\n\t\t\tsetTarget(new BufferedImage(width, height, WindowSystem.IMAGE_TYPE));\n\n\t\tif (pending != null)\n\t\t{\n\t\t\tcopy(pending, 0, 0);\n\t\t\tpending = null;\n\t\t}\n\n\t\td");
-		source.append("irty = true;\n\t}\n\n\tpublic boolean drawImage(Image image, int x, int y, ImageObserver observer)\n\t{\n\t\tif (!(image instanceof BufferedImage))\n\t\t\treturn false;\n\n\t\tBufferedImage source = (BufferedImage) image;\n\n\t\tif (component != null && x == 0 && y == 0 && sou");
-		source.append("rce.getWidth() == component.getWidth() && source.getHeight() == component.getHeight())\n\t\t{\n\t\t\tpending = source;\n\t\t\tdirty = true;\n\t\t}\n\t\telse\n\t\t{\n\t\t\tsurface();\n\t\t\tcopy(source, x, y);\n\t\t}\n\n\t\treturn true;\n\t}\n\n\tprivate void copy(BufferedImage source, int x, in");
-		source.append("t y)\n\t{\n\t\tif (x >= stride || y >= rows || x <= -source.getWidth() || y <= -source.getHeight())\n\t\t\treturn;\n\n\t\tint left = Math.max(0, x), top = Math.max(0, y);\n\t\tint width = Math.min(stride - left, source.getWidth() - (left - x));\n\t\tint height = Math.min(ro");
-		source.append("ws - top, source.getHeight() - (top - y));\n\n\t\tfor (int row = top; row < top + height; row++)\n\t\t\tfor (int col = left; col < left + width; col++)\n\t\t\t\tbuffer.setRGB(col, row, source.getRGB(col - x, row - y));\n\t}\n\n\tpublic void fillRect(int x, int y, int width");
-		source.append(", int height)\n\t{\n\t\tfillRect(x, y, width, height, color.getRGB());\n\t}\n\n\tpublic void clearRect(int x, int y, int width, int height)\n\t{\n\t\tfillRect(x, y, width, height, Color.BLACK.getRGB());\n\t}\n\n\tprivate void fillRect(int x, int y, int width, int height, int");
-		source.append(" rgb)\n\t{\n\t\tif (width <= 0 || height <= 0 || x <= -width || y <= -height)\n\t\t\treturn;\n\n\t\tif (component != null)\n\t\t\tsurface();\n\n\t\tbuffer.fillRect(x, y, width, height, rgb);\n\t}\n\n\tpublic void drawString(String text, int x, int baseline)\n\t{\n\t\tBitmapFont.draw(th");
-		source.append("is, text, x, baseline, 1);\n\t}\n\n\tpublic void drawString(String text, int x, int baseline, int scale)\n\t{\n\t\tBitmapFont.draw(this, text, x, baseline, scale);\n\t}\n\n\tpublic void drawLine(int x1, int y1, int x2, int y2)\n\t{\n\t\tsurface();\n\t\tlong dx = (long) x2 - x1,");
-		source.append(" dy = (long) y2 - y1;\n\t\tboolean steep = (dy < 0 ? -dy : dy) > (dx < 0 ? -dx : dx);\n\t\tint start = steep ? y1 : x1, end = steep ? y2 : x2;\n\t\tint from = steep ? x1 : y1, to = steep ? x2 : y2;\n\n\t\tif (start > end)\n\t\t{\n\t\t\tstart = steep ? y2 : x2;\n\t\t\tend = steep");
-		source.append(" ? y1 : x1;\n\t\t\tfrom = steep ? x2 : y2;\n\t\t\tto = steep ? x1 : y1;\n\t\t}\n\n\t\tint width = steep ? rows : stride;\n\t\tint height = steep ? stride : rows;\n\n\t\tif (end < 0 || start >= width)\n\t\t\treturn;\n\n\t\t// Advance the error to the first visible column without walkin");
-		source.append("g offscreen pixels.\n\t\tlong length = (long) end - start;\n\t\tlong rise = to >= from ? (long) to - from : (long) from - to;\n\t\tint step = to >= from ? 1 : -1;\n\t\tlong error = length >> 1;\n\n\t\tif (start < 0)\n\t\t{\n\t\t\t// Double the column span each pass to avoid lon");
-		source.append("g division.\n\t\t\tint advance = 0;\n\t\t\tlong remainder = rise;\n\t\t\tfor (int skip = -start; skip != 0; skip >>>= 1)\n\t\t\t{\n\t\t\t\tif ((skip & 1) != 0)\n\t\t\t\t{\n\t\t\t\t\tfrom += advance;\n\t\t\t\t\terror += remainder;\n\n\t\t\t\t\tif (error >= length)\n\t\t\t\t\t{\n\t\t\t\t\t\terror -= length;\n\t\t\t\t\t\t");
-		source.append("from += step;\n\t\t\t\t\t}\n\t\t\t\t}\n\n\t\t\t\tadvance += advance;\n\t\t\t\tremainder += remainder;\n\n\t\t\t\tif (remainder >= length)\n\t\t\t\t{\n\t\t\t\t\tremainder -= length;\n\t\t\t\t\tadvance += step;\n\t\t\t\t}\n\t\t\t}\n\n\t\t\tstart = 0;\n\t\t}\n\n\t\tint rgb = color.getRGB();\n\t\tfor (int x = start; x <= end &");
-		source.append("& x < width; x++)\n\t\t{\n\t\t\tif (from >= 0 && from < height)\n\t\t\t\tbuffer.setRGB(steep ? from : x, steep ? x : from, rgb);\n\n\t\t\terror += rise;\n\t\t\tif (error >= length)\n\t\t\t{\n\t\t\t\terror -= length;\n\t\t\t\tfrom += step;\n\t\t\t}\n\t\t}\n\t}\n\n\tpublic void drawRect(int x, int y, in");
-		source.append("t width, int height)\n\t{\n\t\tif (width < 0 || height < 0)\n\t\t\treturn;\n\n\t\tfillRect(x, y, width + 1, 1);\n\t\tfillRect(x, y + height, width + 1, 1);\n\t\tfillRect(x, y, 1, height + 1);\n\t\tfillRect(x + width, y, 1, height + 1);\n\t}\n\n\tpublic void dispose()\n\t{\n\t\tif (compo");
-		source.append("nent != null && dirty)\n\t\t{\n\t\t\tcomponent.showImage(pending == null ? target : pending);\n\t\t\tpending = null;\n\t\t\tdirty = false;\n\t\t}\n\t}\n}\n");
+		StringBuilder source = new StringBuilder(6217);
+		source.append("package java.awt;\n\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DrawingSurface;\nimport java.awt.image.ImageObserver;\nimport java.platform.AwtRenderer;\nimport java.platform.FrameBuffer;\nimport java.platform.WindowSystem;\n\n/**\n * @author Konlo");
+		source.append("ch\n * @date 12/18/2026\n */\npublic class Graphics\n{\n\tprivate FrameBuffer buffer;\n\tprivate DrawingSurface drawing;\n\tprivate Component component;\n\tprivate BufferedImage target, pending;\n\tprivate int stride, rows;\n\tprivate Color color = Color.WHITE;\n\tprivate ");
+		source.append("boolean dirty;\n\n\tGraphics(int width, int height)\n\t{\n\t\tresize(width, height);\n\t}\n\n\tvoid resize(int width, int height)\n\t{\n\t\t// Consoles can supply a native panel buffer instead of an integer image.\n\t\tif (component == null && WindowSystem.IMAGE_TYPE == Buffe");
+		source.append("redImage.TYPE_INT_ARGB)\n\t\t{\n\t\t\tif (stride != width || rows != height || buffer == null)\n\t\t\t\tbuffer = AwtRenderer.allocate(width, height);\n\t\t\telse\n\t\t\t\tbuffer.fillRect(0, 0, width, height, 0);\n\t\t}\n\t\telse\n\t\t{\n\t\t\tint type = component == null ? BufferedImage.T");
+		source.append("YPE_INT_ARGB : WindowSystem.IMAGE_TYPE;\n\t\t\tdrawing = DrawingSurface.resize(drawing, width, height, type);\n\t\t\ttarget = drawing.image;\n\t\t\tbuffer = AwtRenderer.wrap(drawing, buffer);\n\t\t}\n\n\t\tstride = width;\n\t\trows = height;\n\t}\n\n\tvoid present(Canvas canvas)\n\t{");
+		source.append("\n\t\tbuffer.present(canvas);\n\t}\n\n\tGraphics(Component component)\n\t{\n\t\tthis.component = component;\n\t}\n\n\tpublic Graphics(BufferedImage image)\n\t{\n\t\tif (image == null)\n\t\t\tthrow new NullPointerException(\"Missing image\");\n\n\t\tsetTarget(image);\n\t}\n\n\tprivate void set");
+		source.append("Target(BufferedImage image)\n\t{\n\t\ttarget = image;\n\t\tbuffer = FrameBuffer.wrap(image);\n\t\tstride = image.getWidth();\n\t\trows = image.getHeight();\n\t}\n\n\tpublic Color getColor()\n\t{\n\t\treturn color;\n\t}\n\n\tpublic void setColor(Color color)\n\t{\n\t\tif (color != null)\n\t\t");
+		source.append("\tthis.color = color;\n\t}\n\n\t// Keep full-frame draws zero-copy unless another drawing operation follows.\n\tprivate void surface()\n\t{\n\t\tif (component == null)\n\t\t{\n\t\t\tif (target != null && target.getRaster().isResizable())\n\t\t\t{\n\t\t\t\tstride = target.getWidth();\n");
+		source.append("\t\t\t\trows = target.getHeight();\n\t\t\t}\n\n\t\t\treturn;\n\t\t}\n\n\t\tint width = component.getWidth(), height = component.getHeight();\n\n\t\tif (target == null || stride != width || rows != height)\n\t\t\tresize(width, height);\n\n\t\tif (pending != null)\n\t\t{\n\t\t\tcopy(pending, 0, ");
+		source.append("0);\n\t\t\tpending = null;\n\t\t}\n\n\t\tdirty = true;\n\t}\n\n\tpublic boolean drawImage(Image image, int x, int y, ImageObserver observer)\n\t{\n\t\tif (!(image instanceof BufferedImage))\n\t\t\treturn false;\n\n\t\tBufferedImage source = (BufferedImage) image;\n\n\t\tif (component != ");
+		source.append("null && x == 0 && y == 0 && source.getWidth() == component.getWidth() && source.getHeight() == component.getHeight())\n\t\t{\n\t\t\tpending = source;\n\t\t\tdirty = true;\n\t\t}\n\t\telse\n\t\t{\n\t\t\tsurface();\n\t\t\tcopy(source, x, y);\n\t\t}\n\n\t\treturn true;\n\t}\n\n\tprivate void copy(");
+		source.append("BufferedImage source, int x, int y)\n\t{\n\t\tif (x >= stride || y >= rows || x <= -source.getWidth() || y <= -source.getHeight())\n\t\t\treturn;\n\n\t\tif (AwtRenderer.image(buffer, source, x, y))\n\t\t\treturn;\n\n\t\tAwtRenderer.pixels(buffer);\n\n\t\tint left = Math.max(0, x)");
+		source.append(", top = Math.max(0, y);\n\t\tint width = Math.min(stride - left, source.getWidth() - (left - x));\n\t\tint height = Math.min(rows - top, source.getHeight() - (top - y));\n\n\t\tfor (int row = top; row < top + height; row++)\n\t\t\tfor (int col = left; col < left + widt");
+		source.append("h; col++)\n\t\t\t\tbuffer.setRGB(col, row, source.getRGB(col - x, row - y));\n\t}\n\n\tpublic void fillRect(int x, int y, int width, int height)\n\t{\n\t\tfillRect(x, y, width, height, color.getRGB());\n\t}\n\n\tpublic void clearRect(int x, int y, int width, int height)\n\t{\n\t");
+		source.append("\tfillRect(x, y, width, height, Color.BLACK.getRGB());\n\t}\n\n\tprivate void fillRect(int x, int y, int width, int height, int rgb)\n\t{\n\t\tif (width <= 0 || height <= 0 || x <= -width || y <= -height)\n\t\t\treturn;\n\n\t\tif (component != null)\n\t\t\tsurface();\n\n\t\tbuffer.");
+		source.append("fillRect(x, y, width, height, rgb);\n\t}\n\n\tpublic void drawString(String text, int x, int baseline)\n\t{\n\t\tBitmapFont.draw(this, text, x, baseline, 1);\n\t}\n\n\tpublic void drawString(String text, int x, int baseline, int scale)\n\t{\n\t\tBitmapFont.draw(this, text, x");
+		source.append(", baseline, scale);\n\t}\n\n\tpublic void drawLine(int x1, int y1, int x2, int y2)\n\t{\n\t\tsurface();\n\t\tlong dx = (long) x2 - x1, dy = (long) y2 - y1;\n\t\tboolean steep = (dy < 0 ? -dy : dy) > (dx < 0 ? -dx : dx);\n\t\tint start = steep ? y1 : x1, end = steep ? y2 : x");
+		source.append("2;\n\t\tint from = steep ? x1 : y1, to = steep ? x2 : y2;\n\n\t\tif (start > end)\n\t\t{\n\t\t\tstart = steep ? y2 : x2;\n\t\t\tend = steep ? y1 : x1;\n\t\t\tfrom = steep ? x2 : y2;\n\t\t\tto = steep ? x1 : y1;\n\t\t}\n\n\t\tint width = steep ? rows : stride;\n\t\tint height = steep ? strid");
+		source.append("e : rows;\n\n\t\tif (end < 0 || start >= width)\n\t\t\treturn;\n\n\t\t// Advance the error to the first visible column without walking offscreen pixels.\n\t\tlong length = (long) end - start;\n\t\tlong rise = to >= from ? (long) to - from : (long) from - to;\n\t\tint step = t");
+		source.append("o >= from ? 1 : -1;\n\t\tlong error = length >> 1;\n\n\t\tif (start < 0)\n\t\t{\n\t\t\t// Double the column span each pass to avoid long division.\n\t\t\tint advance = 0;\n\t\t\tlong remainder = rise;\n\t\t\tfor (int skip = -start; skip != 0; skip >>>= 1)\n\t\t\t{\n\t\t\t\tif ((skip & 1) !");
+		source.append("= 0)\n\t\t\t\t{\n\t\t\t\t\tfrom += advance;\n\t\t\t\t\terror += remainder;\n\n\t\t\t\t\tif (error >= length)\n\t\t\t\t\t{\n\t\t\t\t\t\terror -= length;\n\t\t\t\t\t\tfrom += step;\n\t\t\t\t\t}\n\t\t\t\t}\n\n\t\t\t\tadvance += advance;\n\t\t\t\tremainder += remainder;\n\n\t\t\t\tif (remainder >= length)\n\t\t\t\t{\n\t\t\t\t\tremainder -= ");
+		source.append("length;\n\t\t\t\t\tadvance += step;\n\t\t\t\t}\n\t\t\t}\n\n\t\t\tstart = 0;\n\t\t}\n\n\t\tint rgb = color.getRGB();\n\t\tfor (int x = start; x <= end && x < width; x++)\n\t\t{\n\t\t\tif (from >= 0 && from < height)\n\t\t\t\tbuffer.setRGB(steep ? from : x, steep ? x : from, rgb);\n\n\t\t\terror += rise");
+		source.append(";\n\t\t\tif (error >= length)\n\t\t\t{\n\t\t\t\terror -= length;\n\t\t\t\tfrom += step;\n\t\t\t}\n\t\t}\n\t}\n\n\tpublic void drawRect(int x, int y, int width, int height)\n\t{\n\t\tif (width < 0 || height < 0)\n\t\t\treturn;\n\n\t\tfillRect(x, y, width + 1, 1);\n\t\tfillRect(x, y + height, width + 1");
+		source.append(", 1);\n\t\tfillRect(x, y, 1, height + 1);\n\t\tfillRect(x + width, y, 1, height + 1);\n\t}\n\n\tpublic void dispose()\n\t{\n\t\tif (component != null && dirty)\n\t\t{\n\t\t\tif (pending != null)\n\t\t\t\tcomponent.showImage(pending);\n\t\t\telse if (component.isShowing() && !AwtRenderer");
+		source.append(".render(buffer))\n\t\t\t\tcomponent.showImage(target);\n\n\t\t\tpending = null;\n\t\t\tdirty = false;\n\t\t}\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file22()
+	private static String file27()
 	{
 		StringBuilder source = new StringBuilder(290);
 		source.append("package java.awt;\n\nimport java.awt.image.ImageObserver;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic abstract class Image\n{\n\tpublic abstract int getWidth(ImageObserver observer);\n\n\tpublic abstract int getHeight(ImageObserver observer);\n\n\tpublic ");
@@ -1171,7 +1746,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file23()
+	private static String file28()
 	{
 		StringBuilder source = new StringBuilder(1955);
 		source.append("package java.awt;\n\nimport java.awt.event.ItemEvent;\nimport java.awt.event.ItemListener;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic abstract class ItemControl extends Widget implements ItemSelectable\n{\n\tprivate final Listeners listeners = new L");
@@ -1185,7 +1760,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file24()
+	private static String file29()
 	{
 		StringBuilder source = new StringBuilder(266);
 		source.append("package java.awt;\n\nimport java.awt.event.ItemListener;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic interface ItemSelectable\n{\n\tObject[] getSelectedObjects();\n\tvoid addItemListener(ItemListener listener);\n\tvoid removeItemListener(ItemListener li");
@@ -1193,7 +1768,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file25()
+	private static String file30()
 	{
 		StringBuilder source = new StringBuilder(840);
 		source.append("package java.awt;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class Label extends Widget\n{\n\tpublic static final int LEFT = 0, CENTER = 1, RIGHT = 2;\n\tprivate String value;\n\tprivate int alignment;\n\n\tpublic Label(String text)\n\t{\n\t\tthis(text, LEFT");
@@ -1203,24 +1778,24 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file26()
+	private static String file31()
 	{
-		StringBuilder source = new StringBuilder(2565);
+		StringBuilder source = new StringBuilder(2758);
 		source.append("package java.awt;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class List extends ItemControl\n{\n\tprivate final int rows;\n\tprivate int first, grab;\n\tprivate boolean scrolling;\n\n\tpublic List()\n\t{\n\t\tthis(4);\n\t}\n\n\tpublic List(int rows)\n\t{\n\t\tthis.row");
 		source.append("s = rows > 0 ? rows : 4;\n\t}\n\n\tpublic int getRows()\n\t{\n\t\treturn rows;\n\t}\n\n\t@Override\n\tpublic void removeAll()\n\t{\n\t\tsuper.removeAll();\n\t\tfirst = 0;\n\t\tscrolling = false;\n\t}\n\n\t@Override\n\tpublic void select(int index)\n\t{\n\t\tif (index < 0 || index >= count)\n\t\t\tr");
 		source.append("eturn;\n\n\t\tsuper.select(index);\n\n\t\tif (index < first)\n\t\t\tfirst = index;\n\t\telse if (index >= first + rows)\n\t\t\tfirst = index - rows + 1;\n\t}\n\n\t@Override\n\tboolean arrow(int delta)\n\t{\n\t\tif (count == 0)\n\t\t\treturn false;\n\n\t\tchoose(Math.max(0, Math.min(count - 1, ");
-		source.append("selected + delta)));\n\t\treturn true;\n\t}\n\n\tprivate int thumbHeight()\n\t{\n\t\treturn Math.min(h - 4, Math.max(4, (h - 4) * rows / count));\n\t}\n\n\tprivate int thumbTop()\n\t{\n\t\treturn y + 2 + first * (h - 4 - thumbHeight()) / (count - rows);\n\t}\n\n\t@Override\n\tvoid pre");
-		source.append("ss(int px, int py)\n\t{\n\t\tscrolling = count > rows && px >= x + w - 11;\n\n\t\tif (scrolling)\n\t\t{\n\t\t\tgrab = py - thumbTop();\n\t\t\tif (grab < 0 || grab >= thumbHeight())\n\t\t\t\tgrab = thumbHeight() / 2;\n\t\t}\n\n\t\tdrag(px, py);\n\t}\n\n\t@Override\n\tvoid drag(int px, int py)\n\t");
-		source.append("{\n\t\tif (scrolling)\n\t\t{\n\t\t\tint travel = h - 4 - thumbHeight();\n\t\t\tif (travel <= 0)\n\t\t\t\treturn;\n\n\t\t\tint position = Math.max(0, Math.min(travel, py - y - 2 - grab));\n\t\t\tfirst = (position * (count - rows) + travel / 2) / travel;\n\t\t}\n\t\telse if (h > 4 && py >= ");
-		source.append("y + 2 && py < y + h - 2)\n\t\t\tchoose(first + (py - y - 2) * rows / (h - 4));\n\t}\n\n\t@Override\n\tprotected String themeName()\n\t{\n\t\treturn \"List\";\n\t}\n\n\t@Override\n\tpublic void paint(Graphics g)\n\t{\n\t\tTheme theme = getTheme();\n\t\tColor foreground = theme.getForegrou");
-		source.append("nd();\n\t\tint padding = theme.getInt(\"padding\");\n\n\t\tbox(g, theme.getBackground(), x, y, w, h);\n\n\t\tint width = count > rows ? w - 13 : w - 2;\n\t\tfor (int row = 0; row < rows && first + row < count; row++)\n\t\t{\n\t\t\tint top = y + 2 + row * (h - 4) / rows;\n\t\t\tint ");
-		source.append("bottom = y + 2 + (row + 1) * (h - 4) / rows;\n\t\t\tColor color = foreground;\n\n\t\t\tif (first + row == selected)\n\t\t\t{\n\t\t\t\tfill(g, theme.getColor(\"selectionBackground\"), x + 1, top, width, bottom - top);\n\t\t\t\tcolor = theme.getColor(\"selectionForeground\");\n\t\t\t}\n\n\t");
-		source.append("\t\ttext(g, color, getItem(first + row), x + padding, top + (bottom - top - 7) / 2);\n\t\t}\n\n\t\tif (count > rows)\n\t\t{\n\t\t\tbox(g, theme.getColor(\"inactiveBackground\"), x + w - 11, y, 11, h);\n\t\t\tfill(g, theme.getColor(\"track\"), x + w - 9, thumbTop(), 7, thumbHeigh");
-		source.append("t());\n\t\t}\n\t}\n}\n");
+		source.append("selected + delta)));\n\t\treturn true;\n\t}\n\n\t@Override\n\tboolean scroll(int steps)\n\t{\n\t\tint next = Math.max(0, Math.min(count - rows, first + steps));\n\t\tif (first == next)\n\t\t\treturn false;\n\n\t\tfirst = next;\n\t\tchanged();\n\t\treturn true;\n\t}\n\n\tprivate int thumbHeig");
+		source.append("ht()\n\t{\n\t\treturn Math.min(h - 4, Math.max(4, (h - 4) * rows / count));\n\t}\n\n\tprivate int thumbTop()\n\t{\n\t\treturn y + 2 + first * (h - 4 - thumbHeight()) / (count - rows);\n\t}\n\n\t@Override\n\tvoid press(int px, int py)\n\t{\n\t\tscrolling = count > rows && px >= x + ");
+		source.append("w - 11;\n\n\t\tif (scrolling)\n\t\t{\n\t\t\tgrab = py - thumbTop();\n\t\t\tif (grab < 0 || grab >= thumbHeight())\n\t\t\t\tgrab = thumbHeight() / 2;\n\t\t}\n\n\t\tdrag(px, py);\n\t}\n\n\t@Override\n\tvoid drag(int px, int py)\n\t{\n\t\tif (scrolling)\n\t\t{\n\t\t\tint travel = h - 4 - thumbHeight();\n");
+		source.append("\t\t\tif (travel <= 0)\n\t\t\t\treturn;\n\n\t\t\tint position = Math.max(0, Math.min(travel, py - y - 2 - grab));\n\t\t\tfirst = (position * (count - rows) + travel / 2) / travel;\n\t\t}\n\t\telse if (h > 4 && py >= y + 2 && py < y + h - 2)\n\t\t\tchoose(first + (py - y - 2) * rows");
+		source.append(" / (h - 4));\n\t}\n\n\t@Override\n\tprotected String themeName()\n\t{\n\t\treturn \"List\";\n\t}\n\n\t@Override\n\tpublic void paint(Graphics g)\n\t{\n\t\tTheme theme = getTheme();\n\t\tColor foreground = theme.getForeground();\n\t\tint padding = theme.getInt(\"padding\");\n\n\t\tbox(g, theme");
+		source.append(".getBackground(), x, y, w, h);\n\n\t\tint width = count > rows ? w - 13 : w - 2;\n\t\tfor (int row = 0; row < rows && first + row < count; row++)\n\t\t{\n\t\t\tint top = y + 2 + row * (h - 4) / rows;\n\t\t\tint bottom = y + 2 + (row + 1) * (h - 4) / rows;\n\t\t\tColor color = ");
+		source.append("foreground;\n\n\t\t\tif (first + row == selected)\n\t\t\t{\n\t\t\t\tfill(g, theme.getColor(\"selectionBackground\"), x + 1, top, width, bottom - top);\n\t\t\t\tcolor = theme.getColor(\"selectionForeground\");\n\t\t\t}\n\n\t\t\ttext(g, color, getItem(first + row), x + padding, top + (bot");
+		source.append("tom - top - 7) / 2);\n\t\t}\n\n\t\tif (count > rows)\n\t\t{\n\t\t\tbox(g, theme.getColor(\"inactiveBackground\"), x + w - 11, y, 11, h);\n\t\t\tfill(g, theme.getColor(\"track\"), x + w - 9, thumbTop(), 7, thumbHeight());\n\t\t}\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file27()
+	private static String file32()
 	{
 		StringBuilder source = new StringBuilder(722);
 		source.append("package java.awt;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class Listeners\n{\n\tprivate Object[] entries = new Object[1];\n\tprivate int count;\n\n\tvoid add(Object listener)\n\t{\n\t\tif (count == entries.length)\n\t\t{\n\t\t\tObject[] larger = new Object[coun");
@@ -1229,83 +1804,92 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file28()
+	private static String file33()
 	{
-		StringBuilder source = new StringBuilder(10465);
+		StringBuilder source = new StringBuilder(12642);
 		source.append("package java.awt;\n\nimport java.awt.event.*;\nimport java.platform.WindowSystem;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class Panel extends Canvas implements KeyListener, MouseListener, MouseMotionListener, FocusListener\n{\n\tprivate Widget[] ");
-		source.append("children = new Widget[8];\n\tprivate int count;\n\tprivate Widget focus, capture, saved;\n\tprivate Dialog dialog;\n\tprivate ScreenKeyboard keyboard;\n\tprivate boolean screenKeyboard = !WindowSystem.HAS_KEYBOARD, active = true;\n\tprivate int surfaceWidth, surfaceH");
-		source.append("eight;\n\tprivate Graphics painter;\n\tprivate boolean dirty = true;\n\tprivate int held, themeRevision;\n\n\tpublic Panel()\n\t{\n\t\taddKeyListener(this);\n\t\taddMouseListener(this);\n\t\taddMouseMotionListener(this);\n\t\taddFocusListener(this);\n\t}\n\n\tpublic void setSurfaceS");
-		source.append("ize(int width, int height)\n\t{\n\t\tpainter = new Graphics(width, height);\n\t\tsurfaceWidth = width;\n\t\tsurfaceHeight = height;\n\t\tdirty = true;\n\t}\n\n\tpublic Widget add(Widget child)\n\t{\n\t\tif (count == children.length)\n\t\t{\n\t\t\tWidget[] larger = new Widget[count * 2]");
-		source.append(";\n\t\t\tfor (int i = 0; i < count; i++)\n\t\t\t\tlarger[i] = children[i];\n\n\t\t\tchildren = larger;\n\t\t}\n\n\t\tchildren[count++] = child;\n\t\tchild.owner = this;\n\t\tif (focus == null && child.focusable())\n\t\t\tfocus(child);\n\n\t\tdirty = true;\n\t\treturn child;\n\t}\n\n\tpublic Widget");
-		source.append(" getFocusOwner()\n\t{\n\t\treturn active ? focus : null;\n\t}\n\n\tvoid availabilityChanged(Widget child)\n\t{\n\t\tdirty = true;\n\t\tif (child.focusable())\n\t\t{\n\t\t\tif (focus == null)\n\t\t\t\tfocus(child);\n\n\t\t\treturn;\n\t\t}\n\n\t\tif (capture == child)\n\t\t\tcancelCapture();\n\n\t\tif (foc");
-		source.append("us == child)\n\t\t{\n\t\t\tnavigate(1);\n\t\t\tif (focus == child)\n\t\t\t\tfocus(null);\n\t\t}\n\t}\n\n\tprivate void cancelCapture()\n\t{\n\t\tif (capture != null)\n\t\t{\n\t\t\tcapture.pressed = false;\n\t\t\tcapture = null;\n\t\t}\n\t}\n\n\tpublic void focus(Widget child)\n\t{\n\t\tif (child == focus ||");
-		source.append(" child != null && (child.owner != this || !child.focusable()))\n\t\t\treturn;\n\n\t\tif (dialog != null && child != null && child != dialog.cancel && child != dialog.confirm)\n\t\t\treturn;\n\n\t\tWidget previous = focus;\n\t\tfocus = child;\n\t\tkeyboard = null;\n\t\tdirty = tru");
-		source.append("e;\n\n\t\tif (previous != null)\n\t\t{\n\t\t\tprevious.dismiss();\n\t\t\tprevious.focusChanged(false);\n\t\t}\n\n\t\tif (active && focus == child && child != null)\n\t\t\tchild.focusChanged(true);\n\t}\n\n\tpublic void setScreenKeyboardEnabled(boolean enabled)\n\t{\n\t\tscreenKeyboard = ena");
-		source.append("bled;\n\t\tif (!enabled)\n\t\t\tkeyboard = null;\n\n\t\tdirty = true;\n\t}\n\n\tprivate boolean openKeyboard(Widget child)\n\t{\n\t\tif (!screenKeyboard || !(child instanceof TextComponent) || !((TextComponent) child).isEditable())\n\t\t\treturn false;\n\n\t\tint width = painter == n");
-		source.append("ull ? getWidth() : surfaceWidth;\n\t\tint height = painter == null ? getHeight() : surfaceHeight;\n\t\tkeyboard = new ScreenKeyboard((TextComponent) child, width, height);\n\t\treturn true;\n\t}\n\n\tprivate void closeKeyboard()\n\t{\n\t\tboolean submit = keyboard.submit;\n\t");
-		source.append("\tkeyboard = null;\n\n\t\tif (submit)\n\t\t\tfocus.activate();\n\t}\n\n\tpublic void showDialog(Dialog dialog)\n\t{\n\t\tif (this.dialog != null)\n\t\t\treturn;\n\n\t\tcancelCapture();\n\t\tthis.dialog = dialog;\n\t\tdialog.cancel.owner = this;\n\t\tdialog.confirm.owner = this;\n\t\tsaved = fo");
-		source.append("cus;\n\t\tfocus(dialog.cancel.focusable() ? dialog.cancel : dialog.confirm);\n\t}\n\n\tpublic void closeDialog()\n\t{\n\t\tif (dialog == null)\n\t\t\treturn;\n\n\t\tcancelCapture();\n\t\tdialog.cancel.owner = null;\n\t\tdialog.confirm.owner = null;\n\t\tdialog = null;\n\t\tfocus(saved !=");
-		source.append(" null && saved.focusable() ? saved : null);\n\t\tsaved = null;\n\n\t\tif (focus == null)\n\t\t\tnavigate(1);\n\t}\n\n\tpublic boolean isDialogOpen()\n\t{\n\t\treturn dialog != null;\n\t}\n\n\tpublic void invalidate()\n\t{\n\t\tdirty = true;\n\t}\n\n\tprotected void tick()\n\t{\n\t}\n\n\tprotected ");
-		source.append("void paintBackground(Graphics g)\n\t{\n\t\tg.setColor(getBackground());\n\t\tg.fillRect(0, 0, surfaceWidth, surfaceHeight);\n\t}\n\n\tprivate void draw(Widget child)\n\t{\n\t\tchild.paint(painter);\n\n\t\tif (child.hasFocus())\n\t\t{\n\t\t\tTheme theme = child.getTheme();\n\t\t\tint offs");
-		source.append("et = theme.getInt(\"focusOffset\");\n\t\t\tpainter.setColor(theme.getColor(\"focus\"));\n\t\t\tpainter.drawRect(child.x - offset, child.y - offset, child.w + offset * 2 - 1, child.h + offset * 2 - 1);\n\t\t}\n\t}\n\n\t@Override\n\tprotected String themeName()\n\t{\n\t\treturn \"Pane");
-		source.append("l\";\n\t}\n\n\t@Override\n\tpublic void paint(Graphics g)\n\t{\n\t\tif (painter == null)\n\t\t\tsetSurfaceSize(getWidth(), getHeight());\n\n\t\ttick();\n\n\t\tif (themeRevision != Theme.getRevision())\n\t\t{\n\t\t\tthemeRevision = Theme.getRevision();\n\t\t\tdirty = true;\n\t\t}\n\n\t\tif (!dirty ");
-		source.append("&& WindowSystem.RETAINS_FRAME)\n\t\t\treturn;\n\n\t\tif (dirty)\n\t\t{\n\t\t\tdirty = false;\n\t\t\tpaintBackground(painter);\n\n\t\t\tfor (int i = 0; i < count; i++)\n\t\t\t{\n\t\t\t\tWidget child = children[i];\n\t\t\t\tif (child.isVisible() && !child.popup())\n\t\t\t\t\tdraw(child);\n\t\t\t}\n\n\t\t\tif ");
-		source.append("(focus != null && focus.popup())\n\t\t\t\tdraw(focus);\n\n\t\t\tif (dialog != null)\n\t\t\t{\n\t\t\t\tdialog.paint(painter);\n\t\t\t\tdraw(dialog.cancel);\n\t\t\t\tdraw(dialog.confirm);\n\t\t\t}\n\n\t\t\tif (keyboard != null)\n\t\t\t\tkeyboard.paint(painter);\n\t\t}\n\n\t\tpainter.present(this);\n\t}\n\n\tpro");
-		source.append("tected void navigate(int delta)\n\t{\n\t\tif (dialog != null)\n\t\t{\n\t\t\tfocus(focus == dialog.cancel ? dialog.confirm : dialog.cancel);\n\t\t\treturn;\n\t\t}\n\n\t\tint index = 0;\n\t\twhile (index < count && children[index] != focus)\n\t\t\tindex++;\n\n\t\tif (index == count)\n\t\t\tinde");
-		source.append("x = delta > 0 ? -1 : 0;\n\n\t\tfor (int i = 0; i < count; i++)\n\t\t{\n\t\t\tindex = (index + delta + count) % count;\n\t\t\tWidget child = children[index];\n\t\t\tif (child.focusable())\n\t\t\t{\n\t\t\t\tfocus(child);\n\t\t\t\treturn;\n\t\t\t}\n\t\t}\n\t}\n\n\tprotected void horizontal(int delta)\n\t");
-		source.append("{\n\t\tif (!focus.arrow(delta))\n\t\t\tnavigate(delta);\n\t}\n\n\t@Override\n\tpublic void keyPressed(KeyEvent event)\n\t{\n\t\tint code = event.getKeyCode();\n\t\tif (!active || focus == null || event.isConsumed())\n\t\t\treturn;\n\n\t\tboolean repeat = code == held;\n\t\theld = code;\n\t");
-		source.append("\tdirty = true;\n\n\t\tif (keyboard != null)\n\t\t{\n\t\t\tif (keyboard.key(code))\n\t\t\t\tcloseKeyboard();\n\n\t\t\tevent.consume();\n\t\t\treturn;\n\t\t}\n\n\t\tWidget target = focus;\n\t\tif (target.key(KeyEvent.KEY_PRESSED, code, event.getKeyChar(), event.getModifiersEx()) || focus != ");
-		source.append("target ||\n\t\t\t\tcode == KeyEvent.VK_SPACE && openKeyboard(target) || target.handleKey(event))\n\t\t{\n\t\t\tevent.consume();\n\t\t\treturn;\n\t\t}\n\n\t\tif (repeat)\n\t\t\treturn;\n\n\t\tif (code == KeyEvent.VK_ESCAPE)\n\t\t{\n\t\t\tif (dialog != null)\n\t\t\t\tdialog.cancel.activate();\n\t\t\tels");
-		source.append("e if (focus instanceof TextArea)\n\t\t\t\tnavigate(1);\n\t\t\telse\n\t\t\t\tfocus.dismiss();\n\t\t}\n\t\telse if (code == KeyEvent.VK_SPACE || code == KeyEvent.VK_ENTER)\n\t\t\tfocus.activate();\n\t\telse if (code == KeyEvent.VK_LEFT || code == KeyEvent.VK_RIGHT)\n\t\t\thorizontal(code");
-		source.append(" == KeyEvent.VK_LEFT ? -1 : 1);\n\t\telse if (code == KeyEvent.VK_UP || code == KeyEvent.VK_DOWN || code == KeyEvent.VK_TAB)\n\t\t{\n\t\t\tint delta = code == KeyEvent.VK_UP || code == KeyEvent.VK_TAB && event.isShiftDown() ? -1 : 1;\n\t\t\tif (focus.popup() && code !=");
-		source.append(" KeyEvent.VK_TAB)\n\t\t\t\tfocus.arrow(delta);\n\t\t\telse\n\t\t\t\tnavigate(delta);\n\t\t}\n\t\telse\n\t\t\treturn;\n\n\t\tevent.consume();\n\t}\n\n\t@Override\n\tpublic void keyReleased(KeyEvent event)\n\t{\n\t\tif (event.getKeyCode() == held)\n\t\t\theld = 0;\n\n\t\tif (active && focus != null && ke");
-		source.append("yboard == null && focus.key(KeyEvent.KEY_RELEASED, event.getKeyCode(), event.getKeyChar(), event.getModifiersEx()))\n\t\t\tevent.consume();\n\t}\n\n\tprivate Widget hit(int x, int y)\n\t{\n\t\tif (dialog != null)\n\t\t{\n\t\t\tif (dialog.cancel.focusable() && dialog.cancel.co");
-		source.append("ntains(x, y))\n\t\t\t\treturn dialog.cancel;\n\n\t\t\treturn dialog.confirm.focusable() && dialog.confirm.contains(x, y) ? dialog.confirm : null;\n\t\t}\n\n\t\tif (focus != null && focus.popup())\n\t\t{\n\t\t\tif (focus.contains(x, y))\n\t\t\t\treturn focus;\n\n\t\t\tfocus.dismiss();\n\t\t\tr");
-		source.append("eturn null;\n\t\t}\n\n\t\tfor (int i = count - 1; i >= 0; i--)\n\t\t{\n\t\t\tWidget child = children[i];\n\t\t\tif (child.focusable() && child.contains(x, y))\n\t\t\t\treturn child;\n\t\t}\n\n\t\treturn null;\n\t}\n\n\t@Override\n\tboolean wheel(int x, int y, int steps)\n\t{\n\t\tif (painter == n");
-		source.append("ull || getWidth() <= 0 || getHeight() <= 0 || keyboard != null || dialog != null || focus != null && focus.popup())\n\t\t\treturn false;\n\n\t\tWidget child = hit(x * surfaceWidth / getWidth(), y * surfaceHeight / getHeight());\n\t\treturn child instanceof TextArea ");
-		source.append("&& ((TextArea) child).scroll(steps);\n\t}\n\n\tprivate void pointer(MouseEvent event, int type)\n\t{\n\t\tif (painter == null || getWidth() <= 0 || getHeight() <= 0)\n\t\t\treturn;\n\n\t\tint x = event.getX() * surfaceWidth / getWidth();\n\t\tint y = event.getY() * surfaceHei");
-		source.append("ght / getHeight();\n\t\tdirty = true;\n\n\t\tif (keyboard != null)\n\t\t{\n\t\t\tif (type != MouseEvent.MOUSE_PRESSED)\n\t\t\t\treturn;\n\n\t\t\tif (!keyboard.above(y))\n\t\t\t{\n\t\t\t\tif (keyboard.click(x, y))\n\t\t\t\t\tcloseKeyboard();\n\n\t\t\t\treturn;\n\t\t\t}\n\n\t\t\tcloseKeyboard();\n\t\t}\n\n\t\tif (typ");
-		source.append("e == MouseEvent.MOUSE_PRESSED)\n\t\t{\n\t\t\tif (capture != null)\n\t\t\t\tcapture.pressed = false;\n\n\t\t\tcapture = hit(x, y);\n\t\t\tif (capture == null)\n\t\t\t\treturn;\n\n\t\t\tif (capture != focus)\n\t\t\t\tfocus(capture);\n\n\t\t\tcapture.pressed = true;\n\t\t\tcapture.press(x, y);\n\t\t}\n\t\tel");
-		source.append("se if (capture != null)\n\t\t{\n\t\t\tif (type == MouseEvent.MOUSE_DRAGGED)\n\t\t\t\tcapture.drag(x, y);\n\t\t\telse\n\t\t\t{\n\t\t\t\tWidget target = capture;\n\t\t\t\tcapture = null;\n\t\t\t\ttarget.pressed = false;\n\t\t\t\tif (!target.contains(x, y) || target instanceof TextArea && !((TextA");
-		source.append("rea) target).editing())\n\t\t\t\t\treturn;\n\n\t\t\t\tif (!openKeyboard(target))\n\t\t\t\t\ttarget.click();\n\t\t\t}\n\t\t}\n\t}\n\n\t@Override\n\tpublic void mousePressed(MouseEvent event)\n\t{\n\t\tpointer(event, MouseEvent.MOUSE_PRESSED);\n\t}\n\n\t@Override\n\tpublic void mouseDragged(MouseEven");
-		source.append("t event)\n\t{\n\t\tpointer(event, MouseEvent.MOUSE_DRAGGED);\n\t}\n\n\t@Override\n\tpublic void mouseReleased(MouseEvent event)\n\t{\n\t\tpointer(event, MouseEvent.MOUSE_RELEASED);\n\t}\n\n\t@Override\n\tpublic void focusLost(FocusEvent event)\n\t{\n\t\tactive = false;\n\t\theld = 0;\n\t\t");
-		source.append("keyboard = null;\n\t\tcancelCapture();\n\n\t\tif (focus != null)\n\t\t{\n\t\t\tfocus.dismiss();\n\t\t\tfocus.focusChanged(false);\n\t\t}\n\n\t\tdirty = true;\n\t}\n\n\t@Override\n\tpublic void focusGained(FocusEvent event)\n\t{\n\t\tactive = true;\n\t\tif (focus != null)\n\t\t\tfocus.focusChanged(t");
-		source.append("rue);\n\n\t\tdirty = true;\n\t}\n\n\t@Override\n\tpublic void keyTyped(KeyEvent event)\n\t{\n\t\tif (!active || focus == null || keyboard != null || event.isConsumed())\n\t\t\treturn;\n\n\t\tWidget target = focus;\n\t\tchar value = event.getKeyChar();\n\t\tif (target.key(KeyEvent.KEY_");
-		source.append("TYPED, KeyEvent.VK_UNDEFINED, value, event.getModifiersEx()) || focus != target)\n\t\t\tevent.consume();\n\t\telse if (event.isAltGraphDown() || !event.isControlDown() && !event.isMetaDown() && !event.isAltDown())\n\t\t{\n\t\t\tif (target.handleTyped(value))\n\t\t\t\tevent.");
-		source.append("consume();\n\t\t}\n\t}\n\n\t@Override\n\tpublic void mouseClicked(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseMoved(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseEntered(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseExited(MouseEvent event");
-		source.append(")\n\t{\n\t}\n}\n");
+		source.append("children = new Widget[8];\n\tprivate int count;\n\tprivate Widget focus, capture, saved;\n\tprivate Dialog dialog;\n\tprivate ScreenKeyboard keyboard, spare;\n\tprivate boolean screenKeyboard = !WindowSystem.HAS_KEYBOARD, active = true;\n\tprivate int surfaceWidth, s");
+		source.append("urfaceHeight;\n\tprivate int contentHeight, scrollPosition;\n\tprivate Graphics painter;\n\tprivate boolean dirty = true;\n\tprivate int held, themeRevision;\n\n\tpublic Panel()\n\t{\n\t\taddKeyListener(this);\n\t\taddMouseListener(this);\n\t\taddMouseMotionListener(this);\n\t\ta");
+		source.append("ddFocusListener(this);\n\t}\n\n\t// Paint and present callbacks borrow the panel's graphics and pixels until the next paint or resize.\n\tpublic void setSurfaceSize(int width, int height)\n\t{\n\t\tif (painter == null)\n\t\t\tpainter = new Graphics(width, height);\n\t\telse");
+		source.append("\n\t\t{\n\t\t\tpainter.resize(width, height);\n\t\t\tpainter.setColor(Color.WHITE);\n\t\t}\n\n\t\tsurfaceWidth = width;\n\t\tsurfaceHeight = height;\n\t\tsetScrollPosition(scrollPosition);\n\n\t\tif (keyboard != null)\n\t\t\tkeyboard.resize(width, height);\n\n\t\tdirty = true;\n\t}\n\n\tpublic v");
+		source.append("oid setContentHeight(int height)\n\t{\n\t\tcontentHeight = Math.max(0, height);\n\t\tsetScrollPosition(scrollPosition);\n\t}\n\n\tpublic int getScrollPosition()\n\t{\n\t\treturn scrollPosition;\n\t}\n\n\tpublic void setScrollPosition(int position)\n\t{\n\t\tint height = painter == n");
+		source.append("ull ? getHeight() : surfaceHeight;\n\t\tint next = Math.max(0, Math.min(contentHeight - height, position));\n\t\tif (next == scrollPosition)\n\t\t\treturn;\n\n\t\tfor (int i = 0; i < count; i++)\n\t\t\tchildren[i].y += scrollPosition - next;\n\n\t\tscrollPosition = next;\n\t\tdir");
+		source.append("ty = true;\n\t}\n\n\t@Override\n\tboolean scroll(int steps)\n\t{\n\t\tint previous = scrollPosition;\n\t\tsetScrollPosition(scrollPosition + steps * 12);\n\t\treturn scrollPosition != previous;\n\t}\n\n\tpublic Widget add(Widget child)\n\t{\n\t\tif (count == children.length)\n\t\t{\n\t\t\t");
+		source.append("Widget[] larger = new Widget[count * 2];\n\t\t\tfor (int i = 0; i < count; i++)\n\t\t\t\tlarger[i] = children[i];\n\n\t\t\tchildren = larger;\n\t\t}\n\n\t\tchildren[count++] = child;\n\t\tchild.owner = this;\n\t\tchild.y -= scrollPosition;\n\n\t\tif (focus == null && child.focusable())");
+		source.append("\n\t\t\tfocus(child);\n\n\t\tdirty = true;\n\t\treturn child;\n\t}\n\n\tpublic Widget getFocusOwner()\n\t{\n\t\treturn active ? focus : null;\n\t}\n\n\tvoid availabilityChanged(Widget child)\n\t{\n\t\tdirty = true;\n\t\tif (child.focusable())\n\t\t{\n\t\t\tif (focus == null)\n\t\t\t\tfocus(child);\n\n\t");
+		source.append("\t\treturn;\n\t\t}\n\n\t\tif (capture == child)\n\t\t\tcancelCapture();\n\n\t\tif (focus == child)\n\t\t{\n\t\t\tnavigate(1);\n\t\t\tif (focus == child)\n\t\t\t\tfocus(null);\n\t\t}\n\t}\n\n\tprivate void cancelCapture()\n\t{\n\t\tif (capture != null)\n\t\t{\n\t\t\tcapture.pressed = false;\n\t\t\tcapture = null");
+		source.append(";\n\t\t}\n\t}\n\n\tpublic void focus(Widget child)\n\t{\n\t\tif (child == focus || child != null && (child.owner != this || !child.focusable()))\n\t\t\treturn;\n\n\t\tif (dialog != null && child != null && child != dialog.cancel && child != dialog.confirm)\n\t\t\treturn;\n\n\t\tWidge");
+		source.append("t previous = focus;\n\t\tfocus = child;\n\t\thideKeyboard();\n\t\tdirty = true;\n\n\t\tif (previous != null)\n\t\t{\n\t\t\tprevious.dismiss();\n\t\t\tprevious.focusChanged(false);\n\t\t}\n\n\t\tif (active && focus == child && child != null)\n\t\t\tchild.focusChanged(true);\n\n\t\tupdateKeyboar");
+		source.append("d();\n\t}\n\n\tvoid updateKeyboard()\n\t{\n\t\tif (isShowing())\n\t\t\tWindowSystem.setKeyboardVisible(active && !screenKeyboard && focus instanceof TextComponent && ((TextComponent) focus).isEditable());\n\t}\n\n\tpublic void setScreenKeyboardEnabled(boolean enabled)\n\t{\n\t\t");
+		source.append("screenKeyboard = enabled;\n\t\tif (!enabled)\n\t\t\thideKeyboard();\n\n\t\tupdateKeyboard();\n\t\tdirty = true;\n\t}\n\n\tprivate boolean openKeyboard(Widget child)\n\t{\n\t\tif (!screenKeyboard || !(child instanceof TextComponent) || !((TextComponent) child).isEditable())\n\t\t\tre");
+		source.append("turn false;\n\n\t\tint width = painter == null ? getWidth() : surfaceWidth;\n\t\tint height = painter == null ? getHeight() : surfaceHeight;\n\n\t\tif (keyboard == null)\n\t\t{\n\t\t\tkeyboard = spare == null ? new ScreenKeyboard() : spare;\n\t\t\tspare = null;\n\t\t}\n\n\t\tkeyboard");
+		source.append(".open((TextComponent) child, width, height);\n\t\treturn true;\n\t}\n\n\tprivate void hideKeyboard()\n\t{\n\t\tif (keyboard == null)\n\t\t\treturn;\n\n\t\tkeyboard.close();\n\t\tspare = keyboard;\n\t\tkeyboard = null;\n\t}\n\n\tprivate void closeKeyboard()\n\t{\n\t\tboolean submit = keyboard");
+		source.append(".submit;\n\t\thideKeyboard();\n\n\t\tif (submit)\n\t\t\tfocus.activate();\n\t}\n\n\tpublic void showDialog(Dialog dialog)\n\t{\n\t\tif (this.dialog != null)\n\t\t\treturn;\n\n\t\tcancelCapture();\n\t\tthis.dialog = dialog;\n\t\tdialog.cancel.owner = this;\n\t\tdialog.confirm.owner = this;\n\t\ts");
+		source.append("aved = focus;\n\t\tfocus(dialog.cancel.focusable() ? dialog.cancel : dialog.confirm);\n\t}\n\n\tpublic void closeDialog()\n\t{\n\t\tif (dialog == null)\n\t\t\treturn;\n\n\t\tcancelCapture();\n\t\tdialog.cancel.owner = null;\n\t\tdialog.confirm.owner = null;\n\t\tdialog = null;\n\t\tfocus");
+		source.append("(saved != null && saved.focusable() ? saved : null);\n\t\tsaved = null;\n\n\t\tif (focus == null)\n\t\t\tnavigate(1);\n\t}\n\n\tpublic boolean isDialogOpen()\n\t{\n\t\treturn dialog != null;\n\t}\n\n\tpublic void invalidate()\n\t{\n\t\tdirty = true;\n\t}\n\n\tprotected void tick()\n\t{\n\t}\n\n\t/");
+		source.append("/ The panel reuses this graphics context and its pixels across paints and resizes.\n\tprotected void paintBackground(Graphics g)\n\t{\n\t\tg.setColor(getBackground());\n\t\tg.fillRect(0, 0, surfaceWidth, surfaceHeight);\n\t}\n\n\tprivate void draw(Widget child)\n\t{\n\t\tchi");
+		source.append("ld.paint(painter);\n\n\t\tif (child.hasFocus())\n\t\t{\n\t\t\tTheme theme = child.getTheme();\n\t\t\tint offset = theme.getInt(\"focusOffset\");\n\t\t\tpainter.setColor(theme.getColor(\"focus\"));\n\t\t\tpainter.drawRect(child.x - offset, child.y - offset, child.w + offset * 2 - 1,");
+		source.append(" child.h + offset * 2 - 1);\n\t\t}\n\t}\n\n\t@Override\n\tprotected String themeName()\n\t{\n\t\treturn \"Panel\";\n\t}\n\n\t@Override\n\tpublic void paint(Graphics g)\n\t{\n\t\tif (painter == null)\n\t\t\tsetSurfaceSize(getWidth(), getHeight());\n\n\t\ttick();\n\n\t\tif (themeRevision != Theme.");
+		source.append("getRevision())\n\t\t{\n\t\t\tthemeRevision = Theme.getRevision();\n\t\t\tdirty = true;\n\t\t}\n\n\t\tif (!dirty && WindowSystem.RETAINS_FRAME)\n\t\t\treturn;\n\n\t\tif (dirty)\n\t\t{\n\t\t\tdirty = false;\n\t\t\tpaintBackground(painter);\n\n\t\t\tfor (int i = 0; i < count; i++)\n\t\t\t{\n\t\t\t\tWidget ch");
+		source.append("ild = children[i];\n\t\t\t\tif (child.isVisible() && !child.popup())\n\t\t\t\t\tdraw(child);\n\t\t\t}\n\n\t\t\tif (focus != null && focus.popup())\n\t\t\t\tdraw(focus);\n\n\t\t\tif (dialog != null)\n\t\t\t{\n\t\t\t\tdialog.paint(painter);\n\t\t\t\tdraw(dialog.cancel);\n\t\t\t\tdraw(dialog.confirm);\n\t\t\t}");
+		source.append("\n\n\t\t\tif (keyboard != null)\n\t\t\t\tkeyboard.paint(painter);\n\t\t}\n\n\t\tpainter.present(this);\n\t}\n\n\tprotected void navigate(int delta)\n\t{\n\t\tif (dialog != null)\n\t\t{\n\t\t\tfocus(focus == dialog.cancel ? dialog.confirm : dialog.cancel);\n\t\t\treturn;\n\t\t}\n\n\t\tint index = 0;\n");
+		source.append("\t\twhile (index < count && children[index] != focus)\n\t\t\tindex++;\n\n\t\tif (index == count)\n\t\t\tindex = delta > 0 ? -1 : 0;\n\n\t\tfor (int i = 0; i < count; i++)\n\t\t{\n\t\t\tindex = (index + delta + count) % count;\n\t\t\tWidget child = children[index];\n\t\t\tif (child.focusa");
+		source.append("ble())\n\t\t\t{\n\t\t\t\tfocus(child);\n\t\t\t\treturn;\n\t\t\t}\n\t\t}\n\t}\n\n\tprotected void horizontal(int delta)\n\t{\n\t\tif (!focus.arrow(delta))\n\t\t\tnavigate(delta);\n\t}\n\n\t@Override\n\tpublic void keyPressed(KeyEvent event)\n\t{\n\t\tint code = event.getKeyCode();\n\t\tif (!active || focu");
+		source.append("s == null || event.isConsumed())\n\t\t\treturn;\n\n\t\tboolean repeat = code == held;\n\t\theld = code;\n\t\tdirty = true;\n\n\t\tif (keyboard != null)\n\t\t{\n\t\t\tif (keyboard.key(code))\n\t\t\t\tcloseKeyboard();\n\n\t\t\tevent.consume();\n\t\t\treturn;\n\t\t}\n\n\t\tWidget target = focus;\n\t\tif (t");
+		source.append("arget.key(KeyEvent.KEY_PRESSED, code, event.getKeyChar(), event.getModifiersEx()) || focus != target ||\n\t\t\t\tcode == KeyEvent.VK_SPACE && openKeyboard(target) || target.handleKey(event))\n\t\t{\n\t\t\tevent.consume();\n\t\t\treturn;\n\t\t}\n\n\t\tif (repeat)\n\t\t\treturn;\n\n\t\ti");
+		source.append("f (code == KeyEvent.VK_ESCAPE)\n\t\t{\n\t\t\tif (dialog != null)\n\t\t\t\tdialog.cancel.activate();\n\t\t\telse if (focus instanceof TextArea)\n\t\t\t\tnavigate(1);\n\t\t\telse\n\t\t\t\tfocus.dismiss();\n\t\t}\n\t\telse if (code == KeyEvent.VK_SPACE || code == KeyEvent.VK_ENTER)\n\t\t\tfocus.ac");
+		source.append("tivate();\n\t\telse if (code == KeyEvent.VK_LEFT || code == KeyEvent.VK_RIGHT)\n\t\t\thorizontal(code == KeyEvent.VK_LEFT ? -1 : 1);\n\t\telse if (code == KeyEvent.VK_UP || code == KeyEvent.VK_DOWN || code == KeyEvent.VK_TAB)\n\t\t{\n\t\t\tint delta = code == KeyEvent.VK_");
+		source.append("UP || code == KeyEvent.VK_TAB && event.isShiftDown() ? -1 : 1;\n\t\t\tif (focus.popup() && code != KeyEvent.VK_TAB)\n\t\t\t\tfocus.arrow(delta);\n\t\t\telse\n\t\t\t\tnavigate(delta);\n\t\t}\n\t\telse\n\t\t\treturn;\n\n\t\tevent.consume();\n\t}\n\n\t@Override\n\tpublic void keyReleased(KeyEvent");
+		source.append(" event)\n\t{\n\t\tif (event.getKeyCode() == held)\n\t\t\theld = 0;\n\n\t\tif (active && focus != null && keyboard == null && focus.key(KeyEvent.KEY_RELEASED, event.getKeyCode(), event.getKeyChar(), event.getModifiersEx()))\n\t\t\tevent.consume();\n\t}\n\n\tprivate Widget hit(i");
+		source.append("nt x, int y)\n\t{\n\t\tif (dialog != null)\n\t\t{\n\t\t\tif (dialog.cancel.focusable() && dialog.cancel.contains(x, y))\n\t\t\t\treturn dialog.cancel;\n\n\t\t\treturn dialog.confirm.focusable() && dialog.confirm.contains(x, y) ? dialog.confirm : null;\n\t\t}\n\n\t\tif (focus != null ");
+		source.append("&& focus.popup())\n\t\t{\n\t\t\tif (focus.contains(x, y))\n\t\t\t\treturn focus;\n\n\t\t\tfocus.dismiss();\n\t\t\treturn null;\n\t\t}\n\n\t\tfor (int i = count - 1; i >= 0; i--)\n\t\t{\n\t\t\tWidget child = children[i];\n\t\t\tif (child.focusable() && child.contains(x, y))\n\t\t\t\treturn child;\n\t\t");
+		source.append("}\n\n\t\treturn null;\n\t}\n\n\t@Override\n\tboolean wheel(int x, int y, int delta, int modifiers)\n\t{\n\t\tif (keyboard != null || dialog != null)\n\t\t\treturn false;\n\n\t\tif (painter != null && getWidth() > 0 && getHeight() > 0)\n\t\t{\n\t\t\tint px = x * surfaceWidth / getWidth(");
+		source.append(");\n\t\t\tint py = y * surfaceHeight / getHeight();\n\n\t\t\tif (focus != null && focus.popup())\n\t\t\t\treturn focus.contains(px, py) && focus.wheel(px - focus.x, py - focus.y, delta, modifiers);\n\n\t\t\tfor (int i = count - 1; i >= 0; i--)\n\t\t\t{\n\t\t\t\tWidget child = childr");
+		source.append("en[i];\n\t\t\t\tif (child.isVisible() && child.isEnabled() && child.contains(px, py))\n\t\t\t\t{\n\t\t\t\t\tint steps = child.wheelSteps(delta);\n\t\t\t\t\treturn child.wheel(px - child.x, py - child.y, steps, delta, modifiers) ||\n\t\t\t\t\t\t\tsuper.wheel(x, y, steps, delta, modifie");
+		source.append("rs);\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\n\t\treturn super.wheel(x, y, delta, modifiers);\n\t}\n\n\tprivate void pointer(MouseEvent event, int type)\n\t{\n\t\tif (painter == null || getWidth() <= 0 || getHeight() <= 0)\n\t\t\treturn;\n\n\t\tint x = event.getX() * surfaceWidth / getWidth();\n\t\tint");
+		source.append(" y = event.getY() * surfaceHeight / getHeight();\n\t\tdirty = true;\n\n\t\tif (keyboard != null)\n\t\t{\n\t\t\tif (type != MouseEvent.MOUSE_PRESSED)\n\t\t\t\treturn;\n\n\t\t\tif (!keyboard.above(y))\n\t\t\t{\n\t\t\t\tif (keyboard.click(x, y))\n\t\t\t\t\tcloseKeyboard();\n\n\t\t\t\treturn;\n\t\t\t}\n\n\t\t\tc");
+		source.append("loseKeyboard();\n\t\t}\n\n\t\tif (type == MouseEvent.MOUSE_PRESSED)\n\t\t{\n\t\t\tif (capture != null)\n\t\t\t\tcapture.pressed = false;\n\n\t\t\tcapture = hit(x, y);\n\t\t\tif (capture == null)\n\t\t\t\treturn;\n\n\t\t\tif (capture != focus)\n\t\t\t\tfocus(capture);\n\t\t\telse if (capture instanceof");
+		source.append(" TextComponent)\n\t\t\t\tupdateKeyboard();\n\n\t\t\tcapture.pressed = true;\n\t\t\tcapture.press(x, y);\n\t\t}\n\t\telse if (capture != null)\n\t\t{\n\t\t\tif (type == MouseEvent.MOUSE_DRAGGED)\n\t\t\t\tcapture.drag(x, y);\n\t\t\telse\n\t\t\t{\n\t\t\t\tWidget target = capture;\n\t\t\t\tcapture = null;\n\t\t");
+		source.append("\t\ttarget.pressed = false;\n\t\t\t\tif (!target.contains(x, y) || target instanceof TextArea && !((TextArea) target).editing())\n\t\t\t\t\treturn;\n\n\t\t\t\tif (!openKeyboard(target))\n\t\t\t\t\ttarget.click();\n\t\t\t}\n\t\t}\n\t}\n\n\t@Override\n\tpublic void mousePressed(MouseEvent event)");
+		source.append("\n\t{\n\t\tpointer(event, MouseEvent.MOUSE_PRESSED);\n\t}\n\n\t@Override\n\tpublic void mouseDragged(MouseEvent event)\n\t{\n\t\tpointer(event, MouseEvent.MOUSE_DRAGGED);\n\t}\n\n\t@Override\n\tpublic void mouseReleased(MouseEvent event)\n\t{\n\t\tpointer(event, MouseEvent.MOUSE_RELE");
+		source.append("ASED);\n\t}\n\n\t@Override\n\tpublic void focusLost(FocusEvent event)\n\t{\n\t\tactive = false;\n\t\theld = 0;\n\t\tupdateKeyboard();\n\t\thideKeyboard();\n\t\tcancelCapture();\n\n\t\tif (focus != null)\n\t\t{\n\t\t\tfocus.dismiss();\n\t\t\tfocus.focusChanged(false);\n\t\t}\n\n\t\tdirty = true;\n\t}\n\n\t");
+		source.append("@Override\n\tpublic void focusGained(FocusEvent event)\n\t{\n\t\tactive = true;\n\t\tif (focus != null)\n\t\t\tfocus.focusChanged(true);\n\n\t\tupdateKeyboard();\n\t\tdirty = true;\n\t}\n\n\t@Override\n\tpublic void keyTyped(KeyEvent event)\n\t{\n\t\tif (!active || focus == null || keybo");
+		source.append("ard != null || event.isConsumed())\n\t\t\treturn;\n\n\t\tWidget target = focus;\n\t\tchar value = event.getKeyChar();\n\t\tif (target.key(KeyEvent.KEY_TYPED, KeyEvent.VK_UNDEFINED, value, event.getModifiersEx()) || focus != target)\n\t\t\tevent.consume();\n\t\telse if (event.");
+		source.append("isAltGraphDown() || !event.isControlDown() && !event.isMetaDown() && !event.isAltDown())\n\t\t{\n\t\t\tif (target.handleTyped(value))\n\t\t\t\tevent.consume();\n\t\t}\n\t}\n\n\t@Override\n\tpublic void mouseClicked(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseMoved(Mo");
+		source.append("useEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseEntered(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseExited(MouseEvent event)\n\t{\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file29()
+	private static String file34()
 	{
-		StringBuilder source = new StringBuilder(4906);
+		StringBuilder source = new StringBuilder(5313);
 		source.append("package java.awt;\n\nimport java.awt.event.KeyEvent;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class ScreenKeyboard\n{\n\tprivate static final String KEYS = \"1234567890qwertyuiopasdfghjkl'zxcvbnm.-_\";\n\tprivate static final String[] ACTIONS = {\"Caps");
-		source.append("\", \"Space\", \"Bksp\", \"Close\", \"Done\"};\n\tprivate final TextComponent field;\n\tprivate final int left, top, width, height;\n\tprivate int column, row = 2;\n\tprivate boolean caps;\n\tboolean submit;\n\n\tScreenKeyboard(TextComponent field, int width, int height)\n\t{\n\t\t");
-		source.append("this.field = field;\n\t\tthis.width = Math.max(1, (width - 10) / 10);\n\t\tthis.height = Math.max(1, (height - 8) / 8);\n\t\tleft = (width - this.width * 10) / 2;\n\t\ttop = height - this.height * 5 - 6;\n\t}\n\n\tprivate char character(int index)\n\t{\n\t\tchar c = KEYS.charA");
-		source.append("t(index);\n\t\treturn caps && c >= 'a' && c <= 'z' ? (char) (c - 'a' + 'A') : c;\n\t}\n\n\tprivate boolean choose()\n\t{\n\t\tif (row < 4)\n\t\t\tfield.handleTyped(character(row * 10 + column));\n\t\telse if (column < 2)\n\t\t\tcaps = !caps;\n\t\telse if (column < 4)\n\t\t\tfield.handl");
-		source.append("eTyped(' ');\n\t\telse if (column < 6)\n\t\t\tfield.backspace();\n\t\telse if (column < 8 && field instanceof TextArea)\n\t\t\tfield.newline();\n\t\telse\n\t\t{\n\t\t\tsubmit = column >= 8 && field instanceof TextField;\n\t\t\treturn true;\n\t\t}\n\n\t\treturn false;\n\t}\n\n\tboolean key(int c");
-		source.append("ode)\n\t{\n\t\tif (code == KeyEvent.VK_ESCAPE)\n\t\t\treturn true;\n\n\t\tif (code == KeyEvent.VK_ENTER)\n\t\t{\n\t\t\tif (field instanceof TextArea)\n\t\t\t{\n\t\t\t\tfield.newline();\n\t\t\t\treturn false;\n\t\t\t}\n\n\t\t\tsubmit = true;\n\t\t\treturn true;\n\t\t}\n\n\t\tif (code == KeyEvent.VK_SPACE)\n\t\t\t");
-		source.append("return choose();\n\n\t\tif (code == KeyEvent.VK_LEFT || code == KeyEvent.VK_RIGHT)\n\t\t{\n\t\t\tint step = row == 4 ? 2 : 1;\n\t\t\tcolumn = (column + 10 + (code == KeyEvent.VK_LEFT ? -step : step)) % 10;\n\t\t}\n\t\telse if (code == KeyEvent.VK_UP || code == KeyEvent.VK_DOW");
-		source.append("N)\n\t\t\trow = (row + (code == KeyEvent.VK_UP ? 4 : 1)) % 5;\n\t\telse if (code == KeyEvent.VK_BACK_SPACE)\n\t\t\tfield.backspace();\n\n\t\treturn false;\n\t}\n\n\tboolean above(int y)\n\t{\n\t\treturn y < (field.y + field.h > top - 3 ? top - 17 : top - 3);\n\t}\n\n\tboolean click(in");
-		source.append("t x, int y)\n\t{\n\t\tif (x < left || y < top || x >= left + width * 10 || y >= top + height * 5)\n\t\t\treturn true;\n\n\t\tcolumn = (x - left) / width;\n\t\trow = (y - top) / height;\n\t\treturn choose();\n\t}\n\n\tprivate void preview(Graphics g, Theme theme)\n\t{\n\t\tint inset =");
-		source.append(" Math.max(2, theme.getInt(\"padding\"));\n\t\tint capacity = (width * 10 - 2 * inset) / 6;\n\t\tif (capacity < 1 || top < 18)\n\t\t\treturn;\n\n\t\tint caret = field.getCaretPosition();\n\t\tint first = caret;\n\t\twhile (first > 0 && caret - first < capacity && field.characte");
-		source.append("rAt(first - 1) != '\\n')\n\t\t\tfirst--;\n\n\t\tint endOfView = Math.max(first + capacity, caret + capacity / 2);\n\t\tint limit = caret;\n\t\twhile (limit < field.getTextLength() && limit < endOfView && field.characterAt(limit) != '\\n')\n\t\t\tlimit++;\n\n\t\tfirst = Math.max(");
-		source.append("first, limit - capacity);\n\t\tint x = left + inset, y = top - 13;\n\t\tfield.box(g, theme.getBackground(), left - 3, top - 17, width * 10 + 5, 15);\n\n\t\tint start = Math.max(first, field.getSelectionStart());\n\t\tint end = Math.min(limit, field.getSelectionEnd());");
-		source.append("\n\t\tif (start < end)\n\t\t\tfield.fill(g, theme.getColor(\"selectionBackground\"), x + (start - first) * 6, y - 1, (end - start) * 6, 9);\n\n\t\tchar echo = field instanceof TextField ? ((TextField) field).getEchoChar() : (char) 0;\n\t\tColor foreground = theme.getFore");
-		source.append("ground(), selected = theme.getColor(\"selectionForeground\");\n\t\tfor (int i = first; i < limit; i++)\n\t\t{\n\t\t\tg.setColor(i >= start && i < end ? selected : foreground);\n\t\t\tBitmapFont.drawChar(g, echo == 0 ? field.characterAt(i) : echo, x + (i - first) * 6, y, ");
-		source.append("1);\n\t\t}\n\n\t\tfield.fill(g, theme.getColor(\"caret\"), x + (caret - first) * 6 - 1, y - 1, 1, 9);\n\t}\n\n\tvoid paint(Graphics g)\n\t{\n\t\tTheme theme = field.getTheme();\n\t\tColor background = theme.getBackground(), foreground = theme.getForeground();\n\t\tColor highlight");
-		source.append(" = theme.getHighlight(), inactive = theme.getColor(\"inactiveBackground\");\n\t\tColor border = theme.getColor(\"border\");\n\n\t\tif (field.y + field.h > top - 3)\n\t\t\tpreview(g, theme);\n\n\t\tfield.fill(g, border, left - 3, top - 3, width * 10 + 5, height * 5 + 5);\n\n\t\t");
-		source.append("for (int r = 0; r < 5; r++)\n\t\t{\n\t\t\tint step = r == 4 ? 2 : 1;\n\t\t\tint y = top + r * height;\n\t\t\tint baseline = y + (height - 7) / 2;\n\t\t\tfor (int c = 0; c < 10; c += step)\n\t\t\t{\n\t\t\t\tint x = left + c * width;\n\t\t\t\tint size = step * width;\n\t\t\t\tboolean selected =");
-		source.append(" row == r && column >= c && column < c + step;\n\t\t\t\tColor color = r == 4 ? inactive : background;\n\t\t\t\tfield.fill(g, selected ? highlight : color, x, y, size - 1, height - 1);\n\n\t\t\t\tif (r == 4)\n\t\t\t\t{\n\t\t\t\t\tString label = c == 0 && caps ? \"CAPS\" : ACTIONS[c / ");
-		source.append("2];\n\n\t\t\t\t\tif (c == 6 && field instanceof TextArea)\n\t\t\t\t\t\tlabel = \"Enter\";\n\n\t\t\t\t\tfield.text(g, foreground, label, x + (size - 6 * label.length()) / 2, baseline);\n\t\t\t\t}\n\t\t\t\telse\n\t\t\t\t{\n\t\t\t\t\tg.setColor(foreground);\n\t\t\t\t\tBitmapFont.drawChar(g, character(r * 10");
-		source.append(" + c), x + (size - 6) / 2, baseline, 1);\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n");
+		source.append("\", \"Space\", \"Bksp\", \"Close\", \"Done\"};\n\tprivate TextComponent field;\n\tprivate int left, top, width, height;\n\tprivate int column, row;\n\tprivate boolean caps;\n\tboolean submit;\n\n\tvoid open(TextComponent field, int width, int height)\n\t{\n\t\tthis.field = field;\n\t");
+		source.append("\tcolumn = 0;\n\t\trow = 2;\n\t\tcaps = false;\n\t\tsubmit = false;\n\t\tresize(width, height);\n\t}\n\n\tvoid close()\n\t{\n\t\tfield = null;\n\t}\n\n\tvoid resize(int width, int height)\n\t{\n\t\tthis.width = Math.max(1, (width - 10) / 10);\n\t\tthis.height = Math.max(1, (height - 8) / 8)");
+		source.append(";\n\t\tleft = (width - this.width * 10) / 2;\n\t\ttop = height - this.height * 5 - 6;\n\t}\n\n\tprivate char character(int index)\n\t{\n\t\tchar c = KEYS.charAt(index);\n\t\treturn caps && c >= 'a' && c <= 'z' ? (char) (c - 'a' + 'A') : c;\n\t}\n\n\tprivate boolean choose()\n\t{\n\t");
+		source.append("\tif (row < 4)\n\t\t\tfield.handleTyped(character(row * 10 + column));\n\t\telse if (column < 2)\n\t\t\tcaps = !caps;\n\t\telse if (column < 4)\n\t\t\tfield.handleTyped(' ');\n\t\telse if (column < 6)\n\t\t\tfield.backspace();\n\t\telse if (column < 8 && field instanceof TextArea)\n\t\t");
+		source.append("\tfield.newline();\n\t\telse\n\t\t{\n\t\t\tsubmit = column >= 8 && field instanceof TextField;\n\t\t\treturn true;\n\t\t}\n\n\t\treturn false;\n\t}\n\n\tboolean key(int code)\n\t{\n\t\tif (code == KeyEvent.VK_ESCAPE)\n\t\t\treturn true;\n\n\t\tif (code == KeyEvent.VK_ENTER)\n\t\t{\n\t\t\tif (field ins");
+		source.append("tanceof TextArea)\n\t\t\t{\n\t\t\t\tfield.newline();\n\t\t\t\treturn false;\n\t\t\t}\n\n\t\t\tsubmit = true;\n\t\t\treturn true;\n\t\t}\n\n\t\tif (code == KeyEvent.VK_SPACE)\n\t\t\treturn choose();\n\n\t\tif (code == KeyEvent.VK_LEFT || code == KeyEvent.VK_RIGHT)\n\t\t{\n\t\t\tint step = row == 4 ? 2 : ");
+		source.append("1;\n\t\t\tcolumn = (column + 10 + (code == KeyEvent.VK_LEFT ? -step : step)) % 10;\n\t\t}\n\t\telse if (code == KeyEvent.VK_UP || code == KeyEvent.VK_DOWN)\n\t\t\trow = (row + (code == KeyEvent.VK_UP ? 4 : 1)) % 5;\n\t\telse if (code == KeyEvent.VK_BACK_SPACE)\n\t\t\tfield.ba");
+		source.append("ckspace();\n\n\t\treturn false;\n\t}\n\n\tboolean above(int y)\n\t{\n\t\treturn y < (field.y + field.h > top - 3 ? top - 17 : top - 3);\n\t}\n\n\tboolean click(int x, int y)\n\t{\n\t\tif (x < left || y < top || x >= left + width * 10 || y >= top + height * 5)\n\t\t\treturn true;\n\n\t\t");
+		source.append("column = (x - left) / width;\n\t\trow = (y - top) / height;\n\t\treturn choose();\n\t}\n\n\tprivate void preview(Graphics g, Theme theme, TextComponent field)\n\t{\n\t\tint inset = Math.max(2, theme.getInt(\"padding\"));\n\t\tint capacity = (width * 10 - 2 * inset) / 6;\n\t\tif ");
+		source.append("(capacity < 1 || top < 18)\n\t\t\treturn;\n\n\t\tint caret = field.getCaretPosition();\n\t\tint first = caret, before = 0;\n\t\twhile (first > 0 && before < capacity && field.characterAt(first - 1) != '\\n')\n\t\t{\n\t\t\tfirst = field.previous(first);\n\t\t\tbefore++;\n\t\t}\n\n\t\tint ");
+		source.append("available = Math.max(capacity - before, capacity / 2);\n\t\tint limit = caret, after = 0;\n\t\twhile (limit < field.getTextLength() && after < available && field.characterAt(limit) != '\\n')\n\t\t{\n\t\t\tlimit = field.next(limit);\n\t\t\tafter++;\n\t\t}\n\n\t\tif (before + after");
+		source.append(" > capacity)\n\t\t\tfirst = field.advance(first, caret, before + after - capacity);\n\n\t\tint x = left + inset, y = top - 13;\n\t\tfield.box(g, theme.getBackground(), left - 3, top - 17, width * 10 + 5, 15);\n\n\t\tint start = Math.max(first, field.getSelectionStart())");
+		source.append(";\n\t\tint end = Math.min(limit, field.getSelectionEnd());\n\n\t\tif (start < end)\n\t\t\tfield.fill(g, theme.getColor(\"selectionBackground\"), x + field.cells(first, start) * 6, y - 1, field.cells(start, end) * 6, 9);\n\n\t\tchar echo = field instanceof TextField ? ((Te");
+		source.append("xtField) field).getEchoChar() : (char) 0;\n\t\tColor foreground = theme.getForeground(), selected = theme.getColor(\"selectionForeground\");\n\t\tint px = x;\n\t\tfor (int i = first; i < limit; i = field.next(i))\n\t\t{\n\t\t\tg.setColor(i >= start && i < end ? selected : ");
+		source.append("foreground);\n\t\t\tBitmapFont.drawChar(g, echo == 0 ? field.codePointAt(i) : echo, px, y, 1);\n\t\t\tpx += 6;\n\t\t}\n\n\t\tfield.fill(g, theme.getColor(\"caret\"), x + field.cells(first, caret) * 6 - 1, y - 1, 1, 9);\n\t}\n\n\tvoid paint(Graphics g)\n\t{\n\t\tTextComponent field ");
+		source.append("= this.field;\n\t\tTheme theme = field.getTheme();\n\t\tColor background = theme.getBackground(), foreground = theme.getForeground();\n\t\tColor highlight = theme.getHighlight(), inactive = theme.getColor(\"inactiveBackground\");\n\t\tColor border = theme.getColor(\"bor");
+		source.append("der\");\n\n\t\tif (field.y + field.h > top - 3)\n\t\t\tpreview(g, theme, field);\n\n\t\tfield.fill(g, border, left - 3, top - 3, width * 10 + 5, height * 5 + 5);\n\n\t\tfor (int r = 0; r < 5; r++)\n\t\t{\n\t\t\tint step = r == 4 ? 2 : 1;\n\t\t\tint y = top + r * height;\n\t\t\tint basel");
+		source.append("ine = y + (height - 7) / 2;\n\t\t\tfor (int c = 0; c < 10; c += step)\n\t\t\t{\n\t\t\t\tint x = left + c * width;\n\t\t\t\tint size = step * width;\n\t\t\t\tboolean selected = row == r && column >= c && column < c + step;\n\t\t\t\tColor color = r == 4 ? inactive : background;\n\t\t\t\tfi");
+		source.append("eld.fill(g, selected ? highlight : color, x, y, size - 1, height - 1);\n\n\t\t\t\tif (r == 4)\n\t\t\t\t{\n\t\t\t\t\tString label = c == 0 && caps ? \"CAPS\" : ACTIONS[c / 2];\n\n\t\t\t\t\tif (c == 6 && field instanceof TextArea)\n\t\t\t\t\t\tlabel = \"Enter\";\n\n\t\t\t\t\tfield.text(g, foregroun");
+		source.append("d, label, x + (size - 6 * label.length()) / 2, baseline);\n\t\t\t\t}\n\t\t\t\telse\n\t\t\t\t{\n\t\t\t\t\tg.setColor(foreground);\n\t\t\t\t\tBitmapFont.drawChar(g, character(r * 10 + c), x + (size - 6) / 2, baseline, 1);\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file30()
+	private static String file35()
 	{
-		StringBuilder source = new StringBuilder(3949);
+		StringBuilder source = new StringBuilder(4386);
 		source.append("package java.awt;\n\nimport java.awt.event.AdjustmentEvent;\nimport java.awt.event.AdjustmentListener;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class Scrollbar extends Widget\n{\n\tpublic static final int HORIZONTAL = 0, VERTICAL = 1;\n\n\tprivate fi");
 		source.append("nal Listeners adjustments = new Listeners();\n\tprivate final AdjustmentEvent event = new AdjustmentEvent(this, AdjustmentEvent.ADJUSTMENT_VALUE_CHANGED, AdjustmentEvent.TRACK, 0);\n\tprivate final int orientation, min, max, extent;\n\tprivate int value, unit =");
 		source.append(" 1;\n\n\tpublic Scrollbar(int orientation, int value, int extent, int min, int max)\n\t{\n\t\tif (min == 0x7FFFFFFF)\n\t\t\tmin--;\n\n\t\tif (max <= min)\n\t\t\tmax = min + 1;\n\n\t\tif (max - min < 0)\n\t\t\tmax = min + 0x7FFFFFFF;\n\n\t\tthis.orientation = orientation;\n\t\tthis.min = mi");
@@ -1314,20 +1898,22 @@ class WebRuntime
 		source.append(" Math.max(1, unit);\n\t}\n\n\tpublic int getUnitIncrement()\n\t{\n\t\treturn unit;\n\t}\n\n\tpublic void addAdjustmentListener(AdjustmentListener listener)\n\t{\n\t\tif (listener != null)\n\t\t\tadjustments.add(listener);\n\t}\n\n\tpublic void removeAdjustmentListener(AdjustmentListe");
 		source.append("ner listener)\n\t{\n\t\tadjustments.remove(listener);\n\t}\n\n\tprivate void adjust(int next, int type)\n\t{\n\t\tint previous = value;\n\t\tsetValue(next);\n\n\t\tif (value == previous)\n\t\t\treturn;\n\n\t\tevent.set(type, value);\n\n\t\tfor (int i = 0; i < adjustments.size(); i++)\n\t\t{\n");
 		source.append("\t\t\tAdjustmentListener listener = (AdjustmentListener) adjustments.get(i);\n\t\t\tlistener.adjustmentValueChanged(event);\n\t\t}\n\t}\n\n\t@Override\n\tboolean arrow(int delta)\n\t{\n\t\tif (delta < 0)\n\t\t\tadjust(value - Math.min(unit, value - min), AdjustmentEvent.UNIT_DECRE");
-		source.append("MENT);\n\t\telse if (delta > 0)\n\t\t\tadjust(value + Math.min(unit, max - extent - value), AdjustmentEvent.UNIT_INCREMENT);\n\n\t\treturn true;\n\t}\n\n\t@Override\n\tvoid press(int x, int y)\n\t{\n\t\tdrag(x, y);\n\t}\n\n\t@Override\n\tvoid drag(int x, int y)\n\t{\n\t\tint span = (orient");
-		source.append("ation == HORIZONTAL ? w : h) - 9;\n\t\tif (span <= 0)\n\t\t\treturn;\n\n\t\tint offset = (orientation == HORIZONTAL ? x - this.x : y - this.y) - 4;\n\t\toffset = Math.max(0, Math.min(span, offset));\n\t\tadjust(min + scale(offset, max - extent - min, span), AdjustmentEven");
-		source.append("t.TRACK);\n\t}\n\n\tprivate static int scale(int offset, int length, int range)\n\t{\n\t\tif (range <= 0 || length <= 0 || offset <= 0)\n\t\t\treturn 0;\n\n\t\tif (offset <= (0x7FFFFFFF - range / 2) / length)\n\t\t\treturn (offset * length + range / 2) / range;\n\n\t\t// Accumulat");
-		source.append("e the quotient and remainder without a 64-bit multiply or divide.\n\t\tint value = 0, remainder = 0;\n\t\tfor (int bit = 0x40000000; bit != 0; bit >>= 1)\n\t\t{\n\t\t\tvalue *= 2;\n\t\t\tif (remainder >= range - remainder)\n\t\t\t{\n\t\t\t\tremainder -= range - remainder;\n\t\t\t\tvalu");
-		source.append("e++;\n\t\t\t}\n\t\t\telse\n\t\t\t\tremainder *= 2;\n\n\t\t\tif ((length & bit) == 0)\n\t\t\t\tcontinue;\n\n\t\t\tif (remainder >= range - offset)\n\t\t\t{\n\t\t\t\tremainder -= range - offset;\n\t\t\t\tvalue++;\n\t\t\t}\n\t\t\telse\n\t\t\t\tremainder += offset;\n\t\t}\n\n\t\treturn remainder >= range - remainder ? v");
-		source.append("alue + 1 : value;\n\t}\n\n\t@Override\n\tprotected String themeName()\n\t{\n\t\treturn \"Scrollbar\";\n\t}\n\n\t@Override\n\tpublic void paint(Graphics g)\n\t{\n\t\tint range = max - extent - min;\n\t\tTheme theme = getTheme();\n\t\tColor color = pressed ? theme.getHighlight() : theme.g");
-		source.append("etColor(\"thumb\");\n\t\tColor track = theme.getColor(\"track\");\n\n\t\tif (orientation == HORIZONTAL)\n\t\t{\n\t\t\tint left = x + scale(value - min, w - 9, range);\n\t\t\tfill(g, track, x, y + (h - 3) / 2, w, 3);\n\t\t\tbox(g, color, left, y, 9, h);\n\t\t}\n\t\telse\n\t\t{\n\t\t\tint top = ");
-		source.append("y + scale(value - min, h - 9, range);\n\t\t\tfill(g, track, x + (w - 3) / 2, y, 3, h);\n\t\t\tbox(g, color, x, top, w, 9);\n\t\t}\n\t}\n}\n");
+		source.append("MENT);\n\t\telse if (delta > 0)\n\t\t\tadjust(value + Math.min(unit, max - extent - value), AdjustmentEvent.UNIT_INCREMENT);\n\n\t\treturn true;\n\t}\n\n\t@Override\n\tboolean scroll(int steps)\n\t{\n\t\tint previous = value;\n\t\tint distance = steps < 0 ? value - min : max - ext");
+		source.append("ent - value;\n\n\t\tif (steps < 0)\n\t\t\tadjust(steps < -(distance / unit) ? min : value + steps * unit, AdjustmentEvent.UNIT_DECREMENT);\n\t\telse\n\t\t\tadjust(steps > distance / unit ? max - extent : value + steps * unit, AdjustmentEvent.UNIT_INCREMENT);\n\n\t\tif (valu");
+		source.append("e == previous)\n\t\t\treturn false;\n\n\t\tchanged();\n\t\treturn true;\n\t}\n\n\t@Override\n\tvoid press(int x, int y)\n\t{\n\t\tdrag(x, y);\n\t}\n\n\t@Override\n\tvoid drag(int x, int y)\n\t{\n\t\tint span = (orientation == HORIZONTAL ? w : h) - 9;\n\t\tif (span <= 0)\n\t\t\treturn;\n\n\t\tint offs");
+		source.append("et = (orientation == HORIZONTAL ? x - this.x : y - this.y) - 4;\n\t\toffset = Math.max(0, Math.min(span, offset));\n\t\tadjust(min + scale(offset, max - extent - min, span), AdjustmentEvent.TRACK);\n\t}\n\n\tprivate static int scale(int offset, int length, int range");
+		source.append(")\n\t{\n\t\tif (range <= 0 || length <= 0 || offset <= 0)\n\t\t\treturn 0;\n\n\t\tif (offset <= (0x7FFFFFFF - range / 2) / length)\n\t\t\treturn (offset * length + range / 2) / range;\n\n\t\t// Accumulate the quotient and remainder without a 64-bit multiply or divide.\n\t\tint v");
+		source.append("alue = 0, remainder = 0;\n\t\tfor (int bit = 0x40000000; bit != 0; bit >>= 1)\n\t\t{\n\t\t\tvalue *= 2;\n\t\t\tif (remainder >= range - remainder)\n\t\t\t{\n\t\t\t\tremainder -= range - remainder;\n\t\t\t\tvalue++;\n\t\t\t}\n\t\t\telse\n\t\t\t\tremainder *= 2;\n\n\t\t\tif ((length & bit) == 0)\n\t\t\t\tco");
+		source.append("ntinue;\n\n\t\t\tif (remainder >= range - offset)\n\t\t\t{\n\t\t\t\tremainder -= range - offset;\n\t\t\t\tvalue++;\n\t\t\t}\n\t\t\telse\n\t\t\t\tremainder += offset;\n\t\t}\n\n\t\treturn remainder >= range - remainder ? value + 1 : value;\n\t}\n\n\t@Override\n\tprotected String themeName()\n\t{\n\t\tretur");
+		source.append("n \"Scrollbar\";\n\t}\n\n\t@Override\n\tpublic void paint(Graphics g)\n\t{\n\t\tint range = max - extent - min;\n\t\tTheme theme = getTheme();\n\t\tColor color = pressed ? theme.getHighlight() : theme.getColor(\"thumb\");\n\t\tColor track = theme.getColor(\"track\");\n\n\t\tif (orienta");
+		source.append("tion == HORIZONTAL)\n\t\t{\n\t\t\tint left = x + scale(value - min, w - 9, range);\n\t\t\tfill(g, track, x, y + (h - 3) / 2, w, 3);\n\t\t\tbox(g, color, left, y, 9, h);\n\t\t}\n\t\telse\n\t\t{\n\t\t\tint top = y + scale(value - min, h - 9, range);\n\t\t\tfill(g, track, x + (w - 3) / 2, ");
+		source.append("y, 3, h);\n\t\t\tbox(g, color, x, top, w, 9);\n\t\t}\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file31()
+	private static String file36()
 	{
-		StringBuilder source = new StringBuilder(10170);
+		StringBuilder source = new StringBuilder(10732);
 		source.append("package java.awt;\n\nimport java.awt.event.KeyEvent;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class TextArea extends TextComponent\n{\n\tpublic static final int SCROLLBARS_BOTH = 0, SCROLLBARS_VERTICAL_ONLY = 1;\n\tpublic static final int SCROLLBAR");
 		source.append("S_HORIZONTAL_ONLY = 2, SCROLLBARS_NONE = 3;\n\tprivate static final int CELL = 6, LINE = 9, BAR = 8;\n\tprivate final int scrollbars;\n\tprivate final boolean vertical, horizontal;\n\tprivate int rows, columns;\n\tprivate int[] starts = new int[16];\n\tprivate int co");
 		source.append("unt, longest, first, left, visibleRows, capacity;\n\tprivate int preferred = -1, current, affinity = -1;\n\tprivate boolean reveal = true, selecting;\n\tprivate int dragging, grab;\n\n\tpublic TextArea()\n\t{\n\t\tthis(\"\", 0, 0);\n\t}\n\n\tpublic TextArea(String text)\n\t{\n\t\t");
@@ -1340,68 +1926,91 @@ class WebRuntime
 		source.append("referredSize(rows, columns);\n\t}\n\n\tprivate static String normalize(String text)\n\t{\n\t\tif (text == null || text.indexOf('\\r') < 0)\n\t\t\treturn text;\n\n\t\tchar[] copy = new char[text.length()];\n\t\tint length = 0;\n\t\tfor (int i = 0; i < text.length(); i++)\n\t\t{\n\t\t\tch");
 		source.append("ar c = text.charAt(i);\n\t\t\tif (c == '\\r')\n\t\t\t{\n\t\t\t\tc = '\\n';\n\t\t\t\tif (i + 1 < text.length() && text.charAt(i + 1) == '\\n')\n\t\t\t\t\ti++;\n\t\t\t}\n\n\t\t\tcopy[length++] = c;\n\t\t}\n\n\t\treturn new String(copy, 0, length);\n\t}\n\n\t@Override\n\tpublic void setText(String text)\n\t{\n");
 		source.append("\t\tsuper.setText(normalize(text));\n\t}\n\n\tpublic void append(String text)\n\t{\n\t\tinsert(text, getTextLength());\n\t}\n\n\tpublic void insert(String text, int position)\n\t{\n\t\treplaceRange(text, position, position);\n\t}\n\n\tpublic void replaceRange(String text, int start");
-		source.append(", int end)\n\t{\n\t\treplaceRangeImpl(normalize(text), start, end);\n\t}\n\n\t@Override\n\tvoid caretChanged()\n\t{\n\t\tpreferred = affinity = -1;\n\t\treveal = true;\n\t}\n\n\tprivate void addLine(int start)\n\t{\n\t\tif (count == starts.length)\n\t\t{\n\t\t\tint[] larger = new int[count *");
-		source.append(" 2];\n\t\t\tfor (int i = 0; i < count; i++)\n\t\t\t\tlarger[i] = starts[i];\n\n\t\t\tstarts = larger;\n\t\t}\n\n\t\tstarts[count++] = start;\n\t}\n\n\tprivate int end(int row)\n\t{\n\t\tif (row + 1 == count)\n\t\t\treturn getTextLength();\n\n\t\tint next = starts[row + 1];\n\t\treturn characterAt");
-		source.append("(next - 1) == '\\n' ? next - 1 : next;\n\t}\n\n\tprivate void layout()\n\t{\n\t\tint inset = padding() * 2;\n\t\tint width = Math.max(1, (w - inset - (vertical ? BAR : 0)) / CELL);\n\t\tint height = Math.max(1, (h - inset - (horizontal ? BAR : 0)) / LINE);\n\t\tif (!reveal &");
-		source.append("& capacity == width && visibleRows == height)\n\t\t\treturn;\n\n\t\tcapacity = width;\n\t\tvisibleRows = height;\n\t\treveal = false;\n\t\tcount = longest = 0;\n\t\taddLine(0);\n\n\t\t// Wrap without inserting newlines into the editable buffer.\n\t\tint start = 0;\n\t\tfor (int i = 0;");
-		source.append(" i < getTextLength(); i++)\n\t\t{\n\t\t\tif (characterAt(i) == '\\n')\n\t\t\t{\n\t\t\t\tlongest = Math.max(longest, i - start);\n\t\t\t\tstart = i + 1;\n\t\t\t\taddLine(start);\n\t\t\t}\n\t\t\telse if (!horizontal && i - start == capacity)\n\t\t\t{\n\t\t\t\tstart = i;\n\t\t\t\taddLine(start);\n\t\t\t}\n\t\t}\n\n");
-		source.append("\t\tlongest = Math.max(longest, getTextLength() - start);\n\n\t\tint caret = getCaretPosition();\n\t\tcurrent = 0;\n\t\twhile (current + 1 < count && starts[current + 1] <= caret)\n\t\t\tcurrent++;\n\n\t\t// At a soft break the same offset may also be the end of the previous");
-		source.append(" row.\n\t\tif (current > 0 && affinity == current - 1 && caret == end(affinity))\n\t\t\tcurrent--;\n\n\t\tint column = caret - starts[current];\n\t\tfirst = Math.max(0, Math.min(first, count - visibleRows));\n\t\tfirst = Math.max(current - visibleRows + 1, Math.min(first,");
-		source.append(" current));\n\t\tleft = Math.max(0, Math.min(left, longest - capacity));\n\t\tleft = Math.max(column - capacity, Math.min(left, column));\n\t}\n\n\tprivate void move(int row, int column, boolean extend)\n\t{\n\t\tmoveCaret(Math.min(end(row), starts[row] + column), extend");
-		source.append(");\n\t\taffinity = row;\n\t}\n\n\t@Override\n\tboolean handleKey(KeyEvent event)\n\t{\n\t\tint code = event.getKeyCode();\n\t\tboolean extend = event.isShiftDown();\n\t\tif (code == KeyEvent.VK_ENTER)\n\t\t{\n\t\t\tnewline();\n\t\t\treturn true;\n\t\t}\n\n\t\tif (code == KeyEvent.VK_HOME || co");
-		source.append("de == KeyEvent.VK_END)\n\t\t{\n\t\t\tif (event.isControlDown() || event.isMetaDown())\n\t\t\t\treturn super.handleKey(event);\n\n\t\t\tlayout();\n\t\t\tmoveCaret(code == KeyEvent.VK_HOME ? starts[current] : end(current), extend);\n\t\t\taffinity = current;\n\t\t\treturn true;\n\t\t}\n\n\t\t");
-		source.append("if (code != KeyEvent.VK_UP && code != KeyEvent.VK_DOWN && code != KeyEvent.VK_PAGE_UP && code != KeyEvent.VK_PAGE_DOWN)\n\t\t\treturn super.handleKey(event);\n\n\t\tlayout();\n\t\tint column = preferred < 0 ? getCaretPosition() - starts[current] : preferred;\n\t\tint s");
-		source.append("tep = code == KeyEvent.VK_UP || code == KeyEvent.VK_DOWN ? 1 : visibleRows;\n\t\tint row = current + (code == KeyEvent.VK_UP || code == KeyEvent.VK_PAGE_UP ? -step : step);\n\t\tmove(Math.max(0, Math.min(count - 1, row)), column, extend);\n\t\tpreferred = column;\n");
-		source.append("\t\treturn true;\n\t}\n\n\tboolean editing()\n\t{\n\t\treturn dragging == 0 && !selecting;\n\t}\n\n\tboolean scroll(int lines)\n\t{\n\t\tlayout();\n\t\tint next = Math.max(0, Math.min(count - visibleRows, first + lines));\n\t\tif (first == next)\n\t\t\treturn false;\n\n\t\tfirst = next;\n\t\tc");
-		source.append("hanged();\n\t\treturn true;\n\t}\n\n\tprivate int span(boolean down)\n\t{\n\t\treturn down ? h - 2 - (horizontal ? BAR : 0) : w - 2 - (vertical ? BAR : 0);\n\t}\n\n\tprivate int range(boolean down)\n\t{\n\t\treturn down ? count - visibleRows : longest - capacity;\n\t}\n\n\tprivate i");
-		source.append("nt thumb(boolean down)\n\t{\n\t\tint size = span(down);\n\t\tif (range(down) <= 0)\n\t\t\treturn size;\n\n\t\tint extent = down ? visibleRows : capacity;\n\t\treturn Math.min(size, Math.max(5, size * extent / (extent + range(down))));\n\t}\n\n\tprivate int offset(boolean down)\n\t");
-		source.append("{\n\t\tif (range(down) <= 0)\n\t\t\treturn 0;\n\n\t\treturn (span(down) - thumb(down)) * (down ? first : left) / range(down);\n\t}\n\n\t@Override\n\tvoid press(int px, int py)\n\t{\n\t\tlayout();\n\t\tselecting = false;\n\t\tdragging = vertical && px >= x + w - BAR ? 1 : horizontal &");
-		source.append("& py >= y + h - BAR ? 2 : 0;\n\t\tif (dragging != 0)\n\t\t{\n\t\t\tboolean down = dragging == 1;\n\t\t\tgrab = (down ? py - y : px - x) - 1 - offset(down);\n\t\t\tif (grab >= 0 && grab < thumb(down))\n\t\t\t\treturn;\n\n\t\t\tgrab = thumb(down) / 2;\n\t\t\tdrag(px, py);\n\t\t\treturn;\n\t\t}\n\n");
-		source.append("\t\tposition(px, py, false);\n\t}\n\n\t@Override\n\tvoid drag(int px, int py)\n\t{\n\t\tlayout();\n\t\tif (dragging == 0)\n\t\t{\n\t\t\tposition(px, py, true);\n\t\t\tselecting = getSelectionStart() != getSelectionEnd();\n\t\t\treturn;\n\t\t}\n\n\t\tboolean down = dragging == 1;\n\t\tint travel =");
-		source.append(" span(down) - thumb(down);\n\t\tif (travel <= 0)\n\t\t\treturn;\n\n\t\tint pixel = (down ? py - y : px - x) - 1 - grab;\n\t\tint value = (Math.max(0, Math.min(travel, pixel)) * range(down) + travel / 2) / travel;\n\t\tif (down)\n\t\t\tfirst = value;\n\t\telse\n\t\t\tleft = value;\n\n\t");
-		source.append("\tchanged();\n\t}\n\n\tprivate void position(int px, int py, boolean extend)\n\t{\n\t\tint inset = padding();\n\t\tint row = first + (py - y - inset) / LINE;\n\t\tint column = left + (px - x - inset + CELL / 2) / CELL;\n\t\tmove(Math.max(0, Math.min(count - 1, row)), Math.ma");
-		source.append("x(0, column), extend);\n\t}\n\n\tprivate void paintBar(Graphics g, Theme theme, boolean down)\n\t{\n\t\tint px = down ? x + w - BAR : x + 1;\n\t\tint py = down ? y + 1 : y + h - BAR;\n\t\tint size = span(down), position = offset(down), length = thumb(down);\n\t\tfill(g, the");
-		source.append("me.getColor(\"track\"), px, py, down ? BAR - 1 : size, down ? size : BAR - 1);\n\t\tfill(g, theme.getColor(\"thumb\"), down ? px + 1 : px + position, down ? py + position : py + 1,\n\t\t\t\tdown ? BAR - 3 : length, down ? length : BAR - 3);\n\t}\n\n\t@Override\n\tpublic voi");
-		source.append("d paint(Graphics g)\n\t{\n\t\tTheme theme = getTheme();\n\t\tbox(g, theme.getBackground(), x, y, w, h);\n\n\t\tint inset = padding();\n\t\tif (w < inset * 2 + CELL + (vertical ? BAR : 0) || h < inset * 2 + LINE + (horizontal ? BAR : 0))\n\t\t\treturn;\n\n\t\tlayout();\n\t\tif (ver");
-		source.append("tical)\n\t\t\tpaintBar(g, theme, true);\n\n\t\tif (horizontal)\n\t\t\tpaintBar(g, theme, false);\n\n\t\tint selection = getSelectionStart(), stop = getSelectionEnd();\n\t\tColor foreground = theme.getForeground(), selected = theme.getColor(\"selectionForeground\");\n\t\tColor hi");
-		source.append("ghlight = theme.getColor(\"selectionBackground\");\n\t\tint limit = Math.min(count, first + visibleRows);\n\t\tfor (int row = first; row < limit; row++)\n\t\t{\n\t\t\tint top = y + inset + (row - first) * LINE;\n\t\t\tint start = starts[row] + left, last = end(row);\n\t\t\tint ");
-		source.append("until = Math.min(last, start + capacity);\n\t\t\tint from = Math.max(selection, start);\n\t\t\tint next = row + 1 < count ? starts[row + 1] : last;\n\t\t\tint to = Math.min(stop, Math.min(next, start + capacity));\n\t\t\tif (from < to)\n\t\t\t\tfill(g, highlight, x + inset + ");
-		source.append("(from - start) * CELL, top, (to - from) * CELL, LINE);\n\n\t\t\tfor (int i = start; i < until; i++)\n\t\t\t{\n\t\t\t\tg.setColor(i >= from && i < to ? selected : foreground);\n\t\t\t\tBitmapFont.drawChar(g, characterAt(i), x + inset + (i - start) * CELL, top + 1, 1);\n\t\t\t}\n\n");
-		source.append("\t\t\tint caret = getCaretPosition();\n\t\t\tif (row == current && caret >= start && caret <= until && hasFocus() && isEditable())\n\t\t\t\tfill(g, theme.getColor(\"caret\"), x + inset + (caret - start) * CELL - 1, top, 1, LINE);\n\t\t}\n\t}\n}\n");
+		source.append(", int end)\n\t{\n\t\treplaceRangeImpl(normalize(text), start, end);\n\t}\n\n\t@Override\n\tvoid caretChanged(boolean textChanged)\n\t{\n\t\tif (textChanged)\n\t\t\tcount = 0;\n\n\t\tpreferred = affinity = -1;\n\t\treveal = true;\n\t}\n\n\tprivate void addLine(int start)\n\t{\n\t\tif (count ==");
+		source.append(" starts.length)\n\t\t{\n\t\t\tint[] larger = new int[count * 2];\n\t\t\tfor (int i = 0; i < count; i++)\n\t\t\t\tlarger[i] = starts[i];\n\n\t\t\tstarts = larger;\n\t\t}\n\n\t\tstarts[count++] = start;\n\t}\n\n\tprivate int end(int row)\n\t{\n\t\tif (row + 1 == count)\n\t\t\treturn getTextLength()");
+		source.append(";\n\n\t\tint next = starts[row + 1];\n\t\treturn characterAt(next - 1) == '\\n' ? next - 1 : next;\n\t}\n\n\tprivate void layoutLines()\n\t{\n\t\tcount = longest = 0;\n\t\taddLine(0);\n\n\t\t// Wrap without inserting newlines into the editable buffer.\n\t\tboolean surrogates = hasHi");
+		source.append("ghSurrogates();\n\t\tint length = getTextLength();\n\t\tint widthUsed = 0;\n\t\tfor (int i = 0; i < length; i = surrogates ? next(i) : i + 1)\n\t\t{\n\t\t\tif (characterAt(i) == '\\n')\n\t\t\t{\n\t\t\t\tlongest = Math.max(longest, widthUsed);\n\t\t\t\twidthUsed = 0;\n\t\t\t\taddLine(i + 1);");
+		source.append("\n\t\t\t\tcontinue;\n\t\t\t}\n\n\t\t\tif (!horizontal && widthUsed == capacity)\n\t\t\t{\n\t\t\t\twidthUsed = 0;\n\t\t\t\taddLine(i);\n\t\t\t}\n\n\t\t\twidthUsed++;\n\t\t}\n\n\t\tlongest = Math.max(longest, widthUsed);\n\t}\n\n\tprivate void layout()\n\t{\n\t\tint inset = padding() * 2;\n\t\tint width = Math.ma");
+		source.append("x(1, (w - inset - (vertical ? BAR : 0)) / CELL);\n\t\tint height = Math.max(1, (h - inset - (horizontal ? BAR : 0)) / LINE);\n\t\tif (!reveal && capacity == width && visibleRows == height)\n\t\t\treturn;\n\n\t\tboolean wrap = !horizontal && capacity != width;\n\t\tcapacit");
+		source.append("y = width;\n\t\tvisibleRows = height;\n\t\treveal = false;\n\n\t\tif (count == 0 || wrap)\n\t\t\tlayoutLines();\n\n\t\tint caret = getCaretPosition();\n\t\tcurrent = 0;\n\t\tint limit = count;\n\t\twhile (current + 1 < limit)\n\t\t{\n\t\t\tint middle = (current + limit) >>> 1;\n\n\t\t\tif (sta");
+		source.append("rts[middle] <= caret)\n\t\t\t\tcurrent = middle;\n\t\t\telse\n\t\t\t\tlimit = middle;\n\t\t}\n\n\t\t// At a soft break the same offset may also be the end of the previous row.\n\t\tif (current > 0 && affinity == current - 1 && caret == end(affinity))\n\t\t\tcurrent--;\n\n\t\tint column ");
+		source.append("= cells(starts[current], caret);\n\t\tfirst = Math.max(0, Math.min(first, count - visibleRows));\n\t\tfirst = Math.max(current - visibleRows + 1, Math.min(first, current));\n\t\tleft = Math.max(0, Math.min(left, longest - capacity));\n\t\tleft = Math.max(column - cap");
+		source.append("acity, Math.min(left, column));\n\t}\n\n\tprivate void move(int row, int column, boolean extend)\n\t{\n\t\tmoveCaret(advance(starts[row], end(row), column), extend);\n\t\taffinity = row;\n\t}\n\n\t@Override\n\tboolean handleKey(KeyEvent event)\n\t{\n\t\tint code = event.getKeyCod");
+		source.append("e();\n\t\tboolean extend = event.isShiftDown();\n\t\tif (code == KeyEvent.VK_ENTER)\n\t\t{\n\t\t\tnewline();\n\t\t\treturn true;\n\t\t}\n\n\t\tif (code == KeyEvent.VK_HOME || code == KeyEvent.VK_END)\n\t\t{\n\t\t\tif (event.isControlDown() || event.isMetaDown())\n\t\t\t\treturn super.handle");
+		source.append("Key(event);\n\n\t\t\tlayout();\n\t\t\tmoveCaret(code == KeyEvent.VK_HOME ? starts[current] : end(current), extend);\n\t\t\taffinity = current;\n\t\t\treturn true;\n\t\t}\n\n\t\tif (code != KeyEvent.VK_UP && code != KeyEvent.VK_DOWN && code != KeyEvent.VK_PAGE_UP && code != KeyEv");
+		source.append("ent.VK_PAGE_DOWN)\n\t\t\treturn super.handleKey(event);\n\n\t\tlayout();\n\t\tint column = preferred < 0 ? cells(starts[current], getCaretPosition()) : preferred;\n\t\tint step = code == KeyEvent.VK_UP || code == KeyEvent.VK_DOWN ? 1 : visibleRows;\n\t\tint row = current ");
+		source.append("+ (code == KeyEvent.VK_UP || code == KeyEvent.VK_PAGE_UP ? -step : step);\n\t\tmove(Math.max(0, Math.min(count - 1, row)), column, extend);\n\t\tpreferred = column;\n\t\treturn true;\n\t}\n\n\tboolean editing()\n\t{\n\t\treturn dragging == 0 && !selecting;\n\t}\n\n\t@Override\n\tb");
+		source.append("oolean scroll(int lines)\n\t{\n\t\tlayout();\n\t\tint next = Math.max(0, Math.min(count - visibleRows, first + lines));\n\t\tif (first == next)\n\t\t\treturn false;\n\n\t\tfirst = next;\n\t\tchanged();\n\t\treturn true;\n\t}\n\n\tprivate int span(boolean down)\n\t{\n\t\treturn down ? h - 2");
+		source.append(" - (horizontal ? BAR : 0) : w - 2 - (vertical ? BAR : 0);\n\t}\n\n\tprivate int range(boolean down)\n\t{\n\t\treturn down ? count - visibleRows : longest - capacity;\n\t}\n\n\tprivate int thumb(boolean down)\n\t{\n\t\tint size = span(down);\n\t\tif (range(down) <= 0)\n\t\t\treturn ");
+		source.append("size;\n\n\t\tint extent = down ? visibleRows : capacity;\n\t\treturn Math.min(size, Math.max(5, size * extent / (extent + range(down))));\n\t}\n\n\tprivate int offset(boolean down)\n\t{\n\t\tif (range(down) <= 0)\n\t\t\treturn 0;\n\n\t\treturn (span(down) - thumb(down)) * (down ?");
+		source.append(" first : left) / range(down);\n\t}\n\n\t@Override\n\tvoid press(int px, int py)\n\t{\n\t\tlayout();\n\t\tselecting = false;\n\t\tdragging = vertical && px >= x + w - BAR ? 1 : horizontal && py >= y + h - BAR ? 2 : 0;\n\t\tif (dragging != 0)\n\t\t{\n\t\t\tboolean down = dragging == 1");
+		source.append(";\n\t\t\tgrab = (down ? py - y : px - x) - 1 - offset(down);\n\t\t\tif (grab >= 0 && grab < thumb(down))\n\t\t\t\treturn;\n\n\t\t\tgrab = thumb(down) / 2;\n\t\t\tdrag(px, py);\n\t\t\treturn;\n\t\t}\n\n\t\tposition(px, py, false);\n\t}\n\n\t@Override\n\tvoid drag(int px, int py)\n\t{\n\t\tlayout();\n\t");
+		source.append("\tif (dragging == 0)\n\t\t{\n\t\t\tposition(px, py, true);\n\t\t\tselecting = getSelectionStart() != getSelectionEnd();\n\t\t\treturn;\n\t\t}\n\n\t\tboolean down = dragging == 1;\n\t\tint travel = span(down) - thumb(down);\n\t\tif (travel <= 0)\n\t\t\treturn;\n\n\t\tint pixel = (down ? py - ");
+		source.append("y : px - x) - 1 - grab;\n\t\tint value = (Math.max(0, Math.min(travel, pixel)) * range(down) + travel / 2) / travel;\n\t\tif (down)\n\t\t\tfirst = value;\n\t\telse\n\t\t\tleft = value;\n\n\t\tchanged();\n\t}\n\n\tprivate void position(int px, int py, boolean extend)\n\t{\n\t\tint inset");
+		source.append(" = padding();\n\t\tint row = first + (py - y - inset) / LINE;\n\t\tint column = left + (px - x - inset + CELL / 2) / CELL;\n\t\tmove(Math.max(0, Math.min(count - 1, row)), Math.max(0, column), extend);\n\t}\n\n\tprivate void paintBar(Graphics g, Theme theme, boolean do");
+		source.append("wn)\n\t{\n\t\tint px = down ? x + w - BAR : x + 1;\n\t\tint py = down ? y + 1 : y + h - BAR;\n\t\tint size = span(down), position = offset(down), length = thumb(down);\n\t\tfill(g, theme.getColor(\"track\"), px, py, down ? BAR - 1 : size, down ? size : BAR - 1);\n\t\tfill(g");
+		source.append(", theme.getColor(\"thumb\"), down ? px + 1 : px + position, down ? py + position : py + 1,\n\t\t\t\tdown ? BAR - 3 : length, down ? length : BAR - 3);\n\t}\n\n\t@Override\n\tpublic void paint(Graphics g)\n\t{\n\t\tTheme theme = getTheme();\n\t\tbox(g, theme.getBackground(), x,");
+		source.append(" y, w, h);\n\n\t\tint inset = padding();\n\t\tif (w < inset * 2 + CELL + (vertical ? BAR : 0) || h < inset * 2 + LINE + (horizontal ? BAR : 0))\n\t\t\treturn;\n\n\t\tlayout();\n\t\tif (vertical)\n\t\t\tpaintBar(g, theme, true);\n\n\t\tif (horizontal)\n\t\t\tpaintBar(g, theme, false);\n");
+		source.append("\n\t\tint selection = getSelectionStart(), stop = getSelectionEnd();\n\t\tColor foreground = theme.getForeground(), selected = theme.getColor(\"selectionForeground\");\n\t\tColor highlight = theme.getColor(\"selectionBackground\");\n\t\tint limit = Math.min(count, first ");
+		source.append("+ visibleRows);\n\t\tfor (int row = first; row < limit; row++)\n\t\t{\n\t\t\tint top = y + inset + (row - first) * LINE;\n\t\t\tint last = end(row);\n\t\t\tint start = advance(starts[row], last, left);\n\n\t\t\tif (start == last && cells(starts[row], last) < left)\n\t\t\t\tcontinue;");
+		source.append("\n\n\t\t\tint until = advance(start, last, capacity);\n\t\t\tint from = Math.max(selection, start);\n\t\t\tint limitOffset = row + 1 < count ? starts[row + 1] : last;\n\t\t\tint to = Math.min(stop, advance(start, limitOffset, capacity));\n\n\t\t\tif (from < to)\n\t\t\t\tfill(g, hig");
+		source.append("hlight, x + inset + cells(start, from) * CELL, top, cells(from, to) * CELL, LINE);\n\n\t\t\tint px = x + inset;\n\t\t\tfor (int i = start; i < until; i = next(i))\n\t\t\t{\n\t\t\t\tg.setColor(i >= from && i < to ? selected : foreground);\n\t\t\t\tBitmapFont.drawChar(g, codePoin");
+		source.append("tAt(i), px, top + 1, 1);\n\t\t\t\tpx += CELL;\n\t\t\t}\n\n\t\t\tint caret = getCaretPosition();\n\n\t\t\tif (row == current && caret >= start && caret <= until && hasFocus() && isEditable())\n\t\t\t\tfill(g, theme.getColor(\"caret\"), x + inset + cells(start, caret) * CELL - 1, to");
+		source.append("p, 1, LINE);\n\t\t}\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file32()
+	private static String file37()
 	{
-		StringBuilder source = new StringBuilder(5576);
-		source.append("package java.awt;\n\nimport java.awt.event.KeyEvent;\nimport java.awt.event.TextEvent;\nimport java.awt.event.TextListener;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic abstract class TextComponent extends Widget\n{\n\tprivate final Listeners listeners");
-		source.append(" = new Listeners();\n\tprivate final TextEvent event = new TextEvent(this, TextEvent.TEXT_VALUE_CHANGED);\n\tprivate char[] buffer = new char[16];\n\tprivate int length, anchor, caret;\n\tprivate boolean editable = true;\n\tprivate String value = \"\";\n\n\t@Override\n\tp");
-		source.append("rotected String themeName()\n\t{\n\t\treturn \"TextComponent\";\n\t}\n\n\tpublic void addTextListener(TextListener listener)\n\t{\n\t\tif (listener != null)\n\t\t\tlisteners.add(listener);\n\t}\n\n\tpublic void removeTextListener(TextListener listener)\n\t{\n\t\tlisteners.remove(listen");
-		source.append("er);\n\t}\n\n\tprivate void notifyTextChanged()\n\t{\n\t\tcaretChanged();\n\t\tchanged();\n\n\t\tfor (int i = 0; i < listeners.size(); i++)\n\t\t{\n\t\t\tTextListener listener = (TextListener) listeners.get(i);\n\t\t\tlistener.textValueChanged(event);\n\t\t}\n\t}\n\n\tpublic boolean isEdita");
-		source.append("ble()\n\t{\n\t\treturn editable;\n\t}\n\n\tpublic void setEditable(boolean editable)\n\t{\n\t\tthis.editable = editable;\n\t\tchanged();\n\t}\n\n\tpublic String getText()\n\t{\n\t\tif (value == null)\n\t\t\tvalue = new String(buffer, 0, length);\n\n\t\treturn value;\n\t}\n\n\tpublic void setText");
-		source.append("(String text)\n\t{\n\t\tif (text == null)\n\t\t\ttext = \"\";\n\n\t\tif (text.equals(getText()))\n\t\t\treturn;\n\n\t\tlength = text.length();\n\t\tif (length > buffer.length)\n\t\t\tbuffer = new char[length];\n\n\t\tfor (int i = 0; i < length; i++)\n\t\t\tbuffer[i] = text.charAt(i);\n\n\t\tvalue");
-		source.append(" = text;\n\t\tanchor = caret = length;\n\t\tnotifyTextChanged();\n\t}\n\n\tpublic int getTextLength()\n\t{\n\t\treturn length;\n\t}\n\n\tchar characterAt(int index)\n\t{\n\t\treturn buffer[index];\n\t}\n\n\tpublic int getCaretPosition()\n\t{\n\t\treturn caret;\n\t}\n\n\tvoid caretChanged()\n\t{\n\t}");
-		source.append("\n\n\tvoid moveCaret(int position, boolean extend)\n\t{\n\t\tcaret = Math.max(0, Math.min(position, length));\n\t\tif (!extend)\n\t\t\tanchor = caret;\n\n\t\tcaretChanged();\n\t\tchanged();\n\t}\n\n\tpublic void setCaretPosition(int position)\n\t{\n\t\tmoveCaret(position, false);\n\t}\n\n\tp");
-		source.append("ublic int getSelectionStart()\n\t{\n\t\treturn Math.min(anchor, caret);\n\t}\n\n\tpublic int getSelectionEnd()\n\t{\n\t\treturn Math.max(anchor, caret);\n\t}\n\n\tpublic void setSelectionStart(int start)\n\t{\n\t\tselect(start, getSelectionEnd());\n\t}\n\n\tpublic void setSelectionEnd");
-		source.append("(int end)\n\t{\n\t\tselect(getSelectionStart(), end);\n\t}\n\n\tpublic String getSelectedText()\n\t{\n\t\tint start = getSelectionStart();\n\t\treturn new String(buffer, start, getSelectionEnd() - start);\n\t}\n\n\tpublic void select(int start, int end)\n\t{\n\t\tanchor = Math.max(0");
-		source.append(", Math.min(start, length));\n\t\tcaret = Math.max(anchor, Math.min(end, length));\n\t\tcaretChanged();\n\t\tchanged();\n\t}\n\n\tpublic void selectAll()\n\t{\n\t\tselect(0, length);\n\t}\n\n\tprivate void replace(int start, int end, char character)\n\t{\n\t\tif (!editable || start < ");
-		source.append("0 || end > length)\n\t\t\treturn;\n\n\t\treplace(start, end, null, character);\n\t}\n\n\tvoid replaceRangeImpl(String text, int start, int end)\n\t{\n\t\tif (start < 0 || end < start || end > length)\n\t\t\treturn;\n\n\t\treplace(start, end, text, (char) 0);\n\t}\n\n\t// A keystroke us");
-		source.append("es the same buffer as bulk edits without allocating a temporary String.\n\tprivate void replace(int start, int end, String text, char character)\n\t{\n\t\tint count = text != null ? text.length() : character == 0 ? 0 : 1;\n\t\tint next = start + count;\n\t\tint size =");
-		source.append(" length - (end - start) + count;\n\n\t\tif (size == length)\n\t\t{\n\t\t\tint same = 0;\n\t\t\twhile (same < count && buffer[start + same] == (text == null ? character : text.charAt(same)))\n\t\t\t\tsame++;\n\n\t\t\tif (same == count)\n\t\t\t{\n\t\t\t\tsetCaretPosition(next);\n\t\t\t\treturn;\n");
-		source.append("\t\t\t}\n\t\t}\n\n\t\tif (size > buffer.length)\n\t\t{\n\t\t\tchar[] larger = new char[Math.max(size, buffer.length * 2)];\n\t\t\tfor (int i = 0; i < start; i++)\n\t\t\t\tlarger[i] = buffer[i];\n\n\t\t\tfor (int i = end; i < length; i++)\n\t\t\t\tlarger[next + i - end] = buffer[i];\n\n\t\t\tbuff");
-		source.append("er = larger;\n\t\t}\n\t\telse if (next > end)\n\t\t{\n\t\t\tfor (int i = length - 1; i >= end; i--)\n\t\t\t\tbuffer[next + i - end] = buffer[i];\n\t\t}\n\t\telse if (next < end)\n\t\t{\n\t\t\tfor (int i = end; i < length; i++)\n\t\t\t\tbuffer[next + i - end] = buffer[i];\n\t\t}\n\n\t\tif (text != ");
-		source.append("null)\n\t\t{\n\t\t\tfor (int i = 0; i < count; i++)\n\t\t\t\tbuffer[start + i] = text.charAt(i);\n\t\t}\n\t\telse if (character != 0)\n\t\t\tbuffer[start] = character;\n\n\t\tlength = size;\n\t\tvalue = null;\n\t\tanchor = caret = next;\n\t\tnotifyTextChanged();\n\t}\n\n\tvoid newline()\n\t{\n\t\tre");
-		source.append("place(getSelectionStart(), getSelectionEnd(), '\\n');\n\t}\n\n\tvoid backspace()\n\t{\n\t\treplace(anchor == caret ? caret - 1 : getSelectionStart(), getSelectionEnd(), (char) 0);\n\t}\n\n\t@Override\n\tboolean handleTyped(char character)\n\t{\n\t\tif (character < 32 || charact");
-		source.append("er > 126)\n\t\t\treturn false;\n\n\t\treplace(getSelectionStart(), getSelectionEnd(), character);\n\t\treturn true;\n\t}\n\n\t@Override\n\tboolean handleKey(KeyEvent event)\n\t{\n\t\tint code = event.getKeyCode();\n\t\tboolean extend = event.isShiftDown();\n\n\t\tif (code == KeyEvent.");
-		source.append("VK_A && (event.isControlDown() || event.isMetaDown()))\n\t\t\tselectAll();\n\t\telse if (code == KeyEvent.VK_BACK_SPACE)\n\t\t\tbackspace();\n\t\telse if (code == KeyEvent.VK_DELETE)\n\t\t\treplace(getSelectionStart(), anchor == caret ? caret + 1 : getSelectionEnd(), (char");
-		source.append(") 0);\n\t\telse if (code == KeyEvent.VK_HOME || code == KeyEvent.VK_END)\n\t\t\tmoveCaret(code == KeyEvent.VK_HOME ? 0 : length, extend);\n\t\telse if (code == KeyEvent.VK_LEFT || code == KeyEvent.VK_RIGHT)\n\t\t{\n\t\t\tif (!extend && anchor != caret)\n\t\t\t\tsetCaretPositio");
-		source.append("n(code == KeyEvent.VK_LEFT ? getSelectionStart() : getSelectionEnd());\n\t\t\telse\n\t\t\t\tmoveCaret(code == KeyEvent.VK_LEFT ? caret - 1 : caret + 1, extend);\n\t\t}\n\t\telse\n\t\t\treturn code == KeyEvent.VK_SPACE;\n\n\t\treturn true;\n\t}\n}\n");
+		StringBuilder source = new StringBuilder(10523);
+		source.append("package java.awt;\n\nimport java.awt.event.KeyEvent;\nimport java.awt.event.TextEvent;\nimport java.awt.event.TextListener;\nimport java.platform.Clipboard;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic abstract class TextComponent extends Widget\n{\n\tp");
+		source.append("rivate static final int MAX_LENGTH = 0x7FFFFFFF / 2 - 32;\n\tprivate final Listeners listeners = new Listeners();\n\tprivate final TextEvent event = new TextEvent(this, TextEvent.TEXT_VALUE_CHANGED);\n\tprivate char[] buffer = new char[16];\n\tprivate char[] inpu");
+		source.append("t = new char[16];\n\tprivate char pending;\n\tprivate int length, gap, anchor, caret, highSurrogates;\n\tprivate boolean editable = true;\n\tprivate String value = \"\";\n\n\t@Override\n\tprotected String themeName()\n\t{\n\t\treturn \"TextComponent\";\n\t}\n\n\tpublic void addText");
+		source.append("Listener(TextListener listener)\n\t{\n\t\tif (listener != null)\n\t\t\tlisteners.add(listener);\n\t}\n\n\tpublic void removeTextListener(TextListener listener)\n\t{\n\t\tlisteners.remove(listener);\n\t}\n\n\tprivate void notifyTextChanged()\n\t{\n\t\tcaretChanged(true);\n\t\tchanged();\n");
+		source.append("\n\t\tfor (int i = 0; i < listeners.size(); i++)\n\t\t{\n\t\t\tTextListener listener = (TextListener) listeners.get(i);\n\t\t\tlistener.textValueChanged(event);\n\t\t}\n\t}\n\n\tpublic boolean isEditable()\n\t{\n\t\treturn editable;\n\t}\n\n\tpublic void setEditable(boolean editable)\n\t{");
+		source.append("\n\t\tpending = 0;\n\t\tthis.editable = editable;\n\t\tchanged();\n\n\t\tif (owner != null && owner.getFocusOwner() == this)\n\t\t\towner.updateKeyboard();\n\t}\n\n\tpublic String getText()\n\t{\n\t\tif (value == null)\n\t\t\tvalue = new String(buffer, contiguous(0, length), length);\n\n");
+		source.append("\t\treturn value;\n\t}\n\n\tprivate int capacity(int size)\n\t{\n\t\treturn buffer.length > MAX_LENGTH / 2 ? size : Math.max(size, buffer.length * 2);\n\t}\n\n\tpublic void setText(String text)\n\t{\n\t\tif (text == null)\n\t\t\ttext = \"\";\n\n\t\tpending = 0;\n\t\tint size = text.length(");
+		source.append(");\n\n\t\tif (text == value || size > MAX_LENGTH)\n\t\t\treturn;\n\n\t\tif (size == length)\n\t\t{\n\t\t\tint same = 0;\n\t\t\twhile (same < size && characterAt(same) == text.charAt(same))\n\t\t\t\tsame++;\n\n\t\t\tif (same == size)\n\t\t\t{\n\t\t\t\tif (value == null)\n\t\t\t\t\tvalue = text;\n\n\t\t\t\tret");
+		source.append("urn;\n\t\t\t}\n\t\t}\n\n\t\tif (size > buffer.length)\n\t\t\tbuffer = new char[capacity(size)];\n\n\t\tlength = gap = size;\n\t\thighSurrogates = 0;\n\t\tfor (int i = 0; i < length; i++)\n\t\t{\n\t\t\tchar c = text.charAt(i);\n\t\t\tbuffer[i] = c;\n\n\t\t\tif (Character.isHighSurrogate(c))\n\t\t\t\th");
+		source.append("ighSurrogates++;\n\t\t}\n\n\t\tvalue = text;\n\t\tanchor = caret = length;\n\t\tnotifyTextChanged();\n\t}\n\n\tpublic int getTextLength()\n\t{\n\t\treturn length;\n\t}\n\n\tchar characterAt(int index)\n\t{\n\t\treturn buffer[index < gap ? index : index + (buffer.length - length)];\n\t}\n\n\t/");
+		source.append("/ The unused space starts at gap. Keep it next to the edit instead of shifting the entire suffix.\n\tprivate void moveGap(int position)\n\t{\n\t\tint space = buffer.length - length;\n\n\t\tif (space > 0 && position < gap)\n\t\t{\n\t\t\tfor (int i = gap - 1; i >= position; ");
+		source.append("i--)\n\t\t\t\tbuffer[i + space] = buffer[i];\n\t\t}\n\t\telse if (space > 0 && position > gap)\n\t\t{\n\t\t\tfor (int i = gap; i < position; i++)\n\t\t\t\tbuffer[i] = buffer[i + space];\n\t\t}\n\n\t\tgap = position;\n\t}\n\n\tprivate int contiguous(int start, int end)\n\t{\n\t\tif (start >= gap");
+		source.append(")\n\t\t\treturn start + (buffer.length - length);\n\n\t\tif (end > gap)\n\t\t\tmoveGap(end);\n\n\t\treturn start;\n\t}\n\n\tboolean hasHighSurrogates()\n\t{\n\t\treturn highSurrogates != 0;\n\t}\n\n\tboolean insidePair(int position)\n\t{\n\t\treturn position > 0 && position < length && Char");
+		source.append("acter.isSurrogatePair(characterAt(position - 1), characterAt(position));\n\t}\n\n\tint codePointAt(int index)\n\t{\n\t\treturn highSurrogates != 0 && insidePair(index + 1) ? Character.toCodePoint(characterAt(index), characterAt(index + 1)) : characterAt(index);\n\t}\n");
+		source.append("\n\tint previous(int position)\n\t{\n\t\treturn insidePair(position - 1) ? position - 2 : position - 1;\n\t}\n\n\tint next(int position)\n\t{\n\t\treturn highSurrogates != 0 && insidePair(position + 1) ? position + 2 : position + 1;\n\t}\n\n\tint advance(int start, int end, in");
+		source.append("t columns)\n\t{\n\t\tif (highSurrogates == 0)\n\t\t\treturn start + Math.min(end - start, Math.max(0, columns));\n\n\t\twhile (start < end && columns-- > 0)\n\t\t\tstart = next(start);\n\n\t\treturn start;\n\t}\n\n\tint cells(int start, int end)\n\t{\n\t\tif (highSurrogates == 0)\n\t\t\tre");
+		source.append("turn end - start;\n\n\t\tint count = 0;\n\t\tfor (int i = start; i < end; i = next(i))\n\t\t\tcount++;\n\n\t\treturn count;\n\t}\n\n\tpublic int getCaretPosition()\n\t{\n\t\treturn caret;\n\t}\n\n\tvoid caretChanged(boolean textChanged)\n\t{\n\t}\n\n\tvoid moveCaret(int position, boolean ext");
+		source.append("end)\n\t{\n\t\tpending = 0;\n\t\tcaret = Math.max(0, Math.min(position, length));\n\n\t\tif (highSurrogates != 0 && insidePair(caret))\n\t\t\tcaret--;\n\n\t\tif (!extend)\n\t\t\tanchor = caret;\n\n\t\tcaretChanged(false);\n\t\tchanged();\n\t}\n\n\tpublic void setCaretPosition(int position)\n");
+		source.append("\t{\n\t\tmoveCaret(position, false);\n\t}\n\n\tpublic int getSelectionStart()\n\t{\n\t\treturn Math.min(anchor, caret);\n\t}\n\n\tpublic int getSelectionEnd()\n\t{\n\t\treturn Math.max(anchor, caret);\n\t}\n\n\tpublic void setSelectionStart(int start)\n\t{\n\t\tselect(start, getSelectionE");
+		source.append("nd());\n\t}\n\n\tpublic void setSelectionEnd(int end)\n\t{\n\t\tselect(getSelectionStart(), end);\n\t}\n\n\tpublic String getSelectedText()\n\t{\n\t\tint start = getSelectionStart(), end = getSelectionEnd();\n\t\treturn new String(buffer, contiguous(start, end), end - start);\n\t");
+		source.append("}\n\n\tpublic void select(int start, int end)\n\t{\n\t\tpending = 0;\n\t\tanchor = Math.max(0, Math.min(start, length));\n\t\tcaret = Math.max(anchor, Math.min(end, length));\n\n\t\tif (highSurrogates != 0)\n\t\t{\n\t\t\tif (insidePair(anchor))\n\t\t\t\tanchor--;\n\n\t\t\tif (insidePair(ca");
+		source.append("ret))\n\t\t\t\tcaret = end > start ? caret + 1 : anchor;\n\t\t}\n\n\t\tcaretChanged(false);\n\t\tchanged();\n\t}\n\n\tpublic void selectAll()\n\t{\n\t\tselect(0, length);\n\t}\n\n\tprivate boolean copySelection()\n\t{\n\t\tif (anchor == caret || this instanceof TextField && ((TextField) th");
+		source.append("is).echoCharIsSet())\n\t\t\treturn false;\n\n\t\tint start = getSelectionStart(), end = getSelectionEnd();\n\t\treturn Clipboard.write(buffer, contiguous(start, end), end - start);\n\t}\n\n\tpublic void copy()\n\t{\n\t\tcopySelection();\n\t}\n\n\tpublic void cut()\n\t{\n\t\tif (editabl");
+		source.append("e && copySelection())\n\t\t\treplace(getSelectionStart(), getSelectionEnd(), null, 0);\n\t}\n\n\tpublic void paste()\n\t{\n\t\tif (!editable)\n\t\t\treturn;\n\n\t\tint count = Clipboard.read(input, 0, input.length);\n\n\t\tif (count > input.length)\n\t\t{\n\t\t\tinput = new char[Math.max");
+		source.append("(count, input.length * 2)];\n\t\t\tcount = Clipboard.read(input, 0, input.length);\n\t\t}\n\n\t\tif (count <= 0 || count > input.length)\n\t\t\treturn;\n\n\t\tif (this instanceof TextField)\n\t\t{\n\t\t\tfor (int i = 0; i < count; i++)\n\t\t\t{\n\t\t\t\tif (input[i] == '\\n')\n\t\t\t\t\tinput[i] ");
+		source.append("= ' ';\n\t\t\t}\n\t\t}\n\n\t\treplace(getSelectionStart(), getSelectionEnd(), null, count);\n\t}\n\n\tprivate void replace(int start, int end, char character)\n\t{\n\t\tif (!editable || start < 0 || end > length)\n\t\t\treturn;\n\n\t\tinput[0] = character;\n\t\treplace(start, end, null,");
+		source.append(" character == 0 ? 0 : 1);\n\t}\n\n\tvoid replaceRangeImpl(String text, int start, int end)\n\t{\n\t\tif (start < 0 || end < start || end > length)\n\t\t\treturn;\n\n\t\tif (highSurrogates != 0)\n\t\t{\n\t\t\tif (insidePair(end))\n\t\t\t\tend = end == start ? end - 1 : end + 1;\n\n\t\t\tif ");
+		source.append("(insidePair(start))\n\t\t\t\tstart--;\n\t\t}\n\n\t\treplace(start, end, text, text == null ? 0 : text.length());\n\t}\n\n\t// A keystroke uses the same buffer as bulk edits without allocating a temporary String.\n\tprivate void replace(int start, int end, String text, int c");
+		source.append("ount)\n\t{\n\t\tpending = 0;\n\t\tint retained = length - (end - start);\n\n\t\tif (count > MAX_LENGTH - retained)\n\t\t\treturn;\n\n\t\tint next = start + count;\n\t\tint size = retained + count;\n\n\t\tif (size == length)\n\t\t{\n\t\t\tint same = 0;\n\t\t\twhile (same < count && characterAt");
+		source.append("(start + same) == (text == null ? input[same] : text.charAt(same)))\n\t\t\t\tsame++;\n\n\t\t\tif (same == count)\n\t\t\t{\n\t\t\t\tsetCaretPosition(next);\n\t\t\t\treturn;\n\t\t\t}\n\t\t}\n\n\t\tif (retained == 0)\n\t\t\thighSurrogates = 0;\n\t\telse if (highSurrogates != 0)\n\t\t{\n\t\t\tfor (int i = s");
+		source.append("tart; i < end; i++)\n\t\t\t{\n\t\t\t\tif (Character.isHighSurrogate(characterAt(i)))\n\t\t\t\t\thighSurrogates--;\n\t\t\t}\n\t\t}\n\n\t\t// A deletion spanning the gap already has both retained ranges in place.\n\t\tif (gap < start)\n\t\t\tmoveGap(start);\n\t\telse if (gap > end)\n\t\t\tmoveGap");
+		source.append("(end);\n\n\t\tif (size > buffer.length)\n\t\t{\n\t\t\tchar[] larger = new char[capacity(size)];\n\t\t\tfor (int i = 0; i < start; i++)\n\t\t\t\tlarger[i] = buffer[i];\n\n\t\t\tint suffix = length - end;\n\t\t\tfor (int i = 1; i <= suffix; i++)\n\t\t\t\tlarger[larger.length - i] = buffer[b");
+		source.append("uffer.length - i];\n\n\t\t\tbuffer = larger;\n\t\t}\n\n\t\tfor (int i = 0; i < count; i++)\n\t\t{\n\t\t\tchar c = text == null ? input[i] : text.charAt(i);\n\t\t\tbuffer[start + i] = c;\n\n\t\t\tif (Character.isHighSurrogate(c))\n\t\t\t\thighSurrogates++;\n\t\t}\n\n\t\tlength = size;\n\t\tgap = ne");
+		source.append("xt;\n\t\tvalue = null;\n\t\tanchor = caret = highSurrogates != 0 && insidePair(next) ? next + 1 : next;\n\t\tnotifyTextChanged();\n\t}\n\n\tvoid newline()\n\t{\n\t\treplace(getSelectionStart(), getSelectionEnd(), '\\n');\n\t}\n\n\tvoid backspace()\n\t{\n\t\treplace(anchor == caret ? p");
+		source.append("revious(caret) : getSelectionStart(), getSelectionEnd(), (char) 0);\n\t}\n\n\t@Override\n\tvoid dismiss()\n\t{\n\t\tpending = 0;\n\t}\n\n\t@Override\n\tboolean handleTyped(char character)\n\t{\n\t\tchar high = pending;\n\t\tpending = 0;\n\n\t\tif (!editable || character < 32 || charact");
+		source.append("er >= 127 && character < 160 || character == KeyEvent.CHAR_UNDEFINED)\n\t\t\treturn false;\n\n\t\tif (Character.isHighSurrogate(character))\n\t\t\tpending = character;\n\t\telse if (Character.isLowSurrogate(character))\n\t\t{\n\t\t\tif (high == 0)\n\t\t\t\treturn false;\n\n\t\t\tinput[0");
+		source.append("] = high;\n\t\t\tinput[1] = character;\n\t\t\treplace(getSelectionStart(), getSelectionEnd(), null, 2);\n\t\t}\n\t\telse\n\t\t\treplace(getSelectionStart(), getSelectionEnd(), character);\n\n\t\treturn true;\n\t}\n\n\t@Override\n\tboolean handleKey(KeyEvent event)\n\t{\n\t\tint code = eve");
+		source.append("nt.getKeyCode();\n\t\tboolean extend = event.isShiftDown();\n\t\tboolean shortcut = !event.isAltGraphDown() && !event.isAltDown() && (event.isControlDown() || event.isMetaDown());\n\t\tpending = 0;\n\n\t\tif (code == KeyEvent.VK_A && shortcut)\n\t\t\tselectAll();\n\t\telse i");
+		source.append("f (code == KeyEvent.VK_C && shortcut)\n\t\t\tcopy();\n\t\telse if (code == KeyEvent.VK_X && shortcut)\n\t\t\tcut();\n\t\telse if (code == KeyEvent.VK_V && shortcut)\n\t\t\tpaste();\n\t\telse if (code == KeyEvent.VK_BACK_SPACE)\n\t\t\tbackspace();\n\t\telse if (code == KeyEvent.VK_DE");
+		source.append("LETE)\n\t\t\treplace(getSelectionStart(), anchor == caret ? next(caret) : getSelectionEnd(), (char) 0);\n\t\telse if (code == KeyEvent.VK_HOME || code == KeyEvent.VK_END)\n\t\t\tmoveCaret(code == KeyEvent.VK_HOME ? 0 : length, extend);\n\t\telse if (code == KeyEvent.VK");
+		source.append("_LEFT || code == KeyEvent.VK_RIGHT)\n\t\t{\n\t\t\tif (!extend && anchor != caret)\n\t\t\t\tsetCaretPosition(code == KeyEvent.VK_LEFT ? getSelectionStart() : getSelectionEnd());\n\t\t\telse\n\t\t\t\tmoveCaret(code == KeyEvent.VK_LEFT ? previous(caret) : next(caret), extend);\n\t");
+		source.append("\t}\n\t\telse\n\t\t\treturn code == KeyEvent.VK_SPACE;\n\n\t\treturn true;\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file33()
+	private static String file38()
 	{
-		StringBuilder source = new StringBuilder(3549);
+		StringBuilder source = new StringBuilder(3796);
 		source.append("package java.awt;\n\nimport java.awt.event.ActionListener;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class TextField extends TextComponent\n{\n\tprivate final ActionListeners actions = new ActionListeners(this);\n\tprivate int columns, first;\n\tpriva");
 		source.append("te char echo;\n\n\tpublic TextField()\n\t{\n\t\tthis(\"\", 0);\n\t}\n\n\tpublic TextField(int columns)\n\t{\n\t\tthis(\"\", columns);\n\t}\n\n\tpublic TextField(String text)\n\t{\n\t\tthis(text, text == null ? 0 : text.length());\n\t}\n\n\tpublic TextField(String text, int columns)\n\t{\n\t\tthis");
 		source.append(".columns = Math.max(0, columns);\n\t\tsetText(text);\n\t}\n\n\t@Override\n\tprotected String themeName()\n\t{\n\t\treturn \"TextField\";\n\t}\n\n\t@Override\n\tpublic void setText(String text)\n\t{\n\t\tif (text != null && (text.indexOf('\\n') >= 0 || text.indexOf('\\r') >= 0))\n\t\t{\n\t\t\t");
@@ -1410,30 +2019,31 @@ class WebRuntime
 		source.append(" setEchoChar(char echo)\n\t{\n\t\tthis.echo = echo;\n\t\tchanged();\n\t}\n\n\tpublic void addActionListener(ActionListener listener)\n\t{\n\t\tactions.add(listener);\n\t}\n\n\tpublic void removeActionListener(ActionListener listener)\n\t{\n\t\tactions.remove(listener);\n\t}\n\n\t@Overrid");
 		source.append("e\n\tvoid activate()\n\t{\n\t\tactions.fire(getText());\n\t}\n\n\t@Override\n\tvoid click()\n\t{\n\t\t// Pointer input sets the caret. Only Enter submits the field.\n\t}\n\n\tprivate int padding()\n\t{\n\t\treturn Math.max(2, getTheme().getInt(\"padding\"));\n\t}\n\n\tpublic Dimension getPr");
 		source.append("eferredSize(int columns)\n\t{\n\t\treturn new Dimension(Math.max(1, columns) * 6 + padding() * 2, 15);\n\t}\n\n\t@Override\n\tpublic Dimension getPreferredSize()\n\t{\n\t\tif (isPreferredSizeSet())\n\t\t\treturn super.getPreferredSize();\n\n\t\treturn getPreferredSize(columns > 0");
-		source.append(" ? columns : getTextLength());\n\t}\n\n\tprivate int position(int px)\n\t{\n\t\tif (px < x)\n\t\t\treturn first - 1;\n\n\t\treturn first + (px - x - padding() + 3) / 6;\n\t}\n\n\t@Override\n\tvoid press(int px, int py)\n\t{\n\t\tsetCaretPosition(position(px));\n\t}\n\n\t@Override\n\tvoid dra");
-		source.append("g(int px, int py)\n\t{\n\t\tmoveCaret(position(px), true);\n\t}\n\n\t@Override\n\tpublic void paint(Graphics g)\n\t{\n\t\tTheme theme = getTheme();\n\t\tbox(g, theme.getBackground(), x, y, w, h);\n\n\t\tint inset = padding();\n\t\tint capacity = (w - 2 * inset) / 6;\n\t\tif (capacity ");
-		source.append("< 1 || h < 11)\n\t\t\treturn;\n\n\t\tint caret = getCaretPosition();\n\t\tfirst = Math.max(0, Math.min(first, getTextLength() - capacity));\n\t\tif (caret < first)\n\t\t\tfirst = caret;\n\t\telse if (caret > first + capacity)\n\t\t\tfirst = caret - capacity;\n\n\t\tint left = x + ins");
-		source.append("et, top = y + (h - 7) / 2;\n\t\tint limit = Math.min(getTextLength(), first + capacity);\n\t\tint start = Math.max(first, getSelectionStart());\n\t\tint end = Math.min(limit, getSelectionEnd());\n\t\tif (start < end)\n\t\t\tfill(g, theme.getColor(\"selectionBackground\"), ");
-		source.append("left + (start - first) * 6, top - 1, (end - start) * 6, 9);\n\n\t\tColor foreground = theme.getForeground();\n\t\tColor selected = theme.getColor(\"selectionForeground\");\n\t\tfor (int i = first; i < limit; i++)\n\t\t{\n\t\t\tg.setColor(i >= start && i < end ? selected : f");
-		source.append("oreground);\n\t\t\tBitmapFont.drawChar(g, echo == 0 ? characterAt(i) : echo, left + (i - first) * 6, top, 1);\n\t\t}\n\n\t\tif (hasFocus() && isEditable())\n\t\t\tfill(g, theme.getColor(\"caret\"), left + (caret - first) * 6 - 1, top - 1, 1, 9);\n\t}\n}\n");
+		source.append(" ? columns : getTextLength());\n\t}\n\n\tprivate int position(int px)\n\t{\n\t\tif (px < x)\n\t\t\treturn previous(first);\n\n\t\treturn advance(first, getTextLength(), (px - x - padding() + 3) / 6);\n\t}\n\n\t@Override\n\tvoid press(int px, int py)\n\t{\n\t\tsetCaretPosition(position");
+		source.append("(px));\n\t}\n\n\t@Override\n\tvoid drag(int px, int py)\n\t{\n\t\tmoveCaret(position(px), true);\n\t}\n\n\t@Override\n\tpublic void paint(Graphics g)\n\t{\n\t\tTheme theme = getTheme();\n\t\tbox(g, theme.getBackground(), x, y, w, h);\n\n\t\tint inset = padding();\n\t\tint capacity = (w - ");
+		source.append("2 * inset) / 6;\n\t\tif (capacity < 1 || h < 11)\n\t\t\treturn;\n\n\t\tint caret = getCaretPosition();\n\t\tfirst = Math.min(first, caret);\n\n\t\tif (insidePair(first))\n\t\t\tfirst--;\n\n\t\tint limit = advance(first, getTextLength(), capacity);\n\n\t\tif (caret > limit)\n\t\t{\n\t\t\tfirs");
+		source.append("t = limit = caret;\n\t\t\tfor (int i = 0; i < capacity; i++)\n\t\t\t\tfirst = previous(first);\n\t\t}\n\t\telse if (limit == getTextLength())\n\t\t{\n\t\t\tint available = capacity - cells(first, limit);\n\t\t\twhile (first > 0 && available-- > 0)\n\t\t\t\tfirst = previous(first);\n\t\t}\n");
+		source.append("\n\t\tint left = x + inset, top = y + (h - 7) / 2;\n\t\tint start = Math.max(first, getSelectionStart());\n\t\tint end = Math.min(limit, getSelectionEnd());\n\n\t\tif (start < end)\n\t\t\tfill(g, theme.getColor(\"selectionBackground\"), left + cells(first, start) * 6, top -");
+		source.append(" 1, cells(start, end) * 6, 9);\n\n\t\tColor foreground = theme.getForeground();\n\t\tColor selected = theme.getColor(\"selectionForeground\");\n\t\tint px = left;\n\t\tfor (int i = first; i < limit; i = next(i))\n\t\t{\n\t\t\tg.setColor(i >= start && i < end ? selected : foreg");
+		source.append("round);\n\t\t\tBitmapFont.drawChar(g, echo == 0 ? codePointAt(i) : echo, px, top, 1);\n\t\t\tpx += 6;\n\t\t}\n\n\t\tif (hasFocus() && isEditable())\n\t\t\tfill(g, theme.getColor(\"caret\"), left + cells(first, caret) * 6 - 1, top - 1, 1, 9);\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file34()
+	private static String file39()
 	{
-		StringBuilder source = new StringBuilder(1875);
+		StringBuilder source = new StringBuilder(1923);
 		source.append("package java.awt;\n\nimport java.awt.event.KeyEvent;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic abstract class Widget extends Component\n{\n\tint x, y, w, h;\n\tboolean pressed;\n\tPanel owner;\n\n\t@Override\n\tprotected String themeName()\n\t{\n\t\treturn \"Wid");
-		source.append("get\";\n\t}\n\n\tpublic void setBounds(int x, int y, int width, int height)\n\t{\n\t\tsetSize(width, height);\n\t\tthis.x = x;\n\t\tthis.y = y;\n\t\tw = width;\n\t\th = height;\n\t\tchanged();\n\t}\n\n\tvoid changed()\n\t{\n\t\tif (owner != null)\n\t\t\towner.invalidate();\n\t}\n\n\tboolean focusabl");
-		source.append("e()\n\t{\n\t\treturn isVisible() && isEnabled() && isFocusable();\n\t}\n\n\t@Override\n\tvoid focusabilityChanged()\n\t{\n\t\tif (owner != null)\n\t\t\towner.availabilityChanged(this);\n\t}\n\n\t@Override\n\tpublic boolean requestFocusInWindow()\n\t{\n\t\tif (owner == null || !focusable(");
-		source.append("))\n\t\t\treturn false;\n\n\t\towner.focus(this);\n\t\treturn hasFocus();\n\t}\n\n\t@Override\n\tpublic boolean isShowing()\n\t{\n\t\treturn isVisible() && owner != null && owner.isShowing();\n\t}\n\n\tpublic boolean contains(int x, int y)\n\t{\n\t\treturn x >= this.x && y >= this.y && x");
-		source.append(" < this.x + w && y < this.y + h;\n\t}\n\n\tvoid fill(Graphics g, Color color, int x, int y, int width, int height)\n\t{\n\t\tg.setColor(color);\n\t\tg.fillRect(x, y, width, height);\n\t}\n\n\tvoid box(Graphics g, Color color, int x, int y, int width, int height)\n\t{\n\t\tfill(");
-		source.append("g, color, x, y, width, height);\n\t\tg.setColor(getTheme().getColor(\"border\"));\n\t\tg.drawRect(x, y, width - 1, height - 1);\n\t}\n\n\tvoid text(Graphics g, Color color, String value, int x, int y)\n\t{\n\t\tg.setColor(color);\n\t\tg.drawString(value, x, y + 7);\n\t}\n\n\tvoid ");
-		source.append("click()\n\t{\n\t\tactivate();\n\t}\n\n\tboolean handleKey(KeyEvent event)\n\t{\n\t\treturn false;\n\t}\n\n\tboolean handleTyped(char value)\n\t{\n\t\treturn false;\n\t}\n\n\tvoid activate()\n\t{\n\t}\n\n\tboolean arrow(int delta)\n\t{\n\t\treturn false;\n\t}\n\n\tvoid press(int x, int y)\n\t{\n\t}\n\n\tvoid ");
-		source.append("drag(int x, int y)\n\t{\n\t}\n\n\tboolean popup()\n\t{\n\t\treturn false;\n\t}\n\n\tvoid dismiss()\n\t{\n\t}\n}\n");
+		source.append("get\";\n\t}\n\n\tpublic void setBounds(int x, int y, int width, int height)\n\t{\n\t\tsetSize(width, height);\n\t\tthis.x = x;\n\t\tthis.y = owner == null ? y : y - owner.getScrollPosition();\n\t\tw = width;\n\t\th = height;\n\t\tchanged();\n\t}\n\n\tvoid changed()\n\t{\n\t\tif (owner != nu");
+		source.append("ll)\n\t\t\towner.invalidate();\n\t}\n\n\tboolean focusable()\n\t{\n\t\treturn isVisible() && isEnabled() && isFocusable();\n\t}\n\n\t@Override\n\tvoid focusabilityChanged()\n\t{\n\t\tif (owner != null)\n\t\t\towner.availabilityChanged(this);\n\t}\n\n\t@Override\n\tpublic boolean requestFocus");
+		source.append("InWindow()\n\t{\n\t\tif (owner == null || !focusable())\n\t\t\treturn false;\n\n\t\towner.focus(this);\n\t\treturn hasFocus();\n\t}\n\n\t@Override\n\tpublic boolean isShowing()\n\t{\n\t\treturn isVisible() && owner != null && owner.isShowing();\n\t}\n\n\tpublic boolean contains(int x, in");
+		source.append("t y)\n\t{\n\t\treturn x >= this.x && y >= this.y && x < this.x + w && y < this.y + h;\n\t}\n\n\tvoid fill(Graphics g, Color color, int x, int y, int width, int height)\n\t{\n\t\tg.setColor(color);\n\t\tg.fillRect(x, y, width, height);\n\t}\n\n\tvoid box(Graphics g, Color color,");
+		source.append(" int x, int y, int width, int height)\n\t{\n\t\tfill(g, color, x, y, width, height);\n\t\tg.setColor(getTheme().getColor(\"border\"));\n\t\tg.drawRect(x, y, width - 1, height - 1);\n\t}\n\n\tvoid text(Graphics g, Color color, String value, int x, int y)\n\t{\n\t\tg.setColor(col");
+		source.append("or);\n\t\tg.drawString(value, x, y + 7);\n\t}\n\n\tvoid click()\n\t{\n\t\tactivate();\n\t}\n\n\tboolean handleKey(KeyEvent event)\n\t{\n\t\treturn false;\n\t}\n\n\tboolean handleTyped(char value)\n\t{\n\t\treturn false;\n\t}\n\n\tvoid activate()\n\t{\n\t}\n\n\tboolean arrow(int delta)\n\t{\n\t\treturn fa");
+		source.append("lse;\n\t}\n\n\tvoid press(int x, int y)\n\t{\n\t}\n\n\tvoid drag(int x, int y)\n\t{\n\t}\n\n\tboolean popup()\n\t{\n\t\treturn false;\n\t}\n\n\tvoid dismiss()\n\t{\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file35()
+	private static String file40()
 	{
 		StringBuilder source = new StringBuilder(2022);
 		source.append("package java.awt;\n\nimport java.awt.event.WindowEvent;\nimport java.awt.event.WindowListener;\nimport java.util.ArrayList;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic abstract class Window extends Component\n{\n\tCanvas canvas;\n\tprivate final ArrayLi");
@@ -1447,7 +2057,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file36()
+	private static String file41()
 	{
 		StringBuilder source = new StringBuilder(578);
 		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class ActionEvent\n{\n\tpublic static final int ACTION_PERFORMED = 1001;\n\n\tprivate final Object source;\n\tprivate final int id;\n\tprivate String command;\n\n\tpublic ActionEvent(Object");
@@ -1456,14 +2066,14 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file37()
+	private static String file42()
 	{
 		StringBuilder source = new StringBuilder(150);
 		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic interface ActionListener\n{\n\tvoid actionPerformed(ActionEvent event);\n}\n");
 		return source.toString();
 	}
 
-	private static String file38()
+	private static String file43()
 	{
 		StringBuilder source = new StringBuilder(915);
 		source.append("package java.awt.event;\n\nimport java.awt.Scrollbar;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class AdjustmentEvent\n{\n\tpublic static final int ADJUSTMENT_VALUE_CHANGED = 601;\n\tpublic static final int UNIT_INCREMENT = 1, UNIT_DECREMENT = 2;\n\tp");
@@ -1473,14 +2083,14 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file39()
+	private static String file44()
 	{
 		StringBuilder source = new StringBuilder(165);
 		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic interface AdjustmentListener\n{\n\tvoid adjustmentValueChanged(AdjustmentEvent event);\n}\n");
 		return source.toString();
 	}
 
-	private static String file40()
+	private static String file45()
 	{
 		StringBuilder source = new StringBuilder(418);
 		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic abstract class ComponentAdapter implements ComponentListener\n{\n\t@Override\n\tpublic void componentResized(ComponentEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void componentMoved(Comp");
@@ -1488,7 +2098,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file41()
+	private static String file46()
 	{
 		StringBuilder source = new StringBuilder(826);
 		source.append("package java.awt.event;\n\nimport java.awt.Component;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic class ComponentEvent\n{\n\tpublic static final int COMPONENT_MOVED = 100;\n\tpublic static final int COMPONENT_RESIZED = 101;\n\tpublic static final int CO");
@@ -1498,7 +2108,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file42()
+	private static String file47()
 	{
 		StringBuilder source = new StringBuilder(290);
 		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic interface ComponentListener\n{\n\tvoid componentResized(ComponentEvent event);\n\tvoid componentMoved(ComponentEvent event);\n\tvoid componentShown(ComponentEvent event);\n\tvoid compon");
@@ -1506,14 +2116,14 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file43()
+	private static String file48()
 	{
 		StringBuilder source = new StringBuilder(255);
 		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic abstract class FocusAdapter implements FocusListener\n{\n\t@Override\n\tpublic void focusGained(FocusEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void focusLost(FocusEvent event)\n\t{\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file44()
+	private static String file49()
 	{
 		StringBuilder source = new StringBuilder(534);
 		source.append("package java.awt.event;\n\nimport java.awt.Component;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic class FocusEvent extends ComponentEvent\n{\n\tpublic static final int FOCUS_GAINED = 1004;\n\tpublic static final int FOCUS_LOST = 1005;\n\n\tprivate final ");
@@ -1522,14 +2132,14 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file45()
+	private static String file50()
 	{
 		StringBuilder source = new StringBuilder(179);
 		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic interface FocusListener\n{\n\tvoid focusGained(FocusEvent event);\n\tvoid focusLost(FocusEvent event);\n}\n");
 		return source.toString();
 	}
 
-	private static String file46()
+	private static String file51()
 	{
 		StringBuilder source = new StringBuilder(2057);
 		source.append("package java.awt.event;\n\nimport java.awt.Component;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic abstract class InputEvent extends ComponentEvent\n{\n\tpublic static final int SHIFT_MASK = 1;\n\tpublic static final int CTRL_MASK = 2;\n\tpublic static f");
@@ -1544,7 +2154,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file47()
+	private static String file52()
 	{
 		StringBuilder source = new StringBuilder(936);
 		source.append("package java.awt.event;\n\nimport java.awt.ItemSelectable;\nimport java.awt.Widget;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class ItemEvent\n{\n\tpublic static final int ITEM_STATE_CHANGED = 701;\n\tpublic static final int SELECTED = 1, DESELECTED ");
@@ -1554,14 +2164,14 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file48()
+	private static String file53()
 	{
 		StringBuilder source = new StringBuilder(147);
 		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic interface ItemListener\n{\n\tvoid itemStateChanged(ItemEvent event);\n}\n");
 		return source.toString();
 	}
 
-	private static String file49()
+	private static String file54()
 	{
 		StringBuilder source = new StringBuilder(304);
 		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic abstract class KeyAdapter implements KeyListener\n{\n\t@Override\n\tpublic void keyTyped(KeyEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void keyPressed(KeyEvent event)\n\t{\n\t}\n\n\t@Override\n");
@@ -1569,7 +2179,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file50()
+	private static String file55()
 	{
 		StringBuilder source = new StringBuilder(5471);
 		source.append("package java.awt.event;\n\nimport java.awt.Component;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic class KeyEvent extends InputEvent\n{\n\tpublic static final int KEY_TYPED = 400;\n\tpublic static final int KEY_PRESSED = 401;\n\tpublic static final int K");
@@ -1597,39 +2207,39 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file51()
+	private static String file56()
 	{
 		StringBuilder source = new StringBuilder(206);
 		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic interface KeyListener\n{\n\tvoid keyTyped(KeyEvent event);\n\tvoid keyPressed(KeyEvent event);\n\tvoid keyReleased(KeyEvent event);\n}\n");
 		return source.toString();
 	}
 
-	private static String file52()
+	private static String file57()
 	{
-		StringBuilder source = new StringBuilder(588);
-		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic abstract class MouseAdapter implements MouseListener, MouseMotionListener\n{\n\t@Override\n\tpublic void mouseClicked(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mousePressed(M");
-		source.append("ouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseReleased(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseEntered(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseExited(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseDragged(MouseEve");
-		source.append("nt event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseMoved(MouseEvent event)\n\t{\n\t}\n}\n");
+		StringBuilder source = new StringBuilder(678);
+		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic abstract class MouseAdapter implements MouseListener, MouseMotionListener, MouseWheelListener\n{\n\t@Override\n\tpublic void mouseClicked(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic");
+		source.append(" void mousePressed(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseReleased(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseEntered(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseExited(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void m");
+		source.append("ouseDragged(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseMoved(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseWheelMoved(MouseWheelEvent event)\n\t{\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file53()
+	private static String file58()
 	{
-		StringBuilder source = new StringBuilder(2329);
+		StringBuilder source = new StringBuilder(2373);
 		source.append("package java.awt.event;\n\nimport java.awt.Component;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic class MouseEvent extends InputEvent\n{\n\tpublic static final int MOUSE_CLICKED = 500;\n\tpublic static final int MOUSE_PRESSED = 501;\n\tpublic static fin");
-		source.append("al int MOUSE_RELEASED = 502;\n\tpublic static final int MOUSE_MOVED = 503;\n\tpublic static final int MOUSE_ENTERED = 504;\n\tpublic static final int MOUSE_EXITED = 505;\n\tpublic static final int MOUSE_DRAGGED = 506;\n\n\tpublic static final int NOBUTTON = 0;\n\tpubl");
-		source.append("ic static final int BUTTON1 = 1;\n\tpublic static final int BUTTON2 = 2;\n\tpublic static final int BUTTON3 = 3;\n\n\tprivate int x, y, button, dx, dy;\n\n\tpublic MouseEvent(Component source, int id, int x, int y, int button)\n\t{\n\t\tthis(source, id, x, y, button, 0)");
-		source.append(";\n\t}\n\n\tpublic MouseEvent(Component source, int id, int x, int y, int button, int modifiers)\n\t{\n\t\tthis(source, id, x, y, button, modifiers, 0, 0);\n\t}\n\n\tpublic MouseEvent(Component source, int id, int x, int y, int button, int modifiers, int dx, int dy)\n\t{\n");
-		source.append("\t\tsuper(source, id, modifiers);\n\t\tthis.x = x;\n\t\tthis.y = y;\n\t\tthis.button = button;\n\t\tthis.dx = dx;\n\t\tthis.dy = dy;\n\t}\n\n\tpublic void reset(int id, int x, int y, int button, int modifiers, int dx, int dy)\n\t{\n\t\tsuper.reset(id, modifiers);\n\t\tthis.x = x;\n\t\tth");
-		source.append("is.y = y;\n\t\tthis.button = button;\n\t\tthis.dx = dx;\n\t\tthis.dy = dy;\n\t}\n\n\tpublic int getX()\n\t{\n\t\treturn x;\n\t}\n\n\tpublic int getY()\n\t{\n\t\treturn y;\n\t}\n\n\tpublic void translatePoint(int dx, int dy)\n\t{\n\t\tx += dx;\n\t\ty += dy;\n\t}\n\n\t@Override\n\tpublic int getModifiers(");
-		source.append(")\n\t{\n\t\tint mask = super.getModifiers();\n\t\tint id = getID();\n\n\t\t// Press, release and click identify the changed button, even after release.\n\t\tif (id == MOUSE_PRESSED || id == MOUSE_RELEASED || id == MOUSE_CLICKED)\n\t\t{\n\t\t\tif (button == BUTTON1)\n\t\t\t\treturn ");
-		source.append("mask | BUTTON1_MASK;\n\n\t\t\tif (button == BUTTON2)\n\t\t\t\treturn mask | BUTTON2_MASK;\n\n\t\t\tif (button == BUTTON3)\n\t\t\t\treturn mask | BUTTON3_MASK;\n\n\t\t\treturn mask;\n\t\t}\n\n\t\tint down = getModifiersEx();\n\n\t\tif ((down & BUTTON1_DOWN_MASK) != 0)\n\t\t\tmask |= BUTTON1_MASK");
-		source.append(";\n\n\t\tif ((down & BUTTON2_DOWN_MASK) != 0)\n\t\t\tmask |= BUTTON2_MASK;\n\n\t\tif ((down & BUTTON3_DOWN_MASK) != 0)\n\t\t\tmask |= BUTTON3_MASK;\n\n\t\treturn mask;\n\t}\n\n\tpublic int getButton()\n\t{\n\t\treturn button;\n\t}\n\n\tpublic int getDeltaX()\n\t{\n\t\treturn dx;\n\t}\n\n\tpublic int");
-		source.append(" getDeltaY()\n\t{\n\t\treturn dy;\n\t}\n}\n");
+		source.append("al int MOUSE_RELEASED = 502;\n\tpublic static final int MOUSE_MOVED = 503;\n\tpublic static final int MOUSE_ENTERED = 504;\n\tpublic static final int MOUSE_EXITED = 505;\n\tpublic static final int MOUSE_DRAGGED = 506;\n\tpublic static final int MOUSE_WHEEL = 507;\n\n");
+		source.append("\tpublic static final int NOBUTTON = 0;\n\tpublic static final int BUTTON1 = 1;\n\tpublic static final int BUTTON2 = 2;\n\tpublic static final int BUTTON3 = 3;\n\n\tprivate int x, y, button, dx, dy;\n\n\tpublic MouseEvent(Component source, int id, int x, int y, int bu");
+		source.append("tton)\n\t{\n\t\tthis(source, id, x, y, button, 0);\n\t}\n\n\tpublic MouseEvent(Component source, int id, int x, int y, int button, int modifiers)\n\t{\n\t\tthis(source, id, x, y, button, modifiers, 0, 0);\n\t}\n\n\tpublic MouseEvent(Component source, int id, int x, int y, in");
+		source.append("t button, int modifiers, int dx, int dy)\n\t{\n\t\tsuper(source, id, modifiers);\n\t\tthis.x = x;\n\t\tthis.y = y;\n\t\tthis.button = button;\n\t\tthis.dx = dx;\n\t\tthis.dy = dy;\n\t}\n\n\tpublic void reset(int id, int x, int y, int button, int modifiers, int dx, int dy)\n\t{\n\t\tsu");
+		source.append("per.reset(id, modifiers);\n\t\tthis.x = x;\n\t\tthis.y = y;\n\t\tthis.button = button;\n\t\tthis.dx = dx;\n\t\tthis.dy = dy;\n\t}\n\n\tpublic int getX()\n\t{\n\t\treturn x;\n\t}\n\n\tpublic int getY()\n\t{\n\t\treturn y;\n\t}\n\n\tpublic void translatePoint(int dx, int dy)\n\t{\n\t\tx += dx;\n\t\ty += ");
+		source.append("dy;\n\t}\n\n\t@Override\n\tpublic int getModifiers()\n\t{\n\t\tint mask = super.getModifiers();\n\t\tint id = getID();\n\n\t\t// Press, release and click identify the changed button, even after release.\n\t\tif (id == MOUSE_PRESSED || id == MOUSE_RELEASED || id == MOUSE_CLICKE");
+		source.append("D)\n\t\t{\n\t\t\tif (button == BUTTON1)\n\t\t\t\treturn mask | BUTTON1_MASK;\n\n\t\t\tif (button == BUTTON2)\n\t\t\t\treturn mask | BUTTON2_MASK;\n\n\t\t\tif (button == BUTTON3)\n\t\t\t\treturn mask | BUTTON3_MASK;\n\n\t\t\treturn mask;\n\t\t}\n\n\t\tint down = getModifiersEx();\n\n\t\tif ((down & BUTT");
+		source.append("ON1_DOWN_MASK) != 0)\n\t\t\tmask |= BUTTON1_MASK;\n\n\t\tif ((down & BUTTON2_DOWN_MASK) != 0)\n\t\t\tmask |= BUTTON2_MASK;\n\n\t\tif ((down & BUTTON3_DOWN_MASK) != 0)\n\t\t\tmask |= BUTTON3_MASK;\n\n\t\treturn mask;\n\t}\n\n\tpublic int getButton()\n\t{\n\t\treturn button;\n\t}\n\n\tpublic int");
+		source.append(" getDeltaX()\n\t{\n\t\treturn dx;\n\t}\n\n\tpublic int getDeltaY()\n\t{\n\t\treturn dy;\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file54()
+	private static String file59()
 	{
 		StringBuilder source = new StringBuilder(297);
 		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic interface MouseListener\n{\n\tvoid mouseClicked(MouseEvent event);\n\tvoid mousePressed(MouseEvent event);\n\tvoid mouseReleased(MouseEvent event);\n\tvoid mouseEntered(MouseEvent event");
@@ -1637,7 +2247,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file55()
+	private static String file60()
 	{
 		StringBuilder source = new StringBuilder(269);
 		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic abstract class MouseMotionAdapter implements MouseMotionListener\n{\n\t@Override\n\tpublic void mouseDragged(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseMoved(MouseEvent e");
@@ -1645,14 +2255,32 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file56()
+	private static String file61()
 	{
 		StringBuilder source = new StringBuilder(187);
 		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic interface MouseMotionListener\n{\n\tvoid mouseDragged(MouseEvent event);\n\tvoid mouseMoved(MouseEvent event);\n}\n");
 		return source.toString();
 	}
 
-	private static String file57()
+	private static String file62()
+	{
+		StringBuilder source = new StringBuilder(1039);
+		source.append("package java.awt.event;\n\nimport java.awt.Component;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\npublic class MouseWheelEvent extends MouseEvent\n{\n\tpublic static final int WHEEL_UNIT_SCROLL = 0;\n\tpublic static final int WHEEL_BLOCK_SCROLL = 1;\n\tpublic ");
+		source.append("static final int WHEEL_DELTA = 120;\n\n\tprivate int rotation, delta;\n\n\tpublic MouseWheelEvent(Component source, int x, int y, int rotation, int modifiers)\n\t{\n\t\tsuper(source, MOUSE_WHEEL, x, y, NOBUTTON, modifiers);\n\t\tthis.rotation = rotation;\n\t\tdelta = rota");
+		source.append("tion * WHEEL_DELTA;\n\t}\n\n\tpublic void reset(int x, int y, int rotation, int delta, int modifiers)\n\t{\n\t\tsuper.reset(MOUSE_WHEEL, x, y, NOBUTTON, modifiers, 0, 0);\n\t\tthis.rotation = rotation;\n\t\tthis.delta = delta;\n\t}\n\n\tpublic int getScrollType()\n\t{\n\t\treturn ");
+		source.append("WHEEL_UNIT_SCROLL;\n\t}\n\n\tpublic int getScrollAmount()\n\t{\n\t\treturn 1;\n\t}\n\n\tpublic int getWheelRotation()\n\t{\n\t\treturn rotation;\n\t}\n\n\tpublic double getPreciseWheelRotation()\n\t{\n\t\treturn (double) delta / WHEEL_DELTA;\n\t}\n\n\tpublic int getUnitsToScroll()\n\t{\n\t\tret");
+		source.append("urn rotation;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file63()
+	{
+		StringBuilder source = new StringBuilder(158);
+		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\npublic interface MouseWheelListener\n{\n\tvoid mouseWheelMoved(MouseWheelEvent event);\n}\n");
+		return source.toString();
+	}
+
+	private static String file64()
 	{
 		StringBuilder source = new StringBuilder(383);
 		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class TextEvent\n{\n\tpublic static final int TEXT_VALUE_CHANGED = 900;\n\n\tprivate final Object source;\n\tprivate final int id;\n\n\tpublic TextEvent(Object source, int id)\n\t{\n\t\tthis.s");
@@ -1660,14 +2288,32 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file58()
+	private static String file65()
 	{
 		StringBuilder source = new StringBuilder(147);
 		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic interface TextListener\n{\n\tvoid textValueChanged(TextEvent event);\n}\n");
 		return source.toString();
 	}
 
-	private static String file59()
+	private static String file66()
+	{
+		StringBuilder source = new StringBuilder(929);
+		source.append("package java.awt.event;\n\nimport java.awt.Component;\n\n/**\n * A pointer keeps its ID from press until release or cancellation.\n * Coordinates are in the frame's logical client area.\n *\n * @author Konloch\n * @date 12/21/2026\n */\npublic class TouchEvent exten");
+		source.append("ds InputEvent\n{\n\tpublic static final int TOUCH_PRESSED = 1500;\n\tpublic static final int TOUCH_MOVED = 1501;\n\tpublic static final int TOUCH_RELEASED = 1502;\n\tpublic static final int TOUCH_CANCELLED = 1503;\n\n\tprivate int pointerId, x, y;\n\n\tpublic TouchEvent");
+		source.append("(Component source, int id, int pointerId, int x, int y)\n\t{\n\t\tsuper(source, id, 0);\n\t\tthis.pointerId = pointerId;\n\t\tthis.x = x;\n\t\tthis.y = y;\n\t}\n\n\tpublic void reset(int id, int pointerId, int x, int y)\n\t{\n\t\tsuper.reset(id, 0);\n\t\tthis.pointerId = pointerId;");
+		source.append("\n\t\tthis.x = x;\n\t\tthis.y = y;\n\t}\n\n\tpublic int getPointerId()\n\t{\n\t\treturn pointerId;\n\t}\n\n\tpublic int getX()\n\t{\n\t\treturn x;\n\t}\n\n\tpublic int getY()\n\t{\n\t\treturn y;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file67()
+	{
+		StringBuilder source = new StringBuilder(260);
+		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\npublic interface TouchListener\n{\n\tvoid touchPressed(TouchEvent event);\n\tvoid touchMoved(TouchEvent event);\n\tvoid touchReleased(TouchEvent event);\n\tvoid touchCancelled(TouchEvent event");
+		source.append(");\n}\n");
+		return source.toString();
+	}
+
+	private static String file68()
 	{
 		StringBuilder source = new StringBuilder(595);
 		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic abstract class WindowAdapter implements WindowListener\n{\n\t@Override\n\tpublic void windowOpened(WindowEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void windowClosing(WindowEvent event)");
@@ -1676,7 +2322,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file60()
+	private static String file69()
 	{
 		StringBuilder source = new StringBuilder(627);
 		source.append("package java.awt.event;\n\nimport java.awt.Window;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic class WindowEvent extends ComponentEvent\n{\n\tpublic static final int WINDOW_OPENED = 200;\n\tpublic static final int WINDOW_CLOSING = 201;\n\tpublic static ");
@@ -1685,7 +2331,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file61()
+	private static String file70()
 	{
 		StringBuilder source = new StringBuilder(398);
 		source.append("package java.awt.event;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic interface WindowListener\n{\n\tvoid windowOpened(WindowEvent event);\n\tvoid windowClosing(WindowEvent event);\n\tvoid windowClosed(WindowEvent event);\n\tvoid windowIconified(WindowEve");
@@ -1693,7 +2339,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file62()
+	private static String file71()
 	{
 		StringBuilder source = new StringBuilder(4437);
 		source.append("package java.awt.image;\n\nimport java.awt.Graphics;\nimport java.awt.Image;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic class BufferedImage extends Image\n{\n\tpublic static final int TYPE_INT_RGB = 1;\n\tpublic static final int TYPE_INT_ARGB = 2;\n\tpu");
@@ -1717,28 +2363,40 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file63()
+	private static String file72()
 	{
-		StringBuilder source = new StringBuilder(551);
-		source.append("package java.awt.image;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic abstract class DataBuffer\n{\n\tpublic static final int TYPE_INT = 3;\n\tprivate final int size, offset;\n\n\tDataBuffer(int size, int offset)\n\t{\n\t\tthis.size = size;\n\t\tthis.offset = of");
-		source.append("fset;\n\t}\n\n\tpublic int getDataType()\n\t{\n\t\treturn TYPE_INT;\n\t}\n\n\tpublic int getSize()\n\t{\n\t\treturn size;\n\t}\n\n\tpublic int getOffset()\n\t{\n\t\treturn offset;\n\t}\n\n\tpublic int getNumBanks()\n\t{\n\t\treturn 1;\n\t}\n\n\tpublic abstract int getElem(int index);\n\n\tpublic abstra");
-		source.append("ct void setElem(int index, int value);\n}\n");
+		StringBuilder source = new StringBuilder(556);
+		source.append("package java.awt.image;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic abstract class DataBuffer\n{\n\tpublic static final int TYPE_INT = 3;\n\tint size;\n\tprivate final int offset;\n\n\tDataBuffer(int size, int offset)\n\t{\n\t\tthis.size = size;\n\t\tthis.offset");
+		source.append(" = offset;\n\t}\n\n\tpublic int getDataType()\n\t{\n\t\treturn TYPE_INT;\n\t}\n\n\tpublic int getSize()\n\t{\n\t\treturn size;\n\t}\n\n\tpublic int getOffset()\n\t{\n\t\treturn offset;\n\t}\n\n\tpublic int getNumBanks()\n\t{\n\t\treturn 1;\n\t}\n\n\tpublic abstract int getElem(int index);\n\n\tpublic a");
+		source.append("bstract void setElem(int index, int value);\n}\n");
 		return source.toString();
 	}
 
-	private static String file64()
+	private static String file73()
 	{
-		StringBuilder source = new StringBuilder(1296);
+		StringBuilder source = new StringBuilder(1726);
 		source.append("package java.awt.image;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic final class DataBufferInt extends DataBuffer\n{\n\t// Leave room for the array header when converting the pixel count to bytes.\n\tstatic final int MAX_SIZE = 0x7FFFFFFF / 4 - 16;\n\t");
-		source.append("private final int[] data;\n\n\tpublic DataBufferInt(int size)\n\t{\n\t\tsuper(size, 0);\n\n\t\tif (size < 0 || size > MAX_SIZE)\n\t\t\tthrow new IllegalArgumentException(\"Invalid pixel buffer size\");\n\n\t\tdata = new int[size];\n\t}\n\n\tpublic DataBufferInt(int[] data, int size");
-		source.append(")\n\t{\n\t\tthis(data, size, 0);\n\t}\n\n\tpublic DataBufferInt(int[] data, int size, int offset)\n\t{\n\t\tsuper(size, offset);\n\n\t\tif (data == null)\n\t\t\tthrow new NullPointerException(\"Missing pixel buffer\");\n\n\t\tif (size < 0 || offset < 0 || offset > data.length - size)");
-		source.append("\n\t\t\tthrow new IllegalArgumentException(\"Invalid pixel buffer range\");\n\n\t\tthis.data = data;\n\t}\n\n\tpublic int[] getData()\n\t{\n\t\treturn data;\n\t}\n\n\t@Override\n\tpublic int getElem(int index)\n\t{\n\t\tif (index < 0 || index >= getSize())\n\t\t\tthrow new IndexOutOfBoundsE");
-		source.append("xception(\"Invalid pixel index\");\n\n\t\treturn data[getOffset() + index];\n\t}\n\n\t@Override\n\tpublic void setElem(int index, int value)\n\t{\n\t\tif (index < 0 || index >= getSize())\n\t\t\tthrow new IndexOutOfBoundsException(\"Invalid pixel index\");\n\n\t\tdata[getOffset() + ");
-		source.append("index] = value;\n\t}\n}\n");
+		source.append("private final int[] data;\n\n\tpublic static int[] ensureCapacity(int[] pixels, int width, int height)\n\t{\n\t\tif (width <= 0 || height <= 0 || width > MAX_SIZE / height)\n\t\t\tthrow new IllegalArgumentException(\"Invalid image size\");\n\n\t\tint size = width * height;");
+		source.append("\n\n\t\tif (pixels == null)\n\t\t\treturn new int[size];\n\n\t\tif (pixels.length >= size)\n\t\t\treturn pixels;\n\n\t\tint capacity = Math.min(MAX_SIZE, pixels.length * 2);\n\t\treturn new int[Math.max(size, capacity)];\n\t}\n\n\tpublic DataBufferInt(int size)\n\t{\n\t\tsuper(size, 0);\n");
+		source.append("\n\t\tif (size < 0 || size > MAX_SIZE)\n\t\t\tthrow new IllegalArgumentException(\"Invalid pixel buffer size\");\n\n\t\tdata = new int[size];\n\t}\n\n\tpublic DataBufferInt(int[] data, int size)\n\t{\n\t\tthis(data, size, 0);\n\t}\n\n\tpublic DataBufferInt(int[] data, int size, int ");
+		source.append("offset)\n\t{\n\t\tsuper(size, offset);\n\n\t\tif (data == null)\n\t\t\tthrow new NullPointerException(\"Missing pixel buffer\");\n\n\t\tif (size < 0 || offset < 0 || offset > data.length - size)\n\t\t\tthrow new IllegalArgumentException(\"Invalid pixel buffer range\");\n\n\t\tthis.da");
+		source.append("ta = data;\n\t}\n\n\tpublic int[] getData()\n\t{\n\t\treturn data;\n\t}\n\n\t@Override\n\tpublic int getElem(int index)\n\t{\n\t\tif (index < 0 || index >= getSize())\n\t\t\tthrow new IndexOutOfBoundsException(\"Invalid pixel index\");\n\n\t\treturn data[getOffset() + index];\n\t}\n\n\t@Over");
+		source.append("ride\n\tpublic void setElem(int index, int value)\n\t{\n\t\tif (index < 0 || index >= getSize())\n\t\t\tthrow new IndexOutOfBoundsException(\"Invalid pixel index\");\n\n\t\tdata[getOffset() + index] = value;\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file65()
+	private static String file74()
+	{
+		StringBuilder source = new StringBuilder(1212);
+		source.append("package java.awt.image;\n\nimport java.platform.FrameBuffer;\n\n/**\n * Owns the writable image used by a component between paints.\n *\n * @author Konloch\n * @date 12/20/2026\n */\npublic final class DrawingSurface\n{\n\tpublic final BufferedImage image;\n\tpublic fin");
+		source.append("al FrameBuffer buffer;\n\n\tprivate DrawingSurface(int width, int height, int type, int[] pixels)\n\t{\n\t\timage = new BufferedImage(width, height, type, pixels, 0);\n\t\timage.getRaster().resizable = true;\n\t\tbuffer = FrameBuffer.wrap(image);\n\t}\n\n\tpublic static Dra");
+		source.append("wingSurface resize(DrawingSurface surface, int width, int height, int type)\n\t{\n\t\tif (surface != null && surface.image.getType() != type)\n\t\t\tthrow new IllegalArgumentException(\"Invalid surface type\");\n\n\t\tint[] previous = surface == null ? null : surface.im");
+		source.append("age.getRaster().getDataBuffer().getData();\n\t\tint[] pixels = DataBufferInt.ensureCapacity(previous, width, height);\n\n\t\tif (pixels != previous)\n\t\t\treturn new DrawingSurface(width, height, type, pixels);\n\n\t\tint size = width * height;\n\t\tfor (int i = 0; i < si");
+		source.append("ze; i++)\n\t\t\tpixels[i] = 0;\n\n\t\tWritableRaster raster = surface.image.getRaster();\n\t\traster.width = width;\n\t\traster.height = height;\n\t\traster.getDataBuffer().size = size;\n\t\treturn surface;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file75()
 	{
 		StringBuilder source = new StringBuilder(363);
 		source.append("package java.awt.image;\n\nimport java.awt.Image;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic interface ImageObserver\n{\n\tint WIDTH = 1;\n\tint HEIGHT = 2;\n\tint PROPERTIES = 4;\n\tint SOMEBITS = 8;\n\tint FRAMEBITS = 16;\n\tint ALLBITS = 32;\n\tint ERROR = ");
@@ -1746,22 +2404,32 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file66()
+	private static String file76()
 	{
-		StringBuilder source = new StringBuilder(443);
-		source.append("package java.awt.image;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic class Raster\n{\n\tprivate final int width, height;\n\tprivate final DataBufferInt data;\n\n\tRaster(int width, int height, DataBufferInt data)\n\t{\n\t\tthis.width = width;\n\t\tthis.height =");
-		source.append(" height;\n\t\tthis.data = data;\n\t}\n\n\tpublic int getWidth()\n\t{\n\t\treturn width;\n\t}\n\n\tpublic int getHeight()\n\t{\n\t\treturn height;\n\t}\n\n\tpublic DataBufferInt getDataBuffer()\n\t{\n\t\treturn data;\n\t}\n}\n");
+		StringBuilder source = new StringBuilder(506);
+		source.append("package java.awt.image;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic class Raster\n{\n\tint width, height;\n\tboolean resizable;\n\tprivate final DataBufferInt data;\n\n\tRaster(int width, int height, DataBufferInt data)\n\t{\n\t\tthis.width = width;\n\t\tthis.he");
+		source.append("ight = height;\n\t\tthis.data = data;\n\t}\n\n\tpublic int getWidth()\n\t{\n\t\treturn width;\n\t}\n\n\tpublic boolean isResizable()\n\t{\n\t\treturn resizable;\n\t}\n\n\tpublic int getHeight()\n\t{\n\t\treturn height;\n\t}\n\n\tpublic DataBufferInt getDataBuffer()\n\t{\n\t\treturn data;\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file67()
+	private static String file77()
 	{
 		StringBuilder source = new StringBuilder(214);
 		source.append("package java.awt.image;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\npublic class WritableRaster extends Raster\n{\n\tWritableRaster(int width, int height, DataBufferInt data)\n\t{\n\t\tsuper(width, height, data);\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file68()
+	private static String file78()
+	{
+		StringBuilder source = new StringBuilder(789);
+		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/20/2026\n */\npublic final class Clipboard\n{\n\tprivate Clipboard()\n\t{\n\t}\n\n\t/**\n\t * Reads text with LF line breaks. Returns -1 if unavailable or the required\n\t * length without copying if the destinat");
+		source.append("ion is too small.\n\t */\n\tpublic static int read(char[] text, int offset, int length)\n\t{\n\t\tif (text == null || offset < 0 || length < 0 || offset > text.length - length)\n\t\t\treturn -1;\n\n\t\treturn ClipboardBackend.read(text, offset, length);\n\t}\n\n\t/**\n\t * Retur");
+		source.append("ns true once the system owns the copied text.\n\t */\n\tpublic static boolean write(char[] text, int offset, int length)\n\t{\n\t\tif (text == null || offset < 0 || length < 0 || offset > text.length - length)\n\t\t\treturn false;\n\n\t\treturn ClipboardBackend.write(text");
+		source.append(", offset, length);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file79()
 	{
 		StringBuilder source = new StringBuilder(287);
 		source.append("package java.platform;\n\nimport java.awt.image.BufferedImage;\n\n/**\n * @author Konloch\n * @date 12/19/2026\n */\nfinal class DisplayBuffer\n{\n\tstatic FrameBuffer allocate(int width, int height)\n\t{\n\t\treturn FrameBuffer.wrap(new BufferedImage(width, height, Buff");
@@ -1769,18 +2437,19 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file69()
+	private static String file80()
 	{
-		StringBuilder source = new StringBuilder(1180);
-		source.append("package java.platform;\n\nimport java.awt.Canvas;\nimport java.awt.image.BufferedImage;\n\n/**\n * Drawing surface for a canvas or an existing image.\n *\n * @author Konloch\n * @date 12/19/2026\n */\npublic abstract class FrameBuffer\n{\n\tfinal int width, height;\n\n\tF");
-		source.append("rameBuffer(int width, int height)\n\t{\n\t\tthis.width = width;\n\t\tthis.height = height;\n\t}\n\n\tpublic static FrameBuffer create(int width, int height)\n\t{\n\t\treturn DisplayBuffer.allocate(width, height);\n\t}\n\n\tpublic static FrameBuffer wrap(BufferedImage image)\n\t{\n");
-		source.append("\t\treturn new FrameBufferBackend(image);\n\t}\n\n\tpublic abstract void present(Canvas canvas);\n\n\tpublic abstract void setRGB(int x, int y, int rgb);\n\n\tabstract void fill(int index, int width, int height, int rgb);\n\n\tpublic final void fillRect(int x, int y, int");
-		source.append(" width, int height, int rgb)\n\t{\n\t\tif (width <= 0 || height <= 0 || x <= -width || y <= -height || x >= this.width || y >= this.height)\n\t\t\treturn;\n\n\t\tif (x < 0)\n\t\t{\n\t\t\twidth += x;\n\t\t\tx = 0;\n\t\t}\n\n\t\tif (y < 0)\n\t\t{\n\t\t\theight += y;\n\t\t\ty = 0;\n\t\t}\n\n\t\tif (width >");
-		source.append(" this.width - x)\n\t\t\twidth = this.width - x;\n\n\t\tif (height > this.height - y)\n\t\t\theight = this.height - y;\n\n\t\tfill(y * this.width + x, width, height, rgb);\n\t}\n}\n");
+		StringBuilder source = new StringBuilder(1323);
+		source.append("package java.platform;\n\nimport java.awt.Canvas;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.Raster;\n\n/**\n * Drawing surface for a canvas or an existing image.\n *\n * @author Konloch\n * @date 12/19/2026\n */\npublic abstract class FrameBuffer\n{");
+		source.append("\n\tint width, height;\n\tRaster layout;\n\n\tFrameBuffer(int width, int height)\n\t{\n\t\tthis.width = width;\n\t\tthis.height = height;\n\t}\n\n\tpublic static FrameBuffer create(int width, int height)\n\t{\n\t\treturn DisplayBuffer.allocate(width, height);\n\t}\n\n\tpublic static F");
+		source.append("rameBuffer wrap(BufferedImage image)\n\t{\n\t\treturn new FrameBufferBackend(image);\n\t}\n\n\tpublic abstract void present(Canvas canvas);\n\n\tpublic abstract void setRGB(int x, int y, int rgb);\n\n\tabstract void fill(int index, int width, int height, int rgb);\n\n\tpubl");
+		source.append("ic final void fillRect(int x, int y, int width, int height, int rgb)\n\t{\n\t\tif (layout != null)\n\t\t{\n\t\t\tthis.width = layout.getWidth();\n\t\t\tthis.height = layout.getHeight();\n\t\t}\n\n\t\tif (width <= 0 || height <= 0 || x <= -width || y <= -height || x >= this.widt");
+		source.append("h || y >= this.height)\n\t\t\treturn;\n\n\t\tif (x < 0)\n\t\t{\n\t\t\twidth += x;\n\t\t\tx = 0;\n\t\t}\n\n\t\tif (y < 0)\n\t\t{\n\t\t\theight += y;\n\t\t\ty = 0;\n\t\t}\n\n\t\tif (width > this.width - x)\n\t\t\twidth = this.width - x;\n\n\t\tif (height > this.height - y)\n\t\t\theight = this.height - y;\n\n\t\tfil");
+		source.append("l(y * this.width + x, width, height, rgb);\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file70()
+	private static String file81()
 	{
 		StringBuilder source = new StringBuilder(467);
 		source.append("package java.platform;\n\nimport java.awt.image.BufferedImage;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class FrameBufferBackend extends ImageBuffer\n{\n\tFrameBufferBackend(BufferedImage image)\n\t{\n\t\tsuper(image);\n\t}\n\n\t@Override\n\tvoid fill(int[] p");
@@ -1788,7 +2457,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file71()
+	private static String file82()
 	{
 		StringBuilder source = new StringBuilder(542);
 		source.append("package java.platform;\n\nimport java.awt.Canvas;\nimport java.awt.image.BufferedImage;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class GameBuffer extends BufferedImage\n{\n\tprivate final FrameBuffer buffer;\n\n\tGameBuffer(int width, int height)\n\t{\n\t");
@@ -1797,108 +2466,98 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file72()
+	private static String file83()
 	{
-		StringBuilder source = new StringBuilder(3716);
+		StringBuilder source = new StringBuilder(4188);
 		source.append("package java.platform;\n\nimport java.awt.Canvas;\nimport java.awt.Frame;\nimport java.awt.Graphics;\nimport java.awt.event.*;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic abstract class GameCanvas extends Canvas implements KeyListener, MouseListener");
-		source.append(", MouseMotionListener, FocusListener\n{\n\tpublic static final int LEFT = 37, RIGHT = 39, ACTION = 32, ESCAPE = 27, POINTER_BUTTON = 1;\n\tprotected boolean separatePointer;\n\tprivate static final long STEP = 1000000000L / 60;\n\tprivate GameBuffer image;\n\tprivat");
-		source.append("e int keys;\n\tprivate long stamp, elapsed;\n\n\tprotected void step()\n\t{\n\t}\n\n\tprotected void draw()\n\t{\n\t}\n\n\tprotected void keyChanged(int key, boolean pressed)\n\t{\n\t}\n\n\tprotected void pointerMoved(int x, int y)\n\t{\n\t}\n\n\tprotected void lostFocus()\n\t{\n\t}\n\n\tpublic");
-		source.append(" static boolean hasPointer()\n\t{\n\t\treturn WindowSystem.HAS_POINTER;\n\t}\n\n\tpublic final void run(String title, int width, int height)\n\t{\n\t\timage = new GameBuffer(width, height);\n\n\t\tFrame frame = new Frame(title);\n\t\tsetSize(width, height);\n\t\taddKeyListener(th");
-		source.append("is);\n\t\taddMouseListener(this);\n\t\taddMouseMotionListener(this);\n\t\taddFocusListener(this);\n\n\t\tframe.add(this);\n\t\tframe.pack();\n\t\tstamp = System.nanoTime();\n\t\tframe.setVisible(true);\n\t\tframe.run();\n\t}\n\n\tpublic final void fillRect(int x, int y, int width, int");
-		source.append(" height, int color)\n\t{\n\t\tif (width <= 0 || height <= 0 || x <= -width || y <= -height || x >= image.getWidth() || y >= image.getHeight())\n\t\t\treturn;\n\n\t\tint stride = image.getWidth();\n\t\tint start = Math.max(0, x), top = Math.max(0, y);\n\t\tint end = start + ");
-		source.append("Math.min(stride - start, width - (start - x));\n\t\tint bottom = top + Math.min(image.getHeight() - top, height - (top - y));\n\n\t\timage.fill(start, top, end, bottom, color);\n\t}\n\n\t@Override\n\tpublic void paint(Graphics graphics)\n\t{\n\t\tlong now = System.nanoTime(");
-		source.append(");\n\t\tlong delta = now - stamp;\n\t\tstamp = now;\n\t\telapsed += delta > 100000000L ? 100000000L : delta;\n\n\t\twhile (elapsed >= STEP)\n\t\t{\n\t\t\tstep();\n\t\t\telapsed -= STEP;\n\t\t}\n\n\t\tdraw();\n\t\timage.present(this);\n\t}\n\n\tprivate void key(int code, boolean pressed)\n\t{\n\t\ti");
-		source.append("nt mask;\n\n\t\tif (code == LEFT)\n\t\t\tmask = 1;\n\t\telse if (code == RIGHT)\n\t\t\tmask = 2;\n\t\telse if (code == ACTION)\n\t\t\tmask = 4;\n\t\telse if (code == ESCAPE)\n\t\t\tmask = 16;\n\t\telse\n\t\t\treturn;\n\n\t\tupdate(code, mask, pressed);\n\t}\n\n\tprivate void update(int code, int mas");
-		source.append("k, boolean pressed)\n\t{\n\t\tint previous = keys;\n\t\tkeys = pressed ? keys | mask : keys & ~mask;\n\n\t\tif (code == ACTION && !separatePointer)\n\t\t\tmask = 12;\n\n\t\tif (((previous & mask) != 0) != ((keys & mask) != 0))\n\t\t\tkeyChanged(code, pressed);\n\t}\n\n\t@Override\n\tpu");
-		source.append("blic void keyPressed(KeyEvent event)\n\t{\n\t\tkey(event.getKeyCode(), true);\n\t}\n\n\t@Override\n\tpublic void keyReleased(KeyEvent event)\n\t{\n\t\tkey(event.getKeyCode(), false);\n\t}\n\n\t@Override\n\tpublic void mousePressed(MouseEvent event)\n\t{\n\t\tmouseMoved(event);\n\t\tupda");
-		source.append("te(separatePointer ? POINTER_BUTTON : ACTION, 8, true);\n\t}\n\n\t@Override\n\tpublic void mouseReleased(MouseEvent event)\n\t{\n\t\tupdate(separatePointer ? POINTER_BUTTON : ACTION, 8, false);\n\t}\n\n\t@Override\n\tpublic void mouseMoved(MouseEvent event)\n\t{\n\t\tint width =");
-		source.append(" getWidth(), height = getHeight();\n\t\tif (width <= 0 || height <= 0)\n\t\t\treturn;\n\n\t\tpointerMoved(event.getX() * image.getWidth() / width, event.getY() * image.getHeight() / height);\n\t}\n\n\t@Override\n\tpublic void mouseDragged(MouseEvent event)\n\t{\n\t\tmouseMoved(");
-		source.append("event);\n\t}\n\n\t@Override\n\tpublic void focusLost(FocusEvent event)\n\t{\n\t\tkeys = 0;\n\t\tlostFocus();\n\t}\n\n\t@Override\n\tpublic void focusGained(FocusEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void keyTyped(KeyEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseClicked(Mou");
-		source.append("seEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseEntered(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseExited(MouseEvent event)\n\t{\n\t}\n}\n");
+		source.append(", MouseMotionListener, FocusListener\n{\n\tpublic static final int LEFT = 37, RIGHT = 39, ACTION = 32, ESCAPE = 27, POINTER_BUTTON = 1;\n\tprotected boolean separatePointer;\n\tprivate static final long STEP = 1000000000L / 60;\n\tprivate Frame frame;\n\tprivate Gam");
+		source.append("eBuffer image;\n\tprivate int keys;\n\tprivate long stamp, elapsed;\n\n\tprotected void step()\n\t{\n\t}\n\n\tprotected void draw()\n\t{\n\t}\n\n\tprotected void keyChanged(int key, boolean pressed)\n\t{\n\t}\n\n\tprotected void pointerMoved(int x, int y)\n\t{\n\t}\n\n\tprotected void lost");
+		source.append("Focus()\n\t{\n\t}\n\n\tpublic static boolean hasPointer()\n\t{\n\t\treturn WindowSystem.HAS_POINTER;\n\t}\n\n\tpublic final void run(String title, int width, int height)\n\t{\n\t\tif (frame != null && frame.isVisible())\n\t\t\tthrow new IllegalStateException(\"Game is already runni");
+		source.append("ng\");\n\n\t\tif (image == null || image.getWidth() != width || image.getHeight() != height)\n\t\t\timage = new GameBuffer(width, height);\n\t\telse\n\t\t\timage.fill(0, 0, width, height, 0);\n\n\t\tsetSize(width, height);\n\n\t\tif (frame == null)\n\t\t{\n\t\t\tFrame window = new Fram");
+		source.append("e(title);\n\t\t\twindow.add(this);\n\t\t\tframe = window;\n\t\t\taddKeyListener(this);\n\t\t\taddMouseListener(this);\n\t\t\taddMouseMotionListener(this);\n\t\t\taddFocusListener(this);\n\t\t\tframe.pack();\n\t\t}\n\t\telse\n\t\t{\n\t\t\tframe.setTitle(title);\n\n\t\t\tif (isPreferredSizeSet())\n\t\t\t\tf");
+		source.append("rame.pack();\n\t\t\telse\n\t\t\t\tframe.setSize(width, height);\n\t\t}\n\n\t\tkeys = 0;\n\t\telapsed = 0;\n\t\tstamp = System.nanoTime();\n\t\tframe.setVisible(true);\n\t\tframe.run();\n\t}\n\n\tpublic final void fillRect(int x, int y, int width, int height, int color)\n\t{\n\t\tif (width <= ");
+		source.append("0 || height <= 0 || x <= -width || y <= -height || x >= image.getWidth() || y >= image.getHeight())\n\t\t\treturn;\n\n\t\tint stride = image.getWidth();\n\t\tint start = Math.max(0, x), top = Math.max(0, y);\n\t\tint end = start + Math.min(stride - start, width - (star");
+		source.append("t - x));\n\t\tint bottom = top + Math.min(image.getHeight() - top, height - (top - y));\n\n\t\timage.fill(start, top, end, bottom, color);\n\t}\n\n\t@Override\n\tpublic void paint(Graphics graphics)\n\t{\n\t\tlong now = System.nanoTime();\n\t\tlong delta = now - stamp;\n\t\tstamp");
+		source.append(" = now;\n\t\telapsed += delta > 100000000L ? 100000000L : delta;\n\n\t\twhile (elapsed >= STEP)\n\t\t{\n\t\t\tstep();\n\t\t\telapsed -= STEP;\n\t\t}\n\n\t\tdraw();\n\t\timage.present(this);\n\t}\n\n\tprivate void key(int code, boolean pressed)\n\t{\n\t\tint mask;\n\n\t\tif (code == LEFT)\n\t\t\tmask ");
+		source.append("= 1;\n\t\telse if (code == RIGHT)\n\t\t\tmask = 2;\n\t\telse if (code == ACTION)\n\t\t\tmask = 4;\n\t\telse if (code == ESCAPE)\n\t\t\tmask = 16;\n\t\telse\n\t\t\treturn;\n\n\t\tupdate(code, mask, pressed);\n\t}\n\n\tprivate void update(int code, int mask, boolean pressed)\n\t{\n\t\tint previous ");
+		source.append("= keys;\n\t\tkeys = pressed ? keys | mask : keys & ~mask;\n\n\t\tif (code == ACTION && !separatePointer)\n\t\t\tmask = 12;\n\n\t\tif (((previous & mask) != 0) != ((keys & mask) != 0))\n\t\t\tkeyChanged(code, pressed);\n\t}\n\n\t@Override\n\tpublic void keyPressed(KeyEvent event)\n\t");
+		source.append("{\n\t\tkey(event.getKeyCode(), true);\n\t}\n\n\t@Override\n\tpublic void keyReleased(KeyEvent event)\n\t{\n\t\tkey(event.getKeyCode(), false);\n\t}\n\n\t@Override\n\tpublic void mousePressed(MouseEvent event)\n\t{\n\t\tmouseMoved(event);\n\t\tupdate(separatePointer ? POINTER_BUTTON : ");
+		source.append("ACTION, 8, true);\n\t}\n\n\t@Override\n\tpublic void mouseReleased(MouseEvent event)\n\t{\n\t\tupdate(separatePointer ? POINTER_BUTTON : ACTION, 8, false);\n\t}\n\n\t@Override\n\tpublic void mouseMoved(MouseEvent event)\n\t{\n\t\tint width = getWidth(), height = getHeight();\n\t\ti");
+		source.append("f (width <= 0 || height <= 0)\n\t\t\treturn;\n\n\t\tpointerMoved(event.getX() * image.getWidth() / width, event.getY() * image.getHeight() / height);\n\t}\n\n\t@Override\n\tpublic void mouseDragged(MouseEvent event)\n\t{\n\t\tmouseMoved(event);\n\t}\n\n\t@Override\n\tpublic void fo");
+		source.append("cusLost(FocusEvent event)\n\t{\n\t\tkeys = 0;\n\t\tlostFocus();\n\t}\n\n\t@Override\n\tpublic void focusGained(FocusEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void keyTyped(KeyEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseClicked(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpubl");
+		source.append("ic void mouseEntered(MouseEvent event)\n\t{\n\t}\n\n\t@Override\n\tpublic void mouseExited(MouseEvent event)\n\t{\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file73()
+	private static String file84()
 	{
-		StringBuilder source = new StringBuilder(1296);
+		StringBuilder source = new StringBuilder(1367);
 		source.append("package java.platform;\n\nimport java.awt.Canvas;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\n\n/**\n * @author Konloch\n * @date 12/19/2026\n */\nabstract class ImageBuffer extends FrameBuffer\n{\n\tprivate final BufferedImage image;\n");
 		source.append("\tprivate final int[] pixels;\n\tprivate final int offset, type;\n\n\tImageBuffer(BufferedImage image)\n\t{\n\t\tsuper(image.getWidth(), image.getHeight());\n\t\tDataBufferInt buffer = image.getRaster().getDataBuffer();\n\t\tthis.image = image;\n\t\tpixels = buffer.getData()");
-		source.append(";\n\t\toffset = buffer.getOffset();\n\t\ttype = image.getType();\n\t}\n\n\t@Override\n\tpublic void present(Canvas canvas)\n\t{\n\t\tcanvas.present(image);\n\t}\n\n\t@Override\n\tpublic void setRGB(int x, int y, int rgb)\n\t{\n\t\timage.setRGB(x, y, rgb);\n\t}\n\n\tabstract void fill(int[]");
-		source.append(" pixels, int index, int stride, int width, int height, int rgb);\n\n\t@Override\n\tvoid fill(int index, int width, int height, int rgb)\n\t{\n\t\tif (type == BufferedImage.TYPE_INT_BGR || type == BufferedImage.TYPE_INT_ABGR)\n\t\t\trgb = (rgb & 0xFF00FF00) | (rgb & 255");
-		source.append(") << 16 | (rgb >> 16 & 255);\n\n\t\tif (type == BufferedImage.TYPE_INT_RGB || type == BufferedImage.TYPE_INT_BGR)\n\t\t\trgb &= 0xFFFFFF;\n\n\t\tindex += offset;\n\n\t\tif (width == 1 && height == 1)\n\t\t\tpixels[index] = rgb;\n\t\telse\n\t\t\tfill(pixels, index, this.width, width");
-		source.append(", height, rgb);\n\t}\n}\n");
+		source.append(";\n\t\toffset = buffer.getOffset();\n\t\ttype = image.getType();\n\n\t\tif (image.getRaster().isResizable())\n\t\t\tlayout = image.getRaster();\n\t}\n\n\t@Override\n\tpublic void present(Canvas canvas)\n\t{\n\t\tcanvas.present(image);\n\t}\n\n\t@Override\n\tpublic void setRGB(int x, int ");
+		source.append("y, int rgb)\n\t{\n\t\timage.setRGB(x, y, rgb);\n\t}\n\n\tabstract void fill(int[] pixels, int index, int stride, int width, int height, int rgb);\n\n\t@Override\n\tvoid fill(int index, int width, int height, int rgb)\n\t{\n\t\tif (type == BufferedImage.TYPE_INT_BGR || type =");
+		source.append("= BufferedImage.TYPE_INT_ABGR)\n\t\t\trgb = (rgb & 0xFF00FF00) | (rgb & 255) << 16 | (rgb >> 16 & 255);\n\n\t\tif (type == BufferedImage.TYPE_INT_RGB || type == BufferedImage.TYPE_INT_BGR)\n\t\t\trgb &= 0xFFFFFF;\n\n\t\tindex += offset;\n\n\t\tif (width == 1 && height == 1)\n");
+		source.append("\t\t\tpixels[index] = rgb;\n\t\telse\n\t\t\tfill(pixels, index, this.width, width, height, rgb);\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file74()
+	private static String file85()
 	{
-		StringBuilder source = new StringBuilder(6764);
+		StringBuilder source = new StringBuilder(908);
+		source.append("package java.awt;\n\n/**\n * @author Konloch\n * @date 12/20/2026\n */\nfinal class WinFont\n{\n\tstatic int pointer(long value)\n\t{\n\t\treturn (int) value;\n\t}\n\n\t@Import(\"gdi32.dll\")\n\tstatic native int CreateCompatibleDC(int dc);\n\n\t@Import(\"gdi32.dll\")\n\tstatic native");
+		source.append(" int CreateBitmap(int width, int height, int planes, int bits, int pixels);\n\n\t@Import(\"gdi32.dll\")\n\tstatic native int CreateFontIndirectW(int font);\n\n\t@Import(\"gdi32.dll\")\n\tstatic native int SelectObject(int dc, int object);\n\n\t@Import(\"gdi32.dll\")\n\tstatic");
+		source.append(" native int PatBlt(int dc, int x, int y, int width, int height, int operation);\n\n\t@Import(\"gdi32.dll\")\n\tstatic native int TextOutW(int dc, int x, int y, int text, int length);\n\n\t@Import(\"gdi32.dll\")\n\tstatic native int GetBitmapBits(int bitmap, int count, ");
+		source.append("int pixels);\n\n\t@Import(\"gdi32.dll\")\n\tstatic native int DeleteDC(int dc);\n\n\t@Import(\"gdi32.dll\")\n\tstatic native int DeleteObject(int object);\n}\n");
+		return source.toString();
+	}
+
+	private static String file86()
+	{
+		StringBuilder source = new StringBuilder(1658);
+		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/20/2026\n */\nclass WinClipboard\n{\n\tprivate static final int CF_UNICODETEXT = 13, GMEM_MOVEABLE = 2;\n\n\tstatic boolean open(long window)\n\t{\n\t\treturn OpenClipboard((int) window) != 0;\n\t}\n\n\tstatic long");
+		source.append(" get()\n\t{\n\t\treturn GetClipboardData(CF_UNICODETEXT) & 0xFFFFFFFFL;\n\t}\n\n\tstatic boolean set(long memory)\n\t{\n\t\treturn SetClipboardData(CF_UNICODETEXT, (int) memory) != 0;\n\t}\n\n\tstatic long allocate(int size)\n\t{\n\t\treturn GlobalAlloc(GMEM_MOVEABLE, size) & 0xF");
+		source.append("FFFFFFFL;\n\t}\n\n\tstatic long size(long memory)\n\t{\n\t\treturn GlobalSize((int) memory) & 0xFFFFFFFFL;\n\t}\n\n\tstatic long lock(long memory)\n\t{\n\t\treturn GlobalLock((int) memory) & 0xFFFFFFFFL;\n\t}\n\n\tstatic void unlock(long memory)\n\t{\n\t\tGlobalUnlock((int) memory);\n\t");
+		source.append("}\n\n\tstatic void free(long memory)\n\t{\n\t\tGlobalFree((int) memory);\n\t}\n\n\tstatic char read(long address)\n\t{\n\t\treturn (char) MAGIC.rMem16((int) address);\n\t}\n\n\tstatic void write(long address, char c)\n\t{\n\t\tMAGIC.wMem16((int) address, (short) c);\n\t}\n\n\t@Import(\"us");
+		source.append("er32.dll\")\n\tprivate static native int OpenClipboard(int window);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int GetClipboardData(int format);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int SetClipboardData(int format, int memory);\n\n\t@Import(\"kerne");
+		source.append("l32.dll\")\n\tprivate static native int GlobalAlloc(int flags, int size);\n\n\t@Import(\"kernel32.dll\")\n\tprivate static native int GlobalSize(int memory);\n\n\t@Import(\"kernel32.dll\")\n\tprivate static native int GlobalLock(int memory);\n\n\t@Import(\"kernel32.dll\")\n\tpri");
+		source.append("vate static native int GlobalUnlock(int memory);\n\n\t@Import(\"kernel32.dll\")\n\tprivate static native int GlobalFree(int memory);\n}\n");
+		return source.toString();
+	}
+
+	private static String file87()
+	{
+		StringBuilder source = new StringBuilder(6652);
 		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\nclass WinWindow\n{\n\tprivate static final int WS_OVERLAPPEDWINDOW = 0x00CF0000;\n\tprivate static final int CW_USEDEFAULT = 0x80000000;\n\tprivate static final int SRCCOPY = 0x00CC0020;\n\tpri");
-		source.append("vate static int instance, atom;\n\tprivate static int[] bitmap, bounds, point;\n\n\tprivate static char[] wide(String text)\n\t{\n\t\tchar[] buffer = new char[text.length() + 1];\n\t\ttext.getChars(0, text.length(), buffer, 0);\n\t\treturn buffer;\n\t}\n\n\tstatic void init()");
-		source.append("\n\t{\n\t\tif (atom != 0)\n\t\t\treturn;\n\n\t\t// Register a native window procedure. Java handles queued input before dispatch.\n\t\tinstance = GetModuleHandleW(0);\n\t\tchar[] name = wide(\"JaxonFrame\");\n\t\tint[] window = new int[12];\n\t\twindow[0] = 48;\n\t\twindow[2] = (int) ");
-		source.append("NativeLibrary.resolve(\"user32.dll\", \"DefWindowProcW\");\n\t\twindow[5] = instance;\n\t\twindow[7] = LoadCursorW(0, 32512);\n\t\twindow[10] = MAGIC.addr(name[0]);\n\t\tatom = RegisterClassExW(MAGIC.addr(window[0])) & 0xFFFF;\n\t\tif (atom == 0)\n\t\t\tthrow new RuntimeExcepti");
-		source.append("on(\"Could not register window class\");\n\n\t\tbounds = new int[4];\n\t\tpoint = new int[2];\n\n\t\t// BITMAPINFOHEADER followed by the BI_BITFIELDS masks for RGBA bytes.\n\t\tbitmap = new int[13];\n\t\tbitmap[0] = 40;\n\t\tbitmap[3] = 32 << 16 | 1;\n\t\tbitmap[4] = 3;\n\t\tbitmap[");
-		source.append("10] = 0x000000FF;\n\t\tbitmap[11] = 0x0000FF00;\n\t\tbitmap[12] = 0x00FF0000;\n\t}\n\n\tprivate static void adjust(int width, int height)\n\t{\n\t\tbounds[0] = 0;\n\t\tbounds[1] = 0;\n\t\tbounds[2] = width;\n\t\tbounds[3] = height;\n\n\t\tif (AdjustWindowRect(MAGIC.addr(bounds[0]), W");
-		source.append("S_OVERLAPPEDWINDOW, 0) == 0)\n\t\t\tthrow new RuntimeException(\"Could not calculate window size\");\n\t}\n\n\tstatic int create(String title, int width, int height)\n\t{\n\t\tadjust(width, height);\n\t\tchar[] caption = wide(title);\n\t\tint window = CreateWindowExW(0, atom, ");
-		source.append("MAGIC.addr(caption[0]), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, 0,\n\t\t\t\tbounds[2] - bounds[0], bounds[3] - bounds[1], 0, 0, instance, 0);\n\n\t\tif (window != 0)\n\t\t\tShowWindow(window, 5);\n\n\t\treturn window;\n\t}\n\n\tstatic void setTitle(int window, String title)\n\t{\n\t\tc");
-		source.append("har[] caption = wide(title);\n\t\tSetWindowTextW(window, MAGIC.addr(caption[0]));\n\t}\n\n\tstatic void resize(int window, int width, int height)\n\t{\n\t\tadjust(width, height);\n\t\tSetWindowPos(window, 0, 0, 0, bounds[2] - bounds[0], bounds[3] - bounds[1], 0x16);\n\t}\n\n");
-		source.append("\tstatic void destroy(int window)\n\t{\n\t\tDestroyWindow(window);\n\t}\n\n\tstatic boolean isWindow(int window)\n\t{\n\t\treturn IsWindow(window) != 0;\n\t}\n\n\tstatic boolean focused(int window)\n\t{\n\t\treturn window != 0 && GetFocus() == window;\n\t}\n\n\tstatic void clientSize(i");
-		source.append("nt window, int[] rect)\n\t{\n\t\tif (GetClientRect(window, MAGIC.addr(rect[0])) == 0)\n\t\t{\n\t\t\trect[2] = 0;\n\t\t\trect[3] = 0;\n\t\t}\n\t}\n\n\tstatic boolean peek(int[] message)\n\t{\n\t\treturn PeekMessageW(MAGIC.addr(message[0]), 0, 0, 0, 1) != 0;\n\t}\n\n\tstatic void dispatch(i");
-		source.append("nt[] message)\n\t{\n\t\tint address = MAGIC.addr(message[0]);\n\t\tTranslateMessage(address);\n\t\tDispatchMessageW(address);\n\t}\n\n\tstatic boolean keyDown(int key)\n\t{\n\t\treturn (GetKeyState(key) & 0x8000) != 0;\n\t}\n\n\tstatic void capture(int window)\n\t{\n\t\tif (window == 0");
-		source.append(")\n\t\t\tReleaseCapture();\n\t\telse\n\t\t\tSetCapture(window);\n\t}\n\n\tstatic void wheel(int window, int x, int y, int steps)\n\t{\n\t\tpoint[0] = x;\n\t\tpoint[1] = y;\n\n\t\tif (ScreenToClient(window, MAGIC.addr(point[0])) != 0)\n\t\t\tWindowSystem.dispatchWheel(point[0], point[1],");
-		source.append(" steps);\n\t}\n\n\tstatic void center(int window, int x, int y)\n\t{\n\t\tpoint[0] = x;\n\t\tpoint[1] = y;\n\n\t\tif (ClientToScreen(window, MAGIC.addr(point[0])) != 0)\n\t\t\tSetCursorPos(point[0], point[1]);\n\t}\n\n\tstatic void cursor(boolean visible)\n\t{\n\t\tShowCursor(visible ?");
-		source.append(" 1 : 0);\n\t}\n\n\tstatic void sleep(int millis)\n\t{\n\t\tSleep(millis);\n\t}\n\n\tstatic void present(int window, int[] pixels, int offset, int width, int height, int destWidth, int destHeight)\n\t{\n\t\tif (width <= 0 || height <= 0 || offset < 0 || offset > pixels.length");
-		source.append(" || height > (pixels.length - offset) / width)\n\t\t\tthrow new IndexOutOfBoundsException(\"Invalid framebuffer range\");\n\n\t\tif (window == 0 || destWidth <= 0 || destHeight <= 0)\n\t\t\treturn;\n\n\t\tbitmap[1] = width;\n\t\tbitmap[2] = -height;\n\n\t\tint dc = GetDC(window);");
-		source.append("\n\n\t\ttry\n\t\t{\n\t\t\tif (dc != 0)\n\t\t\t\tStretchDIBits(dc, 0, 0, destWidth, destHeight, 0, 0, width, height, MAGIC.addr(pixels[offset]), MAGIC.addr(bitmap[0]), 0, SRCCOPY);\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tif (dc != 0)\n\t\t\t\tReleaseDC(window, dc);\n\t\t}\n\t}\n\n\t@Import(\"kernel32.dll");
-		source.append("\")\n\tprivate static native int GetModuleHandleW(int name);\n\n\t@Import(\"kernel32.dll\")\n\tprivate static native void Sleep(int millis);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int RegisterClassExW(int windowClass);\n\n\t@Import(\"user32.dll\")\n\tprivate stati");
-		source.append("c native int LoadCursorW(int module, int name);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int AdjustWindowRect(int rect, int style, int menu);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int CreateWindowExW(int extended, int name, int title, int s");
-		source.append("tyle, int x, int y,\n\t\t\tint width, int height, int parent, int menu, int module, int data);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int ShowWindow(int window, int command);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int SetWindowTextW(int window");
-		source.append(", int title);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int SetWindowPos(int window, int after, int x, int y, int width, int height, int flags);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int DestroyWindow(int window);\n\n\t@Import(\"user32.dll\")\n\tpr");
-		source.append("ivate static native int IsWindow(int window);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int GetFocus();\n\n\t@Import(\"user32.dll\")\n\tprivate static native int GetClientRect(int window, int rect);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int PeekMes");
-		source.append("sageW(int message, int window, int min, int max, int remove);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int TranslateMessage(int message);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int DispatchMessageW(int message);\n\n\t@Import(\"user32.dll\")\n\tpriv");
-		source.append("ate static native int GetKeyState(int key);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int SetCapture(int window);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int ReleaseCapture();\n\n\t@Import(\"user32.dll\")\n\tprivate static native int ClientToScreen(i");
-		source.append("nt window, int point);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int ScreenToClient(int window, int point);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int SetCursorPos(int x, int y);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int ShowCursor(i");
-		source.append("nt visible);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int GetDC(int window);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int ReleaseDC(int window, int dc);\n\n\t@Import(\"gdi32.dll\")\n\tprivate static native int StretchDIBits(int dc, int x, int y, int ");
-		source.append("width, int height, int sourceX, int sourceY,\n\t\t\tint sourceWidth, int sourceHeight, int pixels, int info, int usage, int operation);\n}\n");
+		source.append("vate static int instance, atom;\n\tprivate static int[] bitmap, bounds, point;\n\n\tstatic int window;\n\tstatic int[] message;\n\n\tstatic void init(char[] name)\n\t{\n\t\tif (atom != 0)\n\t\t\treturn;\n\n\t\tmessage = new int[8];\n\t\tbounds = new int[4];\n\t\tpoint = new int[2];\n\n");
+		source.append("\t\t// BITMAPINFOHEADER followed by the BI_BITFIELDS masks for RGBA bytes.\n\t\tbitmap = new int[13];\n\t\tbitmap[0] = 40;\n\t\tbitmap[3] = 32 << 16 | 1;\n\t\tbitmap[4] = 3;\n\t\tbitmap[10] = 0x000000FF;\n\t\tbitmap[11] = 0x0000FF00;\n\t\tbitmap[12] = 0x00FF0000;\n\n\t\t// Register");
+		source.append(" a native window procedure. Java handles queued input before dispatch.\n\t\tinstance = GetModuleHandleW(0);\n\n\t\tint[] windowClass = new int[12];\n\t\twindowClass[0] = 48;\n\t\twindowClass[2] = (int) NativeLibrary.resolve(\"user32.dll\", \"DefWindowProcW\");\n\t\twindowCla");
+		source.append("ss[5] = instance;\n\t\twindowClass[7] = LoadCursorW(0, 32512);\n\t\twindowClass[10] = MAGIC.addr(name[0]);\n\t\tatom = RegisterClassExW(MAGIC.addr(windowClass[0])) & 0xFFFF;\n\n\t\tif (atom == 0)\n\t\t\tthrow new RuntimeException(\"Could not register window class\");\n\t}\n\n\tp");
+		source.append("rivate static void adjust(int width, int height)\n\t{\n\t\tbounds[0] = 0;\n\t\tbounds[1] = 0;\n\t\tbounds[2] = width;\n\t\tbounds[3] = height;\n\n\t\tif (AdjustWindowRect(MAGIC.addr(bounds[0]), WS_OVERLAPPEDWINDOW, 0) == 0)\n\t\t\tthrow new RuntimeException(\"Could not calculat");
+		source.append("e window size\");\n\t}\n\n\tstatic int create(char[] caption, int width, int height)\n\t{\n\t\tadjust(width, height);\n\t\tint window = CreateWindowExW(0, atom, MAGIC.addr(caption[0]), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, 0,\n\t\t\t\tbounds[2] - bounds[0], bounds[3] - bounds");
+		source.append("[1], 0, 0, instance, 0);\n\n\t\tif (window != 0)\n\t\t\tShowWindow(window, 5);\n\n\t\treturn window;\n\t}\n\n\tstatic void setTitle(int window, char[] caption)\n\t{\n\t\tSetWindowTextW(window, MAGIC.addr(caption[0]));\n\t}\n\n\tstatic void resize(int window, int width, int height)\n");
+		source.append("\t{\n\t\tadjust(width, height);\n\t\tSetWindowPos(window, 0, 0, 0, bounds[2] - bounds[0], bounds[3] - bounds[1], 0x16);\n\t}\n\n\tstatic void destroy(int window)\n\t{\n\t\tDestroyWindow(window);\n\t}\n\n\tstatic boolean isWindow(int window)\n\t{\n\t\treturn IsWindow(window) != 0;\n\t");
+		source.append("}\n\n\tstatic boolean focused(int window)\n\t{\n\t\treturn window != 0 && GetFocus() == window;\n\t}\n\n\tstatic void clientSize(int window, int[] rect)\n\t{\n\t\tif (GetClientRect(window, MAGIC.addr(rect[0])) == 0)\n\t\t{\n\t\t\trect[2] = 0;\n\t\t\trect[3] = 0;\n\t\t}\n\t}\n\n\tstatic boole");
+		source.append("an peek(int[] message)\n\t{\n\t\treturn PeekMessageW(MAGIC.addr(message[0]), 0, 0, 0, 1) != 0;\n\t}\n\n\tstatic void dispatch(int[] message)\n\t{\n\t\tint address = MAGIC.addr(message[0]);\n\t\tTranslateMessage(address);\n\t\tDispatchMessageW(address);\n\t}\n\n\tstatic boolean key");
+		source.append("Down(int key)\n\t{\n\t\treturn (GetKeyState(key) & 0x8000) != 0;\n\t}\n\n\tstatic void capture(int window)\n\t{\n\t\tif (window == 0)\n\t\t\tReleaseCapture();\n\t\telse\n\t\t\tSetCapture(window);\n\t}\n\n\tstatic void wheel(int window, int x, int y, int delta, int modifiers)\n\t{\n\t\tpoint");
+		source.append("[0] = x;\n\t\tpoint[1] = y;\n\n\t\tif (ScreenToClient(window, MAGIC.addr(point[0])) != 0)\n\t\t\tWindowSystem.dispatchWheel(point[0], point[1], delta, modifiers);\n\t}\n\n\tstatic void center(int window, int x, int y)\n\t{\n\t\tpoint[0] = x;\n\t\tpoint[1] = y;\n\n\t\tif (ClientToScr");
+		source.append("een(window, MAGIC.addr(point[0])) != 0)\n\t\t\tSetCursorPos(point[0], point[1]);\n\t}\n\n\tstatic void cursor(boolean visible)\n\t{\n\t\tShowCursor(visible ? 1 : 0);\n\t}\n\n\tstatic void sleep(int millis)\n\t{\n\t\tSleep(millis);\n\t}\n\n\tstatic void present(int window, int[] pixel");
+		source.append("s, int offset, int width, int height, int destWidth, int destHeight)\n\t{\n\t\tif (width <= 0 || height <= 0 || offset < 0 || offset > pixels.length || height > (pixels.length - offset) / width)\n\t\t\tthrow new IndexOutOfBoundsException(\"Invalid framebuffer range");
+		source.append("\");\n\n\t\tif (window == 0 || destWidth <= 0 || destHeight <= 0)\n\t\t\treturn;\n\n\t\tbitmap[1] = width;\n\t\tbitmap[2] = -height;\n\n\t\tint dc = GetDC(window);\n\n\t\ttry\n\t\t{\n\t\t\tif (dc != 0)\n\t\t\t\tStretchDIBits(dc, 0, 0, destWidth, destHeight, 0, 0, width, height, MAGIC.addr(p");
+		source.append("ixels[offset]), MAGIC.addr(bitmap[0]), 0, SRCCOPY);\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tif (dc != 0)\n\t\t\t\tReleaseDC(window, dc);\n\t\t}\n\t}\n\n\t@Import(\"kernel32.dll\")\n\tprivate static native int GetModuleHandleW(int name);\n\n\t@Import(\"kernel32.dll\")\n\tprivate static native void ");
+		source.append("Sleep(int millis);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int RegisterClassExW(int windowClass);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int LoadCursorW(int module, int name);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int AdjustWindowR");
+		source.append("ect(int rect, int style, int menu);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int CreateWindowExW(int extended, int name, int title, int style, int x, int y,\n\t\t\tint width, int height, int parent, int menu, int module, int data);\n\n\t@Import(\"user32.dll");
+		source.append("\")\n\tprivate static native int ShowWindow(int window, int command);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int SetWindowTextW(int window, int title);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int SetWindowPos(int window, int after, int x, int ");
+		source.append("y, int width, int height, int flags);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int DestroyWindow(int window);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int IsWindow(int window);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int GetFocus();\n\n\t@");
+		source.append("Import(\"user32.dll\")\n\tprivate static native int GetClientRect(int window, int rect);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int PeekMessageW(int message, int window, int min, int max, int remove);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int");
+		source.append(" TranslateMessage(int message);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int DispatchMessageW(int message);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int GetKeyState(int key);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int SetCapture(int wi");
+		source.append("ndow);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int ReleaseCapture();\n\n\t@Import(\"user32.dll\")\n\tprivate static native int ClientToScreen(int window, int point);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int ScreenToClient(int window, int point);");
+		source.append("\n\n\t@Import(\"user32.dll\")\n\tprivate static native int SetCursorPos(int x, int y);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int ShowCursor(int visible);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int GetDC(int window);\n\n\t@Import(\"user32.dll\")\n\tpriv");
+		source.append("ate static native int ReleaseDC(int window, int dc);\n\n\t@Import(\"gdi32.dll\")\n\tprivate static native int StretchDIBits(int dc, int x, int y, int width, int height, int sourceX, int sourceY,\n\t\t\tint sourceWidth, int sourceHeight, int pixels, int info, int usa");
+		source.append("ge, int operation);\n}\n");
 		return source.toString();
 	}
 
-	private static String file75()
-	{
-		StringBuilder source = new StringBuilder(7266);
-		source.append("package java.platform;\n\nimport java.awt.event.InputEvent;\nimport java.awt.event.KeyEvent;\nimport java.awt.event.MouseEvent;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\nclass WindowBackend\n{\n\tprivate static final int WM_CLOSE = 0x10, WM_QUIT = 0x12;\n\tp");
-		source.append("rivate static final int WM_KEYDOWN = 0x100, WM_KEYUP = 0x101, WM_CHAR = 0x102;\n\tprivate static final int WM_SYSKEYDOWN = 0x104, WM_SYSKEYUP = 0x105;\n\tprivate static final int WM_MOUSEMOVE = 0x200, WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202;\n\tprivate sta");
-		source.append("tic final int WM_RBUTTONDOWN = 0x204, WM_RBUTTONUP = 0x205;\n\tprivate static final int WM_MBUTTONDOWN = 0x207, WM_MBUTTONUP = 0x208;\n\tprivate static final int WM_MOUSEWHEEL = 0x20A, WHEEL_DELTA = 120;\n\n\tprivate static int window, width, height, buttons, wh");
-		source.append("eelDelta;\n\tprivate static int[] rect, message;\n\tprivate static boolean focused, locked;\n\n\tstatic void open(String title, int w, int h)\n\t{\n\t\tWinWindow.init();\n\n\t\tif (rect == null)\n\t\t{\n\t\t\trect = new int[4];\n\t\t\tmessage = new int[8];\n\t\t}\n\n\t\twindow = WinWindow");
-		source.append(".create(title, w, h);\n\t\tif (window == 0)\n\t\t\tthrow new RuntimeException(\"Could not create Windows frame\");\n\n\t\twidth = w;\n\t\theight = h;\n\t}\n\n\tstatic void close()\n\t{\n\t\tsetPointerLock(false);\n\n\t\tif (buttons != 0)\n\t\t\tWinWindow.capture(0);\n\n\t\tif (window != 0 && ");
-		source.append("WinWindow.isWindow(window))\n\t\t\tWinWindow.destroy(window);\n\n\t\twindow = 0;\n\t\tbuttons = 0;\n\t\twheelDelta = 0;\n\t\tfocused = false;\n\t}\n\n\tstatic void setTitle(String title)\n\t{\n\t\tWinWindow.setTitle(window, title);\n\t}\n\n\tstatic void resize(int w, int h)\n\t{\n\t\tWinWind");
-		source.append("ow.resize(window, w, h);\n\t}\n\n\tstatic void present(int[] pixels, int offset, int w, int h)\n\t{\n\t\tif (width > 0 && height > 0)\n\t\t\tWinWindow.present(window, pixels, offset, w, h, width, height);\n\t}\n\n\tstatic void setPointerLock(boolean lock)\n\t{\n\t\tif (locked ==");
-		source.append(" lock || lock && !WinWindow.focused(window))\n\t\t\treturn;\n\n\t\tlocked = lock;\n\t\tWinWindow.cursor(!lock);\n\n\t\tif (lock)\n\t\t\tWinWindow.center(window, width / 2, height / 2);\n\t}\n\n\tprivate static int modifiers()\n\t{\n\t\tint flags = buttons;\n\n\t\tif (WinWindow.keyDown(0x");
-		source.append("10))\n\t\t\tflags |= InputEvent.SHIFT_DOWN_MASK;\n\n\t\tif (WinWindow.keyDown(0x11))\n\t\t\tflags |= InputEvent.CTRL_DOWN_MASK;\n\n\t\tif (WinWindow.keyDown(0x12))\n\t\t\tflags |= InputEvent.ALT_DOWN_MASK;\n\n\t\tif (WinWindow.keyDown(0x5B) || WinWindow.keyDown(0x5C))\n\t\t\tflags |");
-		source.append("= InputEvent.META_DOWN_MASK;\n\n\t\treturn flags;\n\t}\n\n\tprivate static int keyCode(int key)\n\t{\n\t\tswitch (key)\n\t\t{\n\t\t\tcase 0x0D:\n\t\t\t\treturn KeyEvent.VK_ENTER;\n\t\t\tcase 0x2C:\n\t\t\t\treturn KeyEvent.VK_PRINTSCREEN;\n\t\t\tcase 0x2D:\n\t\t\t\treturn KeyEvent.VK_INSERT;\n\t\t\tcase");
-		source.append(" 0x2E:\n\t\t\t\treturn KeyEvent.VK_DELETE;\n\t\t\tcase 0x2F:\n\t\t\t\treturn KeyEvent.VK_HELP;\n\t\t\tcase 0x5B:\n\t\t\tcase 0x5C:\n\t\t\t\treturn KeyEvent.VK_WINDOWS;\n\t\t\tcase 0x5D:\n\t\t\t\treturn KeyEvent.VK_CONTEXT_MENU;\n\t\t\tcase 0xBA:\n\t\t\t\treturn KeyEvent.VK_SEMICOLON;\n\t\t\tcase 0xBB:\n\t");
-		source.append("\t\t\treturn KeyEvent.VK_EQUALS;\n\t\t\tcase 0xBC:\n\t\t\t\treturn KeyEvent.VK_COMMA;\n\t\t\tcase 0xBD:\n\t\t\t\treturn KeyEvent.VK_MINUS;\n\t\t\tcase 0xBE:\n\t\t\t\treturn KeyEvent.VK_PERIOD;\n\t\t\tcase 0xBF:\n\t\t\t\treturn KeyEvent.VK_SLASH;\n\t\t\tcase 0xDB:\n\t\t\t\treturn KeyEvent.VK_OPEN_BRACKE");
-		source.append("T;\n\t\t\tcase 0xDC:\n\t\t\t\treturn KeyEvent.VK_BACK_SLASH;\n\t\t\tcase 0xDD:\n\t\t\t\treturn KeyEvent.VK_CLOSE_BRACKET;\n\t\t\tdefault:\n\t\t\t\treturn key;\n\t\t}\n\t}\n\n\tprivate static void mouse(int type, int x, int y)\n\t{\n\t\tif (type == WM_MOUSEMOVE)\n\t\t{\n\t\t\tint id = buttons == 0 ? Mo");
-		source.append("useEvent.MOUSE_MOVED : MouseEvent.MOUSE_DRAGGED;\n\n\t\t\tif (locked)\n\t\t\t{\n\t\t\t\tint dx = x - width / 2;\n\t\t\t\tint dy = y - height / 2;\n\t\t\t\tif (dx == 0 && dy == 0)\n\t\t\t\t\treturn;\n\n\t\t\t\tWinWindow.center(window, width / 2, height / 2);\n\t\t\t\tWindowSystem.dispatchMouse(id");
-		source.append(", x, y, MouseEvent.NOBUTTON, modifiers(), dx, dy);\n\t\t\t}\n\t\t\telse\n\t\t\t\tWindowSystem.dispatchMouse(id, x, y, MouseEvent.NOBUTTON, modifiers());\n\n\t\t\treturn;\n\t\t}\n\n\t\tint button;\n\n\t\tif (type == WM_LBUTTONDOWN || type == WM_LBUTTONUP)\n\t\t\tbutton = MouseEvent.BUTTON");
-		source.append("1;\n\t\telse if (type == WM_MBUTTONDOWN || type == WM_MBUTTONUP)\n\t\t\tbutton = MouseEvent.BUTTON2;\n\t\telse if (type == WM_RBUTTONDOWN || type == WM_RBUTTONUP)\n\t\t\tbutton = MouseEvent.BUTTON3;\n\t\telse\n\t\t\treturn;\n\n\t\tint mask = InputEvent.BUTTON1_DOWN_MASK << (butto");
-		source.append("n - 1);\n\n\t\tif (type == WM_LBUTTONDOWN || type == WM_MBUTTONDOWN || type == WM_RBUTTONDOWN)\n\t\t{\n\t\t\tif (buttons == 0)\n\t\t\t\tWinWindow.capture(window);\n\n\t\t\tbuttons |= mask;\n\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_PRESSED, x, y, button, modifiers());\n\t\t}");
-		source.append("\n\t\telse\n\t\t{\n\t\t\tboolean pressed = (buttons & mask) != 0;\n\t\t\tbuttons &= ~mask;\n\n\t\t\tif (buttons == 0)\n\t\t\t\tWinWindow.capture(0);\n\n\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_RELEASED, x, y, button, modifiers());\n\n\t\t\tif (pressed && window != 0 && x >= 0 && ");
-		source.append("y >= 0 && x < width && y < height)\n\t\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_CLICKED, x, y, button, modifiers());\n\t\t}\n\t}\n\n\tprivate static void pump()\n\t{\n\t\t// Bound each pass so a busy input queue cannot starve the frame callback.\n\t\tfor (int i = 0; i");
-		source.append(" < 256 && window != 0 && WinWindow.peek(message); i++)\n\t\t{\n\t\t\tint type = message[1];\n\n\t\t\tif (type == WM_QUIT || message[0] == window && type == WM_CLOSE)\n\t\t\t{\n\t\t\t\tWindowSystem.dispatchClose();\n\t\t\t\treturn;\n\t\t\t}\n\n\t\t\tif (message[0] == window)\n\t\t\t{\n\t\t\t\tint co");
-		source.append("de = message[2];\n\t\t\t\tint data = message[3];\n\n\t\t\t\tif (type == WM_KEYDOWN || type == WM_SYSKEYDOWN)\n\t\t\t\t\tWindowSystem.dispatchKey(KeyEvent.KEY_PRESSED, keyCode(code), KeyEvent.CHAR_UNDEFINED, modifiers());\n\t\t\t\telse if (type == WM_KEYUP || type == WM_SYSKEYU");
-		source.append("P)\n\t\t\t\t\tWindowSystem.dispatchKey(KeyEvent.KEY_RELEASED, keyCode(code), KeyEvent.CHAR_UNDEFINED, modifiers());\n\t\t\t\telse if (type == WM_CHAR)\n\t\t\t\t\tWindowSystem.dispatchKey(KeyEvent.KEY_TYPED, KeyEvent.VK_UNDEFINED, code == 13 ? 10 : code, modifiers());\n\t\t\t\t");
-		source.append("else if (type >= WM_MOUSEMOVE && type <= WM_MBUTTONUP)\n\t\t\t\t\tmouse(type, (short) data, data >> 16);\n\t\t\t\telse if (type == WM_MOUSEWHEEL)\n\t\t\t\t{\n\t\t\t\t\twheelDelta -= code >> 16;\n\t\t\t\t\tint steps = wheelDelta / WHEEL_DELTA;\n\t\t\t\t\twheelDelta %= WHEEL_DELTA;\n\n\t\t\t\t\tif");
-		source.append(" (steps != 0)\n\t\t\t\t\t\tWinWindow.wheel(window, (short) data, data >> 16, steps);\n\t\t\t\t}\n\t\t\t}\n\n\t\t\tif (window != 0)\n\t\t\t\tWinWindow.dispatch(message);\n\t\t}\n\n\t\t// DefWindowProcW handles synchronous messages, including title-bar close and resize.\n\t\tif (window == 0)\n");
-		source.append("\t\t\treturn;\n\n\t\tif (!WinWindow.isWindow(window))\n\t\t{\n\t\t\tWindowSystem.dispatchClose();\n\t\t\treturn;\n\t\t}\n\n\t\tboolean active = WinWindow.focused(window);\n\n\t\tif (active != focused)\n\t\t{\n\t\t\tfocused = active;\n\n\t\t\tif (!focused)\n\t\t\t{\n\t\t\t\tsetPointerLock(false);\n\n\t\t\t\tif ");
-		source.append("(buttons != 0)\n\t\t\t\t{\n\t\t\t\t\tbuttons = 0;\n\t\t\t\t\tWinWindow.capture(0);\n\t\t\t\t}\n\t\t\t}\n\n\t\t\tWindowSystem.dispatchFocus(focused);\n\t\t}\n\n\t\tif (window == 0)\n\t\t\treturn;\n\n\t\tWinWindow.clientSize(window, rect);\n\n\t\tif (width != rect[2] || height != rect[3])\n\t\t{\n\t\t\twidth = re");
-		source.append("ct[2];\n\t\t\theight = rect[3];\n\t\t\tWindowSystem.dispatchResize(width, height);\n\t\t}\n\t}\n\n\tstatic void run()\n\t{\n\t\tlong next = System.nanoTime();\n\n\t\ttry\n\t\t{\n\t\t\twhile (WindowSystem.isOpen())\n\t\t\t{\n\t\t\t\tpump();\n\n\t\t\t\tif (!WindowSystem.isOpen())\n\t\t\t\t\tbreak;\n\n\t\t\t\tif (wi");
-		source.append("dth == 0 || height == 0)\n\t\t\t\t{\n\t\t\t\t\tWinWindow.sleep(16);\n\t\t\t\t\tcontinue;\n\t\t\t\t}\n\n\t\t\t\tlong now = System.nanoTime();\n\n\t\t\t\tif (now < next)\n\t\t\t\t{\n\t\t\t\t\tWinWindow.sleep((int) ((next - now) / 1000000L));\n\t\t\t\t\tcontinue;\n\t\t\t\t}\n\n\t\t\t\tWindowSystem.dispatchFrame();\n\t\t\t\t");
-		source.append("next += 16666667L;\n\n\t\t\t\tif (next < now)\n\t\t\t\t\tnext = now + 16666667L;\n\t\t\t}\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tWindowSystem.close();\n\t\t}\n\t}\n}\n");
-		return source.toString();
-	}
-
-	private static String file76()
+	private static String file88()
 	{
 		StringBuilder source = new StringBuilder(291);
 		source.append("package gba;\n\n/**\n * @author Konloch\n * @date 12/19/2026\n */\npublic class Input\n{\n\tpublic static final int A = 1, START = 8, RIGHT = 16, LEFT = 32;\n\n\t@Link\n\tpublic static native void scanKeys();\n\n\t@Link\n\tpublic static native char keysHeld();\n\n\t@Link\n\tpubl");
@@ -1906,7 +2565,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file77()
+	private static String file89()
 	{
 		StringBuilder source = new StringBuilder(568);
 		source.append("package gba;\n\n/**\n * @author Konloch\n * @date 12/19/2026\n */\npublic class Video\n{\n\tpublic static void mode3()\n\t{\n\t\tMAGIC.wMem16(0x04000000, (short) 0x403);\n\t}\n\n\tpublic static void waitForVBlank()\n\t{\n\t\twhile (MAGIC.rMem16(0x04000006) >= 160)\n\t\t{\n\t\t}\n\n\t\twhi");
@@ -1915,7 +2574,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file78()
+	private static String file90()
 	{
 		StringBuilder source = new StringBuilder(923);
 		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class ConsoleClock\n{\n\tprivate static final int TIMER2 = 0x04000108, TIMER3 = 0x0400010C;\n\tprivate static boolean started;\n\tprivate static int previous;\n\tprivate static long epoch");
@@ -1925,55 +2584,55 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file79()
+	private static String file91()
 	{
-		StringBuilder source = new StringBuilder(1566);
+		StringBuilder source = new StringBuilder(1612);
 		source.append("package java.platform;\n\nimport java.awt.Canvas;\nimport java.awt.image.BufferedImage;\n\n/**\n * @author Konloch\n * @date 12/19/2026\n */\nfinal class DisplayBuffer extends FrameBuffer\n{\n\tprivate final short[] pixels;\n\n\tprivate DisplayBuffer(int width, int heig");
 		source.append("ht)\n\t{\n\t\tsuper(width, height);\n\t\tpixels = new short[width * height];\n\t}\n\n\t// Keep the native mode 3 panel in RGB555 to save 75 KiB of EWRAM.\n\tstatic FrameBuffer allocate(int width, int height)\n\t{\n\t\tif (width == Handheld.WIDTH && height == Handheld.HEIGHT)");
 		source.append("\n\t\t\treturn new DisplayBuffer(width, height);\n\n\t\treturn FrameBuffer.wrap(new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB));\n\t}\n\n\tprivate static short rgb555(int color)\n\t{\n\t\treturn (short) ((color >> 19 & 31) | (color >> 6 & 0x3E0) | (color << ");
 		source.append("7 & 0x7C00));\n\t}\n\n\t@Override\n\tpublic void setRGB(int x, int y, int rgb)\n\t{\n\t\tif (x < 0 || x >= width || y < 0 || y >= height)\n\t\t\tthrow new IndexOutOfBoundsException(\"Invalid pixel coordinates\");\n\n\t\tpixels[y * width + x] = rgb555(rgb);\n\t}\n\n\t@Override\n\tvoid");
 		source.append(" fill(int index, int width, int height, int rgb)\n\t{\n\t\tshort pixel = rgb555(rgb);\n\t\tfor (int row = 0; row < height; row++)\n\t\t{\n\t\t\tfor (int col = 0; col < width; col++)\n\t\t\t\tpixels[index + col] = pixel;\n\n\t\t\tindex += this.width;\n\t\t}\n\t}\n\n\t@Override\n\tpublic voi");
-		source.append("d present(Canvas canvas)\n\t{\n\t\tif (!canvas.isShowing())\n\t\t\treturn;\n\n\t\t// DMA3 copies pairs of pixels directly to mode 3 VRAM.\n\t\tMAGIC.wMem32(0x040000D4, (int) MAGIC.addr(pixels[0]));\n\t\tMAGIC.wMem32(0x040000D8, Handheld.VRAM);\n\t\tMAGIC.wMem32(0x040000DC, 0x8");
-		source.append("4000000 | pixels.length >> 1);\n\t}\n}\n");
+		source.append("d present(Canvas canvas)\n\t{\n\t\tif (!canvas.isShowing())\n\t\t\treturn;\n\n\t\tif (!Handheld.objects)\n\t\t\tHandheld.init();\n\n\t\t// DMA3 copies pairs of pixels directly to mode 3 VRAM.\n\t\tMAGIC.wMem32(0x040000D4, (int) MAGIC.addr(pixels[0]));\n\t\tMAGIC.wMem32(0x040000D8, ");
+		source.append("Handheld.VRAM);\n\t\tMAGIC.wMem32(0x040000DC, 0x84000000 | pixels.length >> 1);\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file80()
+	private static String file92()
 	{
-		StringBuilder source = new StringBuilder(7177);
+		StringBuilder source = new StringBuilder(7339);
 		source.append("package java.platform;\n\nimport gba.Input;\nimport gba.Video;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class Handheld\n{\n\tpublic static final int WIDTH = 240, HEIGHT = 160, VRAM = 0x06000000;\n\tpublic static final int CANVAS_HEIGHT = HEIGHT;\n\tpub");
-		source.append("lic static final int TOUCH = 0;\n\tpublic static final int LEFT = Input.LEFT, RIGHT = Input.RIGHT, ACTION = Input.A | Input.START;\n\n\tpublic static void init()\n\t{\n\t\tVideo.mode3();\n\t}\n\n\tpublic static void initCanvas()\n\t{\n\t\tinit();\n\t}\n\n\tpublic static int readK");
-		source.append("eys()\n\t{\n\t\tVideo.waitForVBlank();\n\t\tInput.scanKeys();\n\t\treturn Input.keysHeld();\n\t}\n\n\tpublic static int pointerX()\n\t{\n\t\treturn 0;\n\t}\n\n\tpublic static int pointerY()\n\t{\n\t\treturn 0;\n\t}\n\n\tpublic static int rowAddress(int y)\n\t{\n\t\treturn VRAM + y * WIDTH * 2;\n\t");
-		source.append("}\n\n\tpublic static void fill(int x, int y, int width, int height, int color)\n\t{\n\t\tif (x < 0 || y < 0 || width <= 0 || height <= 0 || x > WIDTH - width || y > HEIGHT - height)\n\t\t\treturn;\n\n\t\tint dest = rowAddress(y) + x * 2;\n\n\t\tif ((x & 1) != 0)\n\t\t{\n\t\t\tfor (");
-		source.append("int row = 0; row < height; row++)\n\t\t\t\tMAGIC.wMem16(dest + row * WIDTH * 2, (short) color);\n\n\t\t\tdest += 2;\n\t\t\twidth--;\n\t\t}\n\n\t\tif ((width & 1) != 0)\n\t\t{\n\t\t\twidth--;\n\t\t\tint right = dest + width * 2;\n\t\t\tfor (int row = 0; row < height; row++)\n\t\t\t\tMAGIC.wMem16(");
-		source.append("right + row * WIDTH * 2, (short) color);\n\t\t}\n\n\t\tif (width == 0)\n\t\t\treturn;\n\n\t\tint pair = (color & 0xFFFF) | color << 16;\n\n\t\tif (width == WIDTH)\n\t\t\tfillRGB(dest, WIDTH / 2, WIDTH / 2 * height, 1, pair);\n\t\telse\n\t\t\tfillRGB(dest, WIDTH / 2, width / 2, height,");
-		source.append(" pair);\n\t}\n\n\t// Aligned, clipped 32-bit surface. Stride and width count words, including\n\t// pairs of RGB555 pixels when drawing directly to mode 3 VRAM.\n\tpublic static void fillRGB(int dest, int stride, int width, int height, int color)\n\t{\n\t\tMAGIC.inline");
-		source.append("32(0xE92D4DF0); //push {r4-r8,r10,r11,lr}\n\t\tMAGIC.inline32(0xE289C008); //add ip,r9,#8\n\t\tMAGIC.inline32(0xE89C001F); //ldmia ip,{r0-r4}\n\t\tMAGIC.inline32(0xE3520000); //cmp r2,#0\n\t\tMAGIC.inline32(0xC3510000); //cmpgt r1,#0\n\t\tMAGIC.inline32(0xDA000016); //b");
-		source.append("le done\n\t\tMAGIC.inline32(0xE1A05000); //mov r5,r0\n\t\tMAGIC.inline32(0xE1A06000); //mov r6,r0\n\t\tMAGIC.inline32(0xE1A07000); //mov r7,r0\n\t\tMAGIC.inline32(0xE1A08000); //mov r8,r0\n\t\tMAGIC.inline32(0xE1A0A000); //mov r10,r0\n\t\tMAGIC.inline32(0xE1A0B000); //mov ");
-		source.append("r11,r0\n\t\tMAGIC.inline32(0xE1A0E000); //mov lr,r0\n\n\t\t// row:\n\t\tMAGIC.inline32(0xE1A0C004); //mov ip,r4\n\t\tMAGIC.inline32(0xE2522008); //subs r2,r2,#8\n\t\tMAGIC.inline32(0x3A000002); //blo tail\n\n\t\t// block:\n\t\tMAGIC.inline32(0xE8AC4DE1); //stmia ip!,{r0,r5-r8,r");
-		source.append("10,r11,lr}\n\t\tMAGIC.inline32(0xE2522008); //subs r2,r2,#8\n\t\tMAGIC.inline32(0x2AFFFFFC); //bhs block\n\n\t\t// tail:\n\t\tMAGIC.inline32(0xE3120004); //tst r2,#4\n\t\tMAGIC.inline32(0x18AC01E0); //stmiane ip!,{r5-r8}\n\t\tMAGIC.inline32(0xE3120002); //tst r2,#2\n\t\tMAGIC.");
-		source.append("inline32(0x18AC0060); //stmiane ip!,{r5-r6}\n\t\tMAGIC.inline32(0xE3120001); //tst r2,#1\n\t\tMAGIC.inline32(0x158C0000); //strne r0,[ip]\n\t\tMAGIC.inline32(0xE0844103); //add r4,r4,r3,lsl#2\n\t\tMAGIC.inline32(0xE5992010); //ldr r2,[r9,#16]\n\t\tMAGIC.inline32(0xE2511");
-		source.append("001); //subs r1,r1,#1\n\t\tMAGIC.inline32(0x1AFFFFEF); //bne row\n\n\t\t// done:\n\t\tMAGIC.inline32(0xE8BD4DF0); //pop {r4-r8,r10,r11,lr}\n\t}\n\n\tpublic static void presentScaled(int[] pixels, int offset, int width, int height, boolean bgr, boolean stacked)\n\t{\n\t\tint ");
-		source.append("step = width / WIDTH, remainder = width - step * WIDTH;\n\t\tint dest = VRAM;\n\t\tfor (int y = 0; y < HEIGHT; y++)\n\t\t{\n\t\t\tint index = offset + y * height / HEIGHT * width, error = 0;\n\t\t\tfor (int x = 0; x < WIDTH; x++)\n\t\t\t{\n\t\t\t\tint color = pixels[index];\n\n\t\t\t\ti");
-		source.append("f (bgr)\n\t\t\t\t\tcolor = (color & 0xFF00) | (color & 255) << 16 | (color >> 16 & 255);\n\n\t\t\t\tint rgb = (color >> 19 & 31) | (color >> 6 & 0x3E0) | (color << 7 & 0x7C00);\n\t\t\t\tMAGIC.wMem16(dest, (short) rgb);\n\t\t\t\tdest += 2;\n\t\t\t\tindex += step;\n\t\t\t\terror += remain");
-		source.append("der;\n\n\t\t\t\tif (error >= WIDTH)\n\t\t\t\t{\n\t\t\t\t\terror -= WIDTH;\n\t\t\t\t\tindex++;\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n\n\t// The GBA's 16-bit EWRAM bus stalls every ARM instruction fetch. Run the\n\t// 164-byte conversion loop from the IWRAM stack, then release it on return.\n\t// r0 reads");
-		source.append(" aligned ARGB words, r1 writes packed RGB555 pairs into mode 3 VRAM.\n\t// r9 caches the last color and r10 its repeated pair for solid spans.\n\tpublic static void presentRGB(int source)\n\t{\n\t\tMAGIC.inline32(0xE59D0008); //ldr r0,[sp,#8]\n\t\tMAGIC.inline32(0xE9");
-		source.append("2D47F0); //push {r4-r10,lr}\n\t\tMAGIC.inline32(0xE28F1034); //adr r1,convert\n\t\tMAGIC.inline32(0xE28F20D4); //adr r2,done\n\t\tMAGIC.inline32(0xE0423001); //sub r3,r2,r1\n\t\tMAGIC.inline32(0xE04DD003); //sub sp,sp,r3\n\t\tMAGIC.inline32(0xE1A0400D); //mov r4,sp\n\n\t\t/");
-		source.append("/ copy:\n\t\tMAGIC.inline32(0xE4915004); //ldr r5,[r1],#4\n\t\tMAGIC.inline32(0xE4845004); //str r5,[r4],#4\n\t\tMAGIC.inline32(0xE1510002); //cmp r1,r2\n\t\tMAGIC.inline32(0x1AFFFFFB); //bne copy\n\t\tMAGIC.inline32(0xE1A0E002); //mov lr,r2\n\t\tMAGIC.inline32(0xE3A01406)");
-		source.append("; //mov r1,#0x06000000\n\t\tMAGIC.inline32(0xE3A02C96); //mov r2,#38400\n\t\tMAGIC.inline32(0xE3A09000); //mov r9,#0\n\t\tMAGIC.inline32(0xE3A0A000); //mov r10,#0\n\t\tMAGIC.inline32(0xE1A0F00D); //mov pc,sp\n\n\t\t// convert:\n\t\tMAGIC.inline32(0xE8B00078); //ldmia r0!,{r");
-		source.append("3-r6}\n\t\tMAGIC.inline32(0xE1530009); //cmp r3,r9\n\t\tMAGIC.inline32(0x01540009); //cmpeq r4,r9\n\t\tMAGIC.inline32(0x01550009); //cmpeq r5,r9\n\t\tMAGIC.inline32(0x01560009); //cmpeq r6,r9\n\t\tMAGIC.inline32(0x1A000004); //bne colors\n\t\tMAGIC.inline32(0xE481A004); //");
-		source.append("str r10,[r1],#4\n\t\tMAGIC.inline32(0xE481A004); //str r10,[r1],#4\n\n\t\t// next:\n\t\tMAGIC.inline32(0xE2522004); //subs r2,r2,#4\n\t\tMAGIC.inline32(0x1AFFFFF5); //bne convert\n\t\tMAGIC.inline32(0xE12FFF1E); //bx lr\n\n\t\t// colors:\n\t\tMAGIC.inline32(0xE1A09006); //mov r");
-		source.append("9,r6\n\t\tMAGIC.inline32(0xE203773E); //and r7,r3,#0xf80000\n\t\tMAGIC.inline32(0xE2038B3E); //and r8,r3,#0xf800\n\t\tMAGIC.inline32(0xE20330F8); //and r3,r3,#0xf8\n\t\tMAGIC.inline32(0xE1A079A7); //mov r7,r7,lsr#19\n\t\tMAGIC.inline32(0xE1877328); //orr r7,r7,r8,lsr#6\n");
-		source.append("\t\tMAGIC.inline32(0xE1873383); //orr r3,r7,r3,lsl#7\n\t\tMAGIC.inline32(0xE204773E); //and r7,r4,#0xf80000\n\t\tMAGIC.inline32(0xE2048B3E); //and r8,r4,#0xf800\n\t\tMAGIC.inline32(0xE20440F8); //and r4,r4,#0xf8\n\t\tMAGIC.inline32(0xE1A079A7); //mov r7,r7,lsr#19\n\t\tMAG");
-		source.append("IC.inline32(0xE1877328); //orr r7,r7,r8,lsr#6\n\t\tMAGIC.inline32(0xE1874384); //orr r4,r7,r4,lsl#7\n\t\tMAGIC.inline32(0xE205773E); //and r7,r5,#0xf80000\n\t\tMAGIC.inline32(0xE2058B3E); //and r8,r5,#0xf800\n\t\tMAGIC.inline32(0xE20550F8); //and r5,r5,#0xf8\n\t\tMAGIC.");
-		source.append("inline32(0xE1A079A7); //mov r7,r7,lsr#19\n\t\tMAGIC.inline32(0xE1877328); //orr r7,r7,r8,lsr#6\n\t\tMAGIC.inline32(0xE1875385); //orr r5,r7,r5,lsl#7\n\t\tMAGIC.inline32(0xE206773E); //and r7,r6,#0xf80000\n\t\tMAGIC.inline32(0xE2068B3E); //and r8,r6,#0xf800\n\t\tMAGIC.in");
-		source.append("line32(0xE20660F8); //and r6,r6,#0xf8\n\t\tMAGIC.inline32(0xE1A079A7); //mov r7,r7,lsr#19\n\t\tMAGIC.inline32(0xE1877328); //orr r7,r7,r8,lsr#6\n\t\tMAGIC.inline32(0xE1876386); //orr r6,r7,r6,lsl#7\n\t\tMAGIC.inline32(0xE186A806); //orr r10,r6,r6,lsl#16\n\t\tMAGIC.inlin");
-		source.append("e32(0xE1833804); //orr r3,r3,r4,lsl#16\n\t\tMAGIC.inline32(0xE1854806); //orr r4,r5,r6,lsl#16\n\t\tMAGIC.inline32(0xE8A10018); //stmia r1!,{r3,r4}\n\t\tMAGIC.inline32(0xEAFFFFDE); //b next\n\n\t\t// done:\n\t\tMAGIC.inline32(0xE28DD0A4); //add sp,sp,#164\n\t\tMAGIC.inline32");
-		source.append("(0xE8BD47F0); //pop {r4-r10,lr}\n\t}\n}\n");
+		source.append("lic static final int TOUCH = 0;\n\tpublic static final int LEFT = Input.LEFT, RIGHT = Input.RIGHT, ACTION = Input.A | Input.START;\n\tstatic boolean objects;\n\n\tpublic static void init()\n\t{\n\t\tVideo.mode3();\n\t}\n\n\tpublic static void initCanvas()\n\t{\n\t\tinit();\n\t}\n");
+		source.append("\n\tpublic static int readKeys()\n\t{\n\t\tVideo.waitForVBlank();\n\t\tInput.scanKeys();\n\t\treturn Input.keysHeld();\n\t}\n\n\tpublic static int pointerX()\n\t{\n\t\treturn 0;\n\t}\n\n\tpublic static int pointerY()\n\t{\n\t\treturn 0;\n\t}\n\n\tpublic static int rowAddress(int y)\n\t{\n\t\tretur");
+		source.append("n VRAM + y * WIDTH * 2;\n\t}\n\n\tpublic static void fill(int x, int y, int width, int height, int color)\n\t{\n\t\tif (x < 0 || y < 0 || width <= 0 || height <= 0 || x > WIDTH - width || y > HEIGHT - height)\n\t\t\treturn;\n\n\t\tint dest = rowAddress(y) + x * 2;\n\n\t\tif ((");
+		source.append("x & 1) != 0)\n\t\t{\n\t\t\tfor (int row = 0; row < height; row++)\n\t\t\t\tMAGIC.wMem16(dest + row * WIDTH * 2, (short) color);\n\n\t\t\tdest += 2;\n\t\t\twidth--;\n\t\t}\n\n\t\tif ((width & 1) != 0)\n\t\t{\n\t\t\twidth--;\n\t\t\tint right = dest + width * 2;\n\t\t\tfor (int row = 0; row < height;");
+		source.append(" row++)\n\t\t\t\tMAGIC.wMem16(right + row * WIDTH * 2, (short) color);\n\t\t}\n\n\t\tif (width == 0)\n\t\t\treturn;\n\n\t\tint pair = (color & 0xFFFF) | color << 16;\n\n\t\tif (width == WIDTH)\n\t\t\tfillRGB(dest, WIDTH / 2, WIDTH / 2 * height, 1, pair);\n\t\telse\n\t\t\tfillRGB(dest, WIDT");
+		source.append("H / 2, width / 2, height, pair);\n\t}\n\n\t// Aligned, clipped 32-bit surface. Stride and width count words, including\n\t// pairs of RGB555 pixels when drawing directly to mode 3 VRAM.\n\tpublic static void fillRGB(int dest, int stride, int width, int height, int");
+		source.append(" color)\n\t{\n\t\tMAGIC.inline32(0xE92D4DF0); //push {r4-r8,r10,r11,lr}\n\t\tMAGIC.inline32(0xE289C008); //add ip,r9,#8\n\t\tMAGIC.inline32(0xE89C001F); //ldmia ip,{r0-r4}\n\t\tMAGIC.inline32(0xE3520000); //cmp r2,#0\n\t\tMAGIC.inline32(0xC3510000); //cmpgt r1,#0\n\t\tMAGIC.");
+		source.append("inline32(0xDA000016); //ble done\n\t\tMAGIC.inline32(0xE1A05000); //mov r5,r0\n\t\tMAGIC.inline32(0xE1A06000); //mov r6,r0\n\t\tMAGIC.inline32(0xE1A07000); //mov r7,r0\n\t\tMAGIC.inline32(0xE1A08000); //mov r8,r0\n\t\tMAGIC.inline32(0xE1A0A000); //mov r10,r0\n\t\tMAGIC.inl");
+		source.append("ine32(0xE1A0B000); //mov r11,r0\n\t\tMAGIC.inline32(0xE1A0E000); //mov lr,r0\n\n\t\t// row:\n\t\tMAGIC.inline32(0xE1A0C004); //mov ip,r4\n\t\tMAGIC.inline32(0xE2522008); //subs r2,r2,#8\n\t\tMAGIC.inline32(0x3A000002); //blo tail\n\n\t\t// block:\n\t\tMAGIC.inline32(0xE8AC4DE1)");
+		source.append("; //stmia ip!,{r0,r5-r8,r10,r11,lr}\n\t\tMAGIC.inline32(0xE2522008); //subs r2,r2,#8\n\t\tMAGIC.inline32(0x2AFFFFFC); //bhs block\n\n\t\t// tail:\n\t\tMAGIC.inline32(0xE3120004); //tst r2,#4\n\t\tMAGIC.inline32(0x18AC01E0); //stmiane ip!,{r5-r8}\n\t\tMAGIC.inline32(0xE31200");
+		source.append("02); //tst r2,#2\n\t\tMAGIC.inline32(0x18AC0060); //stmiane ip!,{r5-r6}\n\t\tMAGIC.inline32(0xE3120001); //tst r2,#1\n\t\tMAGIC.inline32(0x158C0000); //strne r0,[ip]\n\t\tMAGIC.inline32(0xE0844103); //add r4,r4,r3,lsl#2\n\t\tMAGIC.inline32(0xE5992010); //ldr r2,[r9,#16]");
+		source.append("\n\t\tMAGIC.inline32(0xE2511001); //subs r1,r1,#1\n\t\tMAGIC.inline32(0x1AFFFFEF); //bne row\n\n\t\t// done:\n\t\tMAGIC.inline32(0xE8BD4DF0); //pop {r4-r8,r10,r11,lr}\n\t}\n\n\tpublic static void presentScaled(int[] pixels, int offset, int width, int height, boolean bgr, b");
+		source.append("oolean stacked)\n\t{\n\t\tif (!objects)\n\t\t\tVideo.mode3();\n\n\t\tint step = width / WIDTH, remainder = width - step * WIDTH;\n\t\tint dest = VRAM;\n\t\tfor (int y = 0; y < HEIGHT; y++)\n\t\t{\n\t\t\tint index = offset + y * height / HEIGHT * width, error = 0;\n\t\t\tfor (int x = 0");
+		source.append("; x < WIDTH; x++)\n\t\t\t{\n\t\t\t\tint color = pixels[index];\n\n\t\t\t\tif (bgr)\n\t\t\t\t\tcolor = (color & 0xFF00) | (color & 255) << 16 | (color >> 16 & 255);\n\n\t\t\t\tint rgb = (color >> 19 & 31) | (color >> 6 & 0x3E0) | (color << 7 & 0x7C00);\n\t\t\t\tMAGIC.wMem16(dest, (short)");
+		source.append(" rgb);\n\t\t\t\tdest += 2;\n\t\t\t\tindex += step;\n\t\t\t\terror += remainder;\n\n\t\t\t\tif (error >= WIDTH)\n\t\t\t\t{\n\t\t\t\t\terror -= WIDTH;\n\t\t\t\t\tindex++;\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n\n\t// The GBA's 16-bit EWRAM bus stalls every ARM instruction fetch. Run the\n\t// 164-byte conversion loop f");
+		source.append("rom the IWRAM stack, then release it on return.\n\t// r0 reads aligned ARGB words, r1 writes packed RGB555 pairs into mode 3 VRAM.\n\t// r9 caches the last color and r10 its repeated pair for solid spans.\n\tpublic static void presentRGB(int source)\n\t{\n\t\tif (!o");
+		source.append("bjects)\n\t\t\tVideo.mode3();\n\n\t\tconvert(source);\n\t}\n\n\tprivate static void convert(int source)\n\t{\n\t\tMAGIC.inline32(0xE59D0008); //ldr r0,[sp,#8]\n\t\tMAGIC.inline32(0xE92D47F0); //push {r4-r10,lr}\n\t\tMAGIC.inline32(0xE28F1034); //adr r1,convert\n\t\tMAGIC.inline32(0");
+		source.append("xE28F20D4); //adr r2,done\n\t\tMAGIC.inline32(0xE0423001); //sub r3,r2,r1\n\t\tMAGIC.inline32(0xE04DD003); //sub sp,sp,r3\n\t\tMAGIC.inline32(0xE1A0400D); //mov r4,sp\n\n\t\t// copy:\n\t\tMAGIC.inline32(0xE4915004); //ldr r5,[r1],#4\n\t\tMAGIC.inline32(0xE4845004); //str r5");
+		source.append(",[r4],#4\n\t\tMAGIC.inline32(0xE1510002); //cmp r1,r2\n\t\tMAGIC.inline32(0x1AFFFFFB); //bne copy\n\t\tMAGIC.inline32(0xE1A0E002); //mov lr,r2\n\t\tMAGIC.inline32(0xE3A01406); //mov r1,#0x06000000\n\t\tMAGIC.inline32(0xE3A02C96); //mov r2,#38400\n\t\tMAGIC.inline32(0xE3A09");
+		source.append("000); //mov r9,#0\n\t\tMAGIC.inline32(0xE3A0A000); //mov r10,#0\n\t\tMAGIC.inline32(0xE1A0F00D); //mov pc,sp\n\n\t\t// convert:\n\t\tMAGIC.inline32(0xE8B00078); //ldmia r0!,{r3-r6}\n\t\tMAGIC.inline32(0xE1530009); //cmp r3,r9\n\t\tMAGIC.inline32(0x01540009); //cmpeq r4,r9\n\t");
+		source.append("\tMAGIC.inline32(0x01550009); //cmpeq r5,r9\n\t\tMAGIC.inline32(0x01560009); //cmpeq r6,r9\n\t\tMAGIC.inline32(0x1A000004); //bne colors\n\t\tMAGIC.inline32(0xE481A004); //str r10,[r1],#4\n\t\tMAGIC.inline32(0xE481A004); //str r10,[r1],#4\n\n\t\t// next:\n\t\tMAGIC.inline32(");
+		source.append("0xE2522004); //subs r2,r2,#4\n\t\tMAGIC.inline32(0x1AFFFFF5); //bne convert\n\t\tMAGIC.inline32(0xE12FFF1E); //bx lr\n\n\t\t// colors:\n\t\tMAGIC.inline32(0xE1A09006); //mov r9,r6\n\t\tMAGIC.inline32(0xE203773E); //and r7,r3,#0xf80000\n\t\tMAGIC.inline32(0xE2038B3E); //and ");
+		source.append("r8,r3,#0xf800\n\t\tMAGIC.inline32(0xE20330F8); //and r3,r3,#0xf8\n\t\tMAGIC.inline32(0xE1A079A7); //mov r7,r7,lsr#19\n\t\tMAGIC.inline32(0xE1877328); //orr r7,r7,r8,lsr#6\n\t\tMAGIC.inline32(0xE1873383); //orr r3,r7,r3,lsl#7\n\t\tMAGIC.inline32(0xE204773E); //and r7,r4,");
+		source.append("#0xf80000\n\t\tMAGIC.inline32(0xE2048B3E); //and r8,r4,#0xf800\n\t\tMAGIC.inline32(0xE20440F8); //and r4,r4,#0xf8\n\t\tMAGIC.inline32(0xE1A079A7); //mov r7,r7,lsr#19\n\t\tMAGIC.inline32(0xE1877328); //orr r7,r7,r8,lsr#6\n\t\tMAGIC.inline32(0xE1874384); //orr r4,r7,r4,ls");
+		source.append("l#7\n\t\tMAGIC.inline32(0xE205773E); //and r7,r5,#0xf80000\n\t\tMAGIC.inline32(0xE2058B3E); //and r8,r5,#0xf800\n\t\tMAGIC.inline32(0xE20550F8); //and r5,r5,#0xf8\n\t\tMAGIC.inline32(0xE1A079A7); //mov r7,r7,lsr#19\n\t\tMAGIC.inline32(0xE1877328); //orr r7,r7,r8,lsr#6\n\t");
+		source.append("\tMAGIC.inline32(0xE1875385); //orr r5,r7,r5,lsl#7\n\t\tMAGIC.inline32(0xE206773E); //and r7,r6,#0xf80000\n\t\tMAGIC.inline32(0xE2068B3E); //and r8,r6,#0xf800\n\t\tMAGIC.inline32(0xE20660F8); //and r6,r6,#0xf8\n\t\tMAGIC.inline32(0xE1A079A7); //mov r7,r7,lsr#19\n\t\tMAGI");
+		source.append("C.inline32(0xE1877328); //orr r7,r7,r8,lsr#6\n\t\tMAGIC.inline32(0xE1876386); //orr r6,r7,r6,lsl#7\n\t\tMAGIC.inline32(0xE186A806); //orr r10,r6,r6,lsl#16\n\t\tMAGIC.inline32(0xE1833804); //orr r3,r3,r4,lsl#16\n\t\tMAGIC.inline32(0xE1854806); //orr r4,r5,r6,lsl#16\n\t\t");
+		source.append("MAGIC.inline32(0xE8A10018); //stmia r1!,{r3,r4}\n\t\tMAGIC.inline32(0xEAFFFFDE); //b next\n\n\t\t// done:\n\t\tMAGIC.inline32(0xE28DD0A4); //add sp,sp,#164\n\t\tMAGIC.inline32(0xE8BD47F0); //pop {r4-r10,lr}\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file81()
+	private static String file93()
 	{
 		StringBuilder source = new StringBuilder(822);
 		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class ConsoleClock\n{\n\tprivate static boolean started;\n\tprivate static int previous;\n\tprivate static long nanos;\n\n\tprivate ConsoleClock()\n\t{\n\t}\n\n\t@Link\n\tstatic native int gettimeo");
@@ -1983,7 +2642,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file82()
+	private static String file94()
 	{
 		StringBuilder source = new StringBuilder(4134);
 		source.append("package java.platform;\n\nimport nds.Input;\nimport nds.Video;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class Handheld\n{\n\tpublic static final int WIDTH = Video.WIDTH, HEIGHT = Video.HEIGHT, VRAM = Video.VRAM;\n\tpublic static final int CANVAS_HEIG");
@@ -2006,7 +2665,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file83()
+	private static String file95()
 	{
 		StringBuilder source = new StringBuilder(838);
 		source.append("package nds;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class Input\n{\n\tpublic static final int A = 1, B = 2, SELECT = 4, START = 8;\n\tpublic static final int RIGHT = 16, LEFT = 32, UP = 64, DOWN = 128;\n\tpublic static final int R = 256, L = 512,");
@@ -2016,7 +2675,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file84()
+	private static String file96()
 	{
 		StringBuilder source = new StringBuilder(2927);
 		source.append("package nds;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class Video\n{\n\tpublic static final int WIDTH = 256, HEIGHT = 192, VRAM = 0x06800000;\n\tprivate static final int POWCNT1 = 0x04000304, VRAMCNT_A = 0x04000240, DISPCNT = 0x04000000;\n\tprivate");
@@ -2034,7 +2693,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file85()
+	private static String file97()
 	{
 		StringBuilder source = new StringBuilder(461);
 		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class ConsoleClock\n{\n\tprivate ConsoleClock()\n\t{\n\t}\n\n\t@Link\n\tstatic native int gettimeofday(long address, long zone);\n\n\t@Link\n\tprivate static native long svcGetSystemTick();\n\n\tpub");
@@ -2042,7 +2701,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file86()
+	private static String file98()
 	{
 		StringBuilder source = new StringBuilder(2062);
 		source.append("package java.platform;\n\nimport java.awt.image.BufferedImage;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class FrameBufferBackend extends ImageBuffer\n{\n\tFrameBufferBackend(BufferedImage image)\n\t{\n\t\tsuper(image);\n\t}\n\n\t@Override\n\tvoid fill(int[] p");
@@ -2057,7 +2716,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file87()
+	private static String file99()
 	{
 		StringBuilder source = new StringBuilder(542);
 		source.append("package java.platform;\n\nimport java.io.InputStream;\n\n/**\n * @author Konloch\n * @date 12/19/2026\n */\nfinal class NativeConsole implements Console\n{\n\t@Link\n\tprivate static native long write(int stream, long address, long length);\n\n\t@Override\n\tpublic void pr");
@@ -2066,9 +2725,9 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file88()
+	private static String file100()
 	{
-		StringBuilder source = new StringBuilder(5352);
+		StringBuilder source = new StringBuilder(5430);
 		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.InputEvent;\nimport java.awt.event.KeyEvent;\nimport java.awt.event.MouseEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\nimport nx.Input;\n\n/**\n * @author K");
 		source.append("onloch\n * @date 12/18/2026\n */\nfinal class Screen\n{\n\tstatic final boolean HAS_POINTER = true, RETAINS_FRAME = false;\n\n\tprivate static final int BGRA_8888 = 5;\n\tprivate static final long[] framebuffer = new long[10];\n\tprivate static final int[] stride = ne");
 		source.append("w int[1];\n\tprivate static int width, height, lastX, lastY;\n\tprivate static BufferedImage previousImage;\n\tprivate static long previousBuffer;\n\tprivate static int previousPitch;\n\tprivate static boolean opened, touching;\n\n\t@Link\n\tprivate static native long n");
@@ -2076,24 +2735,25 @@ class WebRuntime
 		source.append("ferBegin(long fb, long stride);\n\n\t@Link\n\tprivate static native void framebufferEnd(long fb);\n\n\t@Link\n\tprivate static native void framebufferClose(long fb);\n\n\t@Link\n\tprivate static native long memcpy(long dest, long source, long size);\n\n\tpublic static void");
 		source.append(" open(int width, int height)\n\t{\n\t\tif (opened || width <= 0 || height <= 0)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tlong fb = MAGIC.addr(framebuffer[0]);\n\t\tif (framebufferCreate(fb, nwindowGetDefault(), width, height, BGRA_8888, 2) != 0)\n\t\t\trte.DynamicRuntime.");
 		source.append("rtError();\n\n\t\tif (framebufferMakeLinear(fb) != 0)\n\t\t{\n\t\t\tframebufferClose(fb);\n\t\t\trte.DynamicRuntime.rtError();\n\t\t}\n\n\t\tScreen.width = width;\n\t\tScreen.height = height;\n\t\topened = true;\n\t\tInput.init();\n\t\tInput.hidInitializeTouchScreen();\n\t}\n\n\tpublic static ");
-		source.append("void close()\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tframebufferClose(MAGIC.addr(framebuffer[0]));\n\t\tpreviousImage = null;\n\t\ttouching = false;\n\t\topened = false;\n\t}\n\n\tpublic static void run(Frame frame)\n\t{\n\t\tint previous = 0;\n\t\twhile (frame.isVisible() && Input.ap");
-		source.append("pletMainLoop())\n\t\t{\n\t\t\tInput.update();\n\t\t\tif ((Input.pressed() & Input.PLUS) != 0)\n\t\t\t\tbreak;\n\n\t\t\tboolean focused = Input.appletGetFocusState() == 1;\n\t\t\tframe.dispatchFocus(focused);\n\n\t\t\tint keys = focused ? (int) Input.held() : 0;\n\t\t\tbutton(frame, previo");
-		source.append("us, keys, Input.LEFT, KeyEvent.VK_LEFT);\n\t\t\tbutton(frame, previous, keys, Input.RIGHT, KeyEvent.VK_RIGHT);\n\t\t\tbutton(frame, previous, keys, Input.UP, KeyEvent.VK_UP);\n\t\t\tbutton(frame, previous, keys, Input.DOWN, KeyEvent.VK_DOWN);\n\t\t\tbutton(frame, previou");
-		source.append("s, keys, Input.A, KeyEvent.VK_SPACE);\n\t\t\tbutton(frame, previous, keys, Input.B, KeyEvent.VK_ESCAPE);\n\t\t\tprevious = keys;\n\n\t\t\tpointer(frame, focused && Input.readTouch());\n\t\t\tif (frame.isVisible())\n\t\t\t\tframe.dispatchFrame();\n\t\t}\n\n\t\tif (frame.isVisible())\n\t");
-		source.append("\t\tframe.dispatchClose();\n\t}\n\n\tprivate static void button(Frame frame, int previous, int keys, int mask, int code)\n\t{\n\t\tboolean pressed = (keys & mask) != 0;\n\t\tif (pressed != ((previous & mask) != 0))\n\t\t\tframe.dispatchKey(pressed ? KeyEvent.KEY_PRESSED : K");
-		source.append("eyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, 0);\n\t}\n\n\tprivate static void pointer(Frame frame, boolean pressed)\n\t{\n\t\tif (pressed)\n\t\t{\n\t\t\tint x = Input.touchX() * frame.getWidth() / 1280;\n\t\t\tint y = Input.touchY() * frame.getHeight() / 720;\n\n\t\t\tif ");
-		source.append("(!touching)\n\t\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_PRESSED, x, y, MouseEvent.BUTTON1, InputEvent.BUTTON1_DOWN_MASK);\n\t\t\telse if (x != lastX || y != lastY)\n\t\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_DRAGGED, x, y, MouseEvent.NOBUTTON, InputEvent.BUTTON1_DO");
-		source.append("WN_MASK, x - lastX, y - lastY);\n\n\t\t\tlastX = x;\n\t\t\tlastY = y;\n\t\t}\n\t\telse if (touching)\n\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_RELEASED, lastX, lastY, MouseEvent.BUTTON1, 0);\n\n\t\ttouching = pressed;\n\t}\n\n\tpublic static void present(BufferedImage image)\n\t{\n\t\t");
-		source.append("if (opened)\n\t\t\tpresent(image, 0, image.getHeight());\n\t}\n\n\tstatic void present(BufferedImage image, int first, int last)\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tlong fb = MAGIC.addr(framebuffer[0]);\n\t\tlong dest = framebufferBegin(fb, MAGIC.addr(stride[0]));\n\t\tint ");
-		source.append("pitch = stride[0];\n\n\t\tif (image.getType() == BufferedImage.TYPE_INT_ARGB && image.getWidth() == width && image.getHeight() == height)\n\t\t{\n\t\t\t// libnx keeps one linear shadow buffer across swaps.\n\t\t\tif (image != previousImage || dest != previousBuffer || p");
-		source.append("itch != previousPitch)\n\t\t\t{\n\t\t\t\tfirst = 0;\n\t\t\t\tlast = height;\n\t\t\t\tpreviousImage = image;\n\t\t\t\tpreviousBuffer = dest;\n\t\t\t\tpreviousPitch = pitch;\n\t\t\t}\n\n\t\t\tif (first < last)\n\t\t\t{\n\t\t\t\t// Packed Java ARGB is BGRA in little-endian memory.\n\t\t\t\tDataBufferInt buffe");
-		source.append("r = image.getRaster().getDataBuffer();\n\t\t\t\tint[] pixels = buffer.getData();\n\t\t\t\tlong source = MAGIC.addr(pixels[buffer.getOffset() + first * width]);\n\t\t\t\tint bytes = width * 4;\n\t\t\t\tdest += first * (long) pitch;\n\n\t\t\t\tif (pitch == bytes)\n\t\t\t\t\tmemcpy(dest, s");
-		source.append("ource, bytes * (long) (last - first));\n\t\t\t\telse\n\t\t\t\t{\n\t\t\t\t\tfor (int row = first; row < last; row++)\n\t\t\t\t\t{\n\t\t\t\t\t\tmemcpy(dest, source, bytes);\n\t\t\t\t\t\tdest += pitch;\n\t\t\t\t\t\tsource += bytes;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\telse\n\t\t{\n\t\t\tpreviousImage = null;\n\n\t\t\tfor (in");
-		source.append("t y = 0; y < height; y++)\n\t\t\t{\n\t\t\t\tint row = y * image.getHeight() / height;\n\t\t\t\tfor (int x = 0; x < width; x++)\n\t\t\t\t\tMAGIC.wMem32(dest + x * 4, image.getRGB(x * image.getWidth() / width, row));\n\n\t\t\t\tdest += pitch;\n\t\t\t}\n\t\t}\n\n\t\tframebufferEnd(fb);\n\t}\n}\n");
+		source.append("void close()\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tframebufferClose(MAGIC.addr(framebuffer[0]));\n\t\tpreviousImage = null;\n\t\ttouching = false;\n\t\topened = false;\n\t}\n\n\tpublic static void run(Frame frame)\n\t{\n\t\tif (!opened)\n\t\t{\n\t\t\tInput.init();\n\t\t\tInput.hidInitialize");
+		source.append("TouchScreen();\n\t\t}\n\n\t\tint previous = 0;\n\t\twhile (frame.isVisible() && Input.appletMainLoop())\n\t\t{\n\t\t\tInput.update();\n\t\t\tif ((Input.pressed() & Input.PLUS) != 0)\n\t\t\t\tbreak;\n\n\t\t\tboolean focused = Input.appletGetFocusState() == 1;\n\t\t\tframe.dispatchFocus(focu");
+		source.append("sed);\n\n\t\t\tint keys = focused ? (int) Input.held() : 0;\n\t\t\tbutton(frame, previous, keys, Input.LEFT, KeyEvent.VK_LEFT);\n\t\t\tbutton(frame, previous, keys, Input.RIGHT, KeyEvent.VK_RIGHT);\n\t\t\tbutton(frame, previous, keys, Input.UP, KeyEvent.VK_UP);\n\t\t\tbutton(");
+		source.append("frame, previous, keys, Input.DOWN, KeyEvent.VK_DOWN);\n\t\t\tbutton(frame, previous, keys, Input.A, KeyEvent.VK_SPACE);\n\t\t\tbutton(frame, previous, keys, Input.B, KeyEvent.VK_ESCAPE);\n\t\t\tprevious = keys;\n\n\t\t\tpointer(frame, focused && Input.readTouch());\n\t\t\tif ");
+		source.append("(frame.isVisible())\n\t\t\t\tframe.dispatchFrame();\n\t\t}\n\n\t\tif (frame.isVisible())\n\t\t\tframe.dispatchClose();\n\t}\n\n\tprivate static void button(Frame frame, int previous, int keys, int mask, int code)\n\t{\n\t\tboolean pressed = (keys & mask) != 0;\n\t\tif (pressed != ((p");
+		source.append("revious & mask) != 0))\n\t\t\tframe.dispatchKey(pressed ? KeyEvent.KEY_PRESSED : KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, 0);\n\t}\n\n\tprivate static void pointer(Frame frame, boolean pressed)\n\t{\n\t\tif (pressed)\n\t\t{\n\t\t\tint x = Input.touchX() * frame.g");
+		source.append("etWidth() / 1280;\n\t\t\tint y = Input.touchY() * frame.getHeight() / 720;\n\n\t\t\tif (!touching)\n\t\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_PRESSED, x, y, MouseEvent.BUTTON1, InputEvent.BUTTON1_DOWN_MASK);\n\t\t\telse if (x != lastX || y != lastY)\n\t\t\t\tframe.dispatchMo");
+		source.append("use(MouseEvent.MOUSE_DRAGGED, x, y, MouseEvent.NOBUTTON, InputEvent.BUTTON1_DOWN_MASK, x - lastX, y - lastY);\n\n\t\t\tlastX = x;\n\t\t\tlastY = y;\n\t\t}\n\t\telse if (touching)\n\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_RELEASED, lastX, lastY, MouseEvent.BUTTON1, 0);\n\n\t\t");
+		source.append("touching = pressed;\n\t}\n\n\tpublic static void present(BufferedImage image)\n\t{\n\t\tif (opened)\n\t\t\tpresent(image, 0, image.getHeight());\n\t}\n\n\tstatic void present(BufferedImage image, int first, int last)\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tlong fb = MAGIC.addr(fram");
+		source.append("ebuffer[0]);\n\t\tlong dest = framebufferBegin(fb, MAGIC.addr(stride[0]));\n\t\tint pitch = stride[0];\n\n\t\tif (image.getType() == BufferedImage.TYPE_INT_ARGB && image.getWidth() == width && image.getHeight() == height)\n\t\t{\n\t\t\t// libnx keeps one linear shadow buf");
+		source.append("fer across swaps.\n\t\t\tif (image != previousImage || dest != previousBuffer || pitch != previousPitch)\n\t\t\t{\n\t\t\t\tfirst = 0;\n\t\t\t\tlast = height;\n\t\t\t\tpreviousImage = image;\n\t\t\t\tpreviousBuffer = dest;\n\t\t\t\tpreviousPitch = pitch;\n\t\t\t}\n\n\t\t\tif (first < last)\n\t\t\t{\n\t\t");
+		source.append("\t\t// Packed Java ARGB is BGRA in little-endian memory.\n\t\t\t\tDataBufferInt buffer = image.getRaster().getDataBuffer();\n\t\t\t\tint[] pixels = buffer.getData();\n\t\t\t\tlong source = MAGIC.addr(pixels[buffer.getOffset() + first * width]);\n\t\t\t\tint bytes = width * 4;\n");
+		source.append("\t\t\t\tdest += first * (long) pitch;\n\n\t\t\t\tif (pitch == bytes)\n\t\t\t\t\tmemcpy(dest, source, bytes * (long) (last - first));\n\t\t\t\telse\n\t\t\t\t{\n\t\t\t\t\tfor (int row = first; row < last; row++)\n\t\t\t\t\t{\n\t\t\t\t\t\tmemcpy(dest, source, bytes);\n\t\t\t\t\t\tdest += pitch;\n\t\t\t\t\t\tsource +");
+		source.append("= bytes;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\telse\n\t\t{\n\t\t\tpreviousImage = null;\n\n\t\t\tfor (int y = 0; y < height; y++)\n\t\t\t{\n\t\t\t\tint row = y * image.getHeight() / height;\n\t\t\t\tfor (int x = 0; x < width; x++)\n\t\t\t\t\tMAGIC.wMem32(dest + x * 4, image.getRGB(x * image.getWidth(");
+		source.append(") / width, row));\n\n\t\t\t\tdest += pitch;\n\t\t\t}\n\t\t}\n\n\t\tframebufferEnd(fb);\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file89()
+	private static String file101()
 	{
 		StringBuilder source = new StringBuilder(698);
 		source.append("package nx;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Console\n{\n\t@Link\n\tprivate static native long consoleInit(long console);\n\n\t@Link\n\tprivate static native void consoleUpdate(long console);\n\n\t@Link\n\tprivate static native void con");
@@ -2102,7 +2762,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file90()
+	private static String file102()
 	{
 		StringBuilder source = new StringBuilder(1617);
 		source.append("package nx;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Input\n{\n\tpublic static final int A = 1, B = 2, PLUS = 1 << 10;\n\tpublic static final int LEFT = 0x111000, UP = 0x222000, RIGHT = 0x444000, DOWN = 0x888000;\n\n\t// PadState stores ");
@@ -2115,7 +2775,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file91()
+	private static String file103()
 	{
 		StringBuilder source = new StringBuilder(2767);
 		source.append("package rte;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class DynamicRuntime\n{\n\tpublic static long currentThrowFrame;\n\n\t@Link\n\tprivate static native long calloc(long count, long size);\n\n\t@Link\n\tprivate static native void abort();\n\n\tpublic stat");
@@ -2132,84 +2792,86 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file92()
+	private static String file104()
 	{
-		StringBuilder source = new StringBuilder(440);
-		source.append("package rte;\n\n/**\n * @author Konloch\n * @date 12/19/2026\n */\nclass ThrowFrame\n{\n\t@SJC.NoInline\n\tstatic void unwind(long frame, Throwable exception)\n\t{\n\t\tMAGIC.inline32(0xF94013A9, 0xF9400BAA); //frame, exception\n\t\tMAGIC.inline32(0xF900192A, 0xF940052B); /");
-		source.append("/store exception, load handler\n\n\t\tMAGIC.inline32(0xA9415133, 0xA942293D); //restore class, instance, frame and stack\n\t\tMAGIC.inline32(0x9100015F, 0xD61F0160); //mov sp,x10; br x11\n\t}\n}\n");
+		StringBuilder source = new StringBuilder(436);
+		source.append("package rte;\n\n/**\n * @author Konloch\n * @date 12/19/2026\n */\nclass ThrowFrame\n{\n\t@NoInline\n\tstatic void unwind(long frame, Throwable exception)\n\t{\n\t\tMAGIC.inline32(0xF94013A9, 0xF9400BAA); //frame, exception\n\t\tMAGIC.inline32(0xF900192A, 0xF940052B); //sto");
+		source.append("re exception, load handler\n\n\t\tMAGIC.inline32(0xA9415133, 0xA942293D); //restore class, instance, frame and stack\n\t\tMAGIC.inline32(0x9100015F, 0xD61F0160); //mov sp,x10; br x11\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file93()
+	private static String file105()
 	{
-		StringBuilder source = new StringBuilder(7388);
-		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nclass LinWindow\n{\n\tprivate static final int Z_PIXMAP = 2, GRAB_MODE_ASYNC = 1;\n\tprivate static final int POINTER_MASK = 4 | 8 | 64;\n\tprivate static final int EVENT_MASK = 1 | 2 | POINT");
-		source.append("ER_MASK | 16 | 32 | 1 << 17 | 1 << 21;\n\tprivate static int display, window, screen, gc, protocol, delete;\n\tprivate static int image, buffer, width, height;\n\n\tstatic void open(String title, int w, int h)\n\t{\n\t\tdisplay = XOpenDisplay(0);\n\t\tif (display == 0)\n");
-		source.append("\t\t\tthrow new RuntimeException(\"Could not open the X11 display\");\n\n\t\ttry\n\t\t{\n\t\t\tscreen = XDefaultScreen(display);\n\t\t\tgc = XDefaultGC(display, screen);\n\t\t\twindow = XCreateSimpleWindow(display, XDefaultRootWindow(display), 0, 0, w, h, 0, 0, 0);\n\t\t\tif (window");
-		source.append(" == 0)\n\t\t\t\tthrow new RuntimeException(\"Could not create the X11 window\");\n\n\t\t\tbyte[] protocols = MAGIC.toByteArray(\"WM_PROTOCOLS\", true);\n\t\t\tbyte[] close = MAGIC.toByteArray(\"WM_DELETE_WINDOW\", true);\n\t\t\tprotocol = XInternAtom(display, MAGIC.addr(protocol");
-		source.append("s[0]), 0);\n\t\t\tdelete = XInternAtom(display, MAGIC.addr(close[0]), 0);\n\t\t\tXSetWMProtocols(display, window, MAGIC.addr(delete), 1);\n\n\t\t\tint supported = 0;\n\t\t\tXkbSetDetectableAutoRepeat(display, 1, MAGIC.addr(supported));\n\t\t\tsetTitle(title);\n\t\t\tXSelectInput(");
-		source.append("display, window, EVENT_MASK);\n\t\t\tXMapWindow(display, window);\n\t\t\tXFlush(display);\n\t\t}\n\t\tcatch (RuntimeException e)\n\t\t{\n\t\t\tclose();\n\t\t\tthrow e;\n\t\t}\n\t}\n\n\tstatic void close()\n\t{\n\t\tif (image != 0)\n\t\t\tXDestroyImage(image);\n\n\t\tif (display != 0)\n\t\t\tXCloseDisplay");
-		source.append("(display);\n\n\t\timage = 0;\n\t\tdisplay = 0;\n\t\twindow = 0;\n\t}\n\n\tstatic void setTitle(String title)\n\t{\n\t\tbyte[] caption = (title + (char) 0).toByteArray();\n\t\tXStoreName(display, window, MAGIC.addr(caption[0]));\n\t}\n\n\tstatic void resize(int w, int h)\n\t{\n\t\tXResize");
-		source.append("Window(display, window, w, h);\n\t\tXFlush(display);\n\t}\n\n\tstatic boolean poll(int[] event)\n\t{\n\t\tif (XPending(display) == 0)\n\t\t\treturn false;\n\n\t\tXNextEvent(display, MAGIC.addr(event[0]));\n\t\treturn true;\n\t}\n\n\tstatic boolean closing(int[] event)\n\t{\n\t\treturn eve");
-		source.append("nt[5] == protocol && event[6] == 32 && event[7] == delete;\n\t}\n\n\tstatic int symbol(int[] event)\n\t{\n\t\treturn XLookupKeysym(MAGIC.addr(event[0]), 0);\n\t}\n\n\tstatic int character(int[] event)\n\t{\n\t\tbyte value = 0;\n\t\treturn XLookupString(MAGIC.addr(event[0]), MAG");
-		source.append("IC.addr(value), 1, 0, 0) == 1 ? value & 255 : -1;\n\t}\n\n\tstatic boolean grab(boolean lock)\n\t{\n\t\tif (lock)\n\t\t\treturn XGrabPointer(display, window, 0, POINTER_MASK, GRAB_MODE_ASYNC, GRAB_MODE_ASYNC, window, 0, 0) == 0;\n\n\t\tXUngrabPointer(display, 0);\n\t\treturn ");
-		source.append("false;\n\t}\n\n\tstatic void center(int x, int y)\n\t{\n\t\tXWarpPointer(display, 0, window, 0, 0, 0, 0, x, y);\n\t}\n\n\tprivate static void createImage(int w, int h)\n\t{\n\t\tif (w <= 0 || h <= 0 || w > 32767 || h > 32767 || w > 0x1FFFFFFF / h)\n\t\t\tthrow new IllegalArgumen");
-		source.append("tException(\"Invalid X11 image size\");\n\n\t\tint depth = XDefaultDepth(display, screen);\n\t\tif (depth != 24 && depth != 32)\n\t\t\tthrow new RuntimeException(\"Expected a 24 or 32 bit X11 display\");\n\n\t\t// XDestroyImage owns and frees the pixel buffer, including on ");
-		source.append("resize.\n\t\tint data = malloc(w * h * 4);\n\t\tif (data == 0)\n\t\t\tthrow new RuntimeException(\"Could not allocate the X11 framebuffer\");\n\n\t\tint next = XCreateImage(display, XDefaultVisual(display, screen), depth, Z_PIXMAP, 0, data, w, h, 32, w * 4);\n\t\tif (next =");
-		source.append("= 0)\n\t\t{\n\t\t\tfree(data);\n\t\t\tthrow new RuntimeException(\"Could not create the X11 image\");\n\t\t}\n\n\t\tif (image != 0)\n\t\t\tXDestroyImage(image);\n\n\t\timage = next;\n\t\tbuffer = data;\n\t\twidth = w;\n\t\theight = h;\n\t}\n\n\tstatic void present(int[] pixels, int offset, int w,");
-		source.append(" int h, int targetWidth, int targetHeight)\n\t{\n\t\tif (image == 0 || width != targetWidth || height != targetHeight)\n\t\t\tcreateImage(targetWidth, targetHeight);\n\n\t\t// Convert the shared ABGR surface to the default X11 TrueColor pixel order.\n\t\tint dest = buffe");
-		source.append("r;\n\t\tfor (int y = 0; y < height; y++)\n\t\t{\n\t\t\tint row = offset + y * h / height * w;\n\t\t\tfor (int x = 0; x < width; x++)\n\t\t\t{\n\t\t\t\tint color = pixels[row + (width == w ? x : x * w / width)];\n\t\t\t\tMAGIC.wMem32(dest, (color & 255) << 16 | color & 0xFF00 | color");
-		source.append(" >> 16 & 255);\n\t\t\t\tdest += 4;\n\t\t\t}\n\t\t}\n\n\t\tXPutImage(display, window, gc, image, 0, 0, 0, 0, width, height);\n\t\tXFlush(display);\n\t}\n\n\tstatic void sleep(int microseconds)\n\t{\n\t\tif (microseconds > 0)\n\t\t\tusleep(microseconds);\n\t}\n\n\t@Import(\"libX11.so.6\")\n\tprivat");
-		source.append("e static native int XOpenDisplay(int name);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XCloseDisplay(int display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDefaultScreen(int display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native in");
-		source.append("t XDefaultRootWindow(int display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDefaultDepth(int display, int screen);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDefaultVisual(int display, int screen);\n\n\t@Import(\"libX11.so.6\")\n\tprivate s");
-		source.append("tatic native int XDefaultGC(int display, int screen);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XCreateSimpleWindow(int display, int parent, int x, int y, int width, int height,\n\t\t\tint borderWidth, int border, int background);\n\n\t@Import(\"libX11.");
-		source.append("so.6\")\n\tprivate static native int XInternAtom(int display, int name, int onlyIfExists);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XSetWMProtocols(int display, int window, int protocols, int count);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native");
-		source.append(" int XStoreName(int display, int window, int title);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XSelectInput(int display, int window, int mask);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XMapWindow(int display, int window);\n\n\t@Import(\"l");
-		source.append("ibX11.so.6\")\n\tprivate static native int XResizeWindow(int display, int window, int width, int height);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XPending(int display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XNextEvent(int display, i");
-		source.append("nt event);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XLookupKeysym(int event, int index);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XLookupString(int event, int buffer, int length, int symbol, int status);\n\n\t@Import(\"libX11.so.6\")\n\tpri");
-		source.append("vate static native int XkbSetDetectableAutoRepeat(int display, int enabled, int supported);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XWarpPointer(int display, int source, int target, int sourceX, int sourceY,\n\t\t\tint width, int height, int x, in");
-		source.append("t y);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XGrabPointer(int display, int window, int ownerEvents, int mask, int pointerMode,\n\t\t\tint keyboardMode, int confineTo, int cursor, int time);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XUng");
-		source.append("rabPointer(int display, int time);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XCreateImage(int display, int visual, int depth, int format, int offset,\n\t\t\tint data, int width, int height, int pad, int stride);\n\n\t@Import(\"libX11.so.6\")\n\tprivate sta");
-		source.append("tic native int XDestroyImage(int image);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XPutImage(int display, int window, int gc, int image, int sourceX, int sourceY,\n\t\t\tint x, int y, int width, int height);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static ");
-		source.append("native int XFlush(int display);\n\n\t@Import(\"libc.so.6\")\n\tprivate static native int malloc(int size);\n\n\t@Import(\"libc.so.6\")\n\tprivate static native void free(int address);\n\n\t@Import(\"libc.so.6\")\n\tprivate static native int usleep(int microseconds);\n}\n");
+		StringBuilder source = new StringBuilder(7463);
+		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nclass LinWindow\n{\n\tstatic final int POSITION = 8, STATE = 12, CROSSING_STATE = 16, SIZE = 8;\n\tprivate static final int Z_PIXMAP = 2, GRAB_MODE_ASYNC = 1;\n\tprivate static final int POIN");
+		source.append("TER_MASK = 4 | 8 | 64;\n\tprivate static final int EVENT_MASK = 1 | 2 | POINTER_MASK | 16 | 32 | 1 << 17 | 1 << 21;\n\tprivate static int display, window, screen, gc, protocol, delete;\n\tprivate static int image, buffer, width, height;\n\n\tstatic void open(Strin");
+		source.append("g title, int w, int h)\n\t{\n\t\tdisplay = XOpenDisplay(0);\n\t\tif (display == 0)\n\t\t\tthrow new RuntimeException(\"Could not open the X11 display\");\n\n\t\ttry\n\t\t{\n\t\t\tscreen = XDefaultScreen(display);\n\t\t\tgc = XDefaultGC(display, screen);\n\t\t\twindow = XCreateSimpleWindo");
+		source.append("w(display, XDefaultRootWindow(display), 0, 0, w, h, 0, 0, 0);\n\t\t\tif (window == 0)\n\t\t\t\tthrow new RuntimeException(\"Could not create the X11 window\");\n\n\t\t\tbyte[] protocols = MAGIC.toByteArray(\"WM_PROTOCOLS\", true);\n\t\t\tbyte[] close = MAGIC.toByteArray(\"WM_DE");
+		source.append("LETE_WINDOW\", true);\n\t\t\tprotocol = XInternAtom(display, MAGIC.addr(protocols[0]), 0);\n\t\t\tdelete = XInternAtom(display, MAGIC.addr(close[0]), 0);\n\t\t\tXSetWMProtocols(display, window, MAGIC.addr(delete), 1);\n\n\t\t\tint supported = 0;\n\t\t\tXkbSetDetectableAutoRepe");
+		source.append("at(display, 1, MAGIC.addr(supported));\n\t\t\tsetTitle(title);\n\t\t\tXSelectInput(display, window, EVENT_MASK);\n\t\t\tXMapWindow(display, window);\n\t\t\tXFlush(display);\n\t\t}\n\t\tcatch (RuntimeException e)\n\t\t{\n\t\t\tclose();\n\t\t\tthrow e;\n\t\t}\n\t}\n\n\tstatic void close()\n\t{\n\t\tif ");
+		source.append("(image != 0)\n\t\t\tXDestroyImage(image);\n\n\t\tif (display != 0)\n\t\t\tXCloseDisplay(display);\n\n\t\timage = 0;\n\t\tdisplay = 0;\n\t\twindow = 0;\n\t}\n\n\tstatic void setTitle(String title)\n\t{\n\t\tbyte[] caption = (title + (char) 0).toByteArray();\n\t\tXStoreName(display, window, ");
+		source.append("MAGIC.addr(caption[0]));\n\t}\n\n\tstatic void resize(int w, int h)\n\t{\n\t\tXResizeWindow(display, window, w, h);\n\t\tXFlush(display);\n\t}\n\n\tstatic boolean poll(int[] event)\n\t{\n\t\tif (XPending(display) == 0)\n\t\t\treturn false;\n\n\t\tXNextEvent(display, MAGIC.addr(event[0]");
+		source.append("));\n\t\treturn true;\n\t}\n\n\tstatic boolean closing(int[] event)\n\t{\n\t\treturn event[5] == protocol && event[6] == 32 && event[7] == delete;\n\t}\n\n\tstatic int symbol(int[] event)\n\t{\n\t\treturn XLookupKeysym(MAGIC.addr(event[0]), 0);\n\t}\n\n\tstatic int character(int[] e");
+		source.append("vent)\n\t{\n\t\tbyte value = 0;\n\t\treturn XLookupString(MAGIC.addr(event[0]), MAGIC.addr(value), 1, 0, 0) == 1 ? value & 255 : -1;\n\t}\n\n\tstatic boolean grab(boolean lock)\n\t{\n\t\tif (lock)\n\t\t\treturn XGrabPointer(display, window, 0, POINTER_MASK, GRAB_MODE_ASYNC, GR");
+		source.append("AB_MODE_ASYNC, window, 0, 0) == 0;\n\n\t\tXUngrabPointer(display, 0);\n\t\treturn false;\n\t}\n\n\tstatic void center(int x, int y)\n\t{\n\t\tXWarpPointer(display, 0, window, 0, 0, 0, 0, x, y);\n\t}\n\n\tprivate static void createImage(int w, int h)\n\t{\n\t\tif (w <= 0 || h <= 0 |");
+		source.append("| w > 32767 || h > 32767 || w > 0x1FFFFFFF / h)\n\t\t\tthrow new IllegalArgumentException(\"Invalid X11 image size\");\n\n\t\tint depth = XDefaultDepth(display, screen);\n\t\tif (depth != 24 && depth != 32)\n\t\t\tthrow new RuntimeException(\"Expected a 24 or 32 bit X11 di");
+		source.append("splay\");\n\n\t\t// XDestroyImage owns and frees the pixel buffer, including on resize.\n\t\tint data = malloc(w * h * 4);\n\t\tif (data == 0)\n\t\t\tthrow new RuntimeException(\"Could not allocate the X11 framebuffer\");\n\n\t\tint next = XCreateImage(display, XDefaultVisual");
+		source.append("(display, screen), depth, Z_PIXMAP, 0, data, w, h, 32, w * 4);\n\t\tif (next == 0)\n\t\t{\n\t\t\tfree(data);\n\t\t\tthrow new RuntimeException(\"Could not create the X11 image\");\n\t\t}\n\n\t\tif (image != 0)\n\t\t\tXDestroyImage(image);\n\n\t\timage = next;\n\t\tbuffer = data;\n\t\twidth =");
+		source.append(" w;\n\t\theight = h;\n\t}\n\n\tstatic void present(int[] pixels, int offset, int w, int h, int targetWidth, int targetHeight)\n\t{\n\t\tif (image == 0 || width != targetWidth || height != targetHeight)\n\t\t\tcreateImage(targetWidth, targetHeight);\n\n\t\t// Convert the share");
+		source.append("d ABGR surface to the default X11 TrueColor pixel order.\n\t\tint dest = buffer;\n\t\tfor (int y = 0; y < height; y++)\n\t\t{\n\t\t\tint row = offset + y * h / height * w;\n\t\t\tfor (int x = 0; x < width; x++)\n\t\t\t{\n\t\t\t\tint color = pixels[row + (width == w ? x : x * w / w");
+		source.append("idth)];\n\t\t\t\tMAGIC.wMem32(dest, (color & 255) << 16 | color & 0xFF00 | color >> 16 & 255);\n\t\t\t\tdest += 4;\n\t\t\t}\n\t\t}\n\n\t\tXPutImage(display, window, gc, image, 0, 0, 0, 0, width, height);\n\t\tXFlush(display);\n\t}\n\n\tstatic void sleep(int microseconds)\n\t{\n\t\tif (mic");
+		source.append("roseconds > 0)\n\t\t\tusleep(microseconds);\n\t}\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XOpenDisplay(int name);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XCloseDisplay(int display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDef");
+		source.append("aultScreen(int display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDefaultRootWindow(int display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDefaultDepth(int display, int screen);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int X");
+		source.append("DefaultVisual(int display, int screen);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDefaultGC(int display, int screen);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XCreateSimpleWindow(int display, int parent, int x, int y, int width, int ");
+		source.append("height,\n\t\t\tint borderWidth, int border, int background);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XInternAtom(int display, int name, int onlyIfExists);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XSetWMProtocols(int display, int window,");
+		source.append(" int protocols, int count);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XStoreName(int display, int window, int title);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XSelectInput(int display, int window, int mask);\n\n\t@Import(\"libX11.so.6\")\n\t");
+		source.append("private static native int XMapWindow(int display, int window);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XResizeWindow(int display, int window, int width, int height);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XPending(int display);\n\n\t");
+		source.append("@Import(\"libX11.so.6\")\n\tprivate static native int XNextEvent(int display, int event);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XLookupKeysym(int event, int index);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XLookupString(int event, int");
+		source.append(" buffer, int length, int symbol, int status);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XkbSetDetectableAutoRepeat(int display, int enabled, int supported);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XWarpPointer(int display, int source");
+		source.append(", int target, int sourceX, int sourceY,\n\t\t\tint width, int height, int x, int y);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XGrabPointer(int display, int window, int ownerEvents, int mask, int pointerMode,\n\t\t\tint keyboardMode, int confineTo, int ");
+		source.append("cursor, int time);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XUngrabPointer(int display, int time);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XCreateImage(int display, int visual, int depth, int format, int offset,\n\t\t\tint data, int wid");
+		source.append("th, int height, int pad, int stride);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDestroyImage(int image);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XPutImage(int display, int window, int gc, int image, int sourceX, int sourceY,\n\t\t\tint ");
+		source.append("x, int y, int width, int height);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XFlush(int display);\n\n\t@Import(\"libc.so.6\")\n\tprivate static native int malloc(int size);\n\n\t@Import(\"libc.so.6\")\n\tprivate static native void free(int address);\n\n\t@Import(");
+		source.append("\"libc.so.6\")\n\tprivate static native int usleep(int microseconds);\n}\n");
 		return source.toString();
 	}
 
-	private static String file94()
+	private static String file106()
 	{
-		StringBuilder source = new StringBuilder(6984);
+		StringBuilder source = new StringBuilder(7296);
 		source.append("package java.platform;\n\nimport java.awt.event.InputEvent;\nimport java.awt.event.KeyEvent;\nimport java.awt.event.MouseEvent;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nclass WindowBackend\n{\n\tprivate static final int KEY_PRESS = 2, KEY_RELEASE = 3, BUT");
 		source.append("TON_PRESS = 4, BUTTON_RELEASE = 5;\n\tprivate static final int MOTION = 6, ENTER = 7, LEAVE = 8, FOCUS_IN = 9, FOCUS_OUT = 10;\n\tprivate static final int DESTROY = 17, CONFIGURE = 22, CLIENT_MESSAGE = 33;\n\tprivate static int width, height, buttons;\n\tprivate ");
-		source.append("static int[] event;\n\tprivate static boolean focused, locked;\n\n\tstatic void open(String title, int w, int h)\n\t{\n\t\t// XEvent occupies 24 native longs on Linux x86.\n\t\tif (event == null)\n\t\t\tevent = new int[24];\n\n\t\tLinWindow.open(title, w, h);\n\t\twidth = w;\n\t\th");
-		source.append("eight = h;\n\t}\n\n\tstatic void close()\n\t{\n\t\tLinWindow.close();\n\t\tbuttons = 0;\n\t\tfocused = false;\n\t\tlocked = false;\n\t}\n\n\tstatic void setTitle(String title)\n\t{\n\t\tLinWindow.setTitle(title);\n\t}\n\n\tstatic void resize(int w, int h)\n\t{\n\t\tLinWindow.resize(w, h);\n\t}\n\n");
-		source.append("\tstatic void present(int[] pixels, int offset, int w, int h)\n\t{\n\t\tLinWindow.present(pixels, offset, w, h, width, height);\n\t}\n\n\tstatic void setPointerLock(boolean lock)\n\t{\n\t\tif (locked == lock || lock && !focused)\n\t\t\treturn;\n\n\t\tlocked = LinWindow.grab(lock");
-		source.append(");\n\n\t\tif (locked)\n\t\t\tLinWindow.center(width / 2, height / 2);\n\t}\n\n\tprivate static int modifiers(int state)\n\t{\n\t\tint flags = buttons;\n\n\t\tif ((state & 1) != 0)\n\t\t\tflags |= InputEvent.SHIFT_DOWN_MASK;\n\n\t\tif ((state & 4) != 0)\n\t\t\tflags |= InputEvent.CTRL_DOWN");
-		source.append("_MASK;\n\n\t\tif ((state & 8) != 0)\n\t\t\tflags |= InputEvent.ALT_DOWN_MASK;\n\n\t\tif ((state & 64) != 0)\n\t\t\tflags |= InputEvent.META_DOWN_MASK;\n\n\t\treturn flags;\n\t}\n\n\tprivate static int keyCode(int key)\n\t{\n\t\tif (key >= 'a' && key <= 'z')\n\t\t\treturn key - 'a' + KeyEv");
-		source.append("ent.VK_A;\n\n\t\tif (key >= 0xFFBE && key <= 0xFFC9)\n\t\t\treturn key - 0xFFBE + KeyEvent.VK_F1;\n\n\t\tif (key >= 0xFFB0 && key <= 0xFFB9)\n\t\t\treturn key - 0xFFB0 + KeyEvent.VK_NUMPAD0;\n\n\t\tswitch (key)\n\t\t{\n\t\t\tcase 0x27:\n\t\t\t\treturn KeyEvent.VK_QUOTE;\n\t\t\tcase 0x60:\n\t\t");
-		source.append("\t\treturn KeyEvent.VK_BACK_QUOTE;\n\t\t\tcase 0xFF08:\n\t\t\t\treturn KeyEvent.VK_BACK_SPACE;\n\t\t\tcase 0xFE20: // ISO_Left_Tab\n\t\t\tcase 0xFF09:\n\t\t\t\treturn KeyEvent.VK_TAB;\n\t\t\tcase 0xFF0B:\n\t\t\t\treturn KeyEvent.VK_CLEAR;\n\t\t\tcase 0xFF0D:\n\t\t\t\treturn KeyEvent.VK_ENTER;\n\t\t\t");
-		source.append("case 0xFF13:\n\t\t\t\treturn KeyEvent.VK_PAUSE;\n\t\t\tcase 0xFF14:\n\t\t\t\treturn KeyEvent.VK_SCROLL_LOCK;\n\t\t\tcase 0xFF1B:\n\t\t\t\treturn KeyEvent.VK_ESCAPE;\n\t\t\tcase 0xFF50:\n\t\t\t\treturn KeyEvent.VK_HOME;\n\t\t\tcase 0xFF51:\n\t\t\t\treturn KeyEvent.VK_LEFT;\n\t\t\tcase 0xFF52:\n\t\t\t\tret");
-		source.append("urn KeyEvent.VK_UP;\n\t\t\tcase 0xFF53:\n\t\t\t\treturn KeyEvent.VK_RIGHT;\n\t\t\tcase 0xFF54:\n\t\t\t\treturn KeyEvent.VK_DOWN;\n\t\t\tcase 0xFF55:\n\t\t\t\treturn KeyEvent.VK_PAGE_UP;\n\t\t\tcase 0xFF56:\n\t\t\t\treturn KeyEvent.VK_PAGE_DOWN;\n\t\t\tcase 0xFF57:\n\t\t\t\treturn KeyEvent.VK_END;\n\t\t");
-		source.append("\tcase 0xFF61:\n\t\t\t\treturn KeyEvent.VK_PRINTSCREEN;\n\t\t\tcase 0xFF63:\n\t\t\t\treturn KeyEvent.VK_INSERT;\n\t\t\tcase 0xFF67:\n\t\t\t\treturn KeyEvent.VK_CONTEXT_MENU;\n\t\t\tcase 0xFF6A:\n\t\t\t\treturn KeyEvent.VK_HELP;\n\t\t\tcase 0xFF7F:\n\t\t\t\treturn KeyEvent.VK_NUM_LOCK;\n\t\t\tcase 0xF");
-		source.append("F8D:\n\t\t\t\treturn KeyEvent.VK_ENTER;\n\t\t\tcase 0xFFE1:\n\t\t\tcase 0xFFE2:\n\t\t\t\treturn KeyEvent.VK_SHIFT;\n\t\t\tcase 0xFFE3:\n\t\t\tcase 0xFFE4:\n\t\t\t\treturn KeyEvent.VK_CONTROL;\n\t\t\tcase 0xFFE5:\n\t\t\t\treturn KeyEvent.VK_CAPS_LOCK;\n\t\t\tcase 0xFFE7:\n\t\t\tcase 0xFFE8:\n\t\t\t\treturn K");
-		source.append("eyEvent.VK_META;\n\t\t\tcase 0xFFE9:\n\t\t\tcase 0xFFEA:\n\t\t\t\treturn KeyEvent.VK_ALT;\n\t\t\tcase 0xFFEB:\n\t\t\tcase 0xFFEC:\n\t\t\t\treturn KeyEvent.VK_WINDOWS;\n\t\t\tcase 0xFFFF:\n\t\t\t\treturn KeyEvent.VK_DELETE;\n\t\t\tdefault:\n\t\t\t\treturn key >= 32 && key <= 126 ? key : KeyEvent.VK_");
-		source.append("UNDEFINED;\n\t\t}\n\t}\n\n\tprivate static void key(int type)\n\t{\n\t\tint code = keyCode(LinWindow.symbol(event));\n\t\tint flags = modifiers(event[12]);\n\n\t\tif (type == KEY_RELEASE)\n\t\t{\n\t\t\tWindowSystem.dispatchKey(KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, f");
-		source.append("lags);\n\t\t\treturn;\n\t\t}\n\n\t\tint character = LinWindow.character(event);\n\t\tWindowSystem.dispatchKey(KeyEvent.KEY_PRESSED, code, KeyEvent.CHAR_UNDEFINED, flags);\n\n\t\tif (character >= 0)\n\t\t\tWindowSystem.dispatchKey(KeyEvent.KEY_TYPED, KeyEvent.VK_UNDEFINED, char");
-		source.append("acter == 13 ? 10 : character, flags);\n\t}\n\n\tprivate static void mouse(int type)\n\t{\n\t\tint x = event[8], y = event[9], state = event[12];\n\n\t\tif (type == ENTER || type == LEAVE)\n\t\t{\n\t\t\tint id = type == ENTER ? MouseEvent.MOUSE_ENTERED : MouseEvent.MOUSE_EXITE");
-		source.append("D;\n\t\t\tWindowSystem.dispatchMouse(id, x, y, MouseEvent.NOBUTTON, modifiers(event[16]));\n\t\t\treturn;\n\t\t}\n\n\t\tif (type == MOTION)\n\t\t{\n\t\t\tint id = buttons == 0 ? MouseEvent.MOUSE_MOVED : MouseEvent.MOUSE_DRAGGED;\n\n\t\t\tif (locked)\n\t\t\t{\n\t\t\t\tint dx = x - width / 2;");
-		source.append("\n\t\t\t\tint dy = y - height / 2;\n\t\t\t\tif (dx == 0 && dy == 0)\n\t\t\t\t\treturn;\n\n\t\t\t\tLinWindow.center(width / 2, height / 2);\n\t\t\t\tWindowSystem.dispatchMouse(id, x, y, MouseEvent.NOBUTTON, modifiers(state), dx, dy);\n\t\t\t}\n\t\t\telse\n\t\t\t\tWindowSystem.dispatchMouse(id, x");
-		source.append(", y, MouseEvent.NOBUTTON, modifiers(state));\n\n\t\t\treturn;\n\t\t}\n\n\t\tint button = event[13];\n\t\tif (type == BUTTON_PRESS && (button == 4 || button == 5))\n\t\t{\n\t\t\tWindowSystem.dispatchWheel(x, y, button == 4 ? -1 : 1);\n\t\t\treturn;\n\t\t}\n\n\t\tif (button < MouseEvent.BU");
-		source.append("TTON1 || button > MouseEvent.BUTTON3)\n\t\t\treturn;\n\n\t\tint mask = InputEvent.BUTTON1_DOWN_MASK << (button - 1);\n\n\t\tif (type == BUTTON_PRESS)\n\t\t{\n\t\t\tbuttons |= mask;\n\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_PRESSED, x, y, button, modifiers(state));\n\t\t}\n");
-		source.append("\t\telse\n\t\t{\n\t\t\tboolean pressed = (buttons & mask) != 0;\n\t\t\tbuttons &= ~mask;\n\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_RELEASED, x, y, button, modifiers(state));\n\n\t\t\tif (pressed && x >= 0 && y >= 0 && x < width && y < height)\n\t\t\t\tWindowSystem.dispatch");
-		source.append("Mouse(MouseEvent.MOUSE_CLICKED, x, y, button, modifiers(state));\n\t\t}\n\t}\n\n\tprivate static void pump()\n\t{\n\t\tfor (int i = 0; i < 256 && WindowSystem.isOpen() && LinWindow.poll(event); i++)\n\t\t{\n\t\t\tint type = event[0];\n\n\t\t\tif (type == DESTROY || type == CLIENT");
-		source.append("_MESSAGE && LinWindow.closing(event))\n\t\t\t{\n\t\t\t\tWindowSystem.dispatchClose();\n\t\t\t\treturn;\n\t\t\t}\n\n\t\t\tif (type == KEY_PRESS || type == KEY_RELEASE)\n\t\t\t\tkey(type);\n\t\t\telse if (type >= BUTTON_PRESS && type <= LEAVE)\n\t\t\t\tmouse(type);\n\t\t\telse if (type == CONFIGUR");
-		source.append("E && event[8] > 0 && event[9] > 0 && (width != event[8] || height != event[9]))\n\t\t\t{\n\t\t\t\twidth = event[8];\n\t\t\t\theight = event[9];\n\t\t\t\tWindowSystem.dispatchResize(width, height);\n\t\t\t}\n\t\t\telse if (type == FOCUS_IN || type == FOCUS_OUT)\n\t\t\t{\n\t\t\t\tfocused = ty");
-		source.append("pe == FOCUS_IN;\n\n\t\t\t\tif (!focused)\n\t\t\t\t{\n\t\t\t\t\tsetPointerLock(false);\n\t\t\t\t\tbuttons = 0;\n\t\t\t\t}\n\n\t\t\t\tWindowSystem.dispatchFocus(focused);\n\t\t\t}\n\t\t}\n\t}\n\n\tstatic void run()\n\t{\n\t\tlong next = System.nanoTime();\n\n\t\ttry\n\t\t{\n\t\t\twhile (WindowSystem.isOpen())\n\t\t\t{\n\t\t\t");
-		source.append("\tpump();\n\n\t\t\t\tif (!WindowSystem.isOpen())\n\t\t\t\t\tbreak;\n\n\t\t\t\tlong now = System.nanoTime();\n\n\t\t\t\tif (now < next)\n\t\t\t\t{\n\t\t\t\t\tLinWindow.sleep((int) ((next - now) / 1000L));\n\t\t\t\t\tcontinue;\n\t\t\t\t}\n\n\t\t\t\tWindowSystem.dispatchFrame();\n\t\t\t\tnext += 16666667L;\n\n\t\t\t\tif ");
-		source.append("(next < now)\n\t\t\t\t\tnext = now + 16666667L;\n\t\t\t}\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tWindowSystem.close();\n\t\t}\n\t}\n}\n");
+		source.append("static int[] event;\n\tprivate static boolean focused, locked;\n\n\tstatic void open(String title, int w, int h)\n\t{\n\t\t// XEvent occupies 24 native longs. Field offsets are in 32-bit words.\n\t\tif (event == null)\n\t\t\tevent = new int[24 * MAGIC.ptrSize / 4];\n\n\t\tLin");
+		source.append("Window.open(title, w, h);\n\t\twidth = w;\n\t\theight = h;\n\t}\n\n\tstatic void close()\n\t{\n\t\tLinWindow.close();\n\t\tbuttons = 0;\n\t\tfocused = false;\n\t\tlocked = false;\n\t}\n\n\tstatic void setTitle(String title)\n\t{\n\t\tLinWindow.setTitle(title);\n\t}\n\n\tstatic void resize(int w");
+		source.append(", int h)\n\t{\n\t\tLinWindow.resize(w, h);\n\t}\n\n\tstatic void present(int[] pixels, int offset, int w, int h)\n\t{\n\t\tLinWindow.present(pixels, offset, w, h, width, height);\n\t}\n\n\tstatic void setKeyboardVisible(boolean visible)\n\t{\n\t\t// The desktop manages its own ke");
+		source.append("yboard.\n\t}\n\n\tstatic void setPointerLock(boolean lock)\n\t{\n\t\tif (locked == lock || lock && !focused)\n\t\t\treturn;\n\n\t\tlocked = LinWindow.grab(lock);\n\n\t\tif (locked)\n\t\t\tLinWindow.center(width / 2, height / 2);\n\t}\n\n\tprivate static int modifiers(int state)\n\t{\n\t\tin");
+		source.append("t flags = buttons;\n\n\t\tif ((state & 1) != 0)\n\t\t\tflags |= InputEvent.SHIFT_DOWN_MASK;\n\n\t\tif ((state & 4) != 0)\n\t\t\tflags |= InputEvent.CTRL_DOWN_MASK;\n\n\t\tif ((state & 8) != 0)\n\t\t\tflags |= InputEvent.ALT_DOWN_MASK;\n\n\t\tif ((state & 64) != 0)\n\t\t\tflags |= InputE");
+		source.append("vent.META_DOWN_MASK;\n\n\t\treturn flags;\n\t}\n\n\tprivate static int keyCode(int key)\n\t{\n\t\tif (key >= 'a' && key <= 'z')\n\t\t\treturn key - 'a' + KeyEvent.VK_A;\n\n\t\tif (key >= 0xFFBE && key <= 0xFFC9)\n\t\t\treturn key - 0xFFBE + KeyEvent.VK_F1;\n\n\t\tif (key >= 0xFFB0 && ");
+		source.append("key <= 0xFFB9)\n\t\t\treturn key - 0xFFB0 + KeyEvent.VK_NUMPAD0;\n\n\t\tswitch (key)\n\t\t{\n\t\t\tcase 0x27:\n\t\t\t\treturn KeyEvent.VK_QUOTE;\n\t\t\tcase 0x60:\n\t\t\t\treturn KeyEvent.VK_BACK_QUOTE;\n\t\t\tcase 0xFF08:\n\t\t\t\treturn KeyEvent.VK_BACK_SPACE;\n\t\t\tcase 0xFE20: // ISO_Left_Ta");
+		source.append("b\n\t\t\tcase 0xFF09:\n\t\t\t\treturn KeyEvent.VK_TAB;\n\t\t\tcase 0xFF0B:\n\t\t\t\treturn KeyEvent.VK_CLEAR;\n\t\t\tcase 0xFF0D:\n\t\t\t\treturn KeyEvent.VK_ENTER;\n\t\t\tcase 0xFF13:\n\t\t\t\treturn KeyEvent.VK_PAUSE;\n\t\t\tcase 0xFF14:\n\t\t\t\treturn KeyEvent.VK_SCROLL_LOCK;\n\t\t\tcase 0xFF1B:\n\t\t\t");
+		source.append("\treturn KeyEvent.VK_ESCAPE;\n\t\t\tcase 0xFF50:\n\t\t\t\treturn KeyEvent.VK_HOME;\n\t\t\tcase 0xFF51:\n\t\t\t\treturn KeyEvent.VK_LEFT;\n\t\t\tcase 0xFF52:\n\t\t\t\treturn KeyEvent.VK_UP;\n\t\t\tcase 0xFF53:\n\t\t\t\treturn KeyEvent.VK_RIGHT;\n\t\t\tcase 0xFF54:\n\t\t\t\treturn KeyEvent.VK_DOWN;\n\t\t\t");
+		source.append("case 0xFF55:\n\t\t\t\treturn KeyEvent.VK_PAGE_UP;\n\t\t\tcase 0xFF56:\n\t\t\t\treturn KeyEvent.VK_PAGE_DOWN;\n\t\t\tcase 0xFF57:\n\t\t\t\treturn KeyEvent.VK_END;\n\t\t\tcase 0xFF61:\n\t\t\t\treturn KeyEvent.VK_PRINTSCREEN;\n\t\t\tcase 0xFF63:\n\t\t\t\treturn KeyEvent.VK_INSERT;\n\t\t\tcase 0xFF67:\n\t");
+		source.append("\t\t\treturn KeyEvent.VK_CONTEXT_MENU;\n\t\t\tcase 0xFF6A:\n\t\t\t\treturn KeyEvent.VK_HELP;\n\t\t\tcase 0xFF7F:\n\t\t\t\treturn KeyEvent.VK_NUM_LOCK;\n\t\t\tcase 0xFF8D:\n\t\t\t\treturn KeyEvent.VK_ENTER;\n\t\t\tcase 0xFFE1:\n\t\t\tcase 0xFFE2:\n\t\t\t\treturn KeyEvent.VK_SHIFT;\n\t\t\tcase 0xFFE3:\n\t");
+		source.append("\t\tcase 0xFFE4:\n\t\t\t\treturn KeyEvent.VK_CONTROL;\n\t\t\tcase 0xFFE5:\n\t\t\t\treturn KeyEvent.VK_CAPS_LOCK;\n\t\t\tcase 0xFFE7:\n\t\t\tcase 0xFFE8:\n\t\t\t\treturn KeyEvent.VK_META;\n\t\t\tcase 0xFFE9:\n\t\t\tcase 0xFFEA:\n\t\t\t\treturn KeyEvent.VK_ALT;\n\t\t\tcase 0xFFEB:\n\t\t\tcase 0xFFEC:\n\t\t\t\tr");
+		source.append("eturn KeyEvent.VK_WINDOWS;\n\t\t\tcase 0xFFFF:\n\t\t\t\treturn KeyEvent.VK_DELETE;\n\t\t\tdefault:\n\t\t\t\treturn key >= 32 && key <= 126 ? key : KeyEvent.VK_UNDEFINED;\n\t\t}\n\t}\n\n\tprivate static void key(int type)\n\t{\n\t\tint code = keyCode(LinWindow.symbol(event));\n\t\tint flag");
+		source.append("s = modifiers(event[LinWindow.STATE]);\n\n\t\tif (type == KEY_RELEASE)\n\t\t{\n\t\t\tWindowSystem.dispatchKey(KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, flags);\n\t\t\treturn;\n\t\t}\n\n\t\tint character = LinWindow.character(event);\n\t\tWindowSystem.dispatchKey(KeyEv");
+		source.append("ent.KEY_PRESSED, code, KeyEvent.CHAR_UNDEFINED, flags);\n\n\t\tif (character >= 0)\n\t\t\tWindowSystem.dispatchKey(KeyEvent.KEY_TYPED, KeyEvent.VK_UNDEFINED, character == 13 ? 10 : character, flags);\n\t}\n\n\tprivate static void mouse(int type)\n\t{\n\t\tint x = event[Lin");
+		source.append("Window.POSITION], y = event[LinWindow.POSITION + 1], state = event[LinWindow.STATE];\n\n\t\tif (type == ENTER || type == LEAVE)\n\t\t{\n\t\t\tint id = type == ENTER ? MouseEvent.MOUSE_ENTERED : MouseEvent.MOUSE_EXITED;\n\t\t\tWindowSystem.dispatchMouse(id, x, y, MouseEv");
+		source.append("ent.NOBUTTON, modifiers(event[LinWindow.CROSSING_STATE]));\n\t\t\treturn;\n\t\t}\n\n\t\tif (type == MOTION)\n\t\t{\n\t\t\tint id = buttons == 0 ? MouseEvent.MOUSE_MOVED : MouseEvent.MOUSE_DRAGGED;\n\n\t\t\tif (locked)\n\t\t\t{\n\t\t\t\tint dx = x - width / 2;\n\t\t\t\tint dy = y - height / 2");
+		source.append(";\n\t\t\t\tif (dx == 0 && dy == 0)\n\t\t\t\t\treturn;\n\n\t\t\t\tLinWindow.center(width / 2, height / 2);\n\t\t\t\tWindowSystem.dispatchMouse(id, x, y, MouseEvent.NOBUTTON, modifiers(state), dx, dy);\n\t\t\t}\n\t\t\telse\n\t\t\t\tWindowSystem.dispatchMouse(id, x, y, MouseEvent.NOBUTTON, mo");
+		source.append("difiers(state));\n\n\t\t\treturn;\n\t\t}\n\n\t\tint button = event[LinWindow.STATE + 1];\n\t\tif (type == BUTTON_PRESS && (button == 4 || button == 5))\n\t\t{\n\t\t\tWindowSystem.dispatchWheel(x, y, button == 4 ? -120 : 120, modifiers(state));\n\t\t\treturn;\n\t\t}\n\n\t\tif (button < Mo");
+		source.append("useEvent.BUTTON1 || button > MouseEvent.BUTTON3)\n\t\t\treturn;\n\n\t\tint mask = InputEvent.BUTTON1_DOWN_MASK << (button - 1);\n\n\t\tif (type == BUTTON_PRESS)\n\t\t{\n\t\t\tbuttons |= mask;\n\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_PRESSED, x, y, button, modifiers(st");
+		source.append("ate));\n\t\t}\n\t\telse\n\t\t{\n\t\t\tboolean pressed = (buttons & mask) != 0;\n\t\t\tbuttons &= ~mask;\n\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_RELEASED, x, y, button, modifiers(state));\n\n\t\t\tif (pressed && x >= 0 && y >= 0 && x < width && y < height)\n\t\t\t\tWindowSyst");
+		source.append("em.dispatchMouse(MouseEvent.MOUSE_CLICKED, x, y, button, modifiers(state));\n\t\t}\n\t}\n\n\tprivate static void pump()\n\t{\n\t\tfor (int i = 0; i < 256 && WindowSystem.isOpen() && LinWindow.poll(event); i++)\n\t\t{\n\t\t\tint type = event[0];\n\n\t\t\tif (type == DESTROY || typ");
+		source.append("e == CLIENT_MESSAGE && LinWindow.closing(event))\n\t\t\t{\n\t\t\t\tWindowSystem.dispatchClose();\n\t\t\t\treturn;\n\t\t\t}\n\n\t\t\tif (type == KEY_PRESS || type == KEY_RELEASE)\n\t\t\t\tkey(type);\n\t\t\telse if (type >= BUTTON_PRESS && type <= LEAVE)\n\t\t\t\tmouse(type);\n\t\t\telse if (type ");
+		source.append("== CONFIGURE)\n\t\t\t{\n\t\t\t\tint w = event[LinWindow.SIZE], h = event[LinWindow.SIZE + 1];\n\t\t\t\tif (w <= 0 || h <= 0 || width == w && height == h)\n\t\t\t\t\tcontinue;\n\n\t\t\t\twidth = w;\n\t\t\t\theight = h;\n\t\t\t\tWindowSystem.dispatchResize(width, height);\n\t\t\t}\n\t\t\telse if (typ");
+		source.append("e == FOCUS_IN || type == FOCUS_OUT)\n\t\t\t{\n\t\t\t\tfocused = type == FOCUS_IN;\n\n\t\t\t\tif (!focused)\n\t\t\t\t{\n\t\t\t\t\tsetPointerLock(false);\n\t\t\t\t\tbuttons = 0;\n\t\t\t\t}\n\n\t\t\t\tWindowSystem.dispatchFocus(focused);\n\t\t\t}\n\t\t}\n\t}\n\n\tstatic void run()\n\t{\n\t\tlong next = System.nanoTim");
+		source.append("e();\n\n\t\ttry\n\t\t{\n\t\t\twhile (WindowSystem.isOpen())\n\t\t\t{\n\t\t\t\tpump();\n\n\t\t\t\tif (!WindowSystem.isOpen())\n\t\t\t\t\tbreak;\n\n\t\t\t\tlong now = System.nanoTime();\n\n\t\t\t\tif (now < next)\n\t\t\t\t{\n\t\t\t\t\tLinWindow.sleep((int) ((next - now) / 1000L));\n\t\t\t\t\tcontinue;\n\t\t\t\t}\n\n\t\t\t\tWind");
+		source.append("owSystem.dispatchFrame();\n\t\t\t\tnext += 16666667L;\n\n\t\t\t\tif (next < now)\n\t\t\t\t\tnext = now + 16666667L;\n\t\t\t}\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tWindowSystem.close();\n\t\t}\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file95()
+	private static String file107()
 	{
 		StringBuilder source = new StringBuilder(1258);
 		source.append("package java.lang;\n\n/**\n * @author Konloch\n * @date 12/19/2026\n */\nclass NativeMath extends PortableMath\n{\n\tstatic double sqrt(double nr)\n\t{\n\t\tlong bits = Double.doubleToRawLongBits(nr);\n\n\t\tif ((bits & Long.MAX_VALUE) == 0 || bits == 0x7FF0000000000000L)\n");
@@ -2220,7 +2882,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file96()
+	private static String file108()
 	{
 		StringBuilder source = new StringBuilder(539);
 		source.append("package java.platform;\n\nimport java.io.InputStream;\n\n/**\n * @author Konloch\n * @date 12/19/2026\n */\nfinal class NativeConsole implements Console\n{\n\t@Link\n\tprivate static native int write(int stream, int address, int length);\n\n\t@Override\n\tpublic void print");
@@ -2229,35 +2891,38 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file97()
+	private static String file109()
 	{
-		StringBuilder source = new StringBuilder(2162);
+		StringBuilder source = new StringBuilder(2380);
 		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/19/2026\n */\nfinal class SystemBackend implements Environment, Clock\n{\n\tprivate static final SystemBackend instance = new SystemBackend();\n\n\tstatic Console console()\n\t{\n\t\treturn new NativeConsole()");
 		source.append(";\n\t}\n\n\tstatic Clock clock()\n\t{\n\t\treturn instance;\n\t}\n\n\tstatic Environment environment()\n\t{\n\t\treturn instance;\n\t}\n\n\t@CompileTime\n\tprivate static final String PLATFORM = MAGIC.getPlatform();\n\t@CompileTime\n\tprivate static final boolean POWERPC = PLATFORM.equ");
-		source.append("als(\"gamecube\") || PLATFORM.equals(\"wii\") || PLATFORM.equals(\"wiiu\");\n\t@CompileTime\n\tprivate static final boolean EXIT = !PLATFORM.equals(\"ps1\");\n\n\tprivate static final int[] time = new int[5];\n\n\t@Link(\"exit\")\n\tprivate static native void terminate(int sta");
-		source.append("tus);\n\n\t@Override\n\tpublic String getenv(String name)\n\t{\n\t\treturn null;\n\t}\n\n\t@Override\n\tpublic String lineSeparator()\n\t{\n\t\treturn \"\\n\";\n\t}\n\n\t@Override\n\tpublic String userHome()\n\t{\n\t\treturn null;\n\t}\n\n\t@Override\n\tpublic String userName()\n\t{\n\t\treturn null;\n\t}");
-		source.append("\n\n\t@Override\n\tpublic String platform()\n\t{\n\t\treturn PLATFORM;\n\t}\n\n\t@Override\n\tpublic String architecture()\n\t{\n\t\tif (POWERPC)\n\t\t\treturn \"ppc\";\n\n\t\tif (PLATFORM.equals(\"switch\"))\n\t\t\treturn \"arm64\";\n\n\t\tif (PLATFORM.equals(\"n64\") || PLATFORM.equals(\"ps1\") || PL");
-		source.append("ATFORM.equals(\"ps2\") || PLATFORM.equals(\"psp\"))\n\t\t\treturn \"mips\";\n\n\t\treturn \"arm\";\n\t}\n\n\tstatic char separator()\n\t{\n\t\treturn '/';\n\t}\n\n\tstatic void exit(int status)\n\t{\n\t\tif (EXIT)\n\t\t\tterminate(status);\n\t\telse\n\t\t\tthrow new UnsupportedOperationException(\"No p");
-		source.append("rocess exit service\");\n\t}\n\n\t@Override\n\tpublic long currentTimeMillis()\n\t{\n\t\t// Newlib aligns timeval to eight bytes and stores a 64-bit time_t first.\n\t\tint index = ((int) MAGIC.addr(time[0]) & 4) >>> 2;\n\t\tif (ConsoleClock.gettimeofday(MAGIC.addr(time[inde");
-		source.append("x]), 0) != 0)\n\t\t\tthrow new UnsupportedOperationException(\"Real-time clock unavailable\");\n\n\t\tint high = time[POWERPC ? index : index + 1];\n\t\tint low = time[POWERPC ? index + 1 : index];\n\t\tlong seconds = ((long) high << 32) | (low & 0xFFFFFFFFL);\n\t\treturn s");
-		source.append("econds * 1000L + time[index + 2] / 1000;\n\t}\n\n\t@Override\n\tpublic long nanoTime()\n\t{\n\t\treturn ConsoleClock.nanoTime();\n\t}\n}\n");
+		source.append("als(\"gamecube\") || PLATFORM.equals(\"wii\") || PLATFORM.equals(\"wiiu\") || PLATFORM.equals(\"ps3\") || PLATFORM.equals(\"xbox360\");\n\t@CompileTime\n\tprivate static final boolean EXIT = !PLATFORM.equals(\"ps1\");\n\n\tprivate static final int[] time = new int[5];\n\n\t@Li");
+		source.append("nk(\"exit\")\n\tprivate static native void terminate(int status);\n\n\t@Override\n\tpublic String getenv(String name)\n\t{\n\t\treturn null;\n\t}\n\n\t@Override\n\tpublic String lineSeparator()\n\t{\n\t\treturn \"\\n\";\n\t}\n\n\t@Override\n\tpublic String userHome()\n\t{\n\t\treturn null;\n\t}\n\n\t");
+		source.append("@Override\n\tpublic String userName()\n\t{\n\t\treturn null;\n\t}\n\n\t@Override\n\tpublic String platform()\n\t{\n\t\treturn PLATFORM;\n\t}\n\n\t@Override\n\tpublic String architecture()\n\t{\n\t\tif (PLATFORM.equals(\"ps4\") || PLATFORM.equals(\"xboxone\") || PLATFORM.equals(\"xboxseries\"");
+		source.append("))\n\t\t\treturn \"amd64\";\n\n\t\tif (PLATFORM.equals(\"xbox\"))\n\t\t\treturn \"x86\";\n\n\t\tif (POWERPC)\n\t\t\treturn \"ppc\";\n\n\t\tif (PLATFORM.equals(\"switch\"))\n\t\t\treturn \"arm64\";\n\n\t\tif (PLATFORM.equals(\"n64\") || PLATFORM.equals(\"ps1\") || PLATFORM.equals(\"ps2\") || PLATFORM.equa");
+		source.append("ls(\"psp\"))\n\t\t\treturn \"mips\";\n\n\t\treturn \"arm\";\n\t}\n\n\tstatic char separator()\n\t{\n\t\treturn '/';\n\t}\n\n\tstatic void exit(int status)\n\t{\n\t\tif (EXIT)\n\t\t\tterminate(status);\n\t\telse\n\t\t\tthrow new UnsupportedOperationException(\"No process exit service\");\n\t}\n\n\t@Override");
+		source.append("\n\tpublic long currentTimeMillis()\n\t{\n\t\t// Newlib aligns timeval to eight bytes and stores a 64-bit time_t first.\n\t\tint index = ((int) MAGIC.addr(time[0]) & 4) >>> 2;\n\t\tif (ConsoleClock.gettimeofday(MAGIC.addr(time[index]), 0) != 0)\n\t\t\tthrow new Unsupporte");
+		source.append("dOperationException(\"Real-time clock unavailable\");\n\n\t\tint high = time[POWERPC ? index : index + 1];\n\t\tint low = time[POWERPC ? index + 1 : index];\n\t\tlong seconds = ((long) high << 32) | (low & 0xFFFFFFFFL);\n\t\treturn seconds * 1000L + time[index + 2] / 10");
+		source.append("00;\n\t}\n\n\t@Override\n\tpublic long nanoTime()\n\t{\n\t\treturn ConsoleClock.nanoTime();\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file98()
+	private static String file110()
 	{
-		StringBuilder source = new StringBuilder(1583);
+		StringBuilder source = new StringBuilder(2076);
 		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.image.BufferedImage;\n\n/**\n * Routes the active frame to the console display.\n *\n * @author Konloch\n * @date 12/19/2026\n */\npublic final class WindowSystem\n{\n\tpublic static final int IMAGE_TYPE");
-		source.append(" = BufferedImage.TYPE_INT_ARGB;\n\tpublic static final boolean HAS_KEYBOARD = false, RETAINS_FRAME = Screen.RETAINS_FRAME;\n\tstatic final boolean HAS_POINTER = Screen.HAS_POINTER;\n\n\tprivate static Frame frame;\n\n\tpublic static boolean isOpen()\n\t{\n\t\treturn fra");
-		source.append("me != null;\n\t}\n\n\tpublic static void open(Frame window, String title, int width, int height)\n\t{\n\t\tif (window == null || width <= 0 || height <= 0)\n\t\t\tthrow new IllegalArgumentException(\"Invalid window\");\n\n\t\tif (frame != null)\n\t\t\tthrow new IllegalStateExcep");
-		source.append("tion(\"A window is already open\");\n\n\t\tScreen.open(width, height);\n\t\tframe = window;\n\t}\n\n\tpublic static void close()\n\t{\n\t\tif (frame == null)\n\t\t\treturn;\n\n\t\tframe = null;\n\t\tScreen.close();\n\t}\n\n\tpublic static void setTitle(String title)\n\t{\n\t\t// The frame owns ");
-		source.append("the title. Console displays have no title bar.\n\t}\n\n\tpublic static void resize(int width, int height)\n\t{\n\t\t// Frame resizes the logical canvas on a fixed display.\n\t\tif (width <= 0 || height <= 0)\n\t\t\tthrow new IllegalArgumentException(\"Invalid window size\")");
-		source.append(";\n\t}\n\n\tpublic static void setPointerLock(boolean lock)\n\t{\n\t\t// Console input uses buttons and absolute pointer coordinates.\n\t}\n\n\tpublic static void present(BufferedImage image)\n\t{\n\t\tif (frame != null)\n\t\t\tScreen.present(image);\n\t}\n\n\tpublic static void run(");
-		source.append(")\n\t{\n\t\tif (frame != null)\n\t\t\tScreen.run(frame);\n\t}\n}\n");
+		source.append(" = BufferedImage.TYPE_INT_ARGB;\n\tpublic static final boolean HAS_KEYBOARD = false, RETAINS_FRAME = Screen.RETAINS_FRAME;\n\tstatic final boolean HAS_POINTER = Screen.HAS_POINTER;\n\n\tprivate static Frame frame;\n\tprivate static boolean accelerated;\n\n\tpublic st");
+		source.append("atic boolean isOpen()\n\t{\n\t\treturn frame != null;\n\t}\n\n\tpublic static void open(Frame window, String title, int width, int height)\n\t{\n\t\tif (window == null || width <= 0 || height <= 0)\n\t\t\tthrow new IllegalArgumentException(\"Invalid window\");\n\n\t\tif (frame !=");
+		source.append(" null)\n\t\t\tthrow new IllegalStateException(\"A window is already open\");\n\n\t\taccelerated = AwtRenderer.open(width, height);\n\n\t\tif (!accelerated)\n\t\t\tScreen.open(width, height);\n\n\t\tframe = window;\n\t}\n\n\tstatic void software()\n\t{\n\t\tif (!accelerated || frame == n");
+		source.append("ull)\n\t\t\treturn;\n\n\t\tAwtRenderer.close();\n\t\taccelerated = false;\n\t\tScreen.open(frame.getWidth(), frame.getHeight());\n\t}\n\n\tpublic static void close()\n\t{\n\t\tif (frame == null)\n\t\t\treturn;\n\n\t\tframe = null;\n\t\tAwtRenderer.close();\n\n\t\tif (!accelerated)\n\t\t\tScreen.cl");
+		source.append("ose();\n\n\t\taccelerated = false;\n\t}\n\n\tpublic static void setTitle(String title)\n\t{\n\t\t// The frame owns the title. Console displays have no title bar.\n\t}\n\n\tpublic static void resize(int width, int height)\n\t{\n\t\t// Frame resizes the logical canvas on a fixed d");
+		source.append("isplay.\n\t\tif (width <= 0 || height <= 0)\n\t\t\tthrow new IllegalArgumentException(\"Invalid window size\");\n\t}\n\n\tpublic static void setKeyboardVisible(boolean visible)\n\t{\n\t\t// Panels draw their own keyboard on consoles.\n\t}\n\n\tpublic static void setPointerLock(b");
+		source.append("oolean lock)\n\t{\n\t\t// Console input uses buttons and absolute pointer coordinates.\n\t}\n\n\tpublic static void present(BufferedImage image)\n\t{\n\t\tif (frame == null)\n\t\t\treturn;\n\n\t\tsoftware();\n\t\tScreen.present(image);\n\t}\n\n\tpublic static void run()\n\t{\n\t\tif (frame ");
+		source.append("!= null)\n\t\t\tScreen.run(frame);\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file99()
+	private static String file111()
 	{
 		StringBuilder source = new StringBuilder(3024);
 		source.append("package rte;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class DynamicRuntime\n{\n\tpublic static int currentThrowFrame;\n\n\t@CompileTime\n\tprivate static final int EWRAM = MAGIC.getPlatform().equals(\"gba\") ? 256 * 1024 :\n\t\t\tMAGIC.getPlatform().equal");
@@ -2275,7 +2940,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file100()
+	private static String file112()
 	{
 		StringBuilder source = new StringBuilder(894);
 		source.append("package ctr;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Input\n{\n\tpublic static final int A = 1, B = 2, SELECT = 4, START = 8, TOUCH = 1 << 20;\n\tpublic static final int RIGHT = 16 | 1 << 28, LEFT = 32 | 1 << 29;\n\tpublic static final");
@@ -2285,7 +2950,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file101()
+	private static String file113()
 	{
 		StringBuilder source = new StringBuilder(543);
 		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class ConsoleClock\n{\n\t// libctru's SYSCLOCK_ARM11 is 268,111,856 Hz. Scale in blocks of 2^30 ticks.\n\tprivate static final long BLOCK_NANOS = 4004827836L;\n\n\tprivate ConsoleClock()");
@@ -2294,7 +2959,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file102()
+	private static String file114()
 	{
 		StringBuilder source = new StringBuilder(7271);
 		source.append("package java.platform;\n\nimport ctr.Input;\nimport java.awt.Frame;\nimport java.awt.event.InputEvent;\nimport java.awt.event.KeyEvent;\nimport java.awt.event.MouseEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\n\n/**\n * @author ");
@@ -2329,7 +2994,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file103()
+	private static String file115()
 	{
 		StringBuilder source = new StringBuilder(347);
 		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class ConsoleClock\n{\n\tprivate ConsoleClock()\n\t{\n\t}\n\n\t@Link\n\tstatic native int gettimeofday(int address, int zone);\n\n\t@Link\n\tprivate static native long sceKernelGetProcessTimeWide");
@@ -2337,9 +3002,9 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file104()
+	private static String file116()
 	{
-		StringBuilder source = new StringBuilder(7992);
+		StringBuilder source = new StringBuilder(8281);
 		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.InputEvent;\nimport java.awt.event.KeyEvent;\nimport java.awt.event.MouseEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\nimport vita.Input;\n\n/**\n * @author");
 		source.append(" Konloch\n * @date 12/18/2026\n */\nfinal class Screen\n{\n\tstatic final boolean HAS_POINTER = true, RETAINS_FRAME = false;\n\n\tprivate static final int WIDTH = 960, HEIGHT = 544;\n\tprivate static final int USER_CDRAM_RW = 0x09408060, NEXT_FRAME = 1;\n\t// Round ea");
 		source.append("ch scanout buffer up to the 256 KiB CDRAM allocation granularity.\n\tprivate static final int SIZE = (WIDTH * HEIGHT * 4 + 0x3FFFF) & ~0x3FFFF;\n\tprivate static final byte[] name = {(byte) 'J', (byte) 'a', (byte) 'x', (byte) 'o', (byte) 'n', (byte) 0};\n\tpriv");
@@ -2351,31 +3016,32 @@ class WebRuntime
 		source.append(" 2;\n\t\ttop = (HEIGHT - height) / 2;\n\n\t\tblock = sceKernelAllocMemBlock(MAGIC.addr(name[0]), USER_CDRAM_RW, SIZE * 2, 0);\n\t\tif (block < 0)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tif (sceKernelGetMemBlockBase(block, MAGIC.addr(framebuffer[1])) < 0)\n\t\t{\n\t\t\tsceKern");
 		source.append("elFreeMemBlock(block);\n\t\t\trte.DynamicRuntime.rtError();\n\t\t}\n\n\t\tbase = framebuffer[1];\n\t\tmemset(base, 0, SIZE * 2);\n\t\tpage = 0;\n\n\t\t// SceDisplayFrameBuf uses a pitch in pixels and format zero for A8B8G8R8.\n\t\tframebuffer[0] = 24;\n\t\tframebuffer[2] = WIDTH;\n\t");
 		source.append("\tframebuffer[3] = 0;\n\t\tframebuffer[4] = WIDTH;\n\t\tframebuffer[5] = HEIGHT;\n\t\tInput.sampleTouch(true);\n\t\topened = true;\n\t}\n\n\tpublic static void close()\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tInput.sampleTouch(false);\n\t\tsceDisplaySetFrameBuf(0, NEXT_FRAME);\n\t\tsceDi");
-		source.append("splayWaitVblankStart();\n\t\tsceKernelFreeMemBlock(block);\n\t\tpreviousImage = null;\n\t\tsourceWidth = 0;\n\t\ttouching = false;\n\t\topened = false;\n\t}\n\n\tpublic static void run(Frame frame)\n\t{\n\t\tint previous = 0;\n\t\twhile (frame.isVisible())\n\t\t{\n\t\t\tsceDisplayWaitVblan");
-		source.append("kStart();\n\n\t\t\tint keys = Input.held();\n\t\t\tboolean focused = (keys & Input.INTERCEPTED) == 0;\n\t\t\tframe.dispatchFocus(focused);\n\n\t\t\tif (!focused)\n\t\t\t\tkeys = 0;\n\n\t\t\tif ((keys & Input.SELECT) != 0)\n\t\t\t\tbreak;\n\n\t\t\tbutton(frame, previous, keys, Input.LEFT, KeyE");
-		source.append("vent.VK_LEFT);\n\t\t\tbutton(frame, previous, keys, Input.RIGHT, KeyEvent.VK_RIGHT);\n\t\t\tbutton(frame, previous, keys, Input.UP, KeyEvent.VK_UP);\n\t\t\tbutton(frame, previous, keys, Input.DOWN, KeyEvent.VK_DOWN);\n\t\t\tbutton(frame, previous, keys, Input.CROSS | Inp");
-		source.append("ut.START, KeyEvent.VK_SPACE);\n\t\t\tbutton(frame, previous, keys, Input.CIRCLE, KeyEvent.VK_ESCAPE);\n\t\t\tprevious = keys;\n\n\t\t\tpointer(frame, focused && Input.readTouch());\n\n\t\t\tif (frame.isVisible())\n\t\t\t\tframe.dispatchFrame();\n\t\t}\n\n\t\tif (frame.isVisible())\n\t\t\t");
-		source.append("frame.dispatchClose();\n\t}\n\n\tprivate static void button(Frame frame, int previous, int keys, int mask, int code)\n\t{\n\t\tboolean pressed = (keys & mask) != 0;\n\t\tif (pressed != ((previous & mask) != 0))\n\t\t\tframe.dispatchKey(pressed ? KeyEvent.KEY_PRESSED : Key");
-		source.append("Event.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, 0);\n\t}\n\n\tprivate static void pointer(Frame frame, boolean pressed)\n\t{\n\t\tif (pressed)\n\t\t{\n\t\t\tint x = Input.touchX() - left;\n\t\t\tint y = Input.touchY() - top;\n\n\t\t\tif (!touching && (x < 0 || x >= width || y <");
-		source.append(" 0 || y >= height))\n\t\t\t\treturn;\n\n\t\t\tx = Math.max(0, Math.min(width - 1, x)) * frame.getWidth() / width;\n\t\t\ty = Math.max(0, Math.min(height - 1, y)) * frame.getHeight() / height;\n\n\t\t\tif (!touching)\n\t\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_PRESSED, x, y, Mo");
-		source.append("useEvent.BUTTON1, InputEvent.BUTTON1_DOWN_MASK);\n\t\t\telse if (x != lastX || y != lastY)\n\t\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_DRAGGED, x, y, MouseEvent.NOBUTTON, InputEvent.BUTTON1_DOWN_MASK, x - lastX, y - lastY);\n\n\t\t\tlastX = x;\n\t\t\tlastY = y;\n\t\t}\n\t\tels");
-		source.append("e if (touching)\n\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_RELEASED, lastX, lastY, MouseEvent.BUTTON1, 0);\n\n\t\ttouching = pressed;\n\t}\n\n\t// ARM stores the last argument at r9 + 8. The display expects opaque A8B8G8R8.\n\tprivate static void convert(int source, in");
-		source.append("t map, int dest, int count, int rgb)\n\t{\n\t\tMAGIC.inline32(0xE92D0030); //push {r4,r5}\n\t\tMAGIC.inline32(0xE289C008); //add ip,r9,#8\n\t\tMAGIC.inline32(0xE89C001F); //ldmia ip,{r0-r4}\n\t\tMAGIC.inline32(0xE3500000); //cmp r0,#0\n\t\tMAGIC.inline32(0x0A000008); //be");
-		source.append("q bgr\n\n\t\t// rgb:\n\t\tMAGIC.inline32(0xE4935004); //ldr r5,[r3],#4\n\t\tMAGIC.inline32(0xE794C105); //ldr ip,[r4,r5,lsl#2]\n\t\tMAGIC.inline32(0xE6BFCF3C); //rev ip,ip\n\t\tMAGIC.inline32(0xE1A0C46C); //ror ip,ip,#8\n\t\tMAGIC.inline32(0xE38CC4FF); //orr ip,ip,#0xff0000");
-		source.append("00\n\t\tMAGIC.inline32(0xE482C004); //str ip,[r2],#4\n\t\tMAGIC.inline32(0xE2511001); //subs r1,r1,#1\n\t\tMAGIC.inline32(0x1AFFFFF7); //bne rgb\n\t\tMAGIC.inline32(0xEA000005); //b done\n\n\t\t// bgr:\n\t\tMAGIC.inline32(0xE4935004); //ldr r5,[r3],#4\n\t\tMAGIC.inline32(0xE79");
-		source.append("4C105); //ldr ip,[r4,r5,lsl#2]\n\t\tMAGIC.inline32(0xE38CC4FF); //orr ip,ip,#0xff000000\n\t\tMAGIC.inline32(0xE482C004); //str ip,[r2],#4\n\t\tMAGIC.inline32(0xE2511001); //subs r1,r1,#1\n\t\tMAGIC.inline32(0x1AFFFFF9); //bne bgr\n\n\t\t// done:\n\t\tMAGIC.inline32(0xE8BD00");
-		source.append("30); //pop {r4,r5}\n\t}\n\n\tpublic static void present(BufferedImage image)\n\t{\n\t\tif (opened)\n\t\t\tpresent(image, 0, image.getHeight());\n\t}\n\n\tstatic void present(BufferedImage image, int first, int last)\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tif (previousImage != image");
-		source.append(")\n\t\t{\n\t\t\tpreviousImage = image;\n\t\t\tfirst = 0;\n\t\t\tlast = image.getHeight();\n\t\t\tpreviousFirst = first;\n\t\t\tpreviousLast = last;\n\t\t}\n\n\t\t// Each page also needs the changes submitted to the other page last frame.\n\t\tint start = Math.min(first, previousFirst), e");
-		source.append("nd = Math.max(last, previousLast);\n\t\tpreviousFirst = first;\n\t\tpreviousLast = last;\n\n\t\tif (start < end)\n\t\t\tdraw(image, start, end);\n\n\t\tframebuffer[1] = base + page;\n\t\tif (sceDisplaySetFrameBuf(MAGIC.addr(framebuffer[0]), NEXT_FRAME) < 0)\n\t\t\trte.DynamicRunt");
-		source.append("ime.rtError();\n\n\t\tpage = SIZE - page;\n\t}\n\n\tprivate static void draw(BufferedImage image, int first, int last)\n\t{\n\t\tDataBufferInt buffer = image.getRaster().getDataBuffer();\n\t\tint[] pixels = buffer.getData();\n\t\tint offset = buffer.getOffset(), stride = ima");
-		source.append("ge.getWidth(), rows = image.getHeight();\n\t\tint type = image.getType();\n\t\tint rgb = type == BufferedImage.TYPE_INT_ARGB || type == BufferedImage.TYPE_INT_RGB ? 1 : 0;\n\n\t\tif (stride > 0x7FFFFFFF / width || rows > 0x7FFFFFFF / height)\n\t\t\trte.DynamicRuntime.r");
-		source.append("tError();\n\n\t\tif (sourceWidth != stride)\n\t\t{\n\t\t\tfor (int x = 0; x < width; x++)\n\t\t\t\tcolumns[x] = x * stride / width;\n\n\t\t\tsourceWidth = stride;\n\t\t}\n\n\t\t// Round both edges up to invert nearest-neighbor sampling.\n\t\tint start = first == 0 ? 0 : (first * height");
-		source.append(" - 1) / rows + 1;\n\t\tint end = (last * height - 1) / rows + 1;\n\t\tint dest = base + page + ((top + start) * WIDTH + left) * 4;\n\t\tint map = MAGIC.addr(columns[0]);\n\t\tfor (int y = start; y < end; y++)\n\t\t{\n\t\t\tint row = offset + y * rows / height * stride;\n\t\t\tc");
-		source.append("onvert(MAGIC.addr(pixels[row]), map, dest, width, rgb);\n\t\t\tdest += WIDTH * 4;\n\t\t}\n\t}\n}\n");
+		source.append("splayWaitVblankStart();\n\t\tsceKernelFreeMemBlock(block);\n\t\tpreviousImage = null;\n\t\tsourceWidth = 0;\n\t\ttouching = false;\n\t\topened = false;\n\t}\n\n\tpublic static void run(Frame frame)\n\t{\n\t\tif (!opened)\n\t\t{\n\t\t\t// Match the native renderer's centered 4:3 viewport");
+		source.append(".\n\t\t\twidth = HEIGHT * 4 / 3;\n\t\t\theight = HEIGHT;\n\t\t\tleft = (WIDTH - width) / 2;\n\t\t\ttop = 0;\n\t\t\tInput.sampleTouch(true);\n\t\t}\n\n\t\tint previous = 0;\n\t\twhile (frame.isVisible())\n\t\t{\n\t\t\tif (opened)\n\t\t\t\tsceDisplayWaitVblankStart();\n\n\t\t\tint keys = Input.held();\n\t");
+		source.append("\t\tboolean focused = (keys & Input.INTERCEPTED) == 0;\n\t\t\tframe.dispatchFocus(focused);\n\n\t\t\tif (!focused)\n\t\t\t\tkeys = 0;\n\n\t\t\tif ((keys & Input.SELECT) != 0)\n\t\t\t\tbreak;\n\n\t\t\tbutton(frame, previous, keys, Input.LEFT, KeyEvent.VK_LEFT);\n\t\t\tbutton(frame, previous");
+		source.append(", keys, Input.RIGHT, KeyEvent.VK_RIGHT);\n\t\t\tbutton(frame, previous, keys, Input.UP, KeyEvent.VK_UP);\n\t\t\tbutton(frame, previous, keys, Input.DOWN, KeyEvent.VK_DOWN);\n\t\t\tbutton(frame, previous, keys, Input.CROSS | Input.START, KeyEvent.VK_SPACE);\n\t\t\tbutton(");
+		source.append("frame, previous, keys, Input.CIRCLE, KeyEvent.VK_ESCAPE);\n\t\t\tprevious = keys;\n\n\t\t\tpointer(frame, focused && Input.readTouch());\n\n\t\t\tif (frame.isVisible())\n\t\t\t\tframe.dispatchFrame();\n\t\t}\n\n\t\tif (!opened)\n\t\t{\n\t\t\tInput.sampleTouch(false);\n\t\t\ttouching = false;");
+		source.append("\n\t\t}\n\n\t\tif (frame.isVisible())\n\t\t\tframe.dispatchClose();\n\t}\n\n\tprivate static void button(Frame frame, int previous, int keys, int mask, int code)\n\t{\n\t\tboolean pressed = (keys & mask) != 0;\n\t\tif (pressed != ((previous & mask) != 0))\n\t\t\tframe.dispatchKey(pr");
+		source.append("essed ? KeyEvent.KEY_PRESSED : KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, 0);\n\t}\n\n\tprivate static void pointer(Frame frame, boolean pressed)\n\t{\n\t\tif (pressed)\n\t\t{\n\t\t\tint x = Input.touchX() - left;\n\t\t\tint y = Input.touchY() - top;\n\n\t\t\tif (!touch");
+		source.append("ing && (x < 0 || x >= width || y < 0 || y >= height))\n\t\t\t\treturn;\n\n\t\t\tx = Math.max(0, Math.min(width - 1, x)) * frame.getWidth() / width;\n\t\t\ty = Math.max(0, Math.min(height - 1, y)) * frame.getHeight() / height;\n\n\t\t\tif (!touching)\n\t\t\t\tframe.dispatchMouse(");
+		source.append("MouseEvent.MOUSE_PRESSED, x, y, MouseEvent.BUTTON1, InputEvent.BUTTON1_DOWN_MASK);\n\t\t\telse if (x != lastX || y != lastY)\n\t\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_DRAGGED, x, y, MouseEvent.NOBUTTON, InputEvent.BUTTON1_DOWN_MASK, x - lastX, y - lastY);\n\n\t\t\t");
+		source.append("lastX = x;\n\t\t\tlastY = y;\n\t\t}\n\t\telse if (touching)\n\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_RELEASED, lastX, lastY, MouseEvent.BUTTON1, 0);\n\n\t\ttouching = pressed;\n\t}\n\n\t// ARM stores the last argument at r9 + 8. The display expects opaque A8B8G8R8.\n\tprivate ");
+		source.append("static void convert(int source, int map, int dest, int count, int rgb)\n\t{\n\t\tMAGIC.inline32(0xE92D0030); //push {r4,r5}\n\t\tMAGIC.inline32(0xE289C008); //add ip,r9,#8\n\t\tMAGIC.inline32(0xE89C001F); //ldmia ip,{r0-r4}\n\t\tMAGIC.inline32(0xE3500000); //cmp r0,#0\n");
+		source.append("\t\tMAGIC.inline32(0x0A000008); //beq bgr\n\n\t\t// rgb:\n\t\tMAGIC.inline32(0xE4935004); //ldr r5,[r3],#4\n\t\tMAGIC.inline32(0xE794C105); //ldr ip,[r4,r5,lsl#2]\n\t\tMAGIC.inline32(0xE6BFCF3C); //rev ip,ip\n\t\tMAGIC.inline32(0xE1A0C46C); //ror ip,ip,#8\n\t\tMAGIC.inline32(");
+		source.append("0xE38CC4FF); //orr ip,ip,#0xff000000\n\t\tMAGIC.inline32(0xE482C004); //str ip,[r2],#4\n\t\tMAGIC.inline32(0xE2511001); //subs r1,r1,#1\n\t\tMAGIC.inline32(0x1AFFFFF7); //bne rgb\n\t\tMAGIC.inline32(0xEA000005); //b done\n\n\t\t// bgr:\n\t\tMAGIC.inline32(0xE4935004); //ldr");
+		source.append(" r5,[r3],#4\n\t\tMAGIC.inline32(0xE794C105); //ldr ip,[r4,r5,lsl#2]\n\t\tMAGIC.inline32(0xE38CC4FF); //orr ip,ip,#0xff000000\n\t\tMAGIC.inline32(0xE482C004); //str ip,[r2],#4\n\t\tMAGIC.inline32(0xE2511001); //subs r1,r1,#1\n\t\tMAGIC.inline32(0x1AFFFFF9); //bne bgr\n\n\t\t");
+		source.append("// done:\n\t\tMAGIC.inline32(0xE8BD0030); //pop {r4,r5}\n\t}\n\n\tpublic static void present(BufferedImage image)\n\t{\n\t\tif (opened)\n\t\t\tpresent(image, 0, image.getHeight());\n\t}\n\n\tstatic void present(BufferedImage image, int first, int last)\n\t{\n\t\tif (!opened)\n\t\t\tret");
+		source.append("urn;\n\n\t\tif (previousImage != image)\n\t\t{\n\t\t\tpreviousImage = image;\n\t\t\tfirst = 0;\n\t\t\tlast = image.getHeight();\n\t\t\tpreviousFirst = first;\n\t\t\tpreviousLast = last;\n\t\t}\n\n\t\t// Each page also needs the changes submitted to the other page last frame.\n\t\tint start =");
+		source.append(" Math.min(first, previousFirst), end = Math.max(last, previousLast);\n\t\tpreviousFirst = first;\n\t\tpreviousLast = last;\n\n\t\tif (start < end)\n\t\t\tdraw(image, start, end);\n\n\t\tframebuffer[1] = base + page;\n\t\tif (sceDisplaySetFrameBuf(MAGIC.addr(framebuffer[0]), N");
+		source.append("EXT_FRAME) < 0)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tpage = SIZE - page;\n\t}\n\n\tprivate static void draw(BufferedImage image, int first, int last)\n\t{\n\t\tDataBufferInt buffer = image.getRaster().getDataBuffer();\n\t\tint[] pixels = buffer.getData();\n\t\tint offset ");
+		source.append("= buffer.getOffset(), stride = image.getWidth(), rows = image.getHeight();\n\t\tint type = image.getType();\n\t\tint rgb = type == BufferedImage.TYPE_INT_ARGB || type == BufferedImage.TYPE_INT_RGB ? 1 : 0;\n\n\t\tif (stride > 0x7FFFFFFF / width || rows > 0x7FFFFFFF");
+		source.append(" / height)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\tif (sourceWidth != stride)\n\t\t{\n\t\t\tfor (int x = 0; x < width; x++)\n\t\t\t\tcolumns[x] = x * stride / width;\n\n\t\t\tsourceWidth = stride;\n\t\t}\n\n\t\t// Round both edges up to invert nearest-neighbor sampling.\n\t\tint start ");
+		source.append("= first == 0 ? 0 : (first * height - 1) / rows + 1;\n\t\tint end = (last * height - 1) / rows + 1;\n\t\tint dest = base + page + ((top + start) * WIDTH + left) * 4;\n\t\tint map = MAGIC.addr(columns[0]);\n\t\tfor (int y = start; y < end; y++)\n\t\t{\n\t\t\tint row = offset ");
+		source.append("+ y * rows / height * stride;\n\t\t\tconvert(MAGIC.addr(pixels[row]), map, dest, width, rgb);\n\t\t\tdest += WIDTH * 4;\n\t\t}\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file105()
+	private static String file117()
 	{
 		StringBuilder source = new StringBuilder(1253);
 		source.append("package vita;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Input\n{\n\tpublic static final int SELECT = 1, START = 8, UP = 16, RIGHT = 32, DOWN = 64, LEFT = 128;\n\tpublic static final int CIRCLE = 0x2000, CROSS = 0x4000, INTERCEPTED = 0x");
@@ -2386,7 +3052,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file106()
+	private static String file118()
 	{
 		StringBuilder source = new StringBuilder(548);
 		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class ConsoleClock\n{\n\tprivate static final long[] clock = new long[1];\n\n\tprivate ConsoleClock()\n\t{\n\t}\n\n\t@Link\n\tstatic native int gettimeofday(int address, int zone);\n\n\t@Link\n\tpri");
@@ -2395,7 +3061,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file107()
+	private static String file119()
 	{
 		StringBuilder source = new StringBuilder(2391);
 		source.append("package java.platform;\n\nimport java.awt.image.BufferedImage;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class FrameBufferBackend extends ImageBuffer\n{\n\tFrameBufferBackend(BufferedImage image)\n\t{\n\t\tsuper(image);\n\t}\n\n\t@Override\n\tvoid fill(int[] p");
@@ -2411,7 +3077,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file108()
+	private static String file120()
 	{
 		StringBuilder source = new StringBuilder(4621);
 		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.KeyEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\nimport psp.Input;\nimport psp.Kernel;\nimport psp.Video;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */");
@@ -2436,7 +3102,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file109()
+	private static String file121()
 	{
 		StringBuilder source = new StringBuilder(486);
 		source.append("package psp;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Console\n{\n\t@Link(\"pspDebugScreenInit\")\n\tpublic static native void init();\n\n\t@Link\n\tprivate static native int pspDebugScreenPuts(int text);\n\n\tpublic static void println(String ");
@@ -2444,7 +3110,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file110()
+	private static String file122()
 	{
 		StringBuilder source = new StringBuilder(1049);
 		source.append("package psp;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Input\n{\n\tpublic static final int SELECT = 1, START = 8, UP = 16, RIGHT = 32, DOWN = 64, LEFT = 128;\n\tpublic static final int TRIANGLE = 0x1000, CIRCLE = 0x2000, CROSS = 0x4000");
@@ -2455,14 +3121,14 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file111()
+	private static String file123()
 	{
 		StringBuilder source = new StringBuilder(154);
 		source.append("package psp;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Kernel\n{\n\t@Link(\"sceKernelExitGame\")\n\tpublic static native void exit();\n}\n");
 		return source.toString();
 	}
 
-	private static String file112()
+	private static String file124()
 	{
 		StringBuilder source = new StringBuilder(1168);
 		source.append("package psp;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Video\n{\n\tpublic static final int WIDTH = 480, HEIGHT = 272, STRIDE = 512;\n\tprivate static final int FRAME_SIZE = STRIDE * HEIGHT * 4;\n\tprivate static int base, offset;\n\n\t@Link");
@@ -2473,7 +3139,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file113()
+	private static String file125()
 	{
 		StringBuilder source = new StringBuilder(373);
 		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class ConsoleClock\n{\n\tprivate ConsoleClock()\n\t{\n\t}\n\n\tstatic int gettimeofday(int address, int zone)\n\t{\n\t\tthrow new UnsupportedOperationException(\"No real-time clock\");\n\t}\n\n\t@Link");
@@ -2481,21 +3147,22 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file114()
+	private static String file126()
 	{
-		StringBuilder source = new StringBuilder(1885);
+		StringBuilder source = new StringBuilder(2257);
 		source.append("package java.platform;\n\nimport java.awt.image.BufferedImage;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class FrameBufferBackend extends ImageBuffer\n{\n\tFrameBufferBackend(BufferedImage image)\n\t{\n\t\tsuper(image);\n\t}\n\n\t@Override\n\tvoid fill(int[] p");
-		source.append("ixels, int index, int stride, int width, int height, int rgb)\n\t{\n\t\tif (width == stride)\n\t\t\tfillWords(MAGIC.addr(pixels[index]), stride * 4, width * height, 1, rgb);\n\t\telse\n\t\t\tfillWords(MAGIC.addr(pixels[index]), stride * 4, width, height, rgb);\n\t}\n\n\t// Gr");
-		source.append("aphics clips the rectangle and sends spans of at least eight words.\n\t// Keep the original pixel bits, even for BGR images and unaligned row pairs.\n\tprivate static void fillWords(int dest, int stride, int width, int height, int rgb)\n\t{\n\t\tMAGIC.inline32(0x8");
-		source.append("FC80028); //lw t0,40(fp)\n\t\tMAGIC.inline32(0x8FC90020); //lw t1,32(fp)\n\t\tMAGIC.inline32(0x8FCA0018); //lw t2,24(fp)\n\t\tMAGIC.inline32(0x8FCB0010); //lw t3,16(fp)\n\t\tMAGIC.inline32(0x8FCC0008); //lw t4,8(fp)\n\t\tMAGIC.inline32(0x000A5080); //sll t2,t2,2\n\t\tMAGIC");
-		source.append(".inline32(0x314D000F); //andi t5,t2,15\n\t\tMAGIC.inline32(0x014D7023); //subu t6,t2,t5\n\n\t\t// row:\n\t\tMAGIC.inline32(0x01007821); //move t7,t0\n\t\tMAGIC.inline32(0x010E1821); //addu v1,t0,t6\n\n\t\t// block:\n\t\tMAGIC.inline32(0xADEC0000); //sw t4,0(t7)\n\t\tMAGIC.inlin");
-		source.append("e32(0xADEC0004); //sw t4,4(t7)\n\t\tMAGIC.inline32(0xADEC0008); //sw t4,8(t7)\n\t\tMAGIC.inline32(0x25EF0010); //addiu t7,t7,16\n\t\tMAGIC.inline32(0x15E3FFFB); //bne t7,v1,block\n\t\tMAGIC.inline32(0xADECFFFC); //sw t4,-4(t7)\n\t\tMAGIC.inline32(0x11A00004); //beqz t5,");
-		source.append("next\n\t\tMAGIC.inline32(0x006D1821); //addu v1,v1,t5\n\n\t\t// tail:\n\t\tMAGIC.inline32(0x25EF0004); //addiu t7,t7,4\n\t\tMAGIC.inline32(0x15E3FFFE); //bne t7,v1,tail\n\t\tMAGIC.inline32(0xADECFFFC); //sw t4,-4(t7)\n\n\t\t// next:\n\t\tMAGIC.inline32(0x256BFFFF); //addiu t3,t");
-		source.append("3,-1\n\t\tMAGIC.inline32(0x1560FFF1); //bnez t3,row\n\t\tMAGIC.inline32(0x01094021); //addu t0,t0,t1\n\t}\n}\n");
+		source.append("ixels, int index, int stride, int width, int height, int rgb)\n\t{\n\t\tif (width <= 0 || height <= 0)\n\t\t\treturn;\n\n\t\tif (stride < width || index < 0 || index > pixels.length - width || height - 1 > (pixels.length - width - index) / stride)\n\t\t\trte.DynamicRuntim");
+		source.append("e.rtError();\n\n\t\tif (width < 4)\n\t\t{\n\t\t\tfor (int row = 0; row < height; row++)\n\t\t\t{\n\t\t\t\tfor (int col = 0; col < width; col++)\n\t\t\t\t\tpixels[index + col] = rgb;\n\n\t\t\t\tindex += stride;\n\t\t\t}\n\n\t\t\treturn;\n\t\t}\n\n\t\tif (width == stride)\n\t\t\tfillWords(MAGIC.addr(pixels[i");
+		source.append("ndex]), stride * 4, width * height, 1, rgb);\n\t\telse\n\t\t\tfillWords(MAGIC.addr(pixels[index]), stride * 4, width, height, rgb);\n\t}\n\n\t// Each row contains at least one block of four words.\n\t// Keep the original pixel bits, even for BGR images and unaligned ro");
+		source.append("w pairs.\n\tprivate static void fillWords(int dest, int stride, int width, int height, int rgb)\n\t{\n\t\tMAGIC.inline32(0x8FC80028); //lw t0,40(fp)\n\t\tMAGIC.inline32(0x8FC90020); //lw t1,32(fp)\n\t\tMAGIC.inline32(0x8FCA0018); //lw t2,24(fp)\n\t\tMAGIC.inline32(0x8FCB");
+		source.append("0010); //lw t3,16(fp)\n\t\tMAGIC.inline32(0x8FCC0008); //lw t4,8(fp)\n\t\tMAGIC.inline32(0x000A5080); //sll t2,t2,2\n\t\tMAGIC.inline32(0x314D000F); //andi t5,t2,15\n\t\tMAGIC.inline32(0x014D7023); //subu t6,t2,t5\n\n\t\t// row:\n\t\tMAGIC.inline32(0x01007821); //move t7,t0");
+		source.append("\n\t\tMAGIC.inline32(0x010E1821); //addu v1,t0,t6\n\n\t\t// block:\n\t\tMAGIC.inline32(0xADEC0000); //sw t4,0(t7)\n\t\tMAGIC.inline32(0xADEC0004); //sw t4,4(t7)\n\t\tMAGIC.inline32(0xADEC0008); //sw t4,8(t7)\n\t\tMAGIC.inline32(0x25EF0010); //addiu t7,t7,16\n\t\tMAGIC.inline32");
+		source.append("(0x15E3FFFB); //bne t7,v1,block\n\t\tMAGIC.inline32(0xADECFFFC); //sw t4,-4(t7)\n\t\tMAGIC.inline32(0x11A00004); //beqz t5,next\n\t\tMAGIC.inline32(0x006D1821); //addu v1,v1,t5\n\n\t\t// tail:\n\t\tMAGIC.inline32(0x25EF0004); //addiu t7,t7,4\n\t\tMAGIC.inline32(0x15E3FFFE);");
+		source.append(" //bne t7,v1,tail\n\t\tMAGIC.inline32(0xADECFFFC); //sw t4,-4(t7)\n\n\t\t// next:\n\t\tMAGIC.inline32(0x256BFFFF); //addiu t3,t3,-1\n\t\tMAGIC.inline32(0x1560FFF1); //bnez t3,row\n\t\tMAGIC.inline32(0x01094021); //addu t0,t0,t1\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file115()
+	private static String file127()
 	{
 		StringBuilder source = new StringBuilder(1416);
 		source.append("package java.platform;\n\nimport n64.Input;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class Handheld\n{\n\tstatic final int WIDTH = Screen.WIDTH, HEIGHT = Screen.HEIGHT;\n\tstatic final int LEFT = Input.LEFT, RIGHT = Input.RIGHT, ACTION = Input.A | I");
@@ -2507,7 +3174,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file116()
+	private static String file128()
 	{
 		StringBuilder source = new StringBuilder(5215);
 		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.KeyEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\nimport n64.Input;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class Screen\n{\n\tstatic final b");
@@ -2534,7 +3201,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file117()
+	private static String file129()
 	{
 		StringBuilder source = new StringBuilder(557);
 		source.append("package n64;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Console\n{\n\t@Link\n\tprivate static native void console_init();\n\n\t@Link\n\tprivate static native void console_close();\n\n\t@Link\n\tprivate static native int puts(int text);\n\n\tpublic s");
@@ -2543,7 +3210,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file118()
+	private static String file130()
 	{
 		StringBuilder source = new StringBuilder(1279);
 		source.append("package n64;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Input\n{\n\tpublic static final int A = 0x8000, B = 0x4000, Z = 0x2000, START = 0x1000;\n\tpublic static final int UP = 0x0800, DOWN = 0x0400, LEFT = 0x0200, RIGHT = 0x0100;\n\tpriva");
@@ -2555,7 +3222,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file119()
+	private static String file131()
 	{
 		StringBuilder source = new StringBuilder(442);
 		source.append("package java.platform;\n\nimport ps1.Video;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class ConsoleClock\n{\n\tprivate ConsoleClock()\n\t{\n\t}\n\n\tstatic int gettimeofday(int address, int zone)\n\t{\n\t\tthrow new UnsupportedOperationException(\"No real-time ");
@@ -2563,7 +3230,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file120()
+	private static String file132()
 	{
 		StringBuilder source = new StringBuilder(536);
 		source.append("package java.platform;\n\nimport java.awt.image.BufferedImage;\n\nimport ps1.Video;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class FrameBufferBackend extends ImageBuffer\n{\n\tFrameBufferBackend(BufferedImage image)\n\t{\n\t\tsuper(image);\n\t}\n\n\t@Override");
@@ -2572,7 +3239,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file121()
+	private static String file133()
 	{
 		StringBuilder source = new StringBuilder(1507);
 		source.append("package java.platform;\n\nimport ps1.Input;\nimport ps1.Video;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class Handheld\n{\n\tpublic static final int WIDTH = Video.WIDTH, HEIGHT = Video.HEIGHT;\n\tpublic static final int LEFT = Input.LEFT, RIGHT = Inp");
@@ -2584,7 +3251,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file122()
+	private static String file134()
 	{
 		StringBuilder source = new StringBuilder(522);
 		source.append("package java.platform;\n\nimport java.io.InputStream;\n\n/**\n * @author Konloch\n * @date 12/19/2026\n */\nfinal class NativeConsole implements Console\n{\n\t@Link\n\tprivate static native void putchar(int value);\n\n\t@Override\n\tpublic void print(int stream, int value)");
@@ -2593,7 +3260,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file123()
+	private static String file135()
 	{
 		StringBuilder source = new StringBuilder(4380);
 		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.KeyEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\nimport ps1.Input;\nimport ps1.Video;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class Screen");
@@ -2617,7 +3284,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file124()
+	private static String file136()
 	{
 		StringBuilder source = new StringBuilder(1151);
 		source.append("package ps1;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Input\n{\n\tpublic static final int SELECT = 1, START = 8, UP = 16, RIGHT = 32, DOWN = 64, LEFT = 128;\n\tpublic static final int CIRCLE = 1 << 13, CROSS = 1 << 14;\n\tprivate static");
@@ -2628,7 +3295,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file125()
+	private static String file137()
 	{
 		StringBuilder source = new StringBuilder(3171);
 		source.append("package ps1;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Video\n{\n\tpublic static final int WIDTH = 320, HEIGHT = 240;\n\tprivate static final int NTSC = 0;\n\tprivate static final int[] display = new int[5];\n\tprivate static final int[] p");
@@ -2647,7 +3314,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file126()
+	private static String file138()
 	{
 		StringBuilder source = new StringBuilder(442);
 		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class ConsoleClock\n{\n\tprivate ConsoleClock()\n\t{\n\t}\n\n\t@Link\n\tstatic native int gettimeofday(int address, int zone);\n\n\t@Link\n\tprivate static native long GetTimerSystemTime();\n\n\tpub");
@@ -2655,7 +3322,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file127()
+	private static String file139()
 	{
 		StringBuilder source = new StringBuilder(2976);
 		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.KeyEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\nimport ps2.Input;\nimport ps2.Video;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class Screen");
@@ -2673,7 +3340,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file128()
+	private static String file140()
 	{
 		StringBuilder source = new StringBuilder(1922);
 		source.append("package ps2;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Input\n{\n\tpublic static final int SELECT = 1, START = 8, UP = 16, RIGHT = 32, DOWN = 64, LEFT = 128;\n\tpublic static final int CIRCLE = 0x2000, CROSS = 0x4000;\n\tprivate static f");
@@ -2687,7 +3354,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file129()
+	private static String file141()
 	{
 		StringBuilder source = new StringBuilder(2439);
 		source.append("package ps2;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Video\n{\n\tpublic static final int WIDTH = 640, HEIGHT = 448;\n\tprivate static final int PIXELS = WIDTH * HEIGHT, GIF = 2, PSM_32 = 0;\n\tprivate static final int[] pixels = new in");
@@ -2703,7 +3370,28 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file130()
+	private static String file142()
+	{
+		StringBuilder source = new StringBuilder(226);
+		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/22/2026\n */\nfinal class ConsoleClock\n{\n\t@Link(\"ps3Time\")\n\tstatic native int gettimeofday(int address, int zone);\n\n\t@Link(\"ps3Nanos\")\n\tstatic native long nanoTime();\n}\n");
+		return source.toString();
+	}
+
+	private static String file143()
+	{
+		StringBuilder source = new StringBuilder(1998);
+		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.KeyEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\n\n/**\n * @author Konloch\n * @date 12/22/2026\n */\nfinal class Screen\n{\n\tstatic final boolean HAS_POINTER");
+		source.append(" = false, RETAINS_FRAME = false;\n\tprivate static boolean opened;\n\n\t@Link\n\tprivate static native int ps3Input();\n\n\t@Link\n\tprivate static native void ps3Present(int pixels, int width, int height, int bgr);\n\n\tpublic static void open(int width, int height)\n\t{");
+		source.append("\n\t\tif (opened || width <= 0 || height <= 0)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\topened = true;\n\t}\n\n\tpublic static void close()\n\t{\n\t\topened = false;\n\t}\n\n\tpublic static void run(Frame frame)\n\t{\n\t\tframe.dispatchFocus(true);\n\n\t\tint previous = 0;\n\t\twhile (fram");
+		source.append("e.isVisible())\n\t\t{\n\t\t\tint keys = ps3Input();\n\t\t\tif ((keys & 32) != 0)\n\t\t\t\tbreak;\n\n\t\t\tbutton(frame, previous, keys, 1, KeyEvent.VK_UP);\n\t\t\tbutton(frame, previous, keys, 2, KeyEvent.VK_DOWN);\n\t\t\tbutton(frame, previous, keys, 4, KeyEvent.VK_LEFT);\n\t\t\tbutton(");
+		source.append("frame, previous, keys, 8, KeyEvent.VK_RIGHT);\n\t\t\tbutton(frame, previous, keys, 16, KeyEvent.VK_SPACE);\n\t\t\tbutton(frame, previous, keys, 64, KeyEvent.VK_ESCAPE);\n\t\t\tprevious = keys;\n\n\t\t\tif (frame.isVisible())\n\t\t\t\tframe.dispatchFrame();\n\t\t}\n\n\t\tif (frame.isV");
+		source.append("isible())\n\t\t\tframe.dispatchClose();\n\t}\n\n\tprivate static void button(Frame frame, int previous, int keys, int mask, int code)\n\t{\n\t\tboolean pressed = (keys & mask) != 0;\n\t\tif (pressed != ((previous & mask) != 0))\n\t\t\tframe.dispatchKey(pressed ? KeyEvent.KEY_");
+		source.append("PRESSED : KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, 0);\n\t}\n\n\tpublic static void present(BufferedImage image)\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tDataBufferInt buffer = image.getRaster().getDataBuffer();\n\t\tint[] pixels = buffer.getData();\n\t\tboolean");
+		source.append(" rgb = image.getType() == BufferedImage.TYPE_INT_ARGB || image.getType() == BufferedImage.TYPE_INT_RGB;\n\t\tps3Present(MAGIC.addr(pixels[buffer.getOffset()]), image.getWidth(), image.getHeight(), rgb ? 0 : 1);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file144()
 	{
 		StringBuilder source = new StringBuilder(664);
 		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class ConsoleClock\n{\n\tprivate static int frequency;\n\n\tprivate ConsoleClock()\n\t{\n\t}\n\n\t@Link\n\tstatic native int gettimeofday(int address, int zone);\n\n\t@Link\n\tprivate static native ");
@@ -2712,9 +3400,9 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file131()
+	private static String file145()
 	{
-		StringBuilder source = new StringBuilder(5448);
+		StringBuilder source = new StringBuilder(5458);
 		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.InputEvent;\nimport java.awt.event.KeyEvent;\nimport java.awt.event.MouseEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\nimport wiiu.GamePad;\nimport wiiu.V");
 		source.append("ideo;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class Screen\n{\n\tstatic final boolean HAS_POINTER = true, RETAINS_FRAME = false;\n\n\tprivate static boolean opened, touching;\n\tprivate static int lastX, lastY;\n\tprivate static int sourceWidth, sourc");
 		source.append("eHeight, width, height, offset;\n\tprivate static int[] columns;\n\n\t@Link\n\tprivate static native int memcpy(int dest, int source, int size);\n\n\tpublic static void open(int width, int height)\n\t{\n\t\tif (opened || width <= 0 || height <= 0)\n\t\t\trte.DynamicRuntime.");
@@ -2722,25 +3410,25 @@ class WebRuntime
 		source.append("\t\tint previous = 0, status = -1;\n\t\twhile (frame.isVisible() && Video.running())\n\t\t{\n\t\t\tint keys = GamePad.read();\n\t\t\tif ((keys & GamePad.MINUS) != 0)\n\t\t\t\tbreak;\n\n\t\t\tbutton(frame, previous, keys, GamePad.LEFT, KeyEvent.VK_LEFT);\n\t\t\tbutton(frame, previous, ");
 		source.append("keys, GamePad.RIGHT, KeyEvent.VK_RIGHT);\n\t\t\tbutton(frame, previous, keys, GamePad.UP, KeyEvent.VK_UP);\n\t\t\tbutton(frame, previous, keys, GamePad.DOWN, KeyEvent.VK_DOWN);\n\t\t\tbutton(frame, previous, keys, GamePad.A | GamePad.PLUS, KeyEvent.VK_SPACE);\n\t\t\tbutt");
 		source.append("on(frame, previous, keys, GamePad.B, KeyEvent.VK_ESCAPE);\n\t\t\tprevious = keys;\n\n\t\t\tpointer(frame, GamePad.isTouched());\n\t\t\tif (!frame.isVisible())\n\t\t\t\tbreak;\n\n\t\t\tint current = keys & (GamePad.LEFT | GamePad.RIGHT | GamePad.A | GamePad.PLUS);\n\t\t\tif (touchin");
-		source.append("g)\n\t\t\t\tcurrent |= 1;\n\n\t\t\tif (current != status)\n\t\t\t{\n\t\t\t\tcontrols(current);\n\t\t\t\tstatus = current;\n\t\t\t}\n\n\t\t\tframe.dispatchFrame();\n\t\t}\n\n\t\tif (frame.isVisible())\n\t\t\tframe.dispatchClose();\n\t}\n\n\tprivate static void controls(int keys)\n\t{\n\t\tVideo.clear(Video.GA");
-		source.append("MEPAD, 0x102038FF);\n\t\tVideo.print(Video.GAMEPAD, 4, 2, \"JAXON     /     GAMEPAD\");\n\t\tVideo.print(Video.GAMEPAD, 4, 5, \"D-pad or left stick    Arrow keys\");\n\t\tVideo.print(Video.GAMEPAD, 4, 7, \"A or Plus              Space\");\n\t\tVideo.print(Video.GAMEPAD, 4,");
-		source.append(" 9, \"Touch or drag          Mouse\");\n\t\tVideo.print(Video.GAMEPAD, 4, 11, \"Minus                  Exit\");\n\t\tVideo.print(Video.GAMEPAD, 4, 15, (keys & GamePad.LEFT) != 0 ? \"[ LEFT ]\" : \"  LEFT\");\n\t\tVideo.print(Video.GAMEPAD, 15, 15, (keys & GamePad.RIGHT) !");
-		source.append("= 0 ? \"[ RIGHT ]\" : \"  RIGHT\");\n\t\tVideo.print(Video.GAMEPAD, 27, 15, (keys & (GamePad.A | GamePad.PLUS)) != 0 ? \"[ A ]\" : \"  A\");\n\t\tVideo.print(Video.GAMEPAD, 36, 15, touching ? \"[ TOUCH ]\" : \"  TOUCH\");\n\t\tVideo.flip(Video.GAMEPAD);\n\t}\n\n\tprivate static vo");
-		source.append("id button(Frame frame, int previous, int keys, int mask, int code)\n\t{\n\t\tboolean pressed = (keys & mask) != 0;\n\t\tif (pressed != ((previous & mask) != 0))\n\t\t\tframe.dispatchKey(pressed ? KeyEvent.KEY_PRESSED : KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEF");
-		source.append("INED, 0);\n\t}\n\n\tprivate static void pointer(Frame frame, boolean pressed)\n\t{\n\t\tif (pressed)\n\t\t{\n\t\t\tint x = GamePad.getX() * frame.getWidth() / GamePad.WIDTH;\n\t\t\tint y = GamePad.getY() * frame.getHeight() / GamePad.HEIGHT;\n\n\t\t\tif (!touching)\n\t\t\t\tframe.dispa");
-		source.append("tchMouse(MouseEvent.MOUSE_PRESSED, x, y, MouseEvent.BUTTON1, InputEvent.BUTTON1_DOWN_MASK);\n\t\t\telse if (x != lastX || y != lastY)\n\t\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_DRAGGED, x, y, MouseEvent.NOBUTTON, InputEvent.BUTTON1_DOWN_MASK, x - lastX, y - las");
-		source.append("tY);\n\n\t\t\tlastX = x;\n\t\t\tlastY = y;\n\t\t}\n\t\telse if (touching)\n\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_RELEASED, lastX, lastY, MouseEvent.BUTTON1, 0);\n\n\t\ttouching = pressed;\n\t}\n\n\tprivate static void resize(int imageWidth, int imageHeight)\n\t{\n\t\tsourceWidth = i");
-		source.append("mageWidth;\n\t\tsourceHeight = imageHeight;\n\t\tint screenWidth = Video.getWidth(), screenHeight = Video.getHeight();\n\t\twidth = Math.min(screenWidth, screenHeight * imageWidth / imageHeight);\n\t\theight = Math.min(screenHeight, screenWidth * imageHeight / imageW");
-		source.append("idth);\n\t\toffset = (screenHeight - height) / 2 * Video.getStride() + (screenWidth - width) / 2 * 4;\n\n\t\tif (columns == null || columns.length < screenWidth)\n\t\t\tcolumns = new int[screenWidth];\n\n\t\tfor (int x = 0; x < width; x++)\n\t\t\tcolumns[x] = x * imageWidth");
-		source.append(" / width;\n\t}\n\n\tpublic static void present(BufferedImage image)\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tif (sourceWidth != image.getWidth() || sourceHeight != image.getHeight())\n\t\t\tresize(image.getWidth(), image.getHeight());\n\n\t\tDataBufferInt buffer = image.getRas");
-		source.append("ter().getDataBuffer();\n\t\tint[] pixels = buffer.getData();\n\t\tint start = buffer.getOffset();\n\t\tboolean rgb = image.getType() == BufferedImage.TYPE_INT_ARGB || image.getType() == BufferedImage.TYPE_INT_RGB;\n\n\t\tVideo.clear(Video.TV, 0x000000FF);\n\t\tint dest =");
-		source.append(" Video.getBuffer() + offset, pitch = Video.getStride();\n\t\tint previous = -1;\n\t\tfor (int y = 0; y < height; y++)\n\t\t{\n\t\t\tint line = y * sourceHeight / height;\n\t\t\tif (line == previous)\n\t\t\t\tmemcpy(dest, dest - pitch, width * 4);\n\t\t\telse if (rgb)\n\t\t\t{\n\t\t\t\tint ");
-		source.append("row = start + line * sourceWidth;\n\t\t\t\tfor (int x = 0; x < width; x++)\n\t\t\t\t\tMAGIC.wMem32(dest + x * 4, pixels[row + columns[x]] << 8 | 255);\n\t\t\t}\n\t\t\telse\n\t\t\t{\n\t\t\t\tfor (int x = 0; x < width; x++)\n\t\t\t\t\tMAGIC.wMem32(dest + x * 4, image.getRGB(columns[x], line");
-		source.append(") << 8 | 255);\n\t\t\t}\n\n\t\t\tprevious = line;\n\t\t\tdest += pitch;\n\t\t}\n\n\t\tVideo.flip(Video.TV);\n\t}\n}\n");
+		source.append("g)\n\t\t\t\tcurrent |= 1;\n\n\t\t\tif (opened && current != status)\n\t\t\t{\n\t\t\t\tcontrols(current);\n\t\t\t\tstatus = current;\n\t\t\t}\n\n\t\t\tframe.dispatchFrame();\n\t\t}\n\n\t\tif (frame.isVisible())\n\t\t\tframe.dispatchClose();\n\t}\n\n\tprivate static void controls(int keys)\n\t{\n\t\tVideo.clea");
+		source.append("r(Video.GAMEPAD, 0x102038FF);\n\t\tVideo.print(Video.GAMEPAD, 4, 2, \"JAXON     /     GAMEPAD\");\n\t\tVideo.print(Video.GAMEPAD, 4, 5, \"D-pad or left stick    Arrow keys\");\n\t\tVideo.print(Video.GAMEPAD, 4, 7, \"A or Plus              Space\");\n\t\tVideo.print(Video.G");
+		source.append("AMEPAD, 4, 9, \"Touch or drag          Mouse\");\n\t\tVideo.print(Video.GAMEPAD, 4, 11, \"Minus                  Exit\");\n\t\tVideo.print(Video.GAMEPAD, 4, 15, (keys & GamePad.LEFT) != 0 ? \"[ LEFT ]\" : \"  LEFT\");\n\t\tVideo.print(Video.GAMEPAD, 15, 15, (keys & GamePa");
+		source.append("d.RIGHT) != 0 ? \"[ RIGHT ]\" : \"  RIGHT\");\n\t\tVideo.print(Video.GAMEPAD, 27, 15, (keys & (GamePad.A | GamePad.PLUS)) != 0 ? \"[ A ]\" : \"  A\");\n\t\tVideo.print(Video.GAMEPAD, 36, 15, touching ? \"[ TOUCH ]\" : \"  TOUCH\");\n\t\tVideo.flip(Video.GAMEPAD);\n\t}\n\n\tprivate");
+		source.append(" static void button(Frame frame, int previous, int keys, int mask, int code)\n\t{\n\t\tboolean pressed = (keys & mask) != 0;\n\t\tif (pressed != ((previous & mask) != 0))\n\t\t\tframe.dispatchKey(pressed ? KeyEvent.KEY_PRESSED : KeyEvent.KEY_RELEASED, code, KeyEvent.");
+		source.append("CHAR_UNDEFINED, 0);\n\t}\n\n\tprivate static void pointer(Frame frame, boolean pressed)\n\t{\n\t\tif (pressed)\n\t\t{\n\t\t\tint x = GamePad.getX() * frame.getWidth() / GamePad.WIDTH;\n\t\t\tint y = GamePad.getY() * frame.getHeight() / GamePad.HEIGHT;\n\n\t\t\tif (!touching)\n\t\t\t\tf");
+		source.append("rame.dispatchMouse(MouseEvent.MOUSE_PRESSED, x, y, MouseEvent.BUTTON1, InputEvent.BUTTON1_DOWN_MASK);\n\t\t\telse if (x != lastX || y != lastY)\n\t\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_DRAGGED, x, y, MouseEvent.NOBUTTON, InputEvent.BUTTON1_DOWN_MASK, x - last");
+		source.append("X, y - lastY);\n\n\t\t\tlastX = x;\n\t\t\tlastY = y;\n\t\t}\n\t\telse if (touching)\n\t\t\tframe.dispatchMouse(MouseEvent.MOUSE_RELEASED, lastX, lastY, MouseEvent.BUTTON1, 0);\n\n\t\ttouching = pressed;\n\t}\n\n\tprivate static void resize(int imageWidth, int imageHeight)\n\t{\n\t\tsourc");
+		source.append("eWidth = imageWidth;\n\t\tsourceHeight = imageHeight;\n\t\tint screenWidth = Video.getWidth(), screenHeight = Video.getHeight();\n\t\twidth = Math.min(screenWidth, screenHeight * imageWidth / imageHeight);\n\t\theight = Math.min(screenHeight, screenWidth * imageHeigh");
+		source.append("t / imageWidth);\n\t\toffset = (screenHeight - height) / 2 * Video.getStride() + (screenWidth - width) / 2 * 4;\n\n\t\tif (columns == null || columns.length < screenWidth)\n\t\t\tcolumns = new int[screenWidth];\n\n\t\tfor (int x = 0; x < width; x++)\n\t\t\tcolumns[x] = x * ");
+		source.append("imageWidth / width;\n\t}\n\n\tpublic static void present(BufferedImage image)\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tif (sourceWidth != image.getWidth() || sourceHeight != image.getHeight())\n\t\t\tresize(image.getWidth(), image.getHeight());\n\n\t\tDataBufferInt buffer = im");
+		source.append("age.getRaster().getDataBuffer();\n\t\tint[] pixels = buffer.getData();\n\t\tint start = buffer.getOffset();\n\t\tboolean rgb = image.getType() == BufferedImage.TYPE_INT_ARGB || image.getType() == BufferedImage.TYPE_INT_RGB;\n\n\t\tVideo.clear(Video.TV, 0x000000FF);\n\t\t");
+		source.append("int dest = Video.getBuffer() + offset, pitch = Video.getStride();\n\t\tint previous = -1;\n\t\tfor (int y = 0; y < height; y++)\n\t\t{\n\t\t\tint line = y * sourceHeight / height;\n\t\t\tif (line == previous)\n\t\t\t\tmemcpy(dest, dest - pitch, width * 4);\n\t\t\telse if (rgb)\n\t\t\t");
+		source.append("{\n\t\t\t\tint row = start + line * sourceWidth;\n\t\t\t\tfor (int x = 0; x < width; x++)\n\t\t\t\t\tMAGIC.wMem32(dest + x * 4, pixels[row + columns[x]] << 8 | 255);\n\t\t\t}\n\t\t\telse\n\t\t\t{\n\t\t\t\tfor (int x = 0; x < width; x++)\n\t\t\t\t\tMAGIC.wMem32(dest + x * 4, image.getRGB(column");
+		source.append("s[x], line) << 8 | 255);\n\t\t\t}\n\n\t\t\tprevious = line;\n\t\t\tdest += pitch;\n\t\t}\n\n\t\tVideo.flip(Video.TV);\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file132()
+	private static String file146()
 	{
 		StringBuilder source = new StringBuilder(1580);
 		source.append("package wiiu;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class GamePad\n{\n\tpublic static final int A = 0x8000, B = 0x4000, PLUS = 8, MINUS = 4;\n\tpublic static final int LEFT = 0x40000800, RIGHT = 0x20000400, UP = 0x10000200, DOWN = 0x0800");
@@ -2753,7 +3441,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file133()
+	private static String file147()
 	{
 		StringBuilder source = new StringBuilder(3167);
 		source.append("package wiiu;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Video\n{\n\tpublic static final int TV = 0, GAMEPAD = 1;\n\tprivate static final byte[] text = new byte[96];\n\tprivate static int tv, pad, tvSize, padSize, width, height, stride, w");
@@ -2772,7 +3460,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file134()
+	private static String file148()
 	{
 		StringBuilder source = new StringBuilder(766);
 		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class ConsoleClock\n{\n\tprivate static final int CLOCK_MONOTONIC = 4;\n\tprivate static final int[] time = new int[6];\n\n\tprivate ConsoleClock()\n\t{\n\t}\n\n\t@Link\n\tstatic native int getti");
@@ -2782,7 +3470,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file135()
+	private static String file149()
 	{
 		StringBuilder source = new StringBuilder(2477);
 		source.append("package java.platform;\n\nimport java.awt.image.BufferedImage;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class FrameBufferBackend extends ImageBuffer\n{\n\tFrameBufferBackend(BufferedImage image)\n\t{\n\t\tsuper(image);\n\t}\n\n\t@Override\n\tvoid fill(int[] p");
@@ -2798,7 +3486,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file136()
+	private static String file150()
 	{
 		StringBuilder source = new StringBuilder(8583);
 		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.InputEvent;\nimport java.awt.event.KeyEvent;\nimport java.awt.event.MouseEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\nimport ogc.Input;\nimport ogc.Video");
@@ -2838,7 +3526,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file137()
+	private static String file151()
 	{
 		StringBuilder source = new StringBuilder(613);
 		source.append("package ogc;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Console\n{\n\t@Link\n\tprivate static native void CON_Init(int buffer, int x, int y, int width, int height, int stride);\n\n\t@Link\n\tprivate static native int puts(int text);\n\n\tpublic");
@@ -2847,7 +3535,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file138()
+	private static String file152()
 	{
 		StringBuilder source = new StringBuilder(989);
 		source.append("package ogc;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Input\n{\n\tpublic static final int LEFT = 1, RIGHT = 2, DOWN = 4, UP = 8;\n\tpublic static final int Z = 16, A = 256, B = 512, START = 4096;\n\tpublic static final int POINTER = 655");
@@ -2857,7 +3545,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file139()
+	private static String file153()
 	{
 		StringBuilder source = new StringBuilder(2231);
 		source.append("package ogc;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic final class Video\n{\n\tprivate static int mode, front, back, width, height, stride;\n\n\t@Link\n\tprivate static native void VIDEO_Init();\n\n\t@Link\n\tprivate static native int VIDEO_GetPreferredMo");
@@ -2872,7 +3560,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file140()
+	private static String file154()
 	{
 		StringBuilder source = new StringBuilder(658);
 		source.append("package rte;\n\n/**\n * @author Konloch\n * @date 12/19/2026\n */\nclass ThrowFrame\n{\n\tstatic void unwind(int frame, Throwable exception)\n\t{\n\t\tMAGIC.wMem32(frame + 24, (int) MAGIC.cast2Ref(exception));\n\n\t\tMAGIC.inline32(0x819D0004); //lwz r12,4(r29)\n\t\tMAGIC.inl");
@@ -2881,24 +3569,24 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file141()
+	private static String file155()
 	{
-		StringBuilder source = new StringBuilder(978);
-		source.append("package rte;\n\n/**\n * @author Konloch\n * @date 12/19/2026\n */\nclass ThrowFrame\n{\n\t@CompileTime\n\tprivate static final boolean N64 = MAGIC.getPlatform().equals(\"n64\");\n\t@CompileTime\n\tprivate static final boolean PS2 = MAGIC.getPlatform().equals(\"ps2\");\n\n\t@SJ");
-		source.append("C.NoInline\n\tstatic void unwind(int frame, Throwable exception)\n\t{\n\t\tMAGIC.wMem32(frame + 24, (int) MAGIC.cast2Ref(exception));\n\n\t\t// The first argument follows the saved frame, return address and exception slot.\n\t\tif (PS2)\n\t\t\tMAGIC.inline32(0x8FC80020); /");
-		source.append("/lw t0,32(fp)\n\t\telse if (N64)\n\t\t\tMAGIC.inline32(0x8FC80010); //lw t0,16(fp)\n\t\telse\n\t\t\tMAGIC.inline32(0x8FC8000C); //lw t0,12(fp)\n\n\t\tMAGIC.inline32(0x00000000); //nop\n\t\tMAGIC.inline32(0x8D090004); //lw t1,4(t0)\n\t\tMAGIC.inline32(0x8D100008); //lw s0,8(t0)\n\t");
-		source.append("\tMAGIC.inline32(0x8D11000C); //lw s1,12(t0)\n\t\tMAGIC.inline32(0x8D1E0010); //lw fp,16(t0)\n\t\tMAGIC.inline32(0x8D1D0014); //lw sp,20(t0)\n\t\tMAGIC.inline32(0x01200008); //jr t1\n\t\tMAGIC.inline32(0x00000000); //nop\n\t}\n}\n");
+		StringBuilder source = new StringBuilder(974);
+		source.append("package rte;\n\n/**\n * @author Konloch\n * @date 12/19/2026\n */\nclass ThrowFrame\n{\n\t@CompileTime\n\tprivate static final boolean N64 = MAGIC.getPlatform().equals(\"n64\");\n\t@CompileTime\n\tprivate static final boolean PS2 = MAGIC.getPlatform().equals(\"ps2\");\n\n\t@No");
+		source.append("Inline\n\tstatic void unwind(int frame, Throwable exception)\n\t{\n\t\tMAGIC.wMem32(frame + 24, (int) MAGIC.cast2Ref(exception));\n\n\t\t// The first argument follows the saved frame, return address and exception slot.\n\t\tif (PS2)\n\t\t\tMAGIC.inline32(0x8FC80020); //lw ");
+		source.append("t0,32(fp)\n\t\telse if (N64)\n\t\t\tMAGIC.inline32(0x8FC80010); //lw t0,16(fp)\n\t\telse\n\t\t\tMAGIC.inline32(0x8FC8000C); //lw t0,12(fp)\n\n\t\tMAGIC.inline32(0x00000000); //nop\n\t\tMAGIC.inline32(0x8D090004); //lw t1,4(t0)\n\t\tMAGIC.inline32(0x8D100008); //lw s0,8(t0)\n\t\tMAG");
+		source.append("IC.inline32(0x8D11000C); //lw s1,12(t0)\n\t\tMAGIC.inline32(0x8D1E0010); //lw fp,16(t0)\n\t\tMAGIC.inline32(0x8D1D0014); //lw sp,20(t0)\n\t\tMAGIC.inline32(0x01200008); //jr t1\n\t\tMAGIC.inline32(0x00000000); //nop\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file142()
+	private static String file156()
 	{
 		StringBuilder source = new StringBuilder(235);
 		source.append("package ogc;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class Remote\n{\n\tstatic final boolean HAS_POINTER = false;\n\n\tstatic void init(boolean pointer)\n\t{\n\t}\n\n\tstatic int read()\n\t{\n\t\treturn 0;\n\t}\n\n\tstatic void close()\n\t{\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file143()
+	private static String file157()
 	{
 		StringBuilder source = new StringBuilder(2526);
 		source.append("package ogc;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class Remote\n{\n\tstatic final boolean HAS_POINTER = true;\n\n\tprivate static final int B = 4, A = 8, HOME = 128, PLUS = 4096;\n\tprivate static boolean ready, pointer;\n\tprivate static boolean p");
@@ -2914,7 +3602,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file144()
+	private static String file158()
 	{
 		StringBuilder source = new StringBuilder(2272);
 		source.append("package java.platform;\n\nimport java.awt.image.BufferedImage;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class FrameBufferBackend extends ImageBuffer\n{\n\tFrameBufferBackend(BufferedImage image)\n\t{\n\t\tsuper(image);\n\t}\n\n\t@Override\n\tvoid fill(int[] p");
@@ -2929,7 +3617,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file145()
+	private static String file159()
 	{
 		StringBuilder source = new StringBuilder(2546);
 		source.append("package rte;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic class DynamicAri\n{\n\t@Link(\"__aeabi_idiv\")\n\tprivate static native int divide(int a, int b);\n\n\t@Link(\"__aeabi_ldivmod\")\n\tprivate static native long divideLong(int lowA, int highA, int lowB,");
@@ -2945,15 +3633,15 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file146()
+	private static String file160()
 	{
-		StringBuilder source = new StringBuilder(452);
-		source.append("package rte;\n\n/**\n * @author Konloch\n * @date 12/19/2026\n */\nclass ThrowFrame\n{\n\t@SJC.NoInline\n\tstatic void unwind(int frame, Throwable exception)\n\t{\n\t\tMAGIC.inline32(0xE599000C, 0xE5991008); //frame, exception\n\t\tMAGIC.inline32(0xE5801018); //store except");
-		source.append("ion\n\n\t\tMAGIC.inline32(0xE590A008, 0xE590B00C); //restore class and instance\n\t\tMAGIC.inline32(0xE5909010, 0xE590D014); //restore frame and stack\n\t\tMAGIC.inline32(0xE590F004); //jump to handler\n\t}\n}\n");
+		StringBuilder source = new StringBuilder(448);
+		source.append("package rte;\n\n/**\n * @author Konloch\n * @date 12/19/2026\n */\nclass ThrowFrame\n{\n\t@NoInline\n\tstatic void unwind(int frame, Throwable exception)\n\t{\n\t\tMAGIC.inline32(0xE599000C, 0xE5991008); //frame, exception\n\t\tMAGIC.inline32(0xE5801018); //store exception\n");
+		source.append("\n\t\tMAGIC.inline32(0xE590A008, 0xE590B00C); //restore class and instance\n\t\tMAGIC.inline32(0xE5909010, 0xE590D014); //restore frame and stack\n\t\tMAGIC.inline32(0xE590F004); //jump to handler\n\t}\n}\n");
 		return source.toString();
 	}
 
-	private static String file147()
+	private static String file161()
 	{
 		StringBuilder source = new StringBuilder(3107);
 		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic abstract class GameCanvas\n{\n\tpublic static final int LEFT = 37, RIGHT = 39, ACTION = 32, ESCAPE = 27, POINTER_BUTTON = 1;\n\tprotected boolean separatePointer;\n\tprivate static fin");
@@ -2972,7 +3660,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file148()
+	private static String file162()
 	{
 		StringBuilder source = new StringBuilder(822);
 		source.append("package java.platform;\n\nimport java.awt.Canvas;\nimport java.awt.image.BufferedImage;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class GameBuffer extends BufferedImage\n{\n\tprivate final FrameBuffer buffer;\n\n\t// Track the range of logical rows wri");
@@ -2982,7 +3670,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file149()
+	private static String file163()
 	{
 		StringBuilder source = new StringBuilder(511);
 		source.append("package java.platform;\n\nimport java.awt.image.BufferedImage;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nfinal class FrameBufferBackend extends ImageBuffer\n{\n\tFrameBufferBackend(BufferedImage image)\n\t{\n\t\tsuper(image);\n\t}\n\n\t@Override\n\tvoid fill(int[] p");
@@ -2991,7 +3679,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file150()
+	private static String file164()
 	{
 		StringBuilder source = new StringBuilder(3167);
 		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\npublic abstract class GameCanvas\n{\n\tpublic static final int LEFT = 37, RIGHT = 39, ACTION = 32, ESCAPE = 27, POINTER_BUTTON = 1;\n\tprotected boolean separatePointer;\n\tprivate int canvas");
@@ -3010,7 +3698,7 @@ class WebRuntime
 		return source.toString();
 	}
 
-	private static String file151()
+	private static String file165()
 	{
 		StringBuilder source = new StringBuilder(2827);
 		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.InputEvent;\nimport java.awt.event.KeyEvent;\nimport java.awt.event.MouseEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\n\n/**\n * @author Konloch\n * @date 1");
@@ -3025,6 +3713,1486 @@ class WebRuntime
 		source.append("ferInt buffer = image.getRaster().getDataBuffer();\n\t\tint[] pixels = buffer.getData();\n\t\tint offset = buffer.getOffset();\n\t\tint type = image.getType();\n\n\t\tint width = image.getWidth(), height = image.getHeight();\n\t\tboolean bgr = type == BufferedImage.TYPE_");
 		source.append("INT_ABGR || type == BufferedImage.TYPE_INT_BGR;\n\n\t\tif (!stacked && width == Handheld.WIDTH && height == Handheld.HEIGHT && !bgr)\n\t\t{\n\t\t\tHandheld.presentRGB(MAGIC.addr(pixels[offset]));\n\t\t\treturn;\n\t\t}\n\n\t\tHandheld.presentScaled(pixels, offset, width, height");
 		source.append(", bgr, stacked);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file166()
+	{
+		StringBuilder source = new StringBuilder(194);
+		source.append("package java.awt;\n\n/**\n * @author Konloch\n * @date 12/20/2026\n */\nfinal class PlatformFont\n{\n\tstatic boolean draw(Graphics graphics, int code, int x, int top, int scale)\n\t{\n\t\treturn false;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file167()
+	{
+		StringBuilder source = new StringBuilder(253);
+		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/20/2026\n */\nclass ClipboardBackend\n{\n\tstatic int read(char[] text, int offset, int length)\n\t{\n\t\treturn -1;\n\t}\n\n\tstatic boolean write(char[] text, int offset, int length)\n\t{\n\t\treturn false;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file168()
+	{
+		StringBuilder source = new StringBuilder(4410);
+		source.append("package java.awt;\n\n/**\n * @author Konloch\n * @date 12/20/2026\n */\nfinal class PlatformFont\n{\n\tprivate static int[] keys, rows;\n\tprivate static byte[] pixels;\n\tprivate static char[] text, font;\n\n\tstatic boolean draw(Graphics graphics, int code, int x, int ");
+		source.append("top, int scale)\n\t{\n\t\tif (!Character.isValidCodePoint(code) || code >= 0xD800 && code <= 0xDFFF)\n\t\t\treturn false;\n\n\t\tif (Character.isSpaceChar(code))\n\t\t\treturn true;\n\n\t\tif (keys == null)\n\t\t{\n\t\t\t// LOGFONTW with a 36 pixel em and DEFAULT_CHARSET.\n\t\t\tfont = ");
+		source.append("new char[46];\n\t\t\tfont[0] = (char) 0xFFDC;\n\t\t\tfont[1] = (char) 0xFFFF;\n\t\t\tfont[8] = (char) 400;\n\t\t\tfont[11] = (char) 256;\n\t\t\ttext = new char[2];\n\t\t\tpixels = new byte[512];\n\t\t\trows = new int[128 * 28];\n\t\t\tkeys = new int[128];\n\t\t}\n\n\t\t// Keep up to four sampl");
+		source.append("es per bitmap font pixel in the scaled glyphs.\n\t\tint size = scale > 0x7FFFFFFF / 28 ? 1 : Math.min(scale, 4);\n\t\tint key = code << 3 | size;\n\t\tint slot = (code ^ code >> 7 ^ size * 31) & 127;\n\t\tint offset = slot * 28;\n\n\t\tif (keys[slot] != key)\n\t\t{\n\t\t\tif (!");
+		source.append("render(code))\n\t\t\t\treturn false;\n\n\t\t\tsample(offset, size);\n\t\t\tkeys[slot] = key;\n\t\t}\n\n\t\tfor (int row = 0; row < size * 7; row++)\n\t\t{\n\t\t\tint bits = rows[offset + row];\n\t\t\tint y = row * scale / size;\n\t\t\tint height = (row + 1) * scale / size - y;\n\t\t\tint col = ");
+		source.append("0;\n\t\t\twhile (bits != 0)\n\t\t\t{\n\t\t\t\twhile ((bits & 1) == 0)\n\t\t\t\t{\n\t\t\t\t\tbits >>= 1;\n\t\t\t\t\tcol++;\n\t\t\t\t}\n\n\t\t\t\tint start = col;\n\t\t\t\twhile ((bits & 1) != 0)\n\t\t\t\t{\n\t\t\t\t\tbits >>= 1;\n\t\t\t\t\tcol++;\n\t\t\t\t}\n\n\t\t\t\tint left = start * scale / size;\n\t\t\t\tgraphics.fillRect(x + le");
+		source.append("ft, top + y, col * scale / size - left, height);\n\t\t\t}\n\t\t}\n\n\t\treturn true;\n\t}\n\n\tprivate static boolean render(int code)\n\t{\n\t\tString name = code >= 0x1F000 && code < 0x1FB00 ? \"Segoe UI Emoji\" : \"Segoe UI\";\n\t\tname.getChars(0, name.length(), font, 14);\n\t\tfon");
+		source.append("t[14 + name.length()] = 0;\n\t\tint length = Character.toChars(code, text, 0);\n\t\tlong bitmap = 0, face = 0;\n\t\tlong dc = (long) WinFont.CreateCompatibleDC(0);\n\n\t\ttry\n\t\t{\n\t\t\tif (dc == 0)\n\t\t\t\treturn false;\n\n\t\t\tbitmap = (long) WinFont.CreateBitmap(64, 64, 1, 1, ");
+		source.append("0);\n\t\t\tface = (long) WinFont.CreateFontIndirectW(MAGIC.addr(font[0]));\n\n\t\t\tif (bitmap == 0 || face == 0)\n\t\t\t\treturn false;\n\n\t\t\tif (WinFont.SelectObject(WinFont.pointer(dc), WinFont.pointer(bitmap)) == 0\n\t\t\t\t\t|| WinFont.SelectObject(WinFont.pointer(dc), Wi");
+		source.append("nFont.pointer(face)) == 0)\n\t\t\t\treturn false;\n\n\t\t\t// Black text on a white monochrome memory bitmap.\n\t\t\tif (WinFont.PatBlt(WinFont.pointer(dc), 0, 0, 64, 64, 0x00FF0062) == 0\n\t\t\t\t\t|| WinFont.TextOutW(WinFont.pointer(dc), 6, 0, MAGIC.addr(text[0]), length) ");
+		source.append("== 0)\n\t\t\t\treturn false;\n\n\t\t\treturn WinFont.GetBitmapBits(WinFont.pointer(bitmap), pixels.length, MAGIC.addr(pixels[0])) == pixels.length;\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\t// Release the selections before deleting the bitmap and font.\n\t\t\tif (dc != 0)\n\t\t\t\tWinFont.Delet");
+		source.append("eDC(WinFont.pointer(dc));\n\n\t\t\tif (face != 0)\n\t\t\t\tWinFont.DeleteObject(WinFont.pointer(face));\n\n\t\t\tif (bitmap != 0)\n\t\t\t\tWinFont.DeleteObject(WinFont.pointer(bitmap));\n\t\t}\n\t}\n\n\tprivate static boolean ink(int x, int y)\n\t{\n\t\treturn (pixels[y * 8 + (x >> 3)] &");
+		source.append(" 128 >> (x & 7)) == 0;\n\t}\n\n\tprivate static void sample(int offset, int size)\n\t{\n\t\tint left = 64, top = 64, right = 0, bottom = 0;\n\t\tfor (int y = 0; y < 64; y++)\n\t\t{\n\t\t\tfor (int x = 0; x < 64; x++)\n\t\t\t{\n\t\t\t\tif (!ink(x, y))\n\t\t\t\t\tcontinue;\n\n\t\t\t\tleft = Math.m");
+		source.append("in(left, x);\n\t\t\t\ttop = Math.min(top, y);\n\t\t\t\tright = Math.max(right, x + 1);\n\t\t\t\tbottom = Math.max(bottom, y + 1);\n\t\t\t}\n\t\t}\n\n\t\t// Keep narrow letters and punctuation from filling the entire cell.\n\t\tif (right > left && right - left < 14)\n\t\t{\n\t\t\tleft = Math");
+		source.append(".max(0, (left + right - 14) / 2);\n\t\t\tright = Math.min(64, left + 14);\n\t\t}\n\n\t\tif (bottom > top && bottom - top < 16)\n\t\t{\n\t\t\ttop = Math.min(top, 19);\n\t\t\tbottom = Math.max(bottom, 36);\n\t\t}\n\n\t\tint width = size * 5, height = size * 7;\n\t\tfor (int row = 0; row <");
+		source.append(" height; row++)\n\t\t{\n\t\t\tint bits = 0;\n\t\t\tint y1 = top + row * (bottom - top) / height;\n\t\t\tint y2 = Math.max(y1 + 1, top + (row + 1) * (bottom - top) / height);\n\n\t\t\tfor (int col = 0; col < width && right > left; col++)\n\t\t\t{\n\t\t\t\tint x1 = left + col * (right ");
+		source.append("- left) / width;\n\t\t\t\tint x2 = Math.max(x1 + 1, left + (col + 1) * (right - left) / width);\n\n\t\t\t\tint count = 0;\n\t\t\t\tfor (int y = y1; y < y2; y++)\n\t\t\t\t\tfor (int x = x1; x < x2; x++)\n\t\t\t\t\t\tif (ink(x, y))\n\t\t\t\t\t\t\tcount++;\n\n\t\t\t\tif (count * 3 >= (x2 - x1) * (y2 ");
+		source.append("- y1))\n\t\t\t\t\tbits |= 1 << col;\n\t\t\t}\n\n\t\t\trows[offset + row] = bits;\n\t\t}\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file169()
+	{
+		StringBuilder source = new StringBuilder(3290);
+		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/20/2026\n */\nclass ClipboardBackend\n{\n\tprivate static final int MAX_LENGTH = 16 * 1024 * 1024;\n\n\tprivate static int copy(long address, int limit, char[] text, int offset, int length)\n\t{\n\t\tint count");
+		source.append(" = 0;\n\t\tchar previous = 0;\n\t\tfor (int i = 0; i < limit; i++)\n\t\t{\n\t\t\tchar c = WinClipboard.read(address + i * 2);\n\n\t\t\tif (c == 0)\n\t\t\t\treturn count;\n\n\t\t\tif (c != '\\n' || previous != '\\r')\n\t\t\t{\n\t\t\t\tif (text != null && count < length)\n\t\t\t\t\ttext[offset + count");
+		source.append("] = c == '\\r' ? '\\n' : c;\n\n\t\t\t\tcount++;\n\t\t\t}\n\n\t\t\tprevious = c;\n\t\t}\n\n\t\treturn -1;\n\t}\n\n\tstatic int read(char[] text, int offset, int length)\n\t{\n\t\tlong window = WindowBackend.handle();\n\n\t\tif (window == 0 || !WinClipboard.open(window))\n\t\t\treturn -1;\n\n\t\ttry\n\t\t");
+		source.append("{\n\t\t\tlong memory = WinClipboard.get();\n\n\t\t\tif (memory == 0)\n\t\t\t\treturn -1;\n\n\t\t\tlong size = WinClipboard.size(memory);\n\n\t\t\tif (size < 2)\n\t\t\t\treturn -1;\n\n\t\t\tint limit = size > (MAX_LENGTH + 1) * 2 ? MAX_LENGTH + 1 : (int) size / 2;\n\t\t\tlong address = WinClip");
+		source.append("board.lock(memory);\n\n\t\t\ttry\n\t\t\t{\n\t\t\t\tif (address == 0)\n\t\t\t\t\treturn -1;\n\n\t\t\t\tint count = copy(address, limit, null, 0, 0);\n\n\t\t\t\tif (count <= 0 || count > length)\n\t\t\t\t\treturn count;\n\n\t\t\t\treturn copy(address, limit, text, offset, length);\n\t\t\t}\n\t\t\tfinally\n\t\t\t");
+		source.append("{\n\t\t\t\tif (address != 0)\n\t\t\t\t\tWinClipboard.unlock(memory);\n\t\t\t}\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tCloseClipboard();\n\t\t}\n\t}\n\n\tprivate static int encode(char[] text, int offset, int end, long address, int limit)\n\t{\n\t\tint count = 0;\n\t\tfor (int i = offset; i < end; i++)\n\t\t");
+		source.append("{\n\t\t\tchar c = text[i];\n\n\t\t\tif (c == 0 || count >= limit)\n\t\t\t\treturn -1;\n\n\t\t\tif (c == '\\r' || c == '\\n')\n\t\t\t{\n\t\t\t\tif (c == '\\r' && i + 1 < end && text[i + 1] == '\\n')\n\t\t\t\t\ti++;\n\n\t\t\t\tif (count + 1 >= limit)\n\t\t\t\t\treturn -1;\n\n\t\t\t\tif (address != 0)\n\t\t\t\t\tWinCli");
+		source.append("pboard.write(address + count * 2, '\\r');\n\n\t\t\t\tcount++;\n\t\t\t\tc = '\\n';\n\t\t\t}\n\n\t\t\tif (address != 0)\n\t\t\t\tWinClipboard.write(address + count * 2, c);\n\n\t\t\tcount++;\n\t\t}\n\n\t\treturn count;\n\t}\n\n\tprivate static boolean fill(long memory, char[] text, int offset, int en");
+		source.append("d, int count)\n\t{\n\t\tlong address = WinClipboard.lock(memory);\n\n\t\ttry\n\t\t{\n\t\t\tif (address == 0 || encode(text, offset, end, address, count) != count)\n\t\t\t\treturn false;\n\n\t\t\tWinClipboard.write(address + count * 2, (char) 0);\n\t\t\treturn true;\n\t\t}\n\t\tfinally\n\t\t{\n\t");
+		source.append("\t\tif (address != 0)\n\t\t\t\tWinClipboard.unlock(memory);\n\t\t}\n\t}\n\n\tstatic boolean write(char[] text, int offset, int length)\n\t{\n\t\tlong window = WindowBackend.handle();\n\n\t\tif (window == 0 || length > MAX_LENGTH)\n\t\t\treturn false;\n\n\t\tint end = offset + length;\n\t\t");
+		source.append("int count = encode(text, offset, end, 0, MAX_LENGTH);\n\n\t\tif (count < 0)\n\t\t\treturn false;\n\n\t\tlong memory = WinClipboard.allocate((count + 1) * 2);\n\n\t\ttry\n\t\t{\n\t\t\tif (memory == 0 || !fill(memory, text, offset, end, count))\n\t\t\t\treturn false;\n\n\t\t\tif (!WinClipb");
+		source.append("oard.open(window))\n\t\t\t\treturn false;\n\n\t\t\ttry\n\t\t\t{\n\t\t\t\tif (EmptyClipboard() == 0 || !WinClipboard.set(memory))\n\t\t\t\t\treturn false;\n\n\t\t\t\t// SetClipboardData transferred ownership to Windows.\n\t\t\t\tmemory = 0;\n\t\t\t\treturn true;\n\t\t\t}\n\t\t\tfinally\n\t\t\t{\n\t\t\t\tCloseClip");
+		source.append("board();\n\t\t\t}\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tif (memory != 0)\n\t\t\t\tWinClipboard.free(memory);\n\t\t}\n\t}\n\n\t@Import(\"user32.dll\")\n\tprivate static native int EmptyClipboard();\n\n\t@Import(\"user32.dll\")\n\tprivate static native int CloseClipboard();\n}\n");
+		return source.toString();
+	}
+
+	private static String file170()
+	{
+		StringBuilder source = new StringBuilder(7756);
+		source.append("package java.platform;\n\nimport java.awt.event.InputEvent;\nimport java.awt.event.KeyEvent;\nimport java.awt.event.MouseEvent;\n\n/**\n * @author Konloch\n * @date 12/17/2026\n */\nclass WindowBackend extends WinWindow\n{\n\tprivate static final int WM_CLOSE = 0x10, ");
+		source.append("WM_QUIT = 0x12;\n\tprivate static final int WM_KEYDOWN = 0x100, WM_KEYUP = 0x101, WM_CHAR = 0x102;\n\tprivate static final int WM_SYSKEYDOWN = 0x104, WM_SYSKEYUP = 0x105;\n\tprivate static final int WM_MOUSEMOVE = 0x200, WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0");
+		source.append("x202;\n\tprivate static final int WM_RBUTTONDOWN = 0x204, WM_RBUTTONUP = 0x205;\n\tprivate static final int WM_MBUTTONDOWN = 0x207, WM_MBUTTONUP = 0x208;\n\tprivate static final int WM_MOUSEWHEEL = 0x20A;\n\n\tprivate static int width, height, buttons, generation;");
+		source.append("\n\tprivate static int[] rect;\n\tprivate static char[] caption;\n\tprivate static boolean focused, locked;\n\n\tstatic long handle()\n\t{\n\t\treturn window;\n\t}\n\n\tprivate static char[] wide(String text)\n\t{\n\t\tint length = text.length();\n\n\t\tif (caption == null || captio");
+		source.append("n.length <= length)\n\t\t\tcaption = new char[length < 256 ? 256 : length * 2];\n\n\t\ttext.getChars(0, length, caption, 0);\n\t\tcaption[length] = 0;\n\t\treturn caption;\n\t}\n\n\tstatic void open(String title, int w, int h)\n\t{\n\t\tWinWindow.init(wide(\"JaxonFrame\"));\n\n\t\tif ");
+		source.append("(rect == null)\n\t\t\trect = new int[4];\n\n\t\twindow = WinWindow.create(wide(title), w, h);\n\n\t\tif (window == 0)\n\t\t\tthrow new RuntimeException(\"Could not create Windows frame\");\n\n\t\twidth = w;\n\t\theight = h;\n\t}\n\n\tstatic void close()\n\t{\n\t\tsetPointerLock(false);\n\n\t\t");
+		source.append("if (buttons != 0)\n\t\t\tWinWindow.capture(0);\n\n\t\tif (window != 0 && WinWindow.isWindow(window))\n\t\t\tWinWindow.destroy(window);\n\n\t\twindow = 0;\n\t\tgeneration++;\n\t\tbuttons = 0;\n\t\tfocused = false;\n\t}\n\n\tstatic void setTitle(String title)\n\t{\n\t\tWinWindow.setTitle(win");
+		source.append("dow, wide(title));\n\t}\n\n\tstatic void resize(int w, int h)\n\t{\n\t\tWinWindow.resize(window, w, h);\n\t}\n\n\tstatic void present(int[] pixels, int offset, int w, int h)\n\t{\n\t\tif (width > 0 && height > 0)\n\t\t\tWinWindow.present(window, pixels, offset, w, h, width, heig");
+		source.append("ht);\n\t}\n\n\tstatic void setKeyboardVisible(boolean visible)\n\t{\n\t\t// The desktop manages its own keyboard.\n\t}\n\n\tstatic void setPointerLock(boolean lock)\n\t{\n\t\tif (locked == lock || lock && !WinWindow.focused(window))\n\t\t\treturn;\n\n\t\tlocked = lock;\n\t\tWinWindow.c");
+		source.append("ursor(!lock);\n\n\t\tif (lock)\n\t\t\tWinWindow.center(window, width / 2, height / 2);\n\t}\n\n\tprivate static int modifiers()\n\t{\n\t\tint flags = buttons;\n\n\t\tif (WinWindow.keyDown(0x10))\n\t\t\tflags |= InputEvent.SHIFT_DOWN_MASK;\n\n\t\tif (WinWindow.keyDown(0x11))\n\t\t\tflags |");
+		source.append("= InputEvent.CTRL_DOWN_MASK;\n\n\t\tif (WinWindow.keyDown(0x12))\n\t\t\tflags |= InputEvent.ALT_DOWN_MASK;\n\n\t\tif (WinWindow.keyDown(0x5B) || WinWindow.keyDown(0x5C))\n\t\t\tflags |= InputEvent.META_DOWN_MASK;\n\n\t\treturn flags;\n\t}\n\n\tprivate static int keyCode(int key)\n");
+		source.append("\t{\n\t\tswitch (key)\n\t\t{\n\t\t\tcase 0x0D:\n\t\t\t\treturn KeyEvent.VK_ENTER;\n\t\t\tcase 0x2C:\n\t\t\t\treturn KeyEvent.VK_PRINTSCREEN;\n\t\t\tcase 0x2D:\n\t\t\t\treturn KeyEvent.VK_INSERT;\n\t\t\tcase 0x2E:\n\t\t\t\treturn KeyEvent.VK_DELETE;\n\t\t\tcase 0x2F:\n\t\t\t\treturn KeyEvent.VK_HELP;\n\t\t\tcas");
+		source.append("e 0x5B:\n\t\t\tcase 0x5C:\n\t\t\t\treturn KeyEvent.VK_WINDOWS;\n\t\t\tcase 0x5D:\n\t\t\t\treturn KeyEvent.VK_CONTEXT_MENU;\n\t\t\tcase 0xBA:\n\t\t\t\treturn KeyEvent.VK_SEMICOLON;\n\t\t\tcase 0xBB:\n\t\t\t\treturn KeyEvent.VK_EQUALS;\n\t\t\tcase 0xBC:\n\t\t\t\treturn KeyEvent.VK_COMMA;\n\t\t\tcase 0xBD:");
+		source.append("\n\t\t\t\treturn KeyEvent.VK_MINUS;\n\t\t\tcase 0xBE:\n\t\t\t\treturn KeyEvent.VK_PERIOD;\n\t\t\tcase 0xBF:\n\t\t\t\treturn KeyEvent.VK_SLASH;\n\t\t\tcase 0xDB:\n\t\t\t\treturn KeyEvent.VK_OPEN_BRACKET;\n\t\t\tcase 0xDC:\n\t\t\t\treturn KeyEvent.VK_BACK_SLASH;\n\t\t\tcase 0xDD:\n\t\t\t\treturn KeyEvent.V");
+		source.append("K_CLOSE_BRACKET;\n\t\t\tdefault:\n\t\t\t\treturn key;\n\t\t}\n\t}\n\n\tprivate static void mouse(int type, int x, int y, int current)\n\t{\n\t\tif (type == WM_MOUSEMOVE)\n\t\t{\n\t\t\tint id = buttons == 0 ? MouseEvent.MOUSE_MOVED : MouseEvent.MOUSE_DRAGGED;\n\n\t\t\tif (locked)\n\t\t\t{\n\t\t\t\t");
+		source.append("int dx = x - width / 2;\n\t\t\t\tint dy = y - height / 2;\n\t\t\t\tif (dx == 0 && dy == 0)\n\t\t\t\t\treturn;\n\n\t\t\t\tWinWindow.center(window, width / 2, height / 2);\n\t\t\t\tWindowSystem.dispatchMouse(id, x, y, MouseEvent.NOBUTTON, modifiers(), dx, dy);\n\t\t\t}\n\t\t\telse\n\t\t\t\tWindow");
+		source.append("System.dispatchMouse(id, x, y, MouseEvent.NOBUTTON, modifiers());\n\n\t\t\treturn;\n\t\t}\n\n\t\tint button;\n\n\t\tif (type == WM_LBUTTONDOWN || type == WM_LBUTTONUP)\n\t\t\tbutton = MouseEvent.BUTTON1;\n\t\telse if (type == WM_MBUTTONDOWN || type == WM_MBUTTONUP)\n\t\t\tbutton = ");
+		source.append("MouseEvent.BUTTON2;\n\t\telse if (type == WM_RBUTTONDOWN || type == WM_RBUTTONUP)\n\t\t\tbutton = MouseEvent.BUTTON3;\n\t\telse\n\t\t\treturn;\n\n\t\tint mask = InputEvent.BUTTON1_DOWN_MASK << (button - 1);\n\n\t\tif (type == WM_LBUTTONDOWN || type == WM_MBUTTONDOWN || type ==");
+		source.append(" WM_RBUTTONDOWN)\n\t\t{\n\t\t\tif (buttons == 0)\n\t\t\t\tWinWindow.capture(window);\n\n\t\t\tbuttons |= mask;\n\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_PRESSED, x, y, button, modifiers());\n\t\t}\n\t\telse\n\t\t{\n\t\t\tboolean pressed = (buttons & mask) != 0;\n\t\t\tbuttons &= ~mas");
+		source.append("k;\n\n\t\t\tif (buttons == 0)\n\t\t\t\tWinWindow.capture(0);\n\n\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_RELEASED, x, y, button, modifiers());\n\n\t\t\tif (pressed && generation == current && x >= 0 && y >= 0 && x < width && y < height)\n\t\t\t\tWindowSystem.dispatchMous");
+		source.append("e(MouseEvent.MOUSE_CLICKED, x, y, button, modifiers());\n\t\t}\n\t}\n\n\tprivate static void pump()\n\t{\n\t\t// A listener can close the window and open another with the same handle.\n\t\tint current = generation;\n\n\t\t// Bound each pass so a busy input queue cannot starv");
+		source.append("e the frame callback.\n\t\tfor (int i = 0; i < 256 && window != 0 && WinWindow.peek(message); i++)\n\t\t{\n\t\t\tint type = (int) message[1];\n\n\t\t\tif (type == WM_QUIT || message[0] == window && type == WM_CLOSE)\n\t\t\t{\n\t\t\t\tWindowSystem.dispatchClose();\n\t\t\t\treturn;\n\t\t\t");
+		source.append("}\n\n\t\t\tif (message[0] == window)\n\t\t\t{\n\t\t\t\tint code = (int) message[2];\n\t\t\t\tint data = (int) message[3];\n\n\t\t\t\tif (type == WM_KEYDOWN || type == WM_SYSKEYDOWN)\n\t\t\t\t\tWindowSystem.dispatchKey(KeyEvent.KEY_PRESSED, keyCode(code), KeyEvent.CHAR_UNDEFINED, modifi");
+		source.append("ers());\n\t\t\t\telse if (type == WM_KEYUP || type == WM_SYSKEYUP)\n\t\t\t\t\tWindowSystem.dispatchKey(KeyEvent.KEY_RELEASED, keyCode(code), KeyEvent.CHAR_UNDEFINED, modifiers());\n\t\t\t\telse if (type == WM_CHAR)\n\t\t\t\t\tWindowSystem.dispatchKey(KeyEvent.KEY_TYPED, KeyEve");
+		source.append("nt.VK_UNDEFINED, code == 13 ? 10 : code, modifiers());\n\t\t\t\telse if (type >= WM_MOUSEMOVE && type <= WM_MBUTTONUP)\n\t\t\t\t\tmouse(type, (short) data, data >> 16, current);\n\t\t\t\telse if (type == WM_MOUSEWHEEL)\n\t\t\t\t\tWinWindow.wheel(window, (short) data, data >> 1");
+		source.append("6, -(code >> 16), modifiers());\n\t\t\t}\n\n\t\t\tif (generation != current)\n\t\t\t\treturn;\n\n\t\t\tWinWindow.dispatch(message);\n\t\t}\n\n\t\t// DefWindowProcW handles synchronous messages, including title-bar close and resize.\n\t\tif (window == 0)\n\t\t\treturn;\n\n\t\tif (!WinWindow.i");
+		source.append("sWindow(window))\n\t\t{\n\t\t\tWindowSystem.dispatchClose();\n\t\t\treturn;\n\t\t}\n\n\t\tboolean active = WinWindow.focused(window);\n\n\t\tif (active != focused)\n\t\t{\n\t\t\tfocused = active;\n\n\t\t\tif (!focused)\n\t\t\t{\n\t\t\t\tsetPointerLock(false);\n\n\t\t\t\tif (buttons != 0)\n\t\t\t\t{\n\t\t\t\t\tbutt");
+		source.append("ons = 0;\n\t\t\t\t\tWinWindow.capture(0);\n\t\t\t\t}\n\t\t\t}\n\n\t\t\tWindowSystem.dispatchFocus(focused);\n\t\t}\n\n\t\tif (generation != current)\n\t\t\treturn;\n\n\t\tWinWindow.clientSize(window, rect);\n\n\t\tif (width != rect[2] || height != rect[3])\n\t\t{\n\t\t\twidth = rect[2];\n\t\t\theight = r");
+		source.append("ect[3];\n\t\t\tWindowSystem.dispatchResize(width, height);\n\t\t}\n\t}\n\n\tstatic void run()\n\t{\n\t\tlong next = System.nanoTime();\n\n\t\ttry\n\t\t{\n\t\t\twhile (WindowSystem.isOpen())\n\t\t\t{\n\t\t\t\tpump();\n\n\t\t\t\tif (!WindowSystem.isOpen())\n\t\t\t\t\tbreak;\n\n\t\t\t\tif (width == 0 || height =");
+		source.append("= 0)\n\t\t\t\t{\n\t\t\t\t\tWinWindow.sleep(16);\n\t\t\t\t\tcontinue;\n\t\t\t\t}\n\n\t\t\t\tlong now = System.nanoTime();\n\n\t\t\t\tif (now < next)\n\t\t\t\t{\n\t\t\t\t\tWinWindow.sleep((int) ((next - now) / 1000000L));\n\t\t\t\t\tcontinue;\n\t\t\t\t}\n\n\t\t\t\tWindowSystem.dispatchFrame();\n\t\t\t\tnext += 16666667L;\n\n");
+		source.append("\t\t\t\tif (next < now)\n\t\t\t\t\tnext = now + 16666667L;\n\t\t\t}\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tWindowSystem.close();\n\t\t}\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file171()
+	{
+		StringBuilder source = new StringBuilder(919);
+		source.append("package java.awt;\n\n/**\n * @author Konloch\n * @date 12/20/2026\n */\nfinal class WinFont\n{\n\tstatic long pointer(long value)\n\t{\n\t\treturn value;\n\t}\n\n\t@Import(\"gdi32.dll\")\n\tstatic native long CreateCompatibleDC(long dc);\n\n\t@Import(\"gdi32.dll\")\n\tstatic native lo");
+		source.append("ng CreateBitmap(int width, int height, int planes, int bits, long pixels);\n\n\t@Import(\"gdi32.dll\")\n\tstatic native long CreateFontIndirectW(long font);\n\n\t@Import(\"gdi32.dll\")\n\tstatic native long SelectObject(long dc, long object);\n\n\t@Import(\"gdi32.dll\")\n\tst");
+		source.append("atic native int PatBlt(long dc, int x, int y, int width, int height, int operation);\n\n\t@Import(\"gdi32.dll\")\n\tstatic native int TextOutW(long dc, int x, int y, long text, int length);\n\n\t@Import(\"gdi32.dll\")\n\tstatic native int GetBitmapBits(long bitmap, int");
+		source.append(" count, long pixels);\n\n\t@Import(\"gdi32.dll\")\n\tstatic native int DeleteDC(long dc);\n\n\t@Import(\"gdi32.dll\")\n\tstatic native int DeleteObject(long object);\n}\n");
+		return source.toString();
+	}
+
+	private static String file172()
+	{
+		StringBuilder source = new StringBuilder(1567);
+		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/20/2026\n */\nclass WinClipboard\n{\n\tprivate static final int CF_UNICODETEXT = 13, GMEM_MOVEABLE = 2;\n\n\tstatic boolean open(long window)\n\t{\n\t\treturn OpenClipboard(window) != 0;\n\t}\n\n\tstatic long get()");
+		source.append("\n\t{\n\t\treturn GetClipboardData(CF_UNICODETEXT);\n\t}\n\n\tstatic boolean set(long memory)\n\t{\n\t\treturn SetClipboardData(CF_UNICODETEXT, memory) != 0;\n\t}\n\n\tstatic long allocate(int size)\n\t{\n\t\treturn GlobalAlloc(GMEM_MOVEABLE, size);\n\t}\n\n\tstatic long size(long mem");
+		source.append("ory)\n\t{\n\t\treturn GlobalSize(memory);\n\t}\n\n\tstatic long lock(long memory)\n\t{\n\t\treturn GlobalLock(memory);\n\t}\n\n\tstatic void unlock(long memory)\n\t{\n\t\tGlobalUnlock(memory);\n\t}\n\n\tstatic void free(long memory)\n\t{\n\t\tGlobalFree(memory);\n\t}\n\n\tstatic char read(long ");
+		source.append("address)\n\t{\n\t\treturn (char) MAGIC.rMem16(address);\n\t}\n\n\tstatic void write(long address, char c)\n\t{\n\t\tMAGIC.wMem16(address, (short) c);\n\t}\n\n\t@Import(\"user32.dll\")\n\tprivate static native int OpenClipboard(long window);\n\n\t@Import(\"user32.dll\")\n\tprivate stati");
+		source.append("c native long GetClipboardData(int format);\n\n\t@Import(\"user32.dll\")\n\tprivate static native long SetClipboardData(int format, long memory);\n\n\t@Import(\"kernel32.dll\")\n\tprivate static native long GlobalAlloc(int flags, long size);\n\n\t@Import(\"kernel32.dll\")\n\t");
+		source.append("private static native long GlobalSize(long memory);\n\n\t@Import(\"kernel32.dll\")\n\tprivate static native long GlobalLock(long memory);\n\n\t@Import(\"kernel32.dll\")\n\tprivate static native int GlobalUnlock(long memory);\n\n\t@Import(\"kernel32.dll\")\n\tprivate static na");
+		source.append("tive long GlobalFree(long memory);\n}\n");
+		return source.toString();
+	}
+
+	private static String file173()
+	{
+		StringBuilder source = new StringBuilder(6729);
+		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/20/2026\n */\nclass WinWindow\n{\n\tprivate static final int WS_OVERLAPPEDWINDOW = 0x00CF0000;\n\tprivate static final int CW_USEDEFAULT = 0x80000000;\n\tprivate static final int SRCCOPY = 0x00CC0020;\n\tpri");
+		source.append("vate static long instance;\n\tprivate static int atom;\n\tprivate static int[] bitmap, bounds, point;\n\n\tstatic long window;\n\tstatic long[] message;\n\n\tstatic void init(char[] name)\n\t{\n\t\tif (atom != 0)\n\t\t\treturn;\n\n\t\tmessage = new long[6];\n\t\tbounds = new int[4];");
+		source.append("\n\t\tpoint = new int[2];\n\n\t\t// BITMAPINFOHEADER followed by the BI_BITFIELDS masks for RGBA bytes.\n\t\tbitmap = new int[13];\n\t\tbitmap[0] = 40;\n\t\tbitmap[3] = 32 << 16 | 1;\n\t\tbitmap[4] = 3;\n\t\tbitmap[10] = 0x000000FF;\n\t\tbitmap[11] = 0x0000FF00;\n\t\tbitmap[12] = 0x");
+		source.append("00FF0000;\n\n\t\t// Register a native window procedure. Java handles queued input before dispatch.\n\t\tinstance = GetModuleHandleW(0);\n\n\t\tlong[] windowClass = new long[10];\n\t\twindowClass[0] = 80;\n\t\twindowClass[1] = NativeLibrary.resolve(\"user32.dll\", \"DefWindow");
+		source.append("ProcW\");\n\t\twindowClass[3] = instance;\n\t\twindowClass[5] = LoadCursorW(0, 32512);\n\t\twindowClass[8] = MAGIC.addr(name[0]);\n\t\tatom = RegisterClassExW(MAGIC.addr(windowClass[0])) & 0xFFFF;\n\n\t\tif (atom == 0)\n\t\t\tthrow new RuntimeException(\"Could not register win");
+		source.append("dow class\");\n\t}\n\n\tprivate static void adjust(int width, int height)\n\t{\n\t\tbounds[0] = 0;\n\t\tbounds[1] = 0;\n\t\tbounds[2] = width;\n\t\tbounds[3] = height;\n\n\t\tif (AdjustWindowRect(MAGIC.addr(bounds[0]), WS_OVERLAPPEDWINDOW, 0) == 0)\n\t\t\tthrow new RuntimeException(");
+		source.append("\"Could not calculate window size\");\n\t}\n\n\tstatic long create(char[] caption, int width, int height)\n\t{\n\t\tadjust(width, height);\n\t\tlong window = CreateWindowExW(0, atom, MAGIC.addr(caption[0]), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, 0,\n\t\t\t\tbounds[2] - bounds[0");
+		source.append("], bounds[3] - bounds[1], 0, 0, instance, 0);\n\n\t\tif (window != 0)\n\t\t\tShowWindow(window, 5);\n\n\t\treturn window;\n\t}\n\n\tstatic void setTitle(long window, char[] caption)\n\t{\n\t\tSetWindowTextW(window, MAGIC.addr(caption[0]));\n\t}\n\n\tstatic void resize(long window, ");
+		source.append("int width, int height)\n\t{\n\t\tadjust(width, height);\n\t\tSetWindowPos(window, 0, 0, 0, bounds[2] - bounds[0], bounds[3] - bounds[1], 0x16);\n\t}\n\n\tstatic void destroy(long window)\n\t{\n\t\tDestroyWindow(window);\n\t}\n\n\tstatic boolean isWindow(long window)\n\t{\n\t\treturn");
+		source.append(" IsWindow(window) != 0;\n\t}\n\n\tstatic boolean focused(long window)\n\t{\n\t\treturn window != 0 && GetFocus() == window;\n\t}\n\n\tstatic void clientSize(long window, int[] rect)\n\t{\n\t\tif (GetClientRect(window, MAGIC.addr(rect[0])) == 0)\n\t\t{\n\t\t\trect[2] = 0;\n\t\t\trect[3]");
+		source.append(" = 0;\n\t\t}\n\t}\n\n\tstatic boolean peek(long[] message)\n\t{\n\t\treturn PeekMessageW(MAGIC.addr(message[0]), 0, 0, 0, 1) != 0;\n\t}\n\n\tstatic void dispatch(long[] message)\n\t{\n\t\tlong address = MAGIC.addr(message[0]);\n\t\tTranslateMessage(address);\n\t\tDispatchMessageW(add");
+		source.append("ress);\n\t}\n\n\tstatic boolean keyDown(int key)\n\t{\n\t\treturn (GetKeyState(key) & 0x8000) != 0;\n\t}\n\n\tstatic void capture(long window)\n\t{\n\t\tif (window == 0)\n\t\t\tReleaseCapture();\n\t\telse\n\t\t\tSetCapture(window);\n\t}\n\n\tstatic void wheel(long window, int x, int y, int ");
+		source.append("delta, int modifiers)\n\t{\n\t\tpoint[0] = x;\n\t\tpoint[1] = y;\n\n\t\tif (ScreenToClient(window, MAGIC.addr(point[0])) != 0)\n\t\t\tWindowSystem.dispatchWheel(point[0], point[1], delta, modifiers);\n\t}\n\n\tstatic void center(long window, int x, int y)\n\t{\n\t\tpoint[0] = x;\n\t");
+		source.append("\tpoint[1] = y;\n\n\t\tif (ClientToScreen(window, MAGIC.addr(point[0])) != 0)\n\t\t\tSetCursorPos(point[0], point[1]);\n\t}\n\n\tstatic void cursor(boolean visible)\n\t{\n\t\tShowCursor(visible ? 1 : 0);\n\t}\n\n\tstatic void sleep(int millis)\n\t{\n\t\tSleep(millis);\n\t}\n\n\tstatic voi");
+		source.append("d present(long window, int[] pixels, int offset, int width, int height, int destWidth, int destHeight)\n\t{\n\t\tif (width <= 0 || height <= 0 || offset < 0 || offset > pixels.length || height > (pixels.length - offset) / width)\n\t\t\tthrow new IndexOutOfBoundsEx");
+		source.append("ception(\"Invalid framebuffer range\");\n\n\t\tif (window == 0 || destWidth <= 0 || destHeight <= 0)\n\t\t\treturn;\n\n\t\tbitmap[1] = width;\n\t\tbitmap[2] = -height;\n\n\t\tlong dc = GetDC(window);\n\n\t\ttry\n\t\t{\n\t\t\tif (dc != 0)\n\t\t\t\tStretchDIBits(dc, 0, 0, destWidth, destHeight");
+		source.append(", 0, 0, width, height, MAGIC.addr(pixels[offset]), MAGIC.addr(bitmap[0]), 0, SRCCOPY);\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tif (dc != 0)\n\t\t\t\tReleaseDC(window, dc);\n\t\t}\n\t}\n\n\t@Import(\"kernel32.dll\")\n\tprivate static native long GetModuleHandleW(long name);\n\n\t@Import(\"kernel");
+		source.append("32.dll\")\n\tprivate static native void Sleep(int millis);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int RegisterClassExW(long windowClass);\n\n\t@Import(\"user32.dll\")\n\tprivate static native long LoadCursorW(long module, long name);\n\n\t@Import(\"user32.dll\")");
+		source.append("\n\tprivate static native int AdjustWindowRect(long rect, int style, int menu);\n\n\t@Import(\"user32.dll\")\n\tprivate static native long CreateWindowExW(int extended, long name, long title, int style, int x, int y,\n\t\t\tint width, int height, long parent, long men");
+		source.append("u, long module, long data);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int ShowWindow(long window, int command);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int SetWindowTextW(long window, long title);\n\n\t@Import(\"user32.dll\")\n\tprivate static native");
+		source.append(" int SetWindowPos(long window, long after, int x, int y, int width, int height, int flags);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int DestroyWindow(long window);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int IsWindow(long window);\n\n\t@Import(");
+		source.append("\"user32.dll\")\n\tprivate static native long GetFocus();\n\n\t@Import(\"user32.dll\")\n\tprivate static native int GetClientRect(long window, long rect);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int PeekMessageW(long message, long window, int min, int max, in");
+		source.append("t remove);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int TranslateMessage(long message);\n\n\t@Import(\"user32.dll\")\n\tprivate static native long DispatchMessageW(long message);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int GetKeyState(int key);\n\n\t@I");
+		source.append("mport(\"user32.dll\")\n\tprivate static native long SetCapture(long window);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int ReleaseCapture();\n\n\t@Import(\"user32.dll\")\n\tprivate static native int ClientToScreen(long window, long point);\n\n\t@Import(\"user32.dll");
+		source.append("\")\n\tprivate static native int ScreenToClient(long window, long point);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int SetCursorPos(int x, int y);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int ShowCursor(int visible);\n\n\t@Import(\"user32.dll\")\n\tpriv");
+		source.append("ate static native long GetDC(long window);\n\n\t@Import(\"user32.dll\")\n\tprivate static native int ReleaseDC(long window, long dc);\n\n\t@Import(\"gdi32.dll\")\n\tprivate static native int StretchDIBits(long dc, int x, int y, int width, int height, int sourceX, int s");
+		source.append("ourceY,\n\t\t\tint sourceWidth, int sourceHeight, long pixels, long info, int usage, int operation);\n}\n");
+		return source.toString();
+	}
+
+	private static String file174()
+	{
+		StringBuilder source = new StringBuilder(7630);
+		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\nclass LinWindow\n{\n\tstatic final int POSITION = 16, STATE = 20, CROSSING_STATE = 24, SIZE = 14;\n\tprivate static final int Z_PIXMAP = 2, GRAB_MODE_ASYNC = 1;\n\tprivate static final int PO");
+		source.append("INTER_MASK = 4 | 8 | 64;\n\tprivate static final int EVENT_MASK = 1 | 2 | POINTER_MASK | 16 | 32 | 1 << 17 | 1 << 21;\n\tstatic long display, window;\n\tprivate static long gc, protocol, delete;\n\tprivate static long image, buffer;\n\tprivate static int screen, wi");
+		source.append("dth, height;\n\n\tstatic void open(String title, int w, int h)\n\t{\n\t\tdisplay = XOpenDisplay(0);\n\t\tif (display == 0)\n\t\t\tthrow new RuntimeException(\"Could not open the X11 display\");\n\n\t\ttry\n\t\t{\n\t\t\tscreen = XDefaultScreen(display);\n\t\t\tgc = XDefaultGC(display, sc");
+		source.append("reen);\n\t\t\twindow = XCreateSimpleWindow(display, XDefaultRootWindow(display), 0, 0, w, h, 0, 0, 0);\n\t\t\tif (window == 0)\n\t\t\t\tthrow new RuntimeException(\"Could not create the X11 window\");\n\n\t\t\tbyte[] protocols = MAGIC.toByteArray(\"WM_PROTOCOLS\", true);\n\t\t\tby");
+		source.append("te[] close = MAGIC.toByteArray(\"WM_DELETE_WINDOW\", true);\n\t\t\tprotocol = XInternAtom(display, MAGIC.addr(protocols[0]), 0);\n\t\t\tdelete = XInternAtom(display, MAGIC.addr(close[0]), 0);\n\t\t\tXSetWMProtocols(display, window, MAGIC.addr(delete), 1);\n\n\t\t\tint suppo");
+		source.append("rted = 0;\n\t\t\tXkbSetDetectableAutoRepeat(display, 1, MAGIC.addr(supported));\n\t\t\tsetTitle(title);\n\t\t\tXSelectInput(display, window, EVENT_MASK);\n\t\t\tXMapWindow(display, window);\n\t\t\tXFlush(display);\n\t\t}\n\t\tcatch (RuntimeException e)\n\t\t{\n\t\t\tclose();\n\t\t\tthrow e;\n");
+		source.append("\t\t}\n\t}\n\n\tstatic void close()\n\t{\n\t\tif (image != 0)\n\t\t\tXDestroyImage(image);\n\n\t\tif (display != 0)\n\t\t\tXCloseDisplay(display);\n\n\t\timage = 0;\n\t\tdisplay = 0;\n\t\twindow = 0;\n\t}\n\n\tstatic void setTitle(String title)\n\t{\n\t\tbyte[] caption = (title + (char) 0).toByteAr");
+		source.append("ray();\n\t\tXStoreName(display, window, MAGIC.addr(caption[0]));\n\t}\n\n\tstatic void resize(int w, int h)\n\t{\n\t\tXResizeWindow(display, window, w, h);\n\t\tXFlush(display);\n\t}\n\n\tstatic boolean poll(int[] event)\n\t{\n\t\tif (XPending(display) == 0)\n\t\t\treturn false;\n\n\t\tXN");
+		source.append("extEvent(display, MAGIC.addr(event[0]));\n\t\treturn true;\n\t}\n\n\tstatic boolean closing(int[] event)\n\t{\n\t\treturn MAGIC.rMem64(MAGIC.addr(event[10])) == protocol && event[12] == 32 && MAGIC.rMem64(MAGIC.addr(event[14])) == delete;\n\t}\n\n\tstatic int symbol(int[] ");
+		source.append("event)\n\t{\n\t\treturn (int) XLookupKeysym(MAGIC.addr(event[0]), 0);\n\t}\n\n\tstatic int character(int[] event)\n\t{\n\t\tbyte value = 0;\n\t\treturn XLookupString(MAGIC.addr(event[0]), MAGIC.addr(value), 1, 0, 0) == 1 ? value & 255 : -1;\n\t}\n\n\tstatic boolean grab(boolean");
+		source.append(" lock)\n\t{\n\t\tif (lock)\n\t\t\treturn XGrabPointer(display, window, 0, POINTER_MASK, GRAB_MODE_ASYNC, GRAB_MODE_ASYNC, window, 0, 0) == 0;\n\n\t\tXUngrabPointer(display, 0);\n\t\treturn false;\n\t}\n\n\tstatic void center(int x, int y)\n\t{\n\t\tXWarpPointer(display, 0, window,");
+		source.append(" 0, 0, 0, 0, x, y);\n\t}\n\n\tprivate static void createImage(int w, int h)\n\t{\n\t\tif (w <= 0 || h <= 0 || w > 32767 || h > 32767 || w > 0x1FFFFFFF / h)\n\t\t\tthrow new IllegalArgumentException(\"Invalid X11 image size\");\n\n\t\tint depth = XDefaultDepth(display, screen");
+		source.append(");\n\t\tif (depth != 24 && depth != 32)\n\t\t\tthrow new RuntimeException(\"Expected a 24 or 32 bit X11 display\");\n\n\t\t// XDestroyImage owns and frees the pixel buffer, including on resize.\n\t\tlong data = malloc(w * h * 4);\n\t\tif (data == 0)\n\t\t\tthrow new RuntimeExce");
+		source.append("ption(\"Could not allocate the X11 framebuffer\");\n\n\t\tlong next = XCreateImage(display, XDefaultVisual(display, screen), depth, Z_PIXMAP, 0, data, w, h, 32, w * 4);\n\t\tif (next == 0)\n\t\t{\n\t\t\tfree(data);\n\t\t\tthrow new RuntimeException(\"Could not create the X11 ");
+		source.append("image\");\n\t\t}\n\n\t\tif (image != 0)\n\t\t\tXDestroyImage(image);\n\n\t\timage = next;\n\t\tbuffer = data;\n\t\twidth = w;\n\t\theight = h;\n\t}\n\n\tstatic void present(int[] pixels, int offset, int w, int h, int targetWidth, int targetHeight)\n\t{\n\t\tif (image == 0 || width != targe");
+		source.append("tWidth || height != targetHeight)\n\t\t\tcreateImage(targetWidth, targetHeight);\n\n\t\t// Convert the shared ABGR surface to the default X11 TrueColor pixel order.\n\t\tlong dest = buffer;\n\t\tfor (int y = 0; y < height; y++)\n\t\t{\n\t\t\tint row = offset + y * h / height ");
+		source.append("* w;\n\t\t\tfor (int x = 0; x < width; x++)\n\t\t\t{\n\t\t\t\tint color = pixels[row + (width == w ? x : x * w / width)];\n\t\t\t\tMAGIC.wMem32(dest, (color & 255) << 16 | color & 0xFF00 | color >> 16 & 255);\n\t\t\t\tdest += 4;\n\t\t\t}\n\t\t}\n\n\t\tXPutImage(display, window, gc, image,");
+		source.append(" 0, 0, 0, 0, width, height);\n\t\tXFlush(display);\n\t}\n\n\tstatic void sleep(int microseconds)\n\t{\n\t\tif (microseconds > 0)\n\t\t\tusleep(microseconds);\n\t}\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native long XOpenDisplay(long name);\n\n\t@Import(\"libX11.so.6\")\n\tprivate");
+		source.append(" static native int XCloseDisplay(long display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDefaultScreen(long display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native long XDefaultRootWindow(long display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate stat");
+		source.append("ic native int XDefaultDepth(long display, int screen);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native long XDefaultVisual(long display, int screen);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native long XDefaultGC(long display, int screen);\n\n\t@Import(\"lib");
+		source.append("X11.so.6\")\n\tprivate static native long XCreateSimpleWindow(long display, long parent, int x, int y, int width, int height,\n\t\t\tint borderWidth, long border, long background);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native long XInternAtom(long display, lo");
+		source.append("ng name, int onlyIfExists);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XSetWMProtocols(long display, long window, long protocols, int count);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XStoreName(long display, long window, long title);\n\n");
+		source.append("\t@Import(\"libX11.so.6\")\n\tprivate static native int XSelectInput(long display, long window, long mask);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XMapWindow(long display, long window);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XResizeWi");
+		source.append("ndow(long display, long window, int width, int height);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XPending(long display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XNextEvent(long display, long event);\n\n\t@Import(\"libX11.so.6\")\n\tprivate");
+		source.append(" static native long XLookupKeysym(long event, int index);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XLookupString(long event, long buffer, int length, long symbol, long status);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XkbSetDetectabl");
+		source.append("eAutoRepeat(long display, int enabled, long supported);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XWarpPointer(long display, long source, long target, int sourceX, int sourceY,\n\t\t\tint width, int height, int x, int y);\n\n\t@Import(\"libX11.so.6\")\n\tp");
+		source.append("rivate static native int XGrabPointer(long display, long window, int ownerEvents, int mask, int pointerMode,\n\t\t\tint keyboardMode, long confineTo, long cursor, long time);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XUngrabPointer(long display, lon");
+		source.append("g time);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native long XCreateImage(long display, long visual, int depth, int format, int offset,\n\t\t\tlong data, int width, int height, int pad, int stride);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDestro");
+		source.append("yImage(long image);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XPutImage(long display, long window, long gc, long image, int sourceX, int sourceY,\n\t\t\tint x, int y, int width, int height);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XFlush");
+		source.append("(long display);\n\n\t@Import(\"libc.so.6\")\n\tprivate static native long malloc(long size);\n\n\t@Import(\"libc.so.6\")\n\tprivate static native void free(long address);\n\n\t@Import(\"libc.so.6\")\n\tprivate static native int usleep(int microseconds);\n}\n");
+		return source.toString();
+	}
+
+	private static String file175()
+	{
+		StringBuilder source = new StringBuilder(8653);
+		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\nclass MacWindow\n{\n\tprivate static final int STYLE = 15, BUFFERED = 2, SCALE_AXES_INDEPENDENTLY = 1;\n\tprivate static final int ALPHA_NONE_SKIP_LAST = 5;\n\tprivate static byte[] name;\n\tpr");
+		source.append("ivate static double[] rect;\n\tprivate static long[] words;\n\tprivate static long context;\n\tprivate static int width, height;\n\n\tstatic long app, window, view;\n\n\tstatic long symbol(String name)\n\t{\n\t\treturn NativeLibrary.resolve(\"/System/Library/Frameworks/Fou");
+		source.append("ndation.framework/Foundation\", name);\n\t}\n\n\tprivate static long ascii(String text)\n\t{\n\t\tint length = text.length();\n\n\t\tif (name == null || name.length <= length)\n\t\t\tname = new byte[length < 128 ? 128 : length + 1];\n\n\t\tfor (int i = 0; i < length; i++)\n\t\t\tna");
+		source.append("me[i] = (byte) text.charAt(i);\n\n\t\tname[length] = 0;\n\t\treturn MAGIC.addr(name[0]);\n\t}\n\n\tstatic long type(String name)\n\t{\n\t\tlong value = objc_getClass(ascii(name));\n\n\t\tif (value == 0)\n\t\t\tthrow new RuntimeException(\"Missing Cocoa class \" + name);\n\n\t\treturn v");
+		source.append("alue;\n\t}\n\n\tstatic long send(long object, String selector)\n\t{\n\t\treturn send(object, selector, 0, 0, 0, 0);\n\t}\n\n\tstatic long send(long object, String selector, long a)\n\t{\n\t\treturn send(object, selector, a, 0, 0, 0);\n\t}\n\n\tstatic long send(long object, String");
+		source.append(" selector, long a, long b)\n\t{\n\t\treturn send(object, selector, a, b, 0, 0);\n\t}\n\n\tstatic long send(long object, String selector, long a, long b, long c)\n\t{\n\t\treturn send(object, selector, a, b, c, 0);\n\t}\n\n\tstatic long send(long object, String selector, long");
+		source.append(" a, long b, long c, long d)\n\t{\n\t\treturn objc_msgSend(object, sel_registerName(ascii(selector)), a, b, c, d);\n\t}\n\n\t// NSInvocation handles CGFloat and structure registers on both Darwin ABIs.\n\tstatic long invocation(long object, String selector)\n\t{\n\t\tlong ");
+		source.append("method = sel_registerName(ascii(selector));\n\t\tlong signature = send(object, \"methodSignatureForSelector:\", method);\n\n\t\tif (signature == 0)\n\t\t\tthrow new RuntimeException(\"Missing Cocoa method \" + selector);\n\n\t\tlong call = send(type(\"NSInvocation\"), \"invoca");
+		source.append("tionWithMethodSignature:\", signature);\n\t\tsend(call, \"setTarget:\", object);\n\t\tsend(call, \"setSelector:\", method);\n\t\treturn call;\n\t}\n\n\tstatic void result(long object, String selector, long address)\n\t{\n\t\tlong call = invocation(object, selector);\n\t\tsend(call,");
+		source.append(" \"invoke\");\n\t\tsend(call, \"getReturnValue:\", address);\n\t}\n\n\tstatic long pool()\n\t{\n\t\treturn send(send(type(\"NSAutoreleasePool\"), \"alloc\"), \"init\");\n\t}\n\n\tstatic void drain(long pool)\n\t{\n\t\tsend(pool, \"drain\");\n\t}\n\n\tstatic void open(String title, int w, int h)");
+		source.append("\n\t{\n\t\tif (app == 0)\n\t\t\tNativeLibrary.resolve(\"/System/Library/Frameworks/AppKit.framework/AppKit\", \"NSApp\");\n\n\t\tlong pool = pool();\n\n\t\ttry\n\t\t{\n\t\t\tif (app == 0)\n\t\t\t{\n\t\t\t\tapp = send(type(\"NSApplication\"), \"sharedApplication\");\n\t\t\t\tsend(app, \"setActivationPo");
+		source.append("licy:\", 0);\n\t\t\t\tsend(app, \"finishLaunching\");\n\t\t\t\trect = new double[4];\n\t\t\t\twords = new long[4];\n\t\t\t}\n\n\t\t\trect[2] = w;\n\t\t\trect[3] = h;\n\t\t\twords[0] = STYLE;\n\t\t\twords[1] = BUFFERED;\n\t\t\twords[2] = 0;\n\n\t\t\tlong call = invocation(send(type(\"NSWindow\"), \"alloc\")");
+		source.append(", \"initWithContentRect:styleMask:backing:defer:\");\n\t\t\tsend(call, \"setArgument:atIndex:\", MAGIC.addr(rect[0]), 2);\n\t\t\tsend(call, \"setArgument:atIndex:\", MAGIC.addr(words[0]), 3);\n\t\t\tsend(call, \"setArgument:atIndex:\", MAGIC.addr(words[1]), 4);\n\t\t\tsend(call,");
+		source.append(" \"setArgument:atIndex:\", MAGIC.addr(words[2]), 5);\n\t\t\tsend(call, \"invoke\");\n\t\t\tsend(call, \"getReturnValue:\", MAGIC.addr(words[3]));\n\t\t\twindow = words[3];\n\n\t\t\tif (window == 0)\n\t\t\t\tthrow new RuntimeException(\"Could not create Cocoa window\");\n\n\t\t\tsend(window");
+		source.append(", \"setReleasedWhenClosed:\", 0);\n\t\t\tview = send(send(type(\"NSImageView\"), \"alloc\"), \"init\");\n\n\t\t\tif (view == 0)\n\t\t\t\tthrow new RuntimeException(\"Could not create Cocoa image view\");\n\n\t\t\tsend(view, \"setImageScaling:\", SCALE_AXES_INDEPENDENTLY);\n\t\t\tsend(windo");
+		source.append("w, \"setContentView:\", view);\n\t\t\tsend(view, \"release\");\n\t\t\tsetTitle(title);\n\t\t\tsend(window, \"center\");\n\t\t\tsend(window, \"makeKeyAndOrderFront:\", 0);\n\t\t\tsend(app, \"activateIgnoringOtherApps:\", 1);\n\t\t}\n\t\tcatch (RuntimeException e)\n\t\t{\n\t\t\tif (window != 0)\n\t\t\t\t");
+		source.append("close();\n\n\t\t\tthrow e;\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tdrain(pool);\n\t\t}\n\t}\n\n\tstatic void setTitle(String title)\n\t{\n\t\tint length = title.length();\n\t\tchar[] caption = new char[length + 1];\n\t\ttitle.getChars(0, length, caption, 0);\n\t\tlong pool = pool();\n\n\t\ttry\n\t\t{\n\t\t\tlon");
+		source.append("g text = send(type(\"NSString\"), \"stringWithCharacters:length:\", MAGIC.addr(caption[0]), length);\n\t\t\tsend(window, \"setTitle:\", text);\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tdrain(pool);\n\t\t}\n\t}\n\n\tstatic void resize(int w, int h)\n\t{\n\t\tlong pool = pool();\n\n\t\ttry\n\t\t{\n\t\t\trect[2]");
+		source.append(" = w;\n\t\t\trect[3] = h;\n\t\t\tlong call = invocation(window, \"setContentSize:\");\n\t\t\tsend(call, \"setArgument:atIndex:\", MAGIC.addr(rect[2]), 2);\n\t\t\tsend(call, \"invoke\");\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tdrain(pool);\n\t\t}\n\t}\n\n\tstatic void close()\n\t{\n\t\tlong pool = pool();\n\n\t\t");
+		source.append("try\n\t\t{\n\t\t\tsend(window, \"close\");\n\t\t\tsend(window, \"release\");\n\t\t\twindow = view = 0;\n\n\t\t\tif (context != 0)\n\t\t\t{\n\t\t\t\tCGContextRelease(context);\n\t\t\t\tcontext = 0;\n\t\t\t}\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tdrain(pool);\n\t\t}\n\t}\n\n\tprivate static void createImage(int w, int h)\n\t{");
+		source.append("\n\t\tlong space = CGColorSpaceCreateDeviceRGB();\n\n\t\ttry\n\t\t{\n\t\t\tif (space == 0)\n\t\t\t\tthrow new RuntimeException(\"Could not create Cocoa color space\");\n\n\t\t\tlong next = CGBitmapContextCreate(0, w, h, 8, w * 4L, space, ALPHA_NONE_SKIP_LAST);\n\n\t\t\tif (next == 0)\n\t");
+		source.append("\t\t\tthrow new RuntimeException(\"Could not create Cocoa framebuffer\");\n\n\t\t\tif (context != 0)\n\t\t\t\tCGContextRelease(context);\n\n\t\t\tcontext = next;\n\t\t\twidth = w;\n\t\t\theight = h;\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tif (space != 0)\n\t\t\t\tCGColorSpaceRelease(space);\n\t\t}\n\t}\n\n\tstatic");
+		source.append(" void present(int[] pixels, int offset, int w, int h)\n\t{\n\t\tif (context == 0 || width != w || height != h)\n\t\t\tcreateImage(w, h);\n\n\t\t// The ABGR surface is already RGBA in memory. AppKit retains the snapshot.\n\t\tmemcpy(CGBitmapContextGetData(context), MAGIC.");
+		source.append("addr(pixels[offset]), w * 4L * h);\n\t\tlong pool = pool();\n\n\t\ttry\n\t\t{\n\t\t\twords[0] = CGBitmapContextCreateImage(context);\n\n\t\t\ttry\n\t\t\t{\n\t\t\t\tif (words[0] == 0)\n\t\t\t\t\tthrow new RuntimeException(\"Could not snapshot Cocoa framebuffer\");\n\n\t\t\t\tlong call = invocation");
+		source.append("(send(type(\"NSImage\"), \"alloc\"), \"initWithCGImage:size:\");\n\t\t\t\tsend(call, \"setArgument:atIndex:\", MAGIC.addr(words[0]), 2);\n\t\t\t\tsend(call, \"setArgument:atIndex:\", MAGIC.addr(rect[0]), 3);\n\t\t\t\tsend(call, \"invoke\");\n\t\t\t\tsend(call, \"getReturnValue:\", MAGIC.a");
+		source.append("ddr(words[1]));\n\n\t\t\t\tif (words[1] == 0)\n\t\t\t\t\tthrow new RuntimeException(\"Could not create Cocoa image\");\n\n\t\t\t\tsend(view, \"setImage:\", words[1]);\n\t\t\t\tsend(words[1], \"release\");\n\t\t\t\tsend(window, \"displayIfNeeded\");\n\t\t\t}\n\t\t\tfinally\n\t\t\t{\n\t\t\t\tif (words[0] != 0");
+		source.append(")\n\t\t\t\t\tCGImageRelease(words[0]);\n\t\t\t}\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tdrain(pool);\n\t\t}\n\t}\n\n\tstatic boolean associate(boolean enabled)\n\t{\n\t\treturn CGAssociateMouseAndMouseCursorPosition(enabled ? 1 : 0) == 0;\n\t}\n\n\tstatic void sleep(int microseconds)\n\t{\n\t\tif (microsec");
+		source.append("onds > 0)\n\t\t\tusleep(microseconds);\n\t}\n\n\t@Import(\"/usr/lib/libobjc.A.dylib\")\n\tprivate static native long objc_getClass(long name);\n\n\t@Import(\"/usr/lib/libobjc.A.dylib\")\n\tprivate static native long sel_registerName(long name);\n\n\t@Import(\"/usr/lib/libobjc.A.");
+		source.append("dylib\")\n\tprivate static native long objc_msgSend(long object, long selector, long a, long b, long c, long d);\n\n\t@Import(\"/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics\")\n\tprivate static native long CGColorSpaceCreateDeviceRGB();\n\n\t@Import(");
+		source.append("\"/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics\")\n\tprivate static native void CGColorSpaceRelease(long space);\n\n\t@Import(\"/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics\")\n\tprivate static native long CGBitmapContextCreate(lo");
+		source.append("ng data, long width, long height, long bits, long stride,\n\t\t\tlong space, int format);\n\n\t@Import(\"/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics\")\n\tprivate static native long CGBitmapContextGetData(long context);\n\n\t@Import(\"/System/Library/");
+		source.append("Frameworks/CoreGraphics.framework/CoreGraphics\")\n\tprivate static native long CGBitmapContextCreateImage(long context);\n\n\t@Import(\"/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics\")\n\tprivate static native void CGContextRelease(long context);\n");
+		source.append("\n\t@Import(\"/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics\")\n\tprivate static native void CGImageRelease(long image);\n\n\t@Import(\"/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics\")\n\tprivate static native int CGAssociateMouseAndM");
+		source.append("ouseCursorPosition(int enabled);\n\n\t@Import(\"/usr/lib/libSystem.B.dylib\")\n\tstatic native long memcpy(long destination, long source, long size);\n\n\t@Import(\"/usr/lib/libSystem.B.dylib\")\n\tprivate static native int usleep(int microseconds);\n}\n");
+		return source.toString();
+	}
+
+	private static String file176()
+	{
+		StringBuilder source = new StringBuilder(10082);
+		source.append("package java.platform;\n\nimport java.awt.event.InputEvent;\nimport java.awt.event.KeyEvent;\nimport java.awt.event.MouseEvent;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\nclass WindowBackend\n{\n\tprivate static final int LEFT_DOWN = 1, LEFT_UP = 2, RIGHT_D");
+		source.append("OWN = 3, RIGHT_UP = 4;\n\tprivate static final int MOVED = 5, LEFT_DRAGGED = 6, RIGHT_DRAGGED = 7;\n\tprivate static final int KEY_DOWN = 10, KEY_UP = 11, FLAGS_CHANGED = 12;\n\tprivate static final int SCROLL = 22, OTHER_DOWN = 25, OTHER_UP = 26, OTHER_DRAGGED");
+		source.append(" = 27;\n\tstatic int width, height;\n\tprivate static int buttons, generation;\n\tprivate static long mode;\n\tprivate static double[] values;\n\tprivate static double wheel, motionX, motionY;\n\tprivate static boolean focused, locked, inside;\n\n\tstatic void open(Stri");
+		source.append("ng title, int w, int h)\n\t{\n\t\tif (values == null)\n\t\t\tvalues = new double[4];\n\n\t\tMacWindow.open(title, w, h);\n\n\t\ttry\n\t\t{\n\t\t\tmode = MAGIC.rMem64(MacWindow.symbol(\"NSDefaultRunLoopMode\"));\n\t\t\tMacWindow.send(MacWindow.window, \"setAcceptsMouseMovedEvents:\", 1);");
+		source.append("\n\t\t\twidth = w;\n\t\t\theight = h;\n\t\t\tgeneration++;\n\t\t}\n\t\tcatch (RuntimeException e)\n\t\t{\n\t\t\tMacWindow.close();\n\t\t\tthrow e;\n\t\t}\n\t}\n\n\tstatic void close()\n\t{\n\t\tsetPointerLock(false);\n\t\tMacWindow.close();\n\t\tbuttons = 0;\n\t\twheel = 0;\n\t\tfocused = false;\n\t\tinside = f");
+		source.append("alse;\n\t}\n\n\tstatic void setTitle(String title)\n\t{\n\t\tMacWindow.setTitle(title);\n\t}\n\n\tstatic void resize(int w, int h)\n\t{\n\t\tMacWindow.resize(w, h);\n\t}\n\n\tstatic void present(int[] pixels, int offset, int w, int h)\n\t{\n\t\tMacWindow.present(pixels, offset, w, h);");
+		source.append("\n\t}\n\n\tstatic void setKeyboardVisible(boolean visible)\n\t{\n\t\t// The desktop manages its own keyboard.\n\t}\n\n\tstatic void setPointerLock(boolean lock)\n\t{\n\t\tif (locked == lock || lock && !focused)\n\t\t\treturn;\n\n\t\tif (!MacWindow.associate(!lock))\n\t\t\treturn;\n\n\t\tMac");
+		source.append("Window.send(MacWindow.type(\"NSCursor\"), lock ? \"hide\" : \"unhide\");\n\t\tlocked = lock;\n\t\tmotionX = motionY = 0;\n\t}\n\n\tprivate static int modifiers(int state)\n\t{\n\t\tint flags = buttons;\n\n\t\tif ((state & 0x20000) != 0)\n\t\t\tflags |= InputEvent.SHIFT_DOWN_MASK;\n\n\t\ti");
+		source.append("f ((state & 0x40000) != 0)\n\t\t\tflags |= InputEvent.CTRL_DOWN_MASK;\n\n\t\tif ((state & 0x80000) != 0)\n\t\t\tflags |= InputEvent.ALT_DOWN_MASK;\n\n\t\tif ((state & 0x100000) != 0)\n\t\t\tflags |= InputEvent.META_DOWN_MASK;\n\n\t\treturn flags;\n\t}\n\n\t// Cocoa BOOL results only ");
+		source.append("occupy the low byte of the return register.\n\tprivate static boolean flag(long object, String selector)\n\t{\n\t\treturn (byte) MacWindow.send(object, selector) != 0;\n\t}\n\n\tprivate static int keyCode(int key)\n\t{\n\t\tif (key >= 'a' && key <= 'z')\n\t\t\treturn key - 'a");
+		source.append("' + KeyEvent.VK_A;\n\n\t\tif (key >= 0xF704 && key <= 0xF70F)\n\t\t\treturn key - 0xF704 + KeyEvent.VK_F1;\n\n\t\tswitch (key)\n\t\t{\n\t\t\tcase 3:\n\t\t\tcase 13:\n\t\t\t\treturn KeyEvent.VK_ENTER;\n\t\t\tcase 25:\n\t\t\t\treturn KeyEvent.VK_TAB;\n\t\t\tcase 0x27:\n\t\t\t\treturn KeyEvent.VK_QUOTE;");
+		source.append("\n\t\t\tcase 0x60:\n\t\t\t\treturn KeyEvent.VK_BACK_QUOTE;\n\t\t\tcase 127:\n\t\t\t\treturn KeyEvent.VK_BACK_SPACE;\n\t\t\tcase 0xF700:\n\t\t\t\treturn KeyEvent.VK_UP;\n\t\t\tcase 0xF701:\n\t\t\t\treturn KeyEvent.VK_DOWN;\n\t\t\tcase 0xF702:\n\t\t\t\treturn KeyEvent.VK_LEFT;\n\t\t\tcase 0xF703:\n\t\t\t\tretu");
+		source.append("rn KeyEvent.VK_RIGHT;\n\t\t\tcase 0xF727:\n\t\t\t\treturn KeyEvent.VK_INSERT;\n\t\t\tcase 0xF728:\n\t\t\t\treturn KeyEvent.VK_DELETE;\n\t\t\tcase 0xF729:\n\t\t\t\treturn KeyEvent.VK_HOME;\n\t\t\tcase 0xF72B:\n\t\t\t\treturn KeyEvent.VK_END;\n\t\t\tcase 0xF72C:\n\t\t\t\treturn KeyEvent.VK_PAGE_UP;\n\t\t");
+		source.append("\tcase 0xF72D:\n\t\t\t\treturn KeyEvent.VK_PAGE_DOWN;\n\t\t\tdefault:\n\t\t\t\treturn key >= 0 && key <= 126 ? key : KeyEvent.VK_UNDEFINED;\n\t\t}\n\t}\n\n\tprivate static void modifier(int key, int state)\n\t{\n\t\tint code, mask;\n\n\t\tswitch (key)\n\t\t{\n\t\t\tcase 54:\n\t\t\tcase 55:\n\t\t\t\tcod");
+		source.append("e = KeyEvent.VK_META;\n\t\t\t\tmask = 0x100000;\n\t\t\t\tbreak;\n\t\t\tcase 56:\n\t\t\tcase 60:\n\t\t\t\tcode = KeyEvent.VK_SHIFT;\n\t\t\t\tmask = 0x20000;\n\t\t\t\tbreak;\n\t\t\tcase 57:\n\t\t\t\tcode = KeyEvent.VK_CAPS_LOCK;\n\t\t\t\tmask = 0x10000;\n\t\t\t\tbreak;\n\t\t\tcase 58:\n\t\t\tcase 61:\n\t\t\t\tcode = KeyE");
+		source.append("vent.VK_ALT;\n\t\t\t\tmask = 0x80000;\n\t\t\t\tbreak;\n\t\t\tcase 59:\n\t\t\tcase 62:\n\t\t\t\tcode = KeyEvent.VK_CONTROL;\n\t\t\t\tmask = 0x40000;\n\t\t\t\tbreak;\n\t\t\tdefault:\n\t\t\t\treturn;\n\t\t}\n\n\t\tint id = (state & mask) == 0 ? KeyEvent.KEY_RELEASED : KeyEvent.KEY_PRESSED;\n\t\tWindowSystem.d");
+		source.append("ispatchKey(id, code, KeyEvent.CHAR_UNDEFINED, modifiers(state));\n\t}\n\n\tprivate static void key(long event, int type, int state)\n\t{\n\t\tif (type == FLAGS_CHANGED)\n\t\t{\n\t\t\tmodifier((char) MacWindow.send(event, \"keyCode\"), state);\n\t\t\treturn;\n\t\t}\n\n\t\tlong text = M");
+		source.append("acWindow.send(event, \"charactersIgnoringModifiers\");\n\t\tint code = KeyEvent.VK_UNDEFINED;\n\n\t\tif (MacWindow.send(text, \"length\") > 0)\n\t\t\tcode = keyCode((char) MacWindow.send(text, \"characterAtIndex:\", 0));\n\n\t\tint flags = modifiers(state);\n\t\tint id = type ==");
+		source.append(" KEY_DOWN ? KeyEvent.KEY_PRESSED : KeyEvent.KEY_RELEASED;\n\t\tint current = generation;\n\n\t\tif (WindowSystem.dispatchKey(id, code, KeyEvent.CHAR_UNDEFINED, flags) || type == KEY_UP || (flags & InputEvent.META_DOWN_MASK) != 0)\n\t\t\treturn;\n\n\t\ttext = MacWindow.s");
+		source.append("end(event, \"characters\");\n\t\tint length = (int) MacWindow.send(text, \"length\");\n\t\tfor (int i = 0; i < length && current == generation && WindowSystem.isOpen(); i++)\n\t\t{\n\t\t\tint c = (char) MacWindow.send(text, \"characterAtIndex:\", i);\n\t\t\tif (c >= 0xF700 && c");
+		source.append(" <= 0xF8FF)\n\t\t\t\tcontinue;\n\n\t\t\tif (c == 13 || c == 3)\n\t\t\t\tc = 10;\n\t\t\telse if (c == 127)\n\t\t\t\tc = 8;\n\n\t\t\tWindowSystem.dispatchKey(KeyEvent.KEY_TYPED, KeyEvent.VK_UNDEFINED, c, flags);\n\t\t}\n\t}\n\n\tprivate static void mouse(long event, int type, int state)\n\t{\n\t\tM");
+		source.append("acWindow.result(event, \"locationInWindow\", MAGIC.addr(values[0]));\n\t\tint x = (int) values[0], y = height - 1 - (int) values[1];\n\t\tboolean over = values[0] >= 0 && values[1] >= 0 && x < width && y >= 0;\n\t\tint current = generation;\n\n\t\tif (inside != over && ");
+		source.append("!locked)\n\t\t{\n\t\t\tinside = over;\n\t\t\tint id = inside ? MouseEvent.MOUSE_ENTERED : MouseEvent.MOUSE_EXITED;\n\t\t\tWindowSystem.dispatchMouse(id, x, y, MouseEvent.NOBUTTON, modifiers(state));\n\t\t}\n\n\t\tif (!WindowSystem.isOpen() || current != generation || !over && ");
+		source.append("buttons == 0 && !locked)\n\t\t\treturn;\n\n\t\tif (type == SCROLL)\n\t\t{\n\t\t\tMacWindow.result(event, \"scrollingDeltaY\", MAGIC.addr(values[0]));\n\t\t\t// Precise devices report points. Map ten points to one wheel step.\n\t\t\twheel -= values[0] * (flag(event, \"hasPreciseScr");
+		source.append("ollingDeltas\") ? 12 : 120);\n\t\t\tint delta = (int) wheel;\n\t\t\twheel -= delta;\n\n\t\t\tif (delta != 0)\n\t\t\t\tWindowSystem.dispatchWheel(x, y, delta, modifiers(state));\n\n\t\t\treturn;\n\t\t}\n\n\t\tif (type == MOVED || type == LEFT_DRAGGED || type == RIGHT_DRAGGED || type == ");
+		source.append("OTHER_DRAGGED)\n\t\t{\n\t\t\tint id = buttons == 0 ? MouseEvent.MOUSE_MOVED : MouseEvent.MOUSE_DRAGGED;\n\n\t\t\tif (locked)\n\t\t\t{\n\t\t\t\tMacWindow.result(event, \"deltaX\", MAGIC.addr(values[0]));\n\t\t\t\tMacWindow.result(event, \"deltaY\", MAGIC.addr(values[1]));\n\t\t\t\tmotionX +");
+		source.append("= values[0];\n\t\t\t\tmotionY += values[1];\n\t\t\t\tint dx = (int) motionX, dy = (int) motionY;\n\t\t\t\tmotionX -= dx;\n\t\t\t\tmotionY -= dy;\n\t\t\t\tWindowSystem.dispatchMouse(id, x, y, MouseEvent.NOBUTTON, modifiers(state), dx, dy);\n\t\t\t}\n\t\t\telse\n\t\t\t\tWindowSystem.dispatchMou");
+		source.append("se(id, x, y, MouseEvent.NOBUTTON, modifiers(state));\n\n\t\t\treturn;\n\t\t}\n\n\t\tint button;\n\n\t\tif (type == LEFT_DOWN || type == LEFT_UP)\n\t\t\tbutton = MouseEvent.BUTTON1;\n\t\telse if (type == RIGHT_DOWN || type == RIGHT_UP)\n\t\t\tbutton = MouseEvent.BUTTON3;\n\t\telse if (");
+		source.append("MacWindow.send(event, \"buttonNumber\") == 2)\n\t\t\tbutton = MouseEvent.BUTTON2;\n\t\telse\n\t\t\treturn;\n\n\t\tint mask = InputEvent.BUTTON1_DOWN_MASK << (button - 1);\n\n\t\tif (type == LEFT_DOWN || type == RIGHT_DOWN || type == OTHER_DOWN)\n\t\t{\n\t\t\tbuttons |= mask;\n\t\t\tWind");
+		source.append("owSystem.dispatchMouse(MouseEvent.MOUSE_PRESSED, x, y, button, modifiers(state));\n\t\t}\n\t\telse\n\t\t{\n\t\t\tboolean pressed = (buttons & mask) != 0;\n\t\t\tbuttons &= ~mask;\n\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_RELEASED, x, y, button, modifiers(state));\n\n\t\t");
+		source.append("\tif (pressed && over && current == generation)\n\t\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_CLICKED, x, y, button, modifiers(state));\n\t\t}\n\t}\n\n\tprivate static void pump()\n\t{\n\t\tint current = generation;\n\t\tfor (int i = 0; i < 256 && WindowSystem.isOpen() ");
+		source.append("&& current == generation; i++)\n\t\t{\n\t\t\tlong event = MacWindow.send(MacWindow.app, \"nextEventMatchingMask:untilDate:inMode:dequeue:\", -1L, 0, mode, 1);\n\t\t\tif (event == 0)\n\t\t\t\tbreak;\n\n\t\t\tint type = (int) MacWindow.send(event, \"type\");\n\n\t\t\tif (MacWindow.send(");
+		source.append("event, \"window\") == MacWindow.window)\n\t\t\t{\n\t\t\t\tint state = (int) MacWindow.send(event, \"modifierFlags\");\n\n\t\t\t\tif (type >= KEY_DOWN && type <= FLAGS_CHANGED)\n\t\t\t\t{\n\t\t\t\t\tkey(event, type, state);\n\t\t\t\t\tcontinue;\n\t\t\t\t}\n\n\t\t\t\tif (type >= LEFT_DOWN && type <= RIG");
+		source.append("HT_DRAGGED || type == SCROLL || type >= OTHER_DOWN && type <= OTHER_DRAGGED)\n\t\t\t\t\tmouse(event, type, state);\n\t\t\t}\n\n\t\t\tif (WindowSystem.isOpen() && current == generation)\n\t\t\t\tMacWindow.send(MacWindow.app, \"sendEvent:\", event);\n\t\t}\n\n\t\tif (!WindowSystem.isOp");
+		source.append("en() || current != generation)\n\t\t\treturn;\n\n\t\tMacWindow.send(MacWindow.app, \"updateWindows\");\n\n\t\tif (!flag(MacWindow.window, \"isVisible\") && !flag(MacWindow.window, \"isMiniaturized\") && !flag(MacWindow.app, \"isHidden\"))\n\t\t{\n\t\t\tWindowSystem.dispatchClose();");
+		source.append("\n\t\t\treturn;\n\t\t}\n\n\t\tboolean active = flag(MacWindow.window, \"isKeyWindow\");\n\n\t\tif (focused != active)\n\t\t{\n\t\t\tfocused = active;\n\n\t\t\tif (!focused)\n\t\t\t{\n\t\t\t\tsetPointerLock(false);\n\t\t\t\tbuttons = 0;\n\t\t\t\twheel = 0;\n\t\t\t}\n\n\t\t\tWindowSystem.dispatchFocus(focused);\n\t");
+		source.append("\t}\n\n\t\tif (!WindowSystem.isOpen() || current != generation)\n\t\t\treturn;\n\n\t\tMacWindow.result(MacWindow.view, \"bounds\", MAGIC.addr(values[0]));\n\t\tint w = (int) values[2], h = (int) values[3];\n\n\t\tif (w > 0 && h > 0 && (w != width || h != height))\n\t\t{\n\t\t\twidth ");
+		source.append("= w;\n\t\t\theight = h;\n\t\t\tWindowSystem.dispatchResize(w, h);\n\t\t}\n\t}\n\n\tstatic void run()\n\t{\n\t\tlong next = System.nanoTime();\n\n\t\ttry\n\t\t{\n\t\t\twhile (WindowSystem.isOpen())\n\t\t\t{\n\t\t\t\tlong pool = MacWindow.pool();\n\n\t\t\t\ttry\n\t\t\t\t{\n\t\t\t\t\tpump();\n\n\t\t\t\t\tif (!WindowSystem");
+		source.append(".isOpen())\n\t\t\t\t\t\tbreak;\n\n\t\t\t\t\tlong now = System.nanoTime();\n\n\t\t\t\t\tif (now < next)\n\t\t\t\t\t{\n\t\t\t\t\t\tMacWindow.sleep((int) ((next - now) / 1000L));\n\t\t\t\t\t\tcontinue;\n\t\t\t\t\t}\n\n\t\t\t\t\tWindowSystem.dispatchFrame();\n\t\t\t\t\tnext += 16666667L;\n\n\t\t\t\t\tif (next < now)\n\t\t\t\t\t\tne");
+		source.append("xt = now + 16666667L;\n\t\t\t\t}\n\t\t\t\tfinally\n\t\t\t\t{\n\t\t\t\t\tMacWindow.drain(pool);\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tWindowSystem.close();\n\t\t}\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file177()
+	{
+		StringBuilder source = new StringBuilder(10983);
+		source.append("package java.platform;\n\nimport kernel.android.Android;\nimport kernel.linux.Linux;\n\n/**\n * @author Konloch\n * @date 12/24/2026\n */\npublic final class HttpRequestHandle\n{\n\tprivate static final int PTHREAD_CREATE = 3, PTHREAD_DETACH = 4, EXECUTION_BIAS = 0x0");
+		source.append("2000000;\n\tprivate static final int MMAP = 222, MUNMAP = 215, READ_WRITE = 3, PRIVATE_ANONYMOUS = 34;\n\tprivate static final int ATTACH = 4, DETACH = 5;\n\n\t// JavaVM and JNIEnv use different function tables. The A variants take a jvalue array.\n\tprivate stati");
+		source.append("c final int FIND_CLASS = 6, EXCEPTION_CLEAR = 17, NEW_OBJECT = 30, GET_METHOD = 33;\n\tprivate static final int CALL_OBJECT = 36, CALL_INT = 51, CALL_VOID = 63, NEW_STRING = 167;\n\tprivate static final int NEW_BYTES = 176, GET_BYTES = 200, SET_BYTES = 208, E");
+		source.append("XCEPTION_CHECK = 228;\n\n\t// A detached request owns its arguments and reply even if the caller closes it mid-transfer.\n\tprivate static final int VM = 16, ENV = 24, SIZE = 32, CAPACITY = 36, LENGTH = 40, TIMEOUT = 44;\n\tprivate static final int STATUS = 48, ");
+		source.append("RECEIVED = 52, ARGS = 64, NAME = 96, SIGNATURE = 144;\n\tprivate static final int URL = 224, DATA = URL + 4097, CANCELLED = -2;\n\tprivate long request, deadline;\n\tprivate int length;\n\n\tpublic boolean start(String url, byte[] body, int length, int capacity, i");
+		source.append("nt timeout)\n\t{\n\t\tif (request != 0 || url == null || url.length() > 4096 || capacity < 0 || capacity > 4194304 ||\n\t\t\t\tlength < 0 || length > 4194304 || length > (body == null ? 0 : body.length) || timeout <= 0)\n\t\t\treturn false;\n\n\t\tlong vm = 0;\n\t\tAndroid.lo");
+		source.append("ck();\n\n\t\ttry\n\t\t{\n\t\t\tlong state = Android.state();\n\n\t\t\tif (MAGIC.rMem64(state + 32) == 0)\n\t\t\t\tvm = MAGIC.rMem64(MAGIC.rMem64(state) + 8);\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tAndroid.unlock();\n\t\t}\n\n\t\tif (vm == 0)\n\t\t\treturn false;\n\n\t\tint size = DATA + Math.max(capacity, le");
+		source.append("ngth);\n\t\tlong data = Linux.syscall(MMAP, 0, size, READ_WRITE, PRIVATE_ANONYMOUS, -1, 0);\n\n\t\tif (data <= 0)\n\t\t\treturn false;\n\n\t\tlong unit = MAGIC.cast2Ref(MAGIC.clssDesc(\"HttpRequestHandle\"));\n\t\tlong method = MAGIC.rMem64(unit + MAGIC.mthdOff(\"HttpRequestH");
+		source.append("andle\", \"worker\"));\n\t\tMAGIC.wMem64(data, unit);\n\t\tMAGIC.wMem64(data + 8, Android.state() - 4096);\n\t\tMAGIC.wMem64(data + VM, vm);\n\t\tMAGIC.wMem32(data + SIZE, size);\n\t\tMAGIC.wMem32(data + CAPACITY, capacity);\n\t\tMAGIC.wMem32(data + LENGTH, body == null ? -1 ");
+		source.append(": length);\n\t\tMAGIC.wMem32(data + TIMEOUT, timeout);\n\t\tascii(data + URL, url);\n\n\t\tfor (int i = 0; i < length; i++)\n\t\t\tMAGIC.wMem8(data + DATA + i, body[i]);\n\n\t\tlong thread = 0;\n\t\tif ((int) Android.call(Android.slot(PTHREAD_CREATE), MAGIC.addr(thread), 0, m");
+		source.append("ethod + MAGIC.getCodeOff() + EXECUTION_BIAS, data, 0, 0) != 0)\n\t\t{\n\t\t\trelease(data);\n\t\t\treturn false;\n\t\t}\n\n\t\tAndroid.call(Android.slot(PTHREAD_DETACH), thread, 0, 0, 0, 0, 0);\n\t\trequest = data;\n\t\tdeadline = System.nanoTime() + timeout * 1000000L;\n\t\tthis.l");
+		source.append("ength = 0;\n\t\treturn true;\n\t}\n\n\tpublic int poll(byte[] response)\n\t{\n\t\tif (request == 0)\n\t\t\treturn -1;\n\n\t\tint status = status(request);\n\n\t\tif (status == 0 && System.nanoTime() - deadline >= 0)\n\t\t{\n\t\t\tclose();\n\t\t\treturn -1;\n\t\t}\n\n\t\tif (status <= 0)\n\t\t\treturn ");
+		source.append("status;\n\n\t\tint count = MAGIC.rMem32(request + RECEIVED);\n\n\t\tif (response == null || count > response.length)\n\t\t\treturn -1;\n\n\t\tfor (int i = 0; i < count; i++)\n\t\t\tresponse[i] = MAGIC.rMem8(request + DATA + i);\n\n\t\tlength = count;\n\t\treturn status;\n\t}\n\n\tpublic");
+		source.append(" int length()\n\t{\n\t\treturn length;\n\t}\n\n\tpublic void close()\n\t{\n\t\tif (request == 0)\n\t\t\treturn;\n\n\t\t// The last side to finish unmaps the transfer buffer.\n\t\tAndroid.lock();\n\t\tint status = MAGIC.rMem32(request + STATUS);\n\t\tMAGIC.wMem32(request + STATUS, CANCEL");
+		source.append("LED);\n\t\tAndroid.unlock();\n\n\t\tif (status != 0)\n\t\t\trelease(request);\n\n\t\trequest = 0;\n\t\tlength = 0;\n\t}\n\n\tprivate static int status(long data)\n\t{\n\t\tAndroid.lock();\n\t\tint status = MAGIC.rMem32(data + STATUS);\n\t\tAndroid.unlock();\n\t\treturn status;\n\t}\n\n\tprivate s");
+		source.append("tatic void release(long data)\n\t{\n\t\tLinux.syscall(MUNMAP, data, MAGIC.rMem32(data + SIZE), 0, 0, 0, 0);\n\t}\n\n\t@NoInline\n\tprivate static long worker()\n\t{\n\t\tlong data = 0;\n\n\t\tMAGIC.inline32(0xA9BF53F3, 0xA9BF5BF5); //save x19 to x22\n\t\tMAGIC.inline32(0xF81F83A");
+		source.append("0); //stur x0,[x29,#-8]\n\t\tMAGIC.inline32(0xA9405413); //ldp x19,x21,[x0]\n\n\t\trun(data);\n\n\t\tMAGIC.inline32(0xA8C15BF5, 0xA8C153F3);\n\t\treturn 0;\n\t}\n\n\t// Do not allocate from the SJC heap or touch the application's exception stack here.\n\tprivate static void r");
+		source.append("un(long data)\n\t{\n\t\tlong vm = MAGIC.rMem64(data + VM);\n\t\tint result = -1;\n\n\t\tif ((int) invoke(vm, ATTACH, data + ENV, 0, 0, 0) == 0)\n\t\t{\n\t\t\tlong env = MAGIC.rMem64(data + ENV);\n\n\t\t\tif (status(data) != CANCELLED)\n\t\t\t\tresult = open(data, env);\n\n\t\t\tfailed(env");
+		source.append(");\n\t\t\tinvoke(vm, DETACH, 0, 0, 0, 0);\n\t\t}\n\n\t\tAndroid.lock();\n\t\tboolean cancelled = MAGIC.rMem32(data + STATUS) == CANCELLED;\n\t\tMAGIC.wMem32(data + STATUS, result);\n\t\tAndroid.unlock();\n\n\t\tif (cancelled)\n\t\t\trelease(data);\n\t}\n\n\tprivate static long invoke(lon");
+		source.append("g table, int index, long a, long b, long c, long d)\n\t{\n\t\tlong address = MAGIC.rMem64(MAGIC.rMem64(table) + index * 8);\n\t\treturn Android.call(address, table, a, b, c, d, 0);\n\t}\n\n\tprivate static boolean failed(long env)\n\t{\n\t\tif ((invoke(env, EXCEPTION_CHECK");
+		source.append(", 0, 0, 0, 0) & 255) == 0)\n\t\t\treturn false;\n\n\t\tinvoke(env, EXCEPTION_CLEAR, 0, 0, 0, 0);\n\t\treturn true;\n\t}\n\n\tprivate static long ascii(long address, String value)\n\t{\n\t\tfor (int i = 0; i < value.length(); i++)\n\t\t\tMAGIC.wMem8(address + i, (byte) value.charA");
+		source.append("t(i));\n\n\t\tMAGIC.wMem8(address + value.length(), (byte) 0);\n\t\treturn address;\n\t}\n\n\tprivate static long type(long data, long env, String name)\n\t{\n\t\tlong result = invoke(env, FIND_CLASS, ascii(data + NAME, name), 0, 0, 0);\n\t\treturn failed(env) ? 0 : result;\n");
+		source.append("\t}\n\n\tprivate static long method(long data, long env, long type, String name, String signature)\n\t{\n\t\tlong result = invoke(env, GET_METHOD, type, ascii(data + NAME, name), ascii(data + SIGNATURE, signature), 0);\n\t\treturn failed(env) ? 0 : result;\n\t}\n\n\tpriva");
+		source.append("te static long object(long data, long env, long type, long target, String name, String signature)\n\t{\n\t\tlong id = method(data, env, type, name, signature);\n\n\t\tif (id == 0)\n\t\t\treturn 0;\n\n\t\tlong result = invoke(env, CALL_OBJECT, target, id, 0, 0);\n\t\treturn f");
+		source.append("ailed(env) ? 0 : result;\n\t}\n\n\tprivate static boolean call(long data, long env, long type, long target, String name, String signature, long first, long second)\n\t{\n\t\tlong id = method(data, env, type, name, signature);\n\n\t\tif (id == 0)\n\t\t\treturn false;\n\n\t\tMAG");
+		source.append("IC.wMem64(data + ARGS, first);\n\t\tMAGIC.wMem64(data + ARGS + 8, second);\n\t\tinvoke(env, CALL_VOID, target, id, data + ARGS, 0);\n\t\treturn !failed(env);\n\t}\n\n\tprivate static long text(long data, long env, String value)\n\t{\n\t\tlong result = invoke(env, NEW_STRING");
+		source.append(", ascii(data + NAME, value), 0, 0, 0);\n\t\treturn failed(env) ? 0 : result;\n\t}\n\n\tprivate static int open(long data, long env)\n\t{\n\t\tlong url = type(data, env, \"java/net/URL\");\n\t\tlong http = type(data, env, \"java/net/HttpURLConnection\");\n\n\t\tif (url == 0 || ht");
+		source.append("tp == 0)\n\t\t\treturn -1;\n\n\t\tlong constructor = method(data, env, url, \"<init>\", \"(Ljava/lang/String;)V\");\n\t\tlong address = invoke(env, NEW_STRING, data + URL, 0, 0, 0);\n\n\t\tif (failed(env) || address == 0 || constructor == 0)\n\t\t\treturn -1;\n\n\t\tMAGIC.wMem64(da");
+		source.append("ta + ARGS, address);\n\t\tlong source = invoke(env, NEW_OBJECT, url, constructor, data + ARGS, 0);\n\n\t\tif (failed(env) || source == 0)\n\t\t\treturn -1;\n\n\t\tlong connection = object(data, env, url, source, \"openConnection\", \"()Ljava/net/URLConnection;\");\n\n\t\tif (co");
+		source.append("nnection == 0)\n\t\t\treturn -1;\n\n\t\tint status = transfer(data, env, http, connection);\n\t\tcall(data, env, http, connection, \"disconnect\", \"()V\", 0, 0);\n\t\treturn status;\n\t}\n\n\tprivate static int transfer(long data, long env, long http, long connection)\n\t{\n\t\tint");
+		source.append(" timeout = MAGIC.rMem32(data + TIMEOUT);\n\n\t\tif (!call(data, env, http, connection, \"setConnectTimeout\", \"(I)V\", timeout, 0)\n\t\t\t\t|| !call(data, env, http, connection, \"setReadTimeout\", \"(I)V\", timeout, 0)\n\t\t\t\t|| !call(data, env, http, connection, \"setUseCa");
+		source.append("ches\", \"(Z)V\", 0, 0)\n\t\t\t\t|| !call(data, env, http, connection, \"setInstanceFollowRedirects\", \"(Z)V\", 0, 0))\n\t\t\treturn -1;\n\n\t\tint length = MAGIC.rMem32(data + LENGTH);\n\n\t\tif (length >= 0 && !write(data, env, http, connection, length))\n\t\t\treturn -1;\n\n\t\tlong");
+		source.append(" id = method(data, env, http, \"getResponseCode\", \"()I\");\n\n\t\tif (id == 0 || status(data) == CANCELLED)\n\t\t\treturn -1;\n\n\t\tint code = (int) invoke(env, CALL_INT, connection, id, 0, 0);\n\n\t\tif (failed(env) || code < 100 || code > 599 || code >= 300 && code < 40");
+		source.append("0)\n\t\t\treturn -1;\n\n\t\tlong input = type(data, env, \"java/io/InputStream\");\n\n\t\tif (input == 0)\n\t\t\treturn -1;\n\n\t\tlong stream = object(data, env, http, connection, code >= 400 ? \"getErrorStream\" : \"getInputStream\", \"()Ljava/io/InputStream;\");\n\n\t\tif (stream == ");
+		source.append("0)\n\t\t\treturn code >= 400 ? code : -1;\n\n\t\tboolean complete = read(data, env, input, stream);\n\t\tcall(data, env, input, stream, \"close\", \"()V\", 0, 0);\n\t\treturn complete ? code : -1;\n\t}\n\n\tprivate static boolean write(long data, long env, long http, long conne");
+		source.append("ction, int length)\n\t{\n\t\tlong key = text(data, env, \"Content-Type\");\n\t\tlong value = text(data, env, \"application/octet-stream\");\n\t\tlong post = text(data, env, \"POST\");\n\t\tlong output = type(data, env, \"java/io/OutputStream\");\n\n\t\tif (key == 0 || value == 0 |");
+		source.append("| post == 0 || output == 0)\n\t\t\treturn false;\n\n\t\tif (!call(data, env, http, connection, \"setDoOutput\", \"(Z)V\", 1, 0)\n\t\t\t\t|| !call(data, env, http, connection, \"setRequestMethod\", \"(Ljava/lang/String;)V\", post, 0)\n\t\t\t\t|| !call(data, env, http, connection, \"");
+		source.append("setRequestProperty\", \"(Ljava/lang/String;Ljava/lang/String;)V\", key, value)\n\t\t\t\t|| !call(data, env, http, connection, \"setFixedLengthStreamingMode\", \"(I)V\", length, 0))\n\t\t\treturn false;\n\n\t\tlong bytes = invoke(env, NEW_BYTES, length, 0, 0, 0);\n\n\t\tif (faile");
+		source.append("d(env) || bytes == 0)\n\t\t\treturn false;\n\n\t\tif (length != 0)\n\t\t{\n\t\t\tinvoke(env, SET_BYTES, bytes, 0, length, data + DATA);\n\n\t\t\tif (failed(env))\n\t\t\t\treturn false;\n\t\t}\n\n\t\tlong stream = object(data, env, http, connection, \"getOutputStream\", \"()Ljava/io/OutputS");
+		source.append("tream;\");\n\n\t\tif (stream == 0)\n\t\t\treturn false;\n\n\t\tboolean complete = call(data, env, output, stream, \"write\", \"([B)V\", bytes, 0);\n\t\treturn call(data, env, output, stream, \"close\", \"()V\", 0, 0) && complete;\n\t}\n\n\tprivate static boolean read(long data, long ");
+		source.append("env, long input, long stream)\n\t{\n\t\tlong id = method(data, env, input, \"read\", \"([B)I\");\n\t\tint capacity = MAGIC.rMem32(data + CAPACITY);\n\t\tlong bytes = invoke(env, NEW_BYTES, Math.min(8192, capacity + 1), 0, 0, 0);\n\n\t\tif (failed(env) || id == 0 || bytes ==");
+		source.append(" 0)\n\t\t\treturn false;\n\n\t\tMAGIC.wMem64(data + ARGS, bytes);\n\n\t\tint count = 0;\n\t\twhile (status(data) != CANCELLED)\n\t\t{\n\t\t\tint size = (int) invoke(env, CALL_INT, stream, id, data + ARGS, 0);\n\n\t\t\tif (failed(env))\n\t\t\t\treturn false;\n\n\t\t\tif (size == -1)\n\t\t\t{\n\t\t\t\t");
+		source.append("MAGIC.wMem32(data + RECEIVED, count);\n\t\t\t\treturn true;\n\t\t\t}\n\n\t\t\tif (size <= 0 || size > capacity - count)\n\t\t\t\treturn false;\n\n\t\t\tinvoke(env, GET_BYTES, bytes, 0, size, data + DATA + count);\n\n\t\t\tif (failed(env))\n\t\t\t\treturn false;\n\n\t\t\tcount += size;\n\t\t}\n\n\t\tr");
+		source.append("eturn false;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file178()
+	{
+		StringBuilder source = new StringBuilder(13304);
+		source.append("package java.platform;\n\nimport java.awt.event.InputEvent;\nimport java.awt.event.KeyEvent;\nimport java.awt.event.MouseEvent;\nimport java.awt.event.TouchEvent;\nimport kernel.android.Android;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\nclass WindowBacken");
+		source.append("d\n{\n\tprivate static final int USLEEP = 6, SET_GEOMETRY = 11, LOCK = 12, UNLOCK_AND_POST = 13;\n\tprivate static final int GET_EVENT = 14, PRE_DISPATCH = 15, FINISH_EVENT = 16, GET_TYPE = 17;\n\tprivate static final int MOTION_ACTION = 18, MOTION_X = 19, MOTIO");
+		source.append("N_Y = 20;\n\tprivate static final int KEY_ACTION = 21, KEY_CODE = 22, KEY_META_STATE = 23;\n\tprivate static final int POINTER_COUNT = 27, POINTER_ID = 28, SHOW_KEYBOARD = 29, HIDE_KEYBOARD = 30;\n\tprivate static final int GET_SOURCE = 31, TOUCHSCREEN = 0x1002");
+		source.append(";\n\tprivate static final int DOWN = 0, UP = 1, MOVE = 2, CANCEL = 3, POINTER_DOWN = 5, POINTER_UP = 6, HOVER_MOVE = 7;\n\tprivate static final int KEY = 1, MOTION = 2, RGBA_8888 = 1;\n\tprivate static long window;\n\tprivate static long[] buffer;\n\tprivate static");
+		source.append(" int[] pointers, pointerX, pointerY;\n\tprivate static int count, index, primary, source;\n\tprivate static int left, top, viewWidth, viewHeight;\n\tstatic int width, height;\n\tprivate static int type, action, code, flags, meta, lastX, lastY;\n\tprivate static boo");
+		source.append("lean focused, pressed, locked, keyboard;\n\n\tstatic void open(String title, int w, int h)\n\t{\n\t\tif (buffer == null)\n\t\t{\n\t\t\tbuffer = new long[6];\n\t\t\tpointers = new int[32];\n\t\t\tpointerX = new int[32];\n\t\t\tpointerY = new int[32];\n\t\t}\n\n\t\tprimary = -1;\n\t\tresize(w,");
+		source.append(" h);\n\t}\n\n\tstatic void close()\n\t{\n\t\tsetKeyboardVisible(false);\n\n\t\twindow = 0;\n\t\tviewWidth = 0;\n\t\tviewHeight = 0;\n\t\tfocused = false;\n\t\tpressed = false;\n\t\tlocked = false;\n\t}\n\n\tstatic void setTitle(String title)\n\t{\n\t\t// NativeActivity uses the application lab");
+		source.append("el from the manifest.\n\t}\n\n\tstatic void resize(int w, int h)\n\t{\n\t\twidth = w;\n\t\theight = h;\n\t}\n\n\tstatic void setPointerLock(boolean lock)\n\t{\n\t\tlocked = lock;\n\t}\n\n\tstatic void setKeyboardVisible(boolean visible)\n\t{\n\t\tif (!visible && !keyboard)\n\t\t\treturn;\n\n\t\t");
+		source.append("keyboard = visible;\n\t\tAndroid.lock();\n\n\t\ttry\n\t\t{\n\t\t\tlong state = Android.state();\n\t\t\tif (MAGIC.rMem64(state + 32) == 0)\n\t\t\t\tAndroid.call(Android.slot(visible ? SHOW_KEYBOARD : HIDE_KEYBOARD), MAGIC.rMem64(state), 0, 0, 0, 0, 0);\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tAndro");
+		source.append("id.unlock();\n\t\t}\n\t}\n\n\tstatic void viewport(int columns, int rows)\n\t{\n\t\t// Keep the application coordinate system when the device rotates.\n\t\tviewWidth = columns;\n\t\tviewHeight = rows;\n\n\t\tif ((long) columns * height > (long) rows * width)\n\t\t\tviewWidth = (int");
+		source.append(") ((long) rows * width / height);\n\t\telse\n\t\t\tviewHeight = (int) ((long) columns * height / width);\n\n\t\tleft = (columns - viewWidth) / 2;\n\t\ttop = (rows - viewHeight) / 2;\n\t}\n\n\tprivate static void draw(int[] pixels, int offset, int w, int h)\n\t{\n\t\tlong address");
+		source.append(" = MAGIC.addr(buffer[0]);\n\t\tint columns = MAGIC.rMem32(address), rows = MAGIC.rMem32(address + 4);\n\t\tint stride = MAGIC.rMem32(address + 8);\n\t\tlong dest = MAGIC.rMem64(address + 16);\n\n\t\tif (columns <= 0 || rows <= 0 || stride < columns || dest == 0 || MAG");
+		source.append("IC.rMem32(address + 12) != RGBA_8888)\n\t\t\treturn;\n\n\t\tviewport(columns, rows);\n\n\t\tfor (int row = 0; row < rows; row++)\n\t\t{\n\t\t\tint col = 0;\n\t\t\tif (row >= top && row < top + viewHeight)\n\t\t\t{\n\t\t\t\tfor (; col < left; col++)\n\t\t\t\t\tMAGIC.wMem32(dest + col * 4, 0xFF");
+		source.append("000000);\n\n\t\t\t\tint start = offset + (int) ((long) (row - top) * h / viewHeight) * w;\n\t\t\t\tint index = start, fraction = 0;\n\t\t\t\tfor (; col < left + viewWidth; col++)\n\t\t\t\t{\n\t\t\t\t\tMAGIC.wMem32(dest + col * 4, pixels[index] | 0xFF000000);\n\t\t\t\t\tfraction += w;\n\n\t\t");
+		source.append("\t\t\twhile (fraction >= viewWidth)\n\t\t\t\t\t{\n\t\t\t\t\t\tindex++;\n\t\t\t\t\t\tfraction -= viewWidth;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\n\t\t\tfor (; col < columns; col++)\n\t\t\t\tMAGIC.wMem32(dest + col * 4, 0xFF000000);\n\n\t\t\tdest += stride * 4;\n\t\t}\n\t}\n\n\tstatic void present(int[] pixels, int off");
+		source.append("set, int w, int h)\n\t{\n\t\tAndroid.lock();\n\n\t\ttry\n\t\t{\n\t\t\tlong surface = MAGIC.rMem64(Android.state() + 8);\n\t\t\tif (surface == 0 || MAGIC.rMem64(Android.state() + 24) == 0)\n\t\t\t\treturn;\n\n\t\t\tif (window != surface)\n\t\t\t{\n\t\t\t\tif ((int) Android.call(Android.slot(SET");
+		source.append("_GEOMETRY), surface, 0, 0, RGBA_8888, 0, 0) != 0)\n\t\t\t\t\treturn;\n\n\t\t\t\twindow = surface;\n\t\t\t}\n\n\t\t\tif ((int) Android.call(Android.slot(LOCK), surface, MAGIC.addr(buffer[0]), 0, 0, 0, 0) != 0)\n\t\t\t\treturn;\n\n\t\t\ttry\n\t\t\t{\n\t\t\t\tdraw(pixels, offset, w, h);\n\t\t\t}\n\t\t\tfi");
+		source.append("nally\n\t\t\t{\n\t\t\t\tAndroid.call(Android.slot(UNLOCK_AND_POST), surface, 0, 0, 0, 0, 0);\n\t\t\t}\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tAndroid.unlock();\n\t\t}\n\t}\n\n\tprivate static int keyCode(int key)\n\t{\n\t\tif (key >= 29 && key <= 54)\n\t\t\treturn key - 29 + KeyEvent.VK_A;\n\n\t\tif (key >=");
+		source.append(" 7 && key <= 16)\n\t\t\treturn key - 7 + KeyEvent.VK_0;\n\n\t\tif (key >= 131 && key <= 142)\n\t\t\treturn key - 131 + KeyEvent.VK_F1;\n\n\t\tswitch (key)\n\t\t{\n\t\t\tcase 19:\n\t\t\t\treturn KeyEvent.VK_UP;\n\t\t\tcase 20:\n\t\t\t\treturn KeyEvent.VK_DOWN;\n\t\t\tcase 21:\n\t\t\t\treturn KeyEvent.");
+		source.append("VK_LEFT;\n\t\t\tcase 22:\n\t\t\t\treturn KeyEvent.VK_RIGHT;\n\t\t\tcase 23:\n\t\t\tcase 66:\n\t\t\t\treturn KeyEvent.VK_ENTER;\n\t\t\tcase 55:\n\t\t\t\treturn KeyEvent.VK_COMMA;\n\t\t\tcase 56:\n\t\t\t\treturn KeyEvent.VK_PERIOD;\n\t\t\tcase 57:\n\t\t\tcase 58:\n\t\t\t\treturn KeyEvent.VK_ALT;\n\t\t\tcase 59:\n\t");
+		source.append("\t\tcase 60:\n\t\t\t\treturn KeyEvent.VK_SHIFT;\n\t\t\tcase 61:\n\t\t\t\treturn KeyEvent.VK_TAB;\n\t\t\tcase 62:\n\t\t\t\treturn KeyEvent.VK_SPACE;\n\t\t\tcase 67:\n\t\t\t\treturn KeyEvent.VK_BACK_SPACE;\n\t\t\tcase 68:\n\t\t\t\treturn KeyEvent.VK_BACK_QUOTE;\n\t\t\tcase 69:\n\t\t\t\treturn KeyEvent.VK_MIN");
+		source.append("US;\n\t\t\tcase 70:\n\t\t\t\treturn KeyEvent.VK_EQUALS;\n\t\t\tcase 71:\n\t\t\t\treturn KeyEvent.VK_OPEN_BRACKET;\n\t\t\tcase 72:\n\t\t\t\treturn KeyEvent.VK_CLOSE_BRACKET;\n\t\t\tcase 73:\n\t\t\t\treturn KeyEvent.VK_BACK_SLASH;\n\t\t\tcase 74:\n\t\t\t\treturn KeyEvent.VK_SEMICOLON;\n\t\t\tcase 75:\n\t\t\t\t");
+		source.append("return KeyEvent.VK_QUOTE;\n\t\t\tcase 76:\n\t\t\t\treturn KeyEvent.VK_SLASH;\n\t\t\tcase 92:\n\t\t\t\treturn KeyEvent.VK_PAGE_UP;\n\t\t\tcase 93:\n\t\t\t\treturn KeyEvent.VK_PAGE_DOWN;\n\t\t\tcase 111:\n\t\t\t\treturn KeyEvent.VK_ESCAPE;\n\t\t\tcase 112:\n\t\t\t\treturn KeyEvent.VK_DELETE;\n\t\t\tcase 1");
+		source.append("13:\n\t\t\tcase 114:\n\t\t\t\treturn KeyEvent.VK_CONTROL;\n\t\t\tcase 122:\n\t\t\t\treturn KeyEvent.VK_HOME;\n\t\t\tcase 123:\n\t\t\t\treturn KeyEvent.VK_END;\n\t\t\tdefault:\n\t\t\t\treturn KeyEvent.VK_UNDEFINED;\n\t\t}\n\t}\n\n\tprivate static int modifiers(int state)\n\t{\n\t\tint mask = 0;\n\n\t\tif ((s");
+		source.append("tate & 1) != 0)\n\t\t\tmask |= InputEvent.SHIFT_DOWN_MASK;\n\n\t\tif ((state & 2) != 0)\n\t\t\tmask |= InputEvent.ALT_DOWN_MASK;\n\n\t\tif ((state & 4096) != 0)\n\t\t\tmask |= InputEvent.CTRL_DOWN_MASK;\n\n\t\tif ((state & 65536) != 0)\n\t\t\tmask |= InputEvent.META_DOWN_MASK;\n\n\t\tre");
+		source.append("turn mask;\n\t}\n\n\tprivate static int read(int slot, long event)\n\t{\n\t\treturn (int) Android.call(Android.slot(slot), event, 0, 0, 0, 0, 0);\n\t}\n\n\tprivate static int coordinate(int slot, long event, int pointer, int origin, int size, int view)\n\t{\n\t\tfloat positi");
+		source.append("on = Android.coordinate(Android.slot(slot), event, pointer) - origin;\n\t\tint value = (int) (position * size / view);\n\t\treturn position < 0 && value == 0 ? -1 : value;\n\t}\n\n\tprivate static void readMotion(long event)\n\t{\n\t\tint value = read(MOTION_ACTION, even");
+		source.append("t);\n\t\taction = value & 255;\n\t\tindex = value >> 8 & 255;\n\t\tsource = read(GET_SOURCE, event);\n\t\tcount = read(POINTER_COUNT, event);\n\n\t\tif (action == CANCEL)\n\t\t{\n\t\t\ttype = MOTION;\n\t\t\treturn;\n\t\t}\n\n\t\tif (count <= index || count > pointers.length || viewWidth <");
+		source.append("= 0 || viewHeight <= 0)\n\t\t\treturn;\n\n\t\tfor (int i = 0; i < count; i++)\n\t\t{\n\t\t\tpointers[i] = (int) Android.call(Android.slot(POINTER_ID), event, i, 0, 0, 0, 0);\n\t\t\tpointerX[i] = coordinate(MOTION_X, event, i, left, width, viewWidth);\n\t\t\tpointerY[i] = coordi");
+		source.append("nate(MOTION_Y, event, i, top, height, viewHeight);\n\t\t}\n\n\t\ttype = MOTION;\n\t}\n\n\tprivate static boolean poll()\n\t{\n\t\tAndroid.lock();\n\n\t\ttry\n\t\t{\n\t\t\tlong queue = MAGIC.rMem64(Android.state() + 16);\n\t\t\tlong event = 0;\n\t\t\tif (queue == 0 || (int) Android.call(Andr");
+		source.append("oid.slot(GET_EVENT), queue, MAGIC.addr(event), 0, 0, 0, 0) < 0)\n\t\t\t\treturn false;\n\n\t\t\ttype = 0;\n\n\t\t\tif ((int) Android.call(Android.slot(PRE_DISPATCH), queue, event, 0, 0, 0, 0) != 0)\n\t\t\t\treturn true;\n\n\t\t\t// Finish the event before invoking listeners that ");
+		source.append("can close or repaint the window.\n\t\t\tint kind = read(GET_TYPE, event);\n\n\t\t\tif (kind == MOTION && focused)\n\t\t\t\treadMotion(event);\n\t\t\telse if (kind == KEY)\n\t\t\t{\n\t\t\t\taction = read(KEY_ACTION, event);\n\t\t\t\tcode = keyCode(read(KEY_CODE, event));\n\t\t\t\tmeta = read(");
+		source.append("KEY_META_STATE, event);\n\t\t\t\tflags = modifiers(meta);\n\n\t\t\t\tif (code != KeyEvent.VK_UNDEFINED && (action == DOWN || action == UP))\n\t\t\t\t\ttype = KEY;\n\t\t\t}\n\n\t\t\tAndroid.call(Android.slot(FINISH_EVENT), queue, event, type == 0 ? 0 : 1, 0, 0, 0);\n\t\t\treturn true;\n");
+		source.append("\t\t}\n\t\tfinally\n\t\t{\n\t\t\tAndroid.unlock();\n\t\t}\n\t}\n\n\tprivate static void key()\n\t{\n\t\tif (action == UP)\n\t\t{\n\t\t\tWindowSystem.dispatchKey(KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, flags);\n\t\t\treturn;\n\t\t}\n\n\t\tWindowSystem.dispatchKey(KeyEvent.KEY_PRESSED,");
+		source.append(" code, KeyEvent.CHAR_UNDEFINED, flags);\n\n\t\tif ((flags & (InputEvent.CTRL_DOWN_MASK | InputEvent.ALT_DOWN_MASK | InputEvent.META_DOWN_MASK)) != 0)\n\t\t\treturn;\n\n\t\tboolean shift = (flags & InputEvent.SHIFT_DOWN_MASK) != 0;\n\t\tint character = code;\n\n\t\tif (code ");
+		source.append(">= KeyEvent.VK_A && code <= KeyEvent.VK_Z)\n\t\t{\n\t\t\tif (shift == ((meta & 0x100000) != 0))\n\t\t\t\tcharacter += 'a' - 'A';\n\t\t}\n\t\telse if (code >= KeyEvent.VK_COMMA && code <= KeyEvent.VK_9)\n\t\t{\n\t\t\tif (shift)\n\t\t\t{\n\t\t\t\tString shifted = \"<_>?)!@#$%^&*(\";\n\t\t\t\tchara");
+		source.append("cter = shifted.charAt(code - KeyEvent.VK_COMMA);\n\t\t\t}\n\t\t}\n\t\telse if (code == KeyEvent.VK_SEMICOLON)\n\t\t\tcharacter = shift ? ':' : ';';\n\t\telse if (code == KeyEvent.VK_EQUALS)\n\t\t\tcharacter = shift ? '+' : '=';\n\t\telse if (code == KeyEvent.VK_OPEN_BRACKET)\n\t\t\t");
+		source.append("character = shift ? '{' : '[';\n\t\telse if (code == KeyEvent.VK_CLOSE_BRACKET)\n\t\t\tcharacter = shift ? '}' : ']';\n\t\telse if (code == KeyEvent.VK_BACK_SLASH)\n\t\t\tcharacter = shift ? '|' : '\\\\';\n\t\telse if (code == KeyEvent.VK_BACK_QUOTE)\n\t\t\tcharacter = shift ? ");
+		source.append("'~' : '`';\n\t\telse if (code == KeyEvent.VK_QUOTE)\n\t\t\tcharacter = shift ? '\"' : '\\'';\n\t\telse if (code != KeyEvent.VK_ENTER && code != KeyEvent.VK_SPACE && code != KeyEvent.VK_TAB && code != KeyEvent.VK_BACK_SPACE)\n\t\t\treturn;\n\n\t\tWindowSystem.dispatchKey(KeyE");
+		source.append("vent.KEY_TYPED, KeyEvent.VK_UNDEFINED, character, flags);\n\t}\n\n\tprivate static void motion()\n\t{\n\t\tif (action == CANCEL)\n\t\t{\n\t\t\tprimary = -1;\n\t\t\tWindowSystem.cancelTouches();\n\t\t\tmouse(CANCEL, lastX, lastY);\n\t\t\treturn;\n\t\t}\n\n\t\tif ((source & TOUCHSCREEN) != TO");
+		source.append("UCHSCREEN || action == HOVER_MOVE)\n\t\t{\n\t\t\tmouse(action, pointerX[0], pointerY[0]);\n\t\t\treturn;\n\t\t}\n\n\t\tif (action == MOVE)\n\t\t{\n\t\t\tfor (int i = 0; i < count && WindowSystem.isOpen(); i++)\n\t\t\t{\n\t\t\t\tWindowSystem.dispatchTouch(TouchEvent.TOUCH_MOVED, pointers[i");
+		source.append("], pointerX[i], pointerY[i]);\n\n\t\t\t\tif (pointers[i] == primary)\n\t\t\t\t\tmouse(MOVE, pointerX[i], pointerY[i]);\n\t\t\t}\n\n\t\t\treturn;\n\t\t}\n\n\t\tint pointer = pointers[index], x = pointerX[index], y = pointerY[index];\n\n\t\tif (action == DOWN || action == POINTER_DOWN)\n\t\t");
+		source.append("{\n\t\t\tif (x < 0 || y < 0 || x >= width || y >= height)\n\t\t\t\treturn;\n\n\t\t\tWindowSystem.dispatchTouch(TouchEvent.TOUCH_PRESSED, pointer, x, y);\n\n\t\t\tif (action == DOWN)\n\t\t\t{\n\t\t\t\tprimary = pointer;\n\t\t\t\tmouse(DOWN, x, y);\n\t\t\t}\n\t\t}\n\t\telse if (action == UP || actio");
+		source.append("n == POINTER_UP)\n\t\t{\n\t\t\tWindowSystem.dispatchTouch(TouchEvent.TOUCH_RELEASED, pointer, x, y);\n\n\t\t\tif (pointer == primary)\n\t\t\t{\n\t\t\t\tprimary = -1;\n\t\t\t\tmouse(UP, x, y);\n\t\t\t}\n\t\t}\n\t}\n\n\tprivate static void mouse(int action, int x, int y)\n\t{\n\t\tboolean inside = x");
+		source.append(" >= 0 && y >= 0 && x < width && y < height;\n\n\t\tif (action == DOWN && inside)\n\t\t{\n\t\t\tpressed = true;\n\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_PRESSED, x, y, MouseEvent.BUTTON1, InputEvent.BUTTON1_DOWN_MASK);\n\t\t}\n\t\telse if ((action == UP || action == ");
+		source.append("CANCEL) && pressed)\n\t\t{\n\t\t\tpressed = false;\n\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_RELEASED, x, y, MouseEvent.BUTTON1, 0);\n\n\t\t\tif (action == UP && inside)\n\t\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_CLICKED, x, y, MouseEvent.BUTTON1, 0);\n\t\t}\n\t");
+		source.append("\telse if (action == MOVE || action == HOVER_MOVE)\n\t\t{\n\t\t\tint id = pressed ? MouseEvent.MOUSE_DRAGGED : MouseEvent.MOUSE_MOVED;\n\t\t\tint mask = pressed ? InputEvent.BUTTON1_DOWN_MASK : 0;\n\t\t\tWindowSystem.dispatchMouse(id, x, y, MouseEvent.NOBUTTON, mask, loc");
+		source.append("ked ? x - lastX : 0, locked ? y - lastY : 0);\n\t\t}\n\n\t\tlastX = x;\n\t\tlastY = y;\n\t}\n\n\tstatic void run()\n\t{\n\t\tlong next = System.nanoTime();\n\n\t\ttry\n\t\t{\n\t\t\twhile (WindowSystem.isOpen())\n\t\t\t{\n\t\t\t\tboolean destroyed, active;\n\t\t\t\tAndroid.lock();\n\n\t\t\t\ttry\n\t\t\t\t{\n\t\t\t\t");
+		source.append("\tlong state = Android.state();\n\t\t\t\t\tdestroyed = MAGIC.rMem64(state + 32) != 0;\n\t\t\t\t\tactive = MAGIC.rMem64(state + 24) != 0 && MAGIC.rMem64(state + 8) != 0;\n\t\t\t\t}\n\t\t\t\tfinally\n\t\t\t\t{\n\t\t\t\t\tAndroid.unlock();\n\t\t\t\t}\n\n\t\t\t\tif (destroyed)\n\t\t\t\t{\n\t\t\t\t\tWindowSystem.di");
+		source.append("spatchClose();\n\t\t\t\t\tbreak;\n\t\t\t\t}\n\n\t\t\t\tif (active != focused)\n\t\t\t\t{\n\t\t\t\t\tfocused = active;\n\n\t\t\t\t\tif (!focused)\n\t\t\t\t\t{\n\t\t\t\t\t\twindow = 0;\n\t\t\t\t\t\tprimary = -1;\n\t\t\t\t\t\tmouse(CANCEL, lastX, lastY);\n\t\t\t\t\t}\n\n\t\t\t\t\tWindowSystem.dispatchFocus(focused);\n\t\t\t\t}\n\n\t\t\t\tfor ");
+		source.append("(int i = 0; i < 256 && WindowSystem.isOpen() && poll(); i++)\n\t\t\t\t{\n\t\t\t\t\tif (type == KEY)\n\t\t\t\t\t\tkey();\n\t\t\t\t\telse if (type == MOTION)\n\t\t\t\t\t\tmotion();\n\t\t\t\t}\n\n\t\t\t\tif (!WindowSystem.isOpen())\n\t\t\t\t\tbreak;\n\n\t\t\t\tlong now = System.nanoTime();\n\n\t\t\t\tif (!active || n");
+		source.append("ow < next)\n\t\t\t\t{\n\t\t\t\t\tAndroid.call(Android.slot(USLEEP), active ? (next - now) / 1000L : 16667L, 0, 0, 0, 0, 0);\n\t\t\t\t\tcontinue;\n\t\t\t\t}\n\n\t\t\t\tWindowSystem.dispatchFrame();\n\t\t\t\tnext += 16666667L;\n\n\t\t\t\tif (next < now)\n\t\t\t\t\tnext = now + 16666667L;\n\t\t\t}\n\t\t}\n\t\tfi");
+		source.append("nally\n\t\t{\n\t\t\tWindowSystem.close();\n\t\t}\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file179()
+	{
+		StringBuilder source = new StringBuilder(695);
+		source.append("package kernel;\n\nimport java.platform.Platform;\nimport kernel.linux.LinClock;\nimport kernel.linux.LinFileSystem;\nimport kernel.linux.LinLibraries;\nimport kernel.linux.LinNetwork;\nimport rte.AndroidConsole;\nimport rte.AndroidServices;\n\n/**\n * @author Konlo");
+		source.append("ch\n * @date 12/21/2026\n */\nclass Backend\n{\n\tstatic String[] getCommandLineArgs()\n\t{\n\t\treturn new String[0];\n\t}\n\n\tstatic void setup()\n\t{\n\t\tAndroidServices services = new AndroidServices();\n\n\t\tPlatform.console(new AndroidConsole()).fileSystem(new LinFileSys");
+		source.append("tem(services))\n\t\t\t\t.network(new LinNetwork()).clock(new LinClock())\n\t\t\t\t.environment(services).process(services).permissions(services)\n\t\t\t\t.libraries(new LinLibraries()).define();\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file180()
+	{
+		StringBuilder source = new StringBuilder(1985);
+		source.append("package kernel.android;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\npublic class Android\n{\n\tprivate static final int FINISH = 5;\n\n\t@NoInline\n\tpublic static long state()\n\t{\n\t\tlong result = 0;\n\n\t\tMAGIC.inline32(0x914006A9); //add x9,x21,#4096\n\t\tMAGIC.in");
+		source.append("line32(0xF81F83A9); //stur x9,[x29,#-8]\n\n\t\treturn result;\n\t}\n\n\t@NoInline\n\tpublic static long slot(int index)\n\t{\n\t\tlong result = 0;\n\n\t\tMAGIC.inline32(0xF9400BA9); //ldr x9,[x29,#16]\n\t\tMAGIC.inline32(0xF8697AA9); //ldr x9,[x21,x9,lsl #3]\n\t\tMAGIC.inline32(0x");
+		source.append("F81F83A9); //stur x9,[x29,#-8]\n\n\t\treturn result;\n\t}\n\n\t@NoInline\n\tpublic static long call(long address, long a, long b, long c, long d, long e, long f)\n\t{\n\t\tlong result = 0;\n\n\t\tMAGIC.inline32(0xF9403BB0); //function address in x16\n\t\tMAGIC.inline32(0xF94033");
+		source.append("A0, 0xF9402BA1, 0xF94023A2); //a, b, c\n\t\tMAGIC.inline32(0xF9401BA3, 0xF94013A4, 0xF9400BA5); //d, e, f\n\t\tMAGIC.inline32(0xD63F0200); //blr x16\n\t\tMAGIC.inline32(0xF81F83A0); //stur x0,[x29,#-8]\n\n\t\treturn result;\n\t}\n\n\t@NoInline\n\tpublic static float coordina");
+		source.append("te(long address, long event, int pointer)\n\t{\n\t\tlong bits = 0;\n\n\t\tMAGIC.inline32(0xF9401BB0, 0xF94013A0, 0xF9400BA1); //address, event, pointer\n\t\tMAGIC.inline32(0xD63F0200, 0x1E260009); //blr x16; fmov w9,s0\n\t\tMAGIC.inline32(0xF81F83A9); //stur x9,[x29,#-8");
+		source.append("]\n\n\t\treturn Float.intBitsToFloat((int) bits);\n\t}\n\n\t@NoInline\n\tpublic static void lock()\n\t{\n\t\tMAGIC.inline32(0x914006A9, 0x9100A129); //state + 40\n\t\tMAGIC.inline32(0x885FFD2A, 0x35FFFFEA); //ldaxr w10,[x9]; cbnz w10,retry\n\t\tMAGIC.inline32(0x5280002A, 0x880");
+		source.append("B7D2A); //mov w10,#1; stxr w11,w10,[x9]\n\t\tMAGIC.inline32(0x35FFFF8B); //cbnz w11,retry\n\t}\n\n\t@NoInline\n\tpublic static void unlock()\n\t{\n\t\tMAGIC.inline32(0x914006A9, 0x9100A129); //state + 40\n\t\tMAGIC.inline32(0x889FFD3F); //stlr wzr,[x9]\n\t}\n\n\tpublic static v");
+		source.append("oid finish()\n\t{\n\t\tlock();\n\n\t\ttry\n\t\t{\n\t\t\tlong state = state();\n\t\t\tif (MAGIC.rMem64(state + 32) == 0)\n\t\t\t\tcall(slot(FINISH), MAGIC.rMem64(state), 0, 0, 0, 0, 0);\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tunlock();\n\t\t}\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file181()
+	{
+		StringBuilder source = new StringBuilder(1355);
+		source.append("package kernel.linux;\n\nimport kernel.android.Android;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\npublic class Linux\n{\n\tprivate static final int CLOSE = 57, EINTR = -4, EXIT = 93, PTHREAD_EXIT = 26;\n\n\tpublic static long stack()\n\t{\n\t\t//Empty argc, argv");
+		source.append(" and environment for the Linux file services.\n\t\treturn Android.state() + 64;\n\t}\n\n\t@NoInline\n\tpublic static long syscall(int number, long a, long b, long c, long d, long e, long f)\n\t{\n\t\tlong result = 0;\n\n\t\tMAGIC.inline32(0xF9403BA8); //syscall number in x8");
+		source.append("\n\t\tMAGIC.inline32(0xF94033A0, 0xF9402BA1, 0xF94023A2); //a, b, c\n\t\tMAGIC.inline32(0xF9401BA3, 0xF94013A4, 0xF9400BA5); //d, e, f\n\t\tMAGIC.inline32(0xD4000001); //svc #0\n\t\tMAGIC.inline32(0xF81F83A0); //stur x0,[x29,#-8]\n\n\t\treturn result;\n\t}\n\n\tpublic static ");
+		source.append("long poll(long descriptors, int count, int timeout)\n\t{\n\t\tlong[] timespec = new long[2];\n\t\ttimespec[0] = timeout / 1000;\n\t\ttimespec[1] = timeout % 1000 * 1000000L;\n\t\treturn syscall(73, descriptors, count, timeout < 0 ? 0L : MAGIC.addr(timespec[0]), 0, 0, 0");
+		source.append(");\n\t}\n\n\tpublic static long call(int number, long a, long b, long c)\n\t{\n\t\tif (number == EXIT)\n\t\t{\n\t\t\tAndroid.finish();\n\t\t\treturn Android.call(Android.slot(PTHREAD_EXIT), a, 0, 0, 0, 0, 0);\n\t\t}\n\n\t\tlong result;\n\t\tdo\n\t\t{\n\t\t\tresult = syscall(number, a, b, c, 0");
+		source.append(", 0, 0);\n\t\t} while (result == EINTR && number != CLOSE);\n\n\t\treturn result;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file182()
+	{
+		StringBuilder source = new StringBuilder(470);
+		source.append("package kernel.linux;\n\nimport kernel.android.Android;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\nclass Native\n{\n\tstatic long callback()\n\t{\n\t\treturn rte.ArmCallback.address();\n\t}\n\n\tstatic long slot(int index)\n\t{\n\t\t//LinLibraries numbers the dlopen and");
+		source.append(" dlsym slots backwards from the image.\n\t\treturn Android.slot(3 - index);\n\t}\n\n\tstatic long call(long address, long a, long b, long c, long d, long e, long f)\n\t{\n\t\treturn Android.call(address, a, b, c, d, e, f);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file183()
+	{
+		StringBuilder source = new StringBuilder(1064);
+		source.append("package rte;\n\nimport java.io.InputStream;\nimport java.platform.Console;\nimport kernel.android.Android;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\npublic final class AndroidConsole implements Console\n{\n\tprivate static final int LOG_WRITE = 8, INFO = 4");
+		source.append(", ERROR = 6;\n\tprivate final byte[] tag = LinuxPath.bytes(\"Jaxon\");\n\tprivate final byte[] output = new byte[4001], error = new byte[4001];\n\tprivate final int[] lengths = new int[3];\n\tprivate InputStream input;\n\n\t@Override\n\tpublic void print(int stream, int");
+		source.append(" value)\n\t{\n\t\tbyte[] line = stream == 2 ? error : output;\n\n\t\tif (value != '\\n')\n\t\t\tline[lengths[stream]++] = (byte) value;\n\n\t\tif (value == '\\n' || lengths[stream] == line.length - 1)\n\t\t{\n\t\t\tline[lengths[stream]] = 0;\n\t\t\tAndroid.call(Android.slot(LOG_WRITE)");
+		source.append(", stream == 2 ? ERROR : INFO, MAGIC.addr(tag[0]), MAGIC.addr(line[0]), 0, 0, 0);\n\t\t\tlengths[stream] = 0;\n\t\t}\n\t}\n\n\t@Override\n\tpublic boolean utf16()\n\t{\n\t\treturn false;\n\t}\n\n\t@Override\n\tpublic InputStream standardInput()\n\t{\n\t\tif (input == null)\n\t\t\tinput = ne");
+		source.append("w LinFile(0).input();\n\n\t\treturn input;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file184()
+	{
+		StringBuilder source = new StringBuilder(1109);
+		source.append("package rte;\n\nimport java.io.File;\nimport java.io.IOException;\nimport kernel.android.Android;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\npublic class AndroidServices extends LinServices\n{\n\tprivate static final int CHDIR = 9, MKDIR = 10;\n\tprivate Stri");
+		source.append("ng home;\n\n\tpublic AndroidServices()\n\t{\n\t\tAndroid.lock();\n\n\t\ttry\n\t\t{\n\t\t\tlong state = Android.state();\n\t\t\tif (MAGIC.rMem64(state + 32) != 0)\n\t\t\t\treturn;\n\n\t\t\tlong activity = MAGIC.rMem64(state);\n\t\t\tlong path = MAGIC.rMem64(activity + 32); //ANativeActivity.i");
+		source.append("nternalDataPath\n\n\t\t\tif (path != 0)\n\t\t\t{\n\t\t\t\tAndroid.call(Android.slot(MKDIR), path, 0700, 0, 0, 0, 0);\n\t\t\t\tif ((int) Android.call(Android.slot(CHDIR), path, 0, 0, 0, 0, 0) == 0)\n\t\t\t\t\thome = LinuxPath.string(path);\n\t\t\t}\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tAndroid.unlock(");
+		source.append(");\n\t\t}\n\t}\n\n\t@Override\n\tpublic String platform()\n\t{\n\t\treturn \"Android\";\n\t}\n\n\t@Override\n\tpublic String getenv(String name)\n\t{\n\t\treturn name != null && name.equals(\"HOME\") ? home : null;\n\t}\n\n\t@Override\n\tpublic int run(File executable, String[] arguments) thr");
+		source.append("ows IOException\n\t{\n\t\tthrow new IOException(\"Cannot launch executables on Android\");\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file185()
+	{
+		StringBuilder source = new StringBuilder(2873);
+		source.append("package java.platform;\n\nimport java.awt.Canvas;\nimport java.awt.Frame;\nimport java.awt.Graphics;\nimport java.awt.image.BufferedImage;\nimport java.io.IOException;\nimport java.vulkan.*;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\npublic abstract class V");
+		source.append("ulkanCanvas extends Canvas\n{\n\tprivate VulkanRenderer renderer;\n\tprivate BufferedImage image;\n\tprivate VulkanWindow window;\n\tprivate int width, height, words;\n\tprivate int[] vertex, fragment;\n\tprivate long generation;\n\n\tprotected abstract void updateFrame(");
+		source.append(");\n\n\tprotected abstract void renderVulkan(VulkanRenderer renderer);\n\n\tprotected abstract void renderSoftware(int[] pixels);\n\n\tprotected final void runWindow(String title, int width, int height, int words, int[] vertex, int[] fragment)\n\t{\n\t\timage = null;\n\t");
+		source.append("\tFrame frame = new VulkanFrame(title, this);\n\n\t\ttry\n\t\t{\n\t\t\tsetSize(width, height);\n\t\t\tframe.add(this);\n\t\t\tframe.pack();\n\t\t\tframe.setVisible(true);\n\n\t\t\tthis.width = width;\n\t\t\tthis.height = height;\n\t\t\tthis.words = words;\n\t\t\tthis.vertex = vertex;\n\t\t\tthis.fra");
+		source.append("gment = fragment;\n\t\t\tgeneration = 0;\n\t\t\twindow = new VulkanWindow();\n\t\t\tframe.run();\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\twindow = null;\n\t\t\tthis.vertex = this.fragment = null;\n\t\t\trelease();\n\t\t\tframe.dispose();\n\t\t}\n\t}\n\n\tprotected final void open(VulkanSurface window, int ");
+		source.append("width, int height, int words, int[] vertex, int[] fragment)\n\t{\n\t\tthis.width = width;\n\t\tthis.height = height;\n\t\timage = null;\n\n\t\ttry\n\t\t{\n\t\t\trenderer = new VulkanRenderer(window, width, height, words, vertex, fragment);\n\t\t\tSystem.out.println(\"Vulkan device ");
+		source.append("\" + renderer.name);\n\t\t}\n\t\tcatch (RuntimeException e)\n\t\t{\n\t\t\tfallback(e);\n\t\t}\n\t}\n\n\tprotected final void release()\n\t{\n\t\tif (renderer != null)\n\t\t{\n\t\t\trenderer.close();\n\t\t\trenderer = null;\n\t\t}\n\t}\n\n\tprivate void fallback(RuntimeException e)\n\t{\n\t\trelease();\n\t\tS");
+		source.append("ystem.out.println(\"Using software rendering. \" + e.getMessage());\n\t\timage = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);\n\t}\n\n\t@Override\n\tpublic final void paint(Graphics graphics)\n\t{\n\t\t// NativeActivity can replace its window without res");
+		source.append("tarting the application.\n\t\tif (window != null)\n\t\t{\n\t\t\tlong current = VulkanWindow.generation();\n\t\t\tif (current == 0)\n\t\t\t\treturn;\n\n\t\t\tif (current != generation)\n\t\t\t{\n\t\t\t\trelease();\n\t\t\t\tgeneration = current;\n\t\t\t\topen(window, width, height, words, vertex, fr");
+		source.append("agment);\n\t\t\t}\n\t\t}\n\n\t\tif (renderer == null && image == null)\n\t\t\treturn;\n\n\t\tupdateFrame();\n\n\t\tif (renderer != null)\n\t\t{\n\t\t\ttry\n\t\t\t{\n\t\t\t\trenderVulkan(renderer);\n\t\t\t\treturn;\n\t\t\t}\n\t\t\tcatch (RuntimeException e)\n\t\t\t{\n\t\t\t\t// Lazy native imports can fail on the fi");
+		source.append("rst use of a presentation command.\n\t\t\t\tif (!(e instanceof VulkanException) && !(e.getCause() instanceof IOException))\n\t\t\t\t\tthrow e;\n\n\t\t\t\tfallback(e);\n\t\t\t}\n\t\t}\n\n\t\tif (window != null && generation != VulkanWindow.generation())\n\t\t\treturn;\n\n\t\trenderSoftware(i");
+		source.append("mage.getRaster().getDataBuffer().getData());\n\t\tpresent(image);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file186()
+	{
+		StringBuilder source = new StringBuilder(340);
+		source.append("package java.platform;\n\nimport java.awt.Frame;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\nfinal class VulkanFrame extends Frame\n{\n\tprivate final VulkanCanvas owner;\n\n\tVulkanFrame(String title, VulkanCanvas canvas)\n\t{\n\t\tsuper(title);\n\t\towner = canvas;");
+		source.append("\n\t}\n\n\t@Override\n\tpublic void dispose()\n\t{\n\t\towner.release();\n\t\tsuper.dispose();\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file187()
+	{
+		StringBuilder source = new StringBuilder(926);
+		source.append("package java.vulkan;\n\n/**\n * Host-visible coherent storage for uploads or readback.\n *\n * @author Konloch\n * @date 12/21/2026\n */\npublic final class VulkanBuffer\n{\n\tprivate long device, memory;\n\tpublic long buffer, address;\n\n\tpublic void create(VulkanDevi");
+		source.append("ce gpu, long size, int usage)\n\t{\n\t\tdevice = gpu.device;\n\t\tlong create = gpu.info(12, 56);\n\t\tMAGIC.wMem64(create + 24, size);\n\t\tMAGIC.wMem32(create + 32, usage);\n\t\tlong out = gpu.allocate(8);\n\t\tVulkanDevice.check(VK.vkCreateBuffer(device, create, 0, out));");
+		source.append("\n\t\tbuffer = MAGIC.rMem64(out);\n\t\tmemory = gpu.bind(buffer, false, 6);\n\n\t\tVulkanDevice.check(VK.vkMapMemory(device, memory, 0, size, 0, out));\n\t\taddress = MAGIC.rMem64(out);\n\t}\n\n\tpublic void close()\n\t{\n\t\tif (device == 0)\n\t\t\treturn;\n\n\t\tif (address != 0)\n\t\t\t");
+		source.append("VK.vkUnmapMemory(device, memory);\n\n\t\tVK.vkDestroyBuffer(device, buffer, 0);\n\t\tVK.vkFreeMemory(device, memory, 0);\n\t\tdevice = memory = buffer = address = 0;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file188()
+	{
+		StringBuilder source = new StringBuilder(7897);
+		source.append("package java.vulkan;\n\n/**\n * A Vulkan 1.0 graphics queue and its 64-bit native storage.\n *\n * @author Konloch\n * @date 12/21/2026\n */\npublic final class VulkanDevice\n{\n\tprivate final long[] storage = new long[4096];\n\tprivate int used;\n\tpublic long instanc");
+		source.append("e, surface, physical, device, queue;\n\tpublic int family;\n\tpublic String name;\n\n\tpublic static void check(int result)\n\t{\n\t\tif (result == -9)\n\t\t\tthrow new VulkanException(\"No compatible Vulkan driver\");\n\n\t\tif (result != 0)\n\t\t\tthrow new VulkanException(\"Vulk");
+		source.append("an error \" + result);\n\t}\n\n\t// Pointers remain valid until reset. Vulkan copies create info during each call.\n\tpublic long allocate(int bytes)\n\t{\n\t\tint words = (bytes + 7) >> 3;\n\t\tif (bytes <= 0 || words > storage.length - used)\n\t\t\tthrow new VulkanExceptio");
+		source.append("n(\"Vulkan scratch space exhausted\");\n\n\t\tlong address = MAGIC.addr(storage[used]);\n\t\tfor (int i = 0; i < words; i++)\n\t\t\tstorage[used++] = 0;\n\n\t\treturn address;\n\t}\n\n\tpublic long info(int type, int bytes)\n\t{\n\t\tlong address = allocate(bytes);\n\t\tMAGIC.wMem32(a");
+		source.append("ddress, type);\n\t\treturn address;\n\t}\n\n\tpublic void reset()\n\t{\n\t\tused = 0;\n\t}\n\n\tprivate int enumerate(long adapter, long count, long properties)\n\t{\n\t\tif (adapter == 0)\n\t\t\treturn VK.vkEnumerateInstanceExtensionProperties(0, count, properties);\n\n\t\treturn VK.v");
+		source.append("kEnumerateDeviceExtensionProperties(adapter, 0, count, properties);\n\t}\n\n\tprivate byte[] extensions(long adapter)\n\t{\n\t\tlong count = allocate(4);\n\t\twhile (true)\n\t\t{\n\t\t\tcheck(enumerate(adapter, count, 0));\n\t\t\tint size = MAGIC.rMem32(count);\n\n\t\t\tif (size == 0");
+		source.append(")\n\t\t\t\treturn new byte[0];\n\n\t\t\t// VkExtensionProperties contains a 256-byte name and a version word.\n\t\t\tbyte[] properties = new byte[size * 260];\n\t\t\tint result = enumerate(adapter, count, MAGIC.addr(properties[0]));\n\n\t\t\tif (result == 5)\n\t\t\t\tcontinue;\n\n\t\t\tc");
+		source.append("heck(result);\n\t\t\treturn properties;\n\t\t}\n\t}\n\n\tprivate boolean supports(byte[] properties, String extension)\n\t{\n\t\tint length = extension.length();\n\t\tif (length >= 256)\n\t\t\treturn false;\n\n\t\tfor (int i = 0; i < properties.length; i += 260)\n\t\t{\n\t\t\tint j = 0;\n\t\t");
+		source.append("\twhile (j < length && properties[i + j] == extension.charAt(j))\n\t\t\t\tj++;\n\n\t\t\tif (j == length && properties[i + j] == 0)\n\t\t\t\treturn true;\n\t\t}\n\n\t\treturn false;\n\t}\n\n\tprivate void enable(long create, String extension)\n\t{\n\t\tlong address = allocate(extension.le");
+		source.append("ngth() + 1);\n\t\tfor (int i = 0; i < extension.length(); i++)\n\t\t\tMAGIC.wMem8(address + i, (byte) extension.charAt(i));\n\n\t\t// Both create structures have the extension count and names at 48 and 56.\n\t\tint count = MAGIC.rMem32(create + 48);\n\t\tMAGIC.wMem64(MAGI");
+		source.append("C.rMem64(create + 56) + count * 8, address);\n\t\tMAGIC.wMem32(create + 48, count + 1);\n\t}\n\n\tpublic void open()\n\t{\n\t\topen(null);\n\t}\n\n\tpublic void open(VulkanSurface window)\n\t{\n\t\tif (instance != 0)\n\t\t\tthrow new IllegalStateException(\"Vulkan device already ope");
+		source.append("n\");\n\n\t\treset();\n\t\tlong out = allocate(8);\n\t\tlong configuration = info(1, 64);\n\n\t\tif (window != null || VK.PORTABILITY)\n\t\t{\n\t\t\tbyte[] available = extensions(0);\n\t\t\tMAGIC.wMem64(configuration + 56, allocate(32));\n\n\t\t\tif (window != null)\n\t\t\t{\n\t\t\t\tString ext");
+		source.append("ension = window.extension();\n\n\t\t\t\tif (!supports(available, \"VK_KHR_surface\") || !supports(available, extension))\n\t\t\t\t\tthrow new VulkanException(\"Missing Vulkan surface support for \" + extension);\n\n\t\t\t\tenable(configuration, \"VK_KHR_surface\");\n\t\t\t\tenable(co");
+		source.append("nfiguration, extension);\n\t\t\t}\n\n\t\t\tif (VK.PORTABILITY && supports(available, \"VK_KHR_get_physical_device_properties2\"))\n\t\t\t\tenable(configuration, \"VK_KHR_get_physical_device_properties2\");\n\n\t\t\tif (VK.PORTABILITY && supports(available, \"VK_KHR_portability_e");
+		source.append("numeration\"))\n\t\t\t{\n\t\t\t\tenable(configuration, \"VK_KHR_portability_enumeration\");\n\t\t\t\tMAGIC.wMem32(configuration + 16, 1);\n\t\t\t}\n\t\t}\n\n\t\tcheck(VK.vkCreateInstance(configuration, 0, out));\n\t\tinstance = MAGIC.rMem64(out);\n\n\t\tif (window != null)\n\t\t{\n\t\t\tsurface =");
+		source.append(" window.create(this);\n\n\t\t\tif (surface == 0)\n\t\t\t\tthrow new VulkanException(\"Could not create Vulkan surface\");\n\t\t}\n\n\t\treset();\n\t\tout = allocate(8);\n\t\tlong count = allocate(4);\n\t\tcheck(VK.vkEnumeratePhysicalDevices(instance, count, 0));\n\t\tint size = MAGIC.r");
+		source.append("Mem32(count);\n\n\t\tif (size == 0)\n\t\t\tthrow new VulkanException(\"No Vulkan devices\");\n\n\t\tlong devices = allocate(size * 8);\n\t\tcheck(VK.vkEnumeratePhysicalDevices(instance, count, devices));\n\t\tsize = MAGIC.rMem32(count);\n\t\tlong properties = allocate(1024);\n\t\t");
+		source.append("long present = allocate(4);\n\t\tint best = 0;\n\n\t\tfor (int i = 0; i < size; i++)\n\t\t{\n\t\t\tlong candidate = MAGIC.rMem64(devices + i * 8);\n\t\t\tVK.vkGetPhysicalDeviceProperties(candidate, properties);\n\t\t\tint type = MAGIC.rMem32(properties + 16);\n\t\t\tint score = ty");
+		source.append("pe == 2 ? 4 : type == 1 ? 3 : type == 4 ? 1 : 2;\n\n\t\t\tif (score <= best)\n\t\t\t\tcontinue;\n\n\t\t\tint mark = used;\n\n\t\t\tif (surface != 0 && !supports(extensions(candidate), \"VK_KHR_swapchain\"))\n\t\t\t{\n\t\t\t\tused = mark;\n\t\t\t\tcontinue;\n\t\t\t}\n\n\t\t\tVK.vkGetPhysicalDeviceQue");
+		source.append("ueFamilyProperties(candidate, count, 0);\n\t\t\tlong families = allocate(MAGIC.rMem32(count) * 24);\n\t\t\tVK.vkGetPhysicalDeviceQueueFamilyProperties(candidate, count, families);\n\n\t\t\tfor (int j = 0; j < MAGIC.rMem32(count); j++)\n\t\t\t{\n\t\t\t\tif ((MAGIC.rMem32(famili");
+		source.append("es + j * 24) & 1) == 0)\n\t\t\t\t\tcontinue;\n\n\t\t\t\tif (surface != 0)\n\t\t\t\t{\n\t\t\t\t\tcheck(VK.vkGetPhysicalDeviceSurfaceSupportKHR(candidate, j, surface, present));\n\n\t\t\t\t\tif (MAGIC.rMem32(present) == 0)\n\t\t\t\t\t\tcontinue;\n\t\t\t\t}\n\n\t\t\t\tphysical = candidate;\n\t\t\t\tfamily = j;");
+		source.append("\n\t\t\t\tbest = score;\n\t\t\t\tbreak;\n\t\t\t}\n\n\t\t\tused = mark;\n\t\t}\n\n\t\tif (physical == 0)\n\t\t\tthrow new VulkanException(\"No Vulkan graphics queue\");\n\n\t\tVK.vkGetPhysicalDeviceProperties(physical, properties);\n\t\tname = \"\";\n\t\tfor (int i = 0; i < 256; i++)\n\t\t{\n\t\t\tint c = ");
+		source.append("MAGIC.rMem8(properties + 20 + i) & 255;\n\t\t\tif (c == 0)\n\t\t\t\tbreak;\n\n\t\t\tname += (char) c;\n\t\t}\n\n\t\tlong priority = allocate(4);\n\t\tMAGIC.wMem32(priority, 0x3F800000);\n\t\tlong queues = info(2, 40);\n\t\tMAGIC.wMem32(queues + 20, family);\n\t\tMAGIC.wMem32(queues + 24,");
+		source.append(" 1);\n\t\tMAGIC.wMem64(queues + 32, priority);\n\n\t\tlong create = info(3, 72);\n\t\tMAGIC.wMem32(create + 20, 1);\n\t\tMAGIC.wMem64(create + 24, queues);\n\n\t\tif (surface != 0 || VK.PORTABILITY)\n\t\t\tMAGIC.wMem64(create + 56, allocate(16));\n\n\t\tif (surface != 0)\n\t\t\tenabl");
+		source.append("e(create, \"VK_KHR_swapchain\");\n\n\t\tif (VK.PORTABILITY && supports(extensions(physical), \"VK_KHR_portability_subset\"))\n\t\t\tenable(create, \"VK_KHR_portability_subset\");\n\n\t\tcheck(VK.vkCreateDevice(physical, create, 0, out));\n\t\tdevice = MAGIC.rMem64(out);\n\t\tVK.");
+		source.append("vkGetDeviceQueue(device, family, 0, out);\n\t\tqueue = MAGIC.rMem64(out);\n\t\treset();\n\t}\n\n\tpublic long bind(long resource, boolean image, int flags)\n\t{\n\t\tlong requirements = allocate(24);\n\n\t\tif (image)\n\t\t\tVK.vkGetImageMemoryRequirements(device, resource, requ");
+		source.append("irements);\n\t\telse\n\t\t\tVK.vkGetBufferMemoryRequirements(device, resource, requirements);\n\n\t\tint types = MAGIC.rMem32(requirements + 16);\n\t\tlong properties = allocate(520);\n\t\tVK.vkGetPhysicalDeviceMemoryProperties(physical, properties);\n\n\t\tfor (int i = 0; i ");
+		source.append("< MAGIC.rMem32(properties); i++)\n\t\t{\n\t\t\tif ((types & 1 << i) == 0 || (MAGIC.rMem32(properties + 4 + i * 8) & flags) != flags)\n\t\t\t\tcontinue;\n\n\t\t\tlong create = info(5, 32);\n\t\t\tMAGIC.wMem64(create + 16, MAGIC.rMem64(requirements));\n\t\t\tMAGIC.wMem32(create + 2");
+		source.append("4, i);\n\t\t\tlong out = allocate(8);\n\t\t\tcheck(VK.vkAllocateMemory(device, create, 0, out));\n\t\t\tlong allocation = MAGIC.rMem64(out);\n\t\t\tint result;\n\n\t\t\tif (image)\n\t\t\t\tresult = VK.vkBindImageMemory(device, resource, allocation, 0);\n\t\t\telse\n\t\t\t\tresult = VK.vkBi");
+		source.append("ndBufferMemory(device, resource, allocation, 0);\n\n\t\t\tif (result != 0)\n\t\t\t{\n\t\t\t\tVK.vkFreeMemory(device, allocation, 0);\n\t\t\t\tcheck(result);\n\t\t\t}\n\n\t\t\treturn allocation;\n\t\t}\n\n\t\tthrow new VulkanException(\"No compatible Vulkan memory\");\n\t}\n\n\tpublic void close()");
+		source.append("\n\t{\n\t\tif (device != 0)\n\t\t\tVK.vkDestroyDevice(device, 0);\n\n\t\tif (surface != 0)\n\t\t\tVK.vkDestroySurfaceKHR(instance, surface, 0);\n\n\t\tif (instance != 0)\n\t\t\tVK.vkDestroyInstance(instance, 0);\n\n\t\tdevice = instance = surface = physical = queue = 0;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file189()
+	{
+		StringBuilder source = new StringBuilder(197);
+		source.append("package java.vulkan;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\npublic final class VulkanException extends RuntimeException\n{\n\tpublic VulkanException(String message)\n\t{\n\t\tsuper(message);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file190()
+	{
+		StringBuilder source = new StringBuilder(3880);
+		source.append("package java.vulkan;\n\n/**\n * Triangle list with shader storage input and a fixed viewport.\n *\n * @author Konloch\n * @date 12/21/2026\n */\npublic final class VulkanPipeline\n{\n\tprivate long device;\n\tpublic long pipeline, layout;\n\n\tprivate long shader(VulkanD");
+		source.append("evice gpu, int[] code)\n\t{\n\t\tlong create = gpu.info(16, 40);\n\t\tMAGIC.wMem64(create + 24, code.length * 4L);\n\t\tMAGIC.wMem64(create + 32, MAGIC.addr(code[0]));\n\t\tlong out = gpu.allocate(8);\n\t\tVulkanDevice.check(VK.vkCreateShaderModule(device, create, 0, out)");
+		source.append(");\n\t\treturn MAGIC.rMem64(out);\n\t}\n\n\tprivate void stage(long address, int type, long module, long name)\n\t{\n\t\tMAGIC.wMem32(address, 18);\n\t\tMAGIC.wMem32(address + 20, type);\n\t\tMAGIC.wMem64(address + 24, module);\n\t\tMAGIC.wMem64(address + 32, name);\n\t}\n\n\tpriva");
+		source.append("te long viewport(VulkanDevice gpu, int width, int height)\n\t{\n\t\tlong view = gpu.allocate(24);\n\t\tMAGIC.wMem32(view + 8, Float.floatToRawIntBits((float) width));\n\t\tMAGIC.wMem32(view + 12, Float.floatToRawIntBits((float) height));\n\t\tMAGIC.wMem32(view + 20, 0x");
+		source.append("3F800000);\n\n\t\tlong scissor = gpu.allocate(16);\n\t\tMAGIC.wMem32(scissor + 8, width);\n\t\tMAGIC.wMem32(scissor + 12, height);\n\n\t\tlong state = gpu.info(22, 48);\n\t\tMAGIC.wMem32(state + 20, 1);\n\t\tMAGIC.wMem64(state + 24, view);\n\t\tMAGIC.wMem32(state + 32, 1);\n\t\tMA");
+		source.append("GIC.wMem64(state + 40, scissor);\n\t\treturn state;\n\t}\n\n\tpublic void create(VulkanDevice gpu, long renderPass, long descriptorLayout, int width, int height,\n\t\t\tint[] vertex, int[] fragment)\n\t{\n\t\tcreate(gpu, renderPass, descriptorLayout, width, height, vertex");
+		source.append(", fragment, true);\n\t}\n\n\tvoid create(VulkanDevice gpu, long renderPass, long descriptorLayout, int width, int height,\n\t\t\tint[] vertex, int[] fragment, boolean depthTest)\n\t{\n\t\tif (layout != 0)\n\t\t\tthrow new RuntimeException(\"Vulkan pipeline already created\")");
+		source.append(";\n\n\t\tdevice = gpu.device;\n\t\tlong set = gpu.allocate(8);\n\t\tMAGIC.wMem64(set, descriptorLayout);\n\t\tlong create = gpu.info(30, 48);\n\t\tMAGIC.wMem32(create + 20, 1);\n\t\tMAGIC.wMem64(create + 24, set);\n\t\tlong out = gpu.allocate(8);\n\t\tVulkanDevice.check(VK.vkCrea");
+		source.append("tePipelineLayout(device, create, 0, out));\n\t\tlayout = MAGIC.rMem64(out);\n\n\t\tlong assembly = gpu.info(20, 32);\n\t\tMAGIC.wMem32(assembly + 20, 3);\n\t\tlong raster = gpu.info(23, 64);\n\t\tMAGIC.wMem32(raster + 56, 0x3F800000);\n\t\tlong samples = gpu.info(24, 48);\n\t");
+		source.append("\tMAGIC.wMem32(samples + 20, 1);\n\n\t\tlong depth = gpu.info(25, 104);\n\n\t\tif (depthTest)\n\t\t{\n\t\t\tMAGIC.wMem32(depth + 20, 1);\n\t\t\tMAGIC.wMem32(depth + 24, 1);\n\t\t\tMAGIC.wMem32(depth + 28, 1);\n\t\t}\n\n\t\tlong color = gpu.allocate(32);\n\t\tMAGIC.wMem32(color + 28, 15);\n");
+		source.append("\t\tlong blend = gpu.info(26, 56);\n\t\tMAGIC.wMem32(blend + 28, 1);\n\t\tMAGIC.wMem64(blend + 32, color);\n\n\t\tlong stages = gpu.allocate(96);\n\t\tlong graphics = gpu.info(28, 144);\n\t\tMAGIC.wMem32(graphics + 20, 2);\n\t\tMAGIC.wMem64(graphics + 24, stages);\n\t\tMAGIC.wMe");
+		source.append("m64(graphics + 32, gpu.info(19, 48));\n\t\tMAGIC.wMem64(graphics + 40, assembly);\n\t\tMAGIC.wMem64(graphics + 56, viewport(gpu, width, height));\n\t\tMAGIC.wMem64(graphics + 64, raster);\n\t\tMAGIC.wMem64(graphics + 72, samples);\n\t\tMAGIC.wMem64(graphics + 80, depth)");
+		source.append(";\n\t\tMAGIC.wMem64(graphics + 88, blend);\n\t\tMAGIC.wMem64(graphics + 104, layout);\n\t\tMAGIC.wMem64(graphics + 112, renderPass);\n\n\t\tbyte[] name = MAGIC.toByteArray(\"main\", true);\n\t\tlong vs = shader(gpu, vertex);\n\n\t\ttry\n\t\t{\n\t\t\tlong fs = shader(gpu, fragment);\n\n");
+		source.append("\t\t\ttry\n\t\t\t{\n\t\t\t\tstage(stages, 1, vs, MAGIC.addr(name[0]));\n\t\t\t\tstage(stages + 48, 16, fs, MAGIC.addr(name[0]));\n\t\t\t\tVulkanDevice.check(VK.vkCreateGraphicsPipelines(device, 0, 1, graphics, 0, out));\n\t\t\t\tpipeline = MAGIC.rMem64(out);\n\t\t\t}\n\t\t\tfinally\n\t\t\t{\n\t\t");
+		source.append("\t\tVK.vkDestroyShaderModule(device, fs, 0);\n\t\t\t}\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tVK.vkDestroyShaderModule(device, vs, 0);\n\t\t}\n\t}\n\n\tpublic void close()\n\t{\n\t\tif (pipeline != 0)\n\t\t\tVK.vkDestroyPipeline(device, pipeline, 0);\n\n\t\tif (layout != 0)\n\t\t\tVK.vkDestroyPipelineLay");
+		source.append("out(device, layout, 0);\n\n\t\tpipeline = layout = 0;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file191()
+	{
+		StringBuilder source = new StringBuilder(7187);
+		source.append("package java.vulkan;\n\n/**\n * Window or offscreen triangle pipeline with a shared storage buffer at set 0, binding 0.\n *\n * @author Konloch\n * @date 12/21/2026\n */\npublic final class VulkanRenderer\n{\n\tpublic final int[] data;\n\tpublic final String name;\n\tpr");
+		source.append("ivate final VulkanDevice gpu = new VulkanDevice();\n\tprivate final VulkanPipeline pipeline = new VulkanPipeline();\n\tprivate final VulkanBuffer scene = new VulkanBuffer(), readback = new VulkanBuffer();\n\tprivate final VulkanTarget target;\n\tprivate final Vul");
+		source.append("kanSurface window;\n\tprivate VulkanSwapchain swapchain;\n\tprivate final int[] pixels;\n\tprivate long device, layout, pool, set, commands, command;\n\tprivate boolean recording;\n\n\tpublic VulkanRenderer(int width, int height, int[] pixels, int words, int[] verte");
+		source.append("x, int[] fragment)\n\t{\n\t\tthis(width, height, pixels, words, vertex, fragment, null, null, true);\n\t}\n\n\tpublic VulkanRenderer(int width, int height, int[] pixels, int words, int[] vertex, int[] fragment, boolean depthTest)\n\t{\n\t\tthis(width, height, pixels, wo");
+		source.append("rds, vertex, fragment, null, null, depthTest);\n\t}\n\n\tpublic VulkanRenderer(VulkanSurface window, int width, int height, int words, int[] vertex, int[] fragment)\n\t{\n\t\tthis(width, height, null, words, vertex, fragment, window, null, true);\n\t}\n\n\tpublic Vulkan");
+		source.append("Renderer(VulkanSurface window, int width, int height, int[] storage, int[] vertex, int[] fragment, boolean depthTest)\n\t{\n\t\tthis(width, height, null, storage.length, vertex, fragment, window, storage, depthTest);\n\t}\n\n\tprivate VulkanRenderer(int width, int ");
+		source.append("height, int[] pixels, int words, int[] vertex, int[] fragment,\n\t\t\tVulkanSurface window, int[] storage, boolean depthTest)\n\t{\n\t\tif (width <= 0 || height <= 0 || words <= 0 || words > 33554432)\n\t\t\tthrow new IllegalArgumentException(\"Invalid Vulkan buffer si");
+		source.append("ze\");\n\n\t\tif (window == null && (pixels == null || pixels.length != (long) width * height))\n\t\t\tthrow new IllegalArgumentException(\"Invalid Vulkan readback buffer\");\n\n\t\tdata = storage == null ? new int[words] : storage;\n\t\tthis.pixels = pixels;\n\t\tthis.window");
+		source.append(" = window;\n\t\ttarget = new VulkanTarget(gpu, width, height);\n\n\t\ttry\n\t\t{\n\t\t\tgpu.open(window);\n\t\t\tdevice = gpu.device;\n\t\t\tname = gpu.name;\n\t\t\tscene.create(gpu, words * 4L, 0x20);\n\n\t\t\tif (window == null)\n\t\t\t\treadback.create(gpu, width * height * 4L, 2);\n\t\t\tel");
+		source.append("se\n\t\t\t\tswapchain = new VulkanSwapchain(gpu, width, height);\n\n\t\t\t// Readback uses BGRA for TYPE_INT_ARGB. Android surfaces can use RGBA throughout.\n\t\t\ttarget.create(swapchain == null ? 44 : VulkanSwapchain.COLOR, depthTest);\n\t\t\tdescriptors();\n\t\t\tpipeline.c");
+		source.append("reate(gpu, target.pass, layout, width, height, vertex, fragment, depthTest);\n\t\t\tcommands();\n\t\t}\n\t\tcatch (RuntimeException e)\n\t\t{\n\t\t\tclose();\n\t\t\tthrow e;\n\t\t}\n\t}\n\n\tprivate void descriptors()\n\t{\n\t\t// Both shaders read the same packed storage buffer.\n\t\tlong b");
+		source.append("inding = gpu.allocate(24);\n\t\tMAGIC.wMem32(binding + 4, 7);\n\t\tMAGIC.wMem32(binding + 8, 1);\n\t\tMAGIC.wMem32(binding + 12, 0x11);\n\t\tlong create = gpu.info(32, 32);\n\t\tMAGIC.wMem32(create + 20, 1);\n\t\tMAGIC.wMem64(create + 24, binding);\n\t\tlong out = gpu.allocat");
+		source.append("e(8);\n\t\tVulkanDevice.check(VK.vkCreateDescriptorSetLayout(device, create, 0, out));\n\t\tlayout = MAGIC.rMem64(out);\n\n\t\tlong size = gpu.allocate(8);\n\t\tMAGIC.wMem32(size, 7);\n\t\tMAGIC.wMem32(size + 4, 1);\n\t\tlong descriptor = gpu.info(33, 40);\n\t\tMAGIC.wMem32(de");
+		source.append("scriptor + 20, 1);\n\t\tMAGIC.wMem32(descriptor + 24, 1);\n\t\tMAGIC.wMem64(descriptor + 32, size);\n\t\tVulkanDevice.check(VK.vkCreateDescriptorPool(device, descriptor, 0, out));\n\t\tpool = MAGIC.rMem64(out);\n\n\t\tlong allocate = gpu.info(34, 40);\n\t\tMAGIC.wMem64(allo");
+		source.append("cate + 16, pool);\n\t\tMAGIC.wMem32(allocate + 24, 1);\n\t\tMAGIC.wMem64(allocate + 32, MAGIC.addr(layout));\n\t\tVulkanDevice.check(VK.vkAllocateDescriptorSets(device, allocate, out));\n\t\tset = MAGIC.rMem64(out);\n\n\t\tlong buffer = gpu.allocate(24);\n\t\tMAGIC.wMem64(b");
+		source.append("uffer, scene.buffer);\n\t\tMAGIC.wMem64(buffer + 16, data.length * 4L);\n\t\tlong write = gpu.info(35, 64);\n\t\tMAGIC.wMem64(write + 16, set);\n\t\tMAGIC.wMem32(write + 32, 1);\n\t\tMAGIC.wMem32(write + 36, 7);\n\t\tMAGIC.wMem64(write + 48, buffer);\n\t\tVK.vkUpdateDescripto");
+		source.append("rSets(device, 1, write, 0, 0);\n\t}\n\n\tprivate void commands()\n\t{\n\t\tlong create = gpu.info(39, 24);\n\t\tMAGIC.wMem32(create + 16, 2);\n\t\tMAGIC.wMem32(create + 20, gpu.family);\n\t\tlong out = gpu.allocate(8);\n\t\tVulkanDevice.check(VK.vkCreateCommandPool(device, cre");
+		source.append("ate, 0, out));\n\t\tcommands = MAGIC.rMem64(out);\n\n\t\tlong allocate = gpu.info(40, 32);\n\t\tMAGIC.wMem64(allocate + 16, commands);\n\t\tMAGIC.wMem32(allocate + 28, 1);\n\t\tVulkanDevice.check(VK.vkAllocateCommandBuffers(device, allocate, out));\n\t\tcommand = MAGIC.rMem");
+		source.append("64(out);\n\t}\n\n\tpublic void begin(int clearColor)\n\t{\n\t\tif (swapchain != null)\n\t\t\tthrow new IllegalStateException(\"Window dimensions required\");\n\n\t\tbegin(clearColor, 0, 0);\n\t}\n\n\tpublic boolean begin(int clearColor, int windowWidth, int windowHeight)\n\t{\n\t\tif ");
+		source.append("(device == 0 || recording)\n\t\t\tthrow new IllegalStateException(\"Vulkan renderer unavailable\");\n\n\t\tgpu.reset();\n\n\t\tif (swapchain != null && !swapchain.acquire(windowWidth, windowHeight))\n\t\t\treturn false;\n\n\t\tVulkanDevice.check(VK.vkBeginCommandBuffer(command");
+		source.append(", gpu.info(42, 32)));\n\t\ttarget.begin(command, clearColor);\n\t\tVK.vkCmdBindPipeline(command, 0, pipeline.pipeline);\n\t\tVK.vkCmdBindDescriptorSets(command, 0, pipeline.layout, 0, 1, MAGIC.addr(set), 0, 0);\n\t\trecording = true;\n\t\treturn true;\n\t}\n\n\tpublic void d");
+		source.append("raw(int count, int firstInstance)\n\t{\n\t\tif (!recording)\n\t\t\tthrow new IllegalStateException(\"No Vulkan frame\");\n\n\t\tif (count < 0 || firstInstance < 0)\n\t\t\tthrow new IllegalArgumentException(\"Invalid Vulkan draw\");\n\n\t\tVK.vkCmdDraw(command, count, 1, 0, firstI");
+		source.append("nstance);\n\t}\n\n\tpublic void finish(int words)\n\t{\n\t\tfinish(data, words);\n\t}\n\n\tpublic void finish(int[] source, int words)\n\t{\n\t\tif (!recording)\n\t\t\tthrow new IllegalStateException(\"No Vulkan frame\");\n\n\t\tif (words < 0 || words > data.length || words > source.l");
+		source.append("ength)\n\t\t\tthrow new IllegalArgumentException(\"Invalid Vulkan upload size\");\n\n\t\tfor (int i = 0; i < words; i++)\n\t\t\tMAGIC.wMem32(scene.address + i * 4, source[i]);\n\n\t\tVK.vkCmdEndRenderPass(command);\n\n\t\tif (swapchain == null)\n\t\t\ttarget.copy(command, readback");
+		source.append(".buffer);\n\t\telse\n\t\t\tswapchain.blit(command, target.color());\n\n\t\tVulkanDevice.check(VK.vkEndCommandBuffer(command));\n\t\trecording = false;\n\n\t\tif (swapchain != null)\n\t\t{\n\t\t\tswapchain.submit(command);\n\t\t\tVulkanDevice.check(VK.vkQueueWaitIdle(gpu.queue));\n\t\t\tr");
+		source.append("eturn;\n\t\t}\n\n\t\tlong submit = gpu.info(4, 72);\n\t\tMAGIC.wMem32(submit + 40, 1);\n\t\tMAGIC.wMem64(submit + 48, MAGIC.addr(command));\n\t\tVulkanDevice.check(VK.vkQueueSubmit(gpu.queue, 1, submit, 0));\n\t\tVulkanDevice.check(VK.vkQueueWaitIdle(gpu.queue));\n\n\t\tfor (in");
+		source.append("t i = 0; i < pixels.length; i++)\n\t\t\tpixels[i] = MAGIC.rMem32(readback.address + i * 4);\n\t}\n\n\tpublic void close()\n\t{\n\t\tif (device != 0)\n\t\t{\n\t\t\tVK.vkDeviceWaitIdle(device);\n\t\t\tVK.vkDestroyCommandPool(device, commands, 0);\n\n\t\t\tif (swapchain != null)\n\t\t\t\tswap");
+		source.append("chain.close();\n\n\t\t\tpipeline.close();\n\t\t\tVK.vkDestroyDescriptorPool(device, pool, 0);\n\t\t\tVK.vkDestroyDescriptorSetLayout(device, layout, 0);\n\t\t\ttarget.close();\n\t\t\treadback.close();\n\t\t\tscene.close();\n\t\t\tdevice = 0;\n\t\t\trecording = false;\n\t\t}\n\n\t\tgpu.close();\n");
+		source.append("\n\t\tif (window != null)\n\t\t\twindow.close();\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file192()
+	{
+		StringBuilder source = new StringBuilder(174);
+		source.append("package java.vulkan;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\npublic interface VulkanSurface\n{\n\tString extension();\n\n\tlong create(VulkanDevice gpu);\n\n\tvoid close();\n}\n");
+		return source.toString();
+	}
+
+	private static String file193()
+	{
+		StringBuilder source = new StringBuilder(8722);
+		source.append("package java.vulkan;\n\nimport java.platform.VulkanWindow;\n\n/**\n * Present a fixed resolution color image on a resizable surface.\n *\n * @author Konloch\n * @date 12/21/2026\n */\nfinal class VulkanSwapchain\n{\n\tstatic final int COLOR = VK.ANDROID ? 37 : 44;\n\tpr");
+		source.append("ivate static final int OUT_OF_DATE = -1000001004, SUBOPTIMAL = 1000001003;\n\tprivate static final int TRANSFER = 0x1000, TRANSFER_WRITE = 0x1000, PRESENT = 1000001002;\n\tprivate final VulkanDevice gpu;\n\tprivate final int width, height;\n\tprivate int windowWi");
+		source.append("dth, windowHeight, imageWidth, imageHeight, index;\n\tprivate int left, top, viewWidth, viewHeight;\n\tprivate long swapchain, available;\n\tprivate long[] images, ready;\n\tprivate boolean resize;\n\n\tVulkanSwapchain(VulkanDevice gpu, int width, int height)\n\t{\n\t\tt");
+		source.append("his.gpu = gpu;\n\t\tthis.width = width;\n\t\tthis.height = height;\n\t}\n\n\tprivate long semaphore(long create, long out)\n\t{\n\t\tVulkanDevice.check(VK.vkCreateSemaphore(gpu.device, create, 0, out));\n\t\treturn MAGIC.rMem64(out);\n\t}\n\n\tprivate int format()\n\t{\n\t\tlong prop");
+		source.append("erties = gpu.allocate(12);\n\t\tVK.vkGetPhysicalDeviceFormatProperties(gpu.physical, COLOR, properties);\n\n\t\tif ((MAGIC.rMem32(properties + 4) & 0x400) == 0)\n\t\t\tthrow new VulkanException(\"Vulkan blit source unavailable\");\n\n\t\tlong count = gpu.allocate(4);\n\t\tVu");
+		source.append("lkanDevice.check(VK.vkGetPhysicalDeviceSurfaceFormatsKHR(gpu.physical, gpu.surface, count, 0));\n\t\tint size = MAGIC.rMem32(count);\n\n\t\tif (size == 0)\n\t\t\tthrow new VulkanException(\"No Vulkan surface formats\");\n\n\t\tlong[] formats = new long[size];\n\t\tVulkanDevi");
+		source.append("ce.check(VK.vkGetPhysicalDeviceSurfaceFormatsKHR(gpu.physical, gpu.surface, count, MAGIC.addr(formats[0])));\n\n\t\t// Prefer UNORM to preserve the scene's existing color values on an sRGB display.\n\t\tint selected = 0;\n\t\tfor (int i = 0; i < MAGIC.rMem32(count)");
+		source.append("; i++)\n\t\t{\n\t\t\tif (formats[i] >> 32 != 0)\n\t\t\t\tcontinue;\n\n\t\t\tint format = (int) formats[i];\n\n\t\t\tif (format == 0)\n\t\t\t\tformat = COLOR;\n\n\t\t\tif (format != 44 && format != 37 && format != 50 && format != 43)\n\t\t\t\tcontinue;\n\n\t\t\tVK.vkGetPhysicalDeviceFormatProperti");
+		source.append("es(gpu.physical, format, properties);\n\n\t\t\tif ((MAGIC.rMem32(properties + 4) & 0x800) == 0)\n\t\t\t\tcontinue;\n\n\t\t\tif (format == 44 || format == 37)\n\t\t\t\treturn format;\n\n\t\t\tselected = format;\n\t\t}\n\n\t\tif (selected == 0)\n\t\t\tthrow new VulkanException(\"No Vulkan surf");
+		source.append("ace blit format\");\n\n\t\treturn selected;\n\t}\n\n\tprivate int extent(long capabilities, int requested)\n\t{\n\t\tint current = MAGIC.rMem32(capabilities + 8);\n\n\t\tif (current != -1)\n\t\t\treturn current;\n\n\t\tint min = MAGIC.rMem32(capabilities + 16), max = MAGIC.rMem32(c");
+		source.append("apabilities + 24);\n\t\treturn requested < min ? min : requested > max ? max : requested;\n\t}\n\n\tprivate boolean create(int w, int h)\n\t{\n\t\tlong capabilities = gpu.allocate(52);\n\t\tVulkanDevice.check(VK.vkGetPhysicalDeviceSurfaceCapabilitiesKHR(gpu.physical, gpu");
+		source.append(".surface, capabilities));\n\t\timageWidth = extent(capabilities, w);\n\t\timageHeight = extent(capabilities + 4, h);\n\n\t\tif (imageWidth == 0 || imageHeight == 0)\n\t\t\treturn false;\n\n\t\tif ((MAGIC.rMem32(capabilities + 48) & 2) == 0)\n\t\t\tthrow new VulkanException(\"Vu");
+		source.append("lkan surface does not support transfers\");\n\n\t\tint count = MAGIC.rMem32(capabilities) + 1, max = MAGIC.rMem32(capabilities + 4);\n\t\tif (max != 0 && count > max)\n\t\t\tcount = max;\n\n\t\tint alpha = MAGIC.rMem32(capabilities + 44);\n\t\tlong create = gpu.info(1000001");
+		source.append("000, 104);\n\t\tMAGIC.wMem64(create + 24, gpu.surface);\n\t\tMAGIC.wMem32(create + 32, count);\n\t\tMAGIC.wMem32(create + 36, format());\n\t\tMAGIC.wMem32(create + 44, imageWidth);\n\t\tMAGIC.wMem32(create + 48, imageHeight);\n\t\tMAGIC.wMem32(create + 52, 1);\n\t\tMAGIC.wMem");
+		source.append("32(create + 56, 2);\n\t\tint transform = MAGIC.rMem32(capabilities + 40);\n\t\tif (VK.ANDROID && (MAGIC.rMem32(capabilities + 36) & 1) != 0)\n\t\t\ttransform = 1;\n\n\t\tMAGIC.wMem32(create + 80, transform);\n\t\tMAGIC.wMem32(create + 84, alpha & -alpha);\n\t\tMAGIC.wMem32(c");
+		source.append("reate + 88, 2);\n\t\tMAGIC.wMem32(create + 92, 1);\n\t\tMAGIC.wMem64(create + 96, swapchain);\n\n\t\tlong out = gpu.allocate(8);\n\t\tint result = VK.vkCreateSwapchainKHR(gpu.device, create, 0, out);\n\t\trelease();\n\n\t\tif (result == OUT_OF_DATE)\n\t\t\treturn false;\n\n\t\tVulka");
+		source.append("nDevice.check(result);\n\t\tswapchain = MAGIC.rMem64(out);\n\t\tVulkanDevice.check(VK.vkGetSwapchainImagesKHR(gpu.device, swapchain, out, 0));\n\t\timages = new long[MAGIC.rMem32(out)];\n\t\tVulkanDevice.check(VK.vkGetSwapchainImagesKHR(gpu.device, swapchain, out, MA");
+		source.append("GIC.addr(images[0])));\n\n\t\t// Reacquiring the image guarantees its previous presentation wait has completed.\n\t\tlong info = gpu.info(9, 24);\n\t\tready = new long[images.length];\n\t\tfor (int i = 0; i < ready.length; i++)\n\t\t\tready[i] = semaphore(info, out);\n\n\t\ti");
+		source.append("f (available == 0)\n\t\t\tavailable = semaphore(info, out);\n\n\t\tviewWidth = imageWidth;\n\t\tviewHeight = imageHeight;\n\n\t\tif (VK.ANDROID)\n\t\t{\n\t\t\tVulkanWindow.viewport(imageWidth, imageHeight);\n\n\t\t\t// Match the touch viewport even when a panel draws at its own res");
+		source.append("olution.\n\t\t\tif ((long) imageWidth * h > (long) imageHeight * w)\n\t\t\t\tviewWidth = (int) ((long) imageHeight * w / h);\n\t\t\telse\n\t\t\t\tviewHeight = (int) ((long) imageWidth * h / w);\n\n\t\t\tleft = (imageWidth - viewWidth) / 2;\n\t\t\ttop = (imageHeight - viewHeight) / ");
+		source.append("2;\n\t\t}\n\n\t\twindowWidth = w;\n\t\twindowHeight = h;\n\t\tresize = false;\n\t\treturn true;\n\t}\n\n\tboolean acquire(int windowWidth, int windowHeight)\n\t{\n\t\tif (windowWidth <= 0 || windowHeight <= 0)\n\t\t\treturn false;\n\n\t\tif (swapchain == 0 || resize || windowWidth != this");
+		source.append(".windowWidth || windowHeight != this.windowHeight)\n\t\t\tif (!create(windowWidth, windowHeight))\n\t\t\t\treturn false;\n\n\t\tint result = VK.vkAcquireNextImageKHR(gpu.device, swapchain, -1L, available, 0, MAGIC.addr(index));\n\n\t\tif (result == OUT_OF_DATE || result =");
+		source.append("= SUBOPTIMAL)\n\t\t{\n\t\t\tresize = true;\n\t\t\treturn result == SUBOPTIMAL;\n\t\t}\n\n\t\tVulkanDevice.check(result);\n\t\treturn true;\n\t}\n\n\tvoid blit(long command, long image)\n\t{\n\t\t// Discard the old presentation contents and wait for acquisition at transfer.\n\t\tlong barri");
+		source.append("er = gpu.info(45, 72);\n\t\tMAGIC.wMem32(barrier + 20, TRANSFER_WRITE);\n\t\tMAGIC.wMem32(barrier + 28, 7);\n\t\tMAGIC.wMem32(barrier + 32, -1);\n\t\tMAGIC.wMem32(barrier + 36, -1);\n\t\tMAGIC.wMem64(barrier + 40, images[index]);\n\t\tMAGIC.wMem32(barrier + 48, 1);\n\t\tMAGIC");
+		source.append(".wMem32(barrier + 56, 1);\n\t\tMAGIC.wMem32(barrier + 64, 1);\n\t\tVK.vkCmdPipelineBarrier(command, TRANSFER, TRANSFER, 0, 0, 0, 0, 0, 1, barrier);\n\n\t\tif (viewWidth != imageWidth || viewHeight != imageHeight)\n\t\t{\n\t\t\tlong black = gpu.allocate(16);\n\t\t\tMAGIC.wMem3");
+		source.append("2(black + 12, 0x3F800000);\n\t\t\tVK.vkCmdClearColorImage(command, images[index], 7, black, 1, barrier + 48);\n\t\t\tMAGIC.wMem32(barrier + 16, TRANSFER_WRITE);\n\t\t\tMAGIC.wMem32(barrier + 24, 7);\n\t\t\tVK.vkCmdPipelineBarrier(command, TRANSFER, TRANSFER, 0, 0, 0, 0, ");
+		source.append("0, 1, barrier);\n\t\t}\n\n\t\tlong region = gpu.allocate(80);\n\t\tMAGIC.wMem32(region, 1);\n\t\tMAGIC.wMem32(region + 12, 1);\n\t\tMAGIC.wMem32(region + 28, width);\n\t\tMAGIC.wMem32(region + 32, height);\n\t\tMAGIC.wMem32(region + 36, 1);\n\t\tMAGIC.wMem32(region + 40, 1);\n\t\tMA");
+		source.append("GIC.wMem32(region + 52, 1);\n\t\tMAGIC.wMem32(region + 56, left);\n\t\tMAGIC.wMem32(region + 60, top);\n\t\tMAGIC.wMem32(region + 68, left + viewWidth);\n\t\tMAGIC.wMem32(region + 72, top + viewHeight);\n\t\tMAGIC.wMem32(region + 76, 1);\n\t\tVK.vkCmdBlitImage(command, ima");
+		source.append("ge, 6, images[index], 7, 1, region, 0);\n\n\t\tMAGIC.wMem32(barrier + 16, TRANSFER_WRITE);\n\t\tMAGIC.wMem32(barrier + 20, 0);\n\t\tMAGIC.wMem32(barrier + 24, 7);\n\t\tMAGIC.wMem32(barrier + 28, PRESENT);\n\t\tVK.vkCmdPipelineBarrier(command, TRANSFER, 0x2000, 0, 0, 0, 0");
+		source.append(", 0, 1, barrier);\n\t}\n\n\tvoid submit(long command)\n\t{\n\t\tint stage = TRANSFER;\n\t\tlong submit = gpu.info(4, 72);\n\t\tMAGIC.wMem32(submit + 16, 1);\n\t\tMAGIC.wMem64(submit + 24, MAGIC.addr(available));\n\t\tMAGIC.wMem64(submit + 32, MAGIC.addr(stage));\n\t\tMAGIC.wMem32");
+		source.append("(submit + 40, 1);\n\t\tMAGIC.wMem64(submit + 48, MAGIC.addr(command));\n\t\tMAGIC.wMem32(submit + 56, 1);\n\t\tMAGIC.wMem64(submit + 64, MAGIC.addr(ready[index]));\n\t\tVulkanDevice.check(VK.vkQueueSubmit(gpu.queue, 1, submit, 0));\n\n\t\tlong present = gpu.info(10000010");
+		source.append("01, 64);\n\t\tMAGIC.wMem32(present + 16, 1);\n\t\tMAGIC.wMem64(present + 24, MAGIC.addr(ready[index]));\n\t\tMAGIC.wMem32(present + 32, 1);\n\t\tMAGIC.wMem64(present + 40, MAGIC.addr(swapchain));\n\t\tMAGIC.wMem64(present + 48, MAGIC.addr(index));\n\t\tint result = VK.vkQu");
+		source.append("euePresentKHR(gpu.queue, present);\n\n\t\tif (result == OUT_OF_DATE || result == SUBOPTIMAL)\n\t\t\tresize = true;\n\t\telse\n\t\t\tVulkanDevice.check(result);\n\t}\n\n\tprivate void release()\n\t{\n\t\tif (ready != null)\n\t\t{\n\t\t\tfor (int i = 0; i < ready.length; i++)\n\t\t\t\tVK.vkDes");
+		source.append("troySemaphore(gpu.device, ready[i], 0);\n\n\t\t\tready = null;\n\t\t}\n\n\t\tif (swapchain != 0)\n\t\t\tVK.vkDestroySwapchainKHR(gpu.device, swapchain, 0);\n\n\t\tswapchain = 0;\n\t\timages = null;\n\t}\n\n\tvoid close()\n\t{\n\t\trelease();\n\n\t\tif (available != 0)\n\t\t\tVK.vkDestroySemaphor");
+		source.append("e(gpu.device, available, 0);\n\n\t\tavailable = 0;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file194()
+	{
+		StringBuilder source = new StringBuilder(5093);
+		source.append("package java.vulkan;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\nfinal class VulkanTarget\n{\n\tprivate final long[] images = new long[2], views = new long[2], memory = new long[2];\n\tprivate final VulkanDevice gpu;\n\tprivate final int width, height;\n\tlong");
+		source.append(" pass, framebuffer;\n\n\tVulkanTarget(VulkanDevice gpu, int width, int height)\n\t{\n\t\tthis.gpu = gpu;\n\t\tthis.width = width;\n\t\tthis.height = height;\n\t}\n\n\tprivate void image(int index, int format, int usage, int aspect)\n\t{\n\t\tlong create = gpu.info(14, 88);\n\t\tMAG");
+		source.append("IC.wMem32(create + 20, 1);\n\t\tMAGIC.wMem32(create + 24, format);\n\t\tMAGIC.wMem32(create + 28, width);\n\t\tMAGIC.wMem32(create + 32, height);\n\t\tMAGIC.wMem32(create + 36, 1);\n\t\tMAGIC.wMem32(create + 40, 1);\n\t\tMAGIC.wMem32(create + 44, 1);\n\t\tMAGIC.wMem32(create ");
+		source.append("+ 48, 1);\n\t\tMAGIC.wMem32(create + 56, usage);\n\t\tVulkanDevice.check(VK.vkCreateImage(gpu.device, create, 0, MAGIC.addr(images[index])));\n\t\tmemory[index] = gpu.bind(images[index], true, 1);\n\n\t\tlong view = gpu.info(15, 80);\n\t\tMAGIC.wMem64(view + 24, images[i");
+		source.append("ndex]);\n\t\tMAGIC.wMem32(view + 32, 1);\n\t\tMAGIC.wMem32(view + 36, format);\n\t\tMAGIC.wMem32(view + 56, aspect);\n\t\tMAGIC.wMem32(view + 64, 1);\n\t\tMAGIC.wMem32(view + 72, 1);\n\t\tVulkanDevice.check(VK.vkCreateImageView(gpu.device, view, 0, MAGIC.addr(views[index])");
+		source.append("));\n\t}\n\n\tprivate void attachment(long address, int format, int store, int layout)\n\t{\n\t\tMAGIC.wMem32(address + 4, format);\n\t\tMAGIC.wMem32(address + 8, 1);\n\t\tMAGIC.wMem32(address + 12, 1);\n\t\tMAGIC.wMem32(address + 16, store);\n\t\tMAGIC.wMem32(address + 20, 2)");
+		source.append(";\n\t\tMAGIC.wMem32(address + 24, 1);\n\t\tMAGIC.wMem32(address + 32, layout);\n\t}\n\n\tvoid create(int color, boolean depthTest)\n\t{\n\t\timage(0, color, 0x11, 1);\n\n\t\tlong attachments = gpu.allocate(72);\n\t\tattachment(attachments, color, 0, 6);\n\n\t\tlong references = gpu");
+		source.append(".allocate(16);\n\t\tMAGIC.wMem32(references + 4, 2);\n\n\t\tlong subpass = gpu.allocate(72);\n\t\tMAGIC.wMem32(subpass + 24, 1);\n\t\tMAGIC.wMem64(subpass + 32, references);\n\n\t\tif (depthTest)\n\t\t{\n\t\t\t// Prefer D32, falling back to X8_D24 on devices without D32 attachme");
+		source.append("nts.\n\t\t\tlong properties = gpu.allocate(12);\n\t\t\tVK.vkGetPhysicalDeviceFormatProperties(gpu.physical, 126, properties);\n\t\t\tint depth = (MAGIC.rMem32(properties + 4) & 0x200) != 0 ? 126 : 125;\n\n\t\t\timage(1, depth, 0x20, 2);\n\t\t\tattachment(attachments + 36, dep");
+		source.append("th, 1, 3);\n\t\t\tMAGIC.wMem32(references + 8, 1);\n\t\t\tMAGIC.wMem32(references + 12, 3);\n\t\t\tMAGIC.wMem64(subpass + 48, references + 8);\n\t\t}\n\n\t\t// Make color attachment writes visible to the transfer after the pass.\n\t\tlong dependency = gpu.allocate(28);\n\t\tMAGIC");
+		source.append(".wMem32(dependency + 4, -1);\n\t\tMAGIC.wMem32(dependency + 8, 0x400);\n\t\tMAGIC.wMem32(dependency + 12, 0x1000);\n\t\tMAGIC.wMem32(dependency + 16, 0x100);\n\t\tMAGIC.wMem32(dependency + 20, 0x800);\n\n\t\tlong create = gpu.info(38, 64);\n\t\tMAGIC.wMem32(create + 20, dep");
+		source.append("thTest ? 2 : 1);\n\t\tMAGIC.wMem64(create + 24, attachments);\n\t\tMAGIC.wMem32(create + 32, 1);\n\t\tMAGIC.wMem64(create + 40, subpass);\n\t\tMAGIC.wMem32(create + 48, 1);\n\t\tMAGIC.wMem64(create + 56, dependency);\n\t\tlong out = gpu.allocate(8);\n\t\tVulkanDevice.check(VK");
+		source.append(".vkCreateRenderPass(gpu.device, create, 0, out));\n\t\tpass = MAGIC.rMem64(out);\n\n\t\tlong frame = gpu.info(37, 64);\n\t\tMAGIC.wMem64(frame + 24, pass);\n\t\tMAGIC.wMem32(frame + 32, depthTest ? 2 : 1);\n\t\tMAGIC.wMem64(frame + 40, MAGIC.addr(views[0]));\n\t\tMAGIC.wMem");
+		source.append("32(frame + 48, width);\n\t\tMAGIC.wMem32(frame + 52, height);\n\t\tMAGIC.wMem32(frame + 56, 1);\n\t\tVulkanDevice.check(VK.vkCreateFramebuffer(gpu.device, frame, 0, out));\n\t\tframebuffer = MAGIC.rMem64(out);\n\t}\n\n\tvoid begin(long command, int color)\n\t{\n\t\tlong values");
+		source.append(" = gpu.allocate(32);\n\t\tMAGIC.wMem32(values, Float.floatToRawIntBits((color >> 16 & 255) / 255f));\n\t\tMAGIC.wMem32(values + 4, Float.floatToRawIntBits((color >> 8 & 255) / 255f));\n\t\tMAGIC.wMem32(values + 8, Float.floatToRawIntBits((color & 255) / 255f));\n\t\t");
+		source.append("MAGIC.wMem32(values + 12, 0x3F800000);\n\t\tMAGIC.wMem32(values + 16, 0x3F800000);\n\n\t\tlong begin = gpu.info(43, 64);\n\t\tMAGIC.wMem64(begin + 16, pass);\n\t\tMAGIC.wMem64(begin + 24, framebuffer);\n\t\tMAGIC.wMem32(begin + 40, width);\n\t\tMAGIC.wMem32(begin + 44, heig");
+		source.append("ht);\n\t\tMAGIC.wMem32(begin + 48, views[1] == 0 ? 1 : 2);\n\t\tMAGIC.wMem64(begin + 56, values);\n\t\tVK.vkCmdBeginRenderPass(command, begin, 0);\n\t}\n\n\tlong color()\n\t{\n\t\treturn images[0];\n\t}\n\n\tvoid copy(long command, long buffer)\n\t{\n\t\tlong region = gpu.allocate(56");
+		source.append(");\n\t\tMAGIC.wMem32(region + 16, 1);\n\t\tMAGIC.wMem32(region + 28, 1);\n\t\tMAGIC.wMem32(region + 44, width);\n\t\tMAGIC.wMem32(region + 48, height);\n\t\tMAGIC.wMem32(region + 52, 1);\n\t\tVK.vkCmdCopyImageToBuffer(command, images[0], 6, buffer, 1, region);\n\n\t\tlong barr");
+		source.append("ier = gpu.info(46, 24);\n\t\tMAGIC.wMem32(barrier + 16, 0x1000);\n\t\tMAGIC.wMem32(barrier + 20, 0x2000);\n\t\tVK.vkCmdPipelineBarrier(command, 0x1000, 0x4000, 0, 1, barrier, 0, 0, 0, 0);\n\t}\n\n\tvoid close()\n\t{\n\t\tVK.vkDestroyFramebuffer(gpu.device, framebuffer, 0);\n");
+		source.append("\t\tVK.vkDestroyRenderPass(gpu.device, pass, 0);\n\n\t\tfor (int i = 0; i < images.length; i++)\n\t\t{\n\t\t\tVK.vkDestroyImageView(gpu.device, views[i], 0);\n\t\t\tVK.vkDestroyImage(gpu.device, images[i], 0);\n\t\t\tVK.vkFreeMemory(gpu.device, memory[i], 0);\n\t\t}\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file195()
+	{
+		StringBuilder source = new StringBuilder(939);
+		source.append("package java.platform;\n\nimport java.vulkan.*;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\npublic final class VulkanWindow implements VulkanSurface\n{\n\tprivate final long handle;\n\n\tpublic VulkanWindow()\n\t{\n\t\tthis(WindowBackend.handle());\n\t}\n\n\tpublic Vul");
+		source.append("kanWindow(long handle)\n\t{\n\t\tthis.handle = handle;\n\t}\n\n\t@Import(\"kernel32.dll\")\n\tprivate static native long GetModuleHandleW(long module);\n\n\tstatic long generation()\n\t{\n\t\treturn 1;\n\t}\n\n\tpublic static void viewport(int width, int height)\n\t{\n\t}\n\n\t@Override\n\t");
+		source.append("public String extension()\n\t{\n\t\treturn \"VK_KHR_win32_surface\";\n\t}\n\n\t@Override\n\tpublic long create(VulkanDevice gpu)\n\t{\n\t\tlong create = gpu.info(1000009000, 40);\n\t\tMAGIC.wMem64(create + 24, GetModuleHandleW(0));\n\t\tMAGIC.wMem64(create + 32, handle);\n\t\tlong o");
+		source.append("ut = gpu.allocate(8);\n\t\tVulkanDevice.check(VK.vkCreateWin32SurfaceKHR(gpu.instance, create, 0, out));\n\t\treturn MAGIC.rMem64(out);\n\t}\n\n\t@Override\n\tpublic void close()\n\t{\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file196()
+	{
+		StringBuilder source = new StringBuilder(10206);
+		source.append("package java.vulkan;\n\n/**\n * Generated by generate.py from the Vulkan registry.\n *\n * @author Konloch\n * @date 12/21/2026\n */\npublic final class VK\n{\n\tstatic final boolean PORTABILITY = false, ANDROID = false;\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static nati");
+		source.append("ve int vkEnumerateInstanceExtensionProperties(long pLayerName, long pPropertyCount,\n\t\t\tlong pProperties);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkEnumerateDeviceExtensionProperties(long physicalDevice, long pLayerName,\n\t\t\tlong pPropertyCount");
+		source.append(", long pProperties);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkCreateInstance(long pCreateInfo, long pAllocator, long pInstance);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkDestroyInstance(long instance, long pAllocator);\n\n\t@Import");
+		source.append("(\"vulkan-1.dll\")\n\tpublic static native int vkEnumeratePhysicalDevices(long instance, long pPhysicalDeviceCount,\n\t\t\tlong pPhysicalDevices);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkGetPhysicalDeviceProperties(long physicalDevice, long pProper");
+		source.append("ties);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkGetPhysicalDeviceQueueFamilyProperties(long physicalDevice,\n\t\t\tlong pQueueFamilyPropertyCount, long pQueueFamilyProperties);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkGetPhysicalDe");
+		source.append("viceMemoryProperties(long physicalDevice, long pMemoryProperties);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkGetPhysicalDeviceFormatProperties(long physicalDevice, int format,\n\t\t\tlong pFormatProperties);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic stat");
+		source.append("ic native int vkCreateDevice(long physicalDevice, long pCreateInfo, long pAllocator, long pDevice);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkDestroyDevice(long device, long pAllocator);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vk");
+		source.append("GetDeviceQueue(long device, int queueFamilyIndex, int queueIndex, long pQueue);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkCreateBuffer(long device, long pCreateInfo, long pAllocator, long pBuffer);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static nati");
+		source.append("ve void vkGetBufferMemoryRequirements(long device, long buffer, long pMemoryRequirements);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkBindBufferMemory(long device, long buffer, long memory, long memoryOffset);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic ");
+		source.append("static native void vkDestroyBuffer(long device, long buffer, long pAllocator);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkAllocateMemory(long device, long pAllocateInfo, long pAllocator, long pMemory);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static n");
+		source.append("ative void vkFreeMemory(long device, long memory, long pAllocator);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkMapMemory(long device, long memory, long offset, long size, int flags, long ppData);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native ");
+		source.append("void vkUnmapMemory(long device, long memory);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkCreateImage(long device, long pCreateInfo, long pAllocator, long pImage);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkDestroyImage(long device, ");
+		source.append("long image, long pAllocator);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkGetImageMemoryRequirements(long device, long image, long pMemoryRequirements);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkBindImageMemory(long device, long ima");
+		source.append("ge, long memory, long memoryOffset);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkCreateImageView(long device, long pCreateInfo, long pAllocator, long pView);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkDestroyImageView(long device, lo");
+		source.append("ng imageView, long pAllocator);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkCreateRenderPass(long device, long pCreateInfo, long pAllocator, long pRenderPass);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkDestroyRenderPass(long device,");
+		source.append(" long renderPass, long pAllocator);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkCreateFramebuffer(long device, long pCreateInfo, long pAllocator, long pFramebuffer);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkDestroyFramebuffer(long ");
+		source.append("device, long framebuffer, long pAllocator);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkCreateShaderModule(long device, long pCreateInfo, long pAllocator,\n\t\t\tlong pShaderModule);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkDestroyShad");
+		source.append("erModule(long device, long shaderModule, long pAllocator);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkCreateGraphicsPipelines(long device, long pipelineCache, int createInfoCount,\n\t\t\tlong pCreateInfos, long pAllocator, long pPipelines);\n\n\t@Impo");
+		source.append("rt(\"vulkan-1.dll\")\n\tpublic static native void vkDestroyPipeline(long device, long pipeline, long pAllocator);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkCreatePipelineLayout(long device, long pCreateInfo, long pAllocator,\n\t\t\tlong pPipelineLayou");
+		source.append("t);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkDestroyPipelineLayout(long device, long pipelineLayout, long pAllocator);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkCreateDescriptorSetLayout(long device, long pCreateInfo, long pAlloc");
+		source.append("ator,\n\t\t\tlong pSetLayout);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkDestroyDescriptorSetLayout(long device, long descriptorSetLayout, long pAllocator);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkCreateDescriptorPool(long device, l");
+		source.append("ong pCreateInfo, long pAllocator,\n\t\t\tlong pDescriptorPool);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkDestroyDescriptorPool(long device, long descriptorPool, long pAllocator);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkAllocateDesc");
+		source.append("riptorSets(long device, long pAllocateInfo, long pDescriptorSets);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkUpdateDescriptorSets(long device, int descriptorWriteCount, long pDescriptorWrites,\n\t\t\tint descriptorCopyCount, long pDescriptorCopie");
+		source.append("s);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkCreateCommandPool(long device, long pCreateInfo, long pAllocator, long pCommandPool);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkDestroyCommandPool(long device, long commandPool, long p");
+		source.append("Allocator);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkAllocateCommandBuffers(long device, long pAllocateInfo, long pCommandBuffers);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkBeginCommandBuffer(long commandBuffer, long pBeginInfo);");
+		source.append("\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkEndCommandBuffer(long commandBuffer);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkCmdBeginRenderPass(long commandBuffer, long pRenderPassBegin, int contents);\n\n\t@Import(\"vulkan-1.dll\")\n\tpub");
+		source.append("lic static native void vkCmdEndRenderPass(long commandBuffer);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkCmdBindPipeline(long commandBuffer, int pipelineBindPoint, long pipeline);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkCmdBind");
+		source.append("DescriptorSets(long commandBuffer, int pipelineBindPoint, long layout,\n\t\t\tint firstSet, int descriptorSetCount, long pDescriptorSets, int dynamicOffsetCount, long pDynamicOffsets);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkCmdDraw(long comman");
+		source.append("dBuffer, int vertexCount, int instanceCount, int firstVertex,\n\t\t\tint firstInstance);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkCmdCopyImageToBuffer(long commandBuffer, long srcImage, int srcImageLayout,\n\t\t\tlong dstBuffer, int regionCount, lon");
+		source.append("g pRegions);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkCmdPipelineBarrier(long commandBuffer, int srcStageMask, int dstStageMask,\n\t\t\tint dependencyFlags, int memoryBarrierCount, long pMemoryBarriers, int bufferMemoryBarrierCount,\n\t\t\tlong pBuf");
+		source.append("ferMemoryBarriers, int imageMemoryBarrierCount, long pImageMemoryBarriers);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkQueueSubmit(long queue, int submitCount, long pSubmits, long fence);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkQu");
+		source.append("eueWaitIdle(long queue);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkDeviceWaitIdle(long device);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native long vkGetInstanceProcAddr(long instance, long pName);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static nat");
+		source.append("ive void vkDestroySurfaceKHR(long instance, long surface, long pAllocator);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkGetPhysicalDeviceSurfaceSupportKHR(long physicalDevice, int queueFamilyIndex,\n\t\t\tlong surface, long pSupported);\n\n\t@Import(\"v");
+		source.append("ulkan-1.dll\")\n\tpublic static native int vkGetPhysicalDeviceSurfaceCapabilitiesKHR(long physicalDevice, long surface,\n\t\t\tlong pSurfaceCapabilities);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkGetPhysicalDeviceSurfaceFormatsKHR(long physicalDevic");
+		source.append("e, long surface,\n\t\t\tlong pSurfaceFormatCount, long pSurfaceFormats);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkCreateSwapchainKHR(long device, long pCreateInfo, long pAllocator, long pSwapchain);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native");
+		source.append(" void vkDestroySwapchainKHR(long device, long swapchain, long pAllocator);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkGetSwapchainImagesKHR(long device, long swapchain, long pSwapchainImageCount,\n\t\t\tlong pSwapchainImages);\n\n\t@Import(\"vulkan-1.d");
+		source.append("ll\")\n\tpublic static native int vkAcquireNextImageKHR(long device, long swapchain, long timeout, long semaphore,\n\t\t\tlong fence, long pImageIndex);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkQueuePresentKHR(long queue, long pPresentInfo);\n\n\t@Impo");
+		source.append("rt(\"vulkan-1.dll\")\n\tpublic static native int vkCreateSemaphore(long device, long pCreateInfo, long pAllocator, long pSemaphore);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkDestroySemaphore(long device, long semaphore, long pAllocator);\n\n\t@Impo");
+		source.append("rt(\"vulkan-1.dll\")\n\tpublic static native void vkCmdBlitImage(long commandBuffer, long srcImage, int srcImageLayout, long dstImage,\n\t\t\tint dstImageLayout, int regionCount, long pRegions, int filter);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native void vkC");
+		source.append("mdClearColorImage(long commandBuffer, long image, int imageLayout, long pColor,\n\t\t\tint rangeCount, long pRanges);\n\n\t@Import(\"vulkan-1.dll\")\n\tpublic static native int vkCreateWin32SurfaceKHR(long instance, long pCreateInfo, long pAllocator,\n\t\t\tlong pSurfac");
+		source.append("e);\n}\n");
+		return source.toString();
+	}
+
+	private static String file197()
+	{
+		StringBuilder source = new StringBuilder(704);
+		source.append("package java.platform;\n\nimport java.vulkan.*;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\npublic final class VulkanWindow implements VulkanSurface\n{\n\tstatic long generation()\n\t{\n\t\treturn 1;\n\t}\n\n\tpublic static void viewport(int width, int height)\n\t{\n\t}");
+		source.append("\n\n\t@Override\n\tpublic String extension()\n\t{\n\t\treturn \"VK_KHR_xlib_surface\";\n\t}\n\n\t@Override\n\tpublic long create(VulkanDevice gpu)\n\t{\n\t\tlong create = gpu.info(1000004000, 40);\n\t\tMAGIC.wMem64(create + 24, LinWindow.display);\n\t\tMAGIC.wMem64(create + 32, LinWin");
+		source.append("dow.window);\n\t\tlong out = gpu.allocate(8);\n\t\tVulkanDevice.check(VK.vkCreateXlibSurfaceKHR(gpu.instance, create, 0, out));\n\t\treturn MAGIC.rMem64(out);\n\t}\n\n\t@Override\n\tpublic void close()\n\t{\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file198()
+	{
+		StringBuilder source = new StringBuilder(10346);
+		source.append("package java.vulkan;\n\n/**\n * Generated by generate.py from the Vulkan registry.\n *\n * @author Konloch\n * @date 12/21/2026\n */\npublic final class VK\n{\n\tstatic final boolean PORTABILITY = false, ANDROID = false;\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static na");
+		source.append("tive int vkEnumerateInstanceExtensionProperties(long pLayerName, long pPropertyCount,\n\t\t\tlong pProperties);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkEnumerateDeviceExtensionProperties(long physicalDevice, long pLayerName,\n\t\t\tlong pPropertyC");
+		source.append("ount, long pProperties);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkCreateInstance(long pCreateInfo, long pAllocator, long pInstance);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkDestroyInstance(long instance, long pAllocator);\n\n");
+		source.append("\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkEnumeratePhysicalDevices(long instance, long pPhysicalDeviceCount,\n\t\t\tlong pPhysicalDevices);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkGetPhysicalDeviceProperties(long physicalDevice, ");
+		source.append("long pProperties);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkGetPhysicalDeviceQueueFamilyProperties(long physicalDevice,\n\t\t\tlong pQueueFamilyPropertyCount, long pQueueFamilyProperties);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void");
+		source.append(" vkGetPhysicalDeviceMemoryProperties(long physicalDevice, long pMemoryProperties);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkGetPhysicalDeviceFormatProperties(long physicalDevice, int format,\n\t\t\tlong pFormatProperties);\n\n\t@Import(\"libvulkan");
+		source.append(".so.1\")\n\tpublic static native int vkCreateDevice(long physicalDevice, long pCreateInfo, long pAllocator, long pDevice);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkDestroyDevice(long device, long pAllocator);\n\n\t@Import(\"libvulkan.so.1\")\n\tpubl");
+		source.append("ic static native void vkGetDeviceQueue(long device, int queueFamilyIndex, int queueIndex, long pQueue);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkCreateBuffer(long device, long pCreateInfo, long pAllocator, long pBuffer);\n\n\t@Import(\"libvulka");
+		source.append("n.so.1\")\n\tpublic static native void vkGetBufferMemoryRequirements(long device, long buffer, long pMemoryRequirements);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkBindBufferMemory(long device, long buffer, long memory, long memoryOffset);\n\n\t@I");
+		source.append("mport(\"libvulkan.so.1\")\n\tpublic static native void vkDestroyBuffer(long device, long buffer, long pAllocator);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkAllocateMemory(long device, long pAllocateInfo, long pAllocator, long pMemory);\n\n\t@Impor");
+		source.append("t(\"libvulkan.so.1\")\n\tpublic static native void vkFreeMemory(long device, long memory, long pAllocator);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkMapMemory(long device, long memory, long offset, long size, int flags, long ppData);\n\n\t@Import(");
+		source.append("\"libvulkan.so.1\")\n\tpublic static native void vkUnmapMemory(long device, long memory);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkCreateImage(long device, long pCreateInfo, long pAllocator, long pImage);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic sta");
+		source.append("tic native void vkDestroyImage(long device, long image, long pAllocator);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkGetImageMemoryRequirements(long device, long image, long pMemoryRequirements);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static na");
+		source.append("tive int vkBindImageMemory(long device, long image, long memory, long memoryOffset);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkCreateImageView(long device, long pCreateInfo, long pAllocator, long pView);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic s");
+		source.append("tatic native void vkDestroyImageView(long device, long imageView, long pAllocator);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkCreateRenderPass(long device, long pCreateInfo, long pAllocator, long pRenderPass);\n\n\t@Import(\"libvulkan.so.1\")\n\tpu");
+		source.append("blic static native void vkDestroyRenderPass(long device, long renderPass, long pAllocator);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkCreateFramebuffer(long device, long pCreateInfo, long pAllocator, long pFramebuffer);\n\n\t@Import(\"libvulkan.");
+		source.append("so.1\")\n\tpublic static native void vkDestroyFramebuffer(long device, long framebuffer, long pAllocator);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkCreateShaderModule(long device, long pCreateInfo, long pAllocator,\n\t\t\tlong pShaderModule);\n\n\t@I");
+		source.append("mport(\"libvulkan.so.1\")\n\tpublic static native void vkDestroyShaderModule(long device, long shaderModule, long pAllocator);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkCreateGraphicsPipelines(long device, long pipelineCache, int createInfoCount");
+		source.append(",\n\t\t\tlong pCreateInfos, long pAllocator, long pPipelines);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkDestroyPipeline(long device, long pipeline, long pAllocator);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkCreatePipelineLayout(");
+		source.append("long device, long pCreateInfo, long pAllocator,\n\t\t\tlong pPipelineLayout);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkDestroyPipelineLayout(long device, long pipelineLayout, long pAllocator);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native ");
+		source.append("int vkCreateDescriptorSetLayout(long device, long pCreateInfo, long pAllocator,\n\t\t\tlong pSetLayout);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkDestroyDescriptorSetLayout(long device, long descriptorSetLayout, long pAllocator);\n\n\t@Import(\"li");
+		source.append("bvulkan.so.1\")\n\tpublic static native int vkCreateDescriptorPool(long device, long pCreateInfo, long pAllocator,\n\t\t\tlong pDescriptorPool);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkDestroyDescriptorPool(long device, long descriptorPool, long");
+		source.append(" pAllocator);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkAllocateDescriptorSets(long device, long pAllocateInfo, long pDescriptorSets);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkUpdateDescriptorSets(long device, int descriptorW");
+		source.append("riteCount, long pDescriptorWrites,\n\t\t\tint descriptorCopyCount, long pDescriptorCopies);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkCreateCommandPool(long device, long pCreateInfo, long pAllocator, long pCommandPool);\n\n\t@Import(\"libvulkan.so.1");
+		source.append("\")\n\tpublic static native void vkDestroyCommandPool(long device, long commandPool, long pAllocator);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkAllocateCommandBuffers(long device, long pAllocateInfo, long pCommandBuffers);\n\n\t@Import(\"libvulkan");
+		source.append(".so.1\")\n\tpublic static native int vkBeginCommandBuffer(long commandBuffer, long pBeginInfo);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkEndCommandBuffer(long commandBuffer);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkCmdBeginRen");
+		source.append("derPass(long commandBuffer, long pRenderPassBegin, int contents);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkCmdEndRenderPass(long commandBuffer);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkCmdBindPipeline(long commandBuffer, i");
+		source.append("nt pipelineBindPoint, long pipeline);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkCmdBindDescriptorSets(long commandBuffer, int pipelineBindPoint, long layout,\n\t\t\tint firstSet, int descriptorSetCount, long pDescriptorSets, int dynamicOffsetCo");
+		source.append("unt, long pDynamicOffsets);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkCmdDraw(long commandBuffer, int vertexCount, int instanceCount, int firstVertex,\n\t\t\tint firstInstance);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkCmdCopyIm");
+		source.append("ageToBuffer(long commandBuffer, long srcImage, int srcImageLayout,\n\t\t\tlong dstBuffer, int regionCount, long pRegions);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkCmdPipelineBarrier(long commandBuffer, int srcStageMask, int dstStageMask,\n\t\t\ti");
+		source.append("nt dependencyFlags, int memoryBarrierCount, long pMemoryBarriers, int bufferMemoryBarrierCount,\n\t\t\tlong pBufferMemoryBarriers, int imageMemoryBarrierCount, long pImageMemoryBarriers);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkQueueSubmit(lon");
+		source.append("g queue, int submitCount, long pSubmits, long fence);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkQueueWaitIdle(long queue);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkDeviceWaitIdle(long device);\n\n\t@Import(\"libvulkan.so.1\")\n\tpubl");
+		source.append("ic static native long vkGetInstanceProcAddr(long instance, long pName);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkDestroySurfaceKHR(long instance, long surface, long pAllocator);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkGetPh");
+		source.append("ysicalDeviceSurfaceSupportKHR(long physicalDevice, int queueFamilyIndex,\n\t\t\tlong surface, long pSupported);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkGetPhysicalDeviceSurfaceCapabilitiesKHR(long physicalDevice, long surface,\n\t\t\tlong pSurface");
+		source.append("Capabilities);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkGetPhysicalDeviceSurfaceFormatsKHR(long physicalDevice, long surface,\n\t\t\tlong pSurfaceFormatCount, long pSurfaceFormats);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkCreate");
+		source.append("SwapchainKHR(long device, long pCreateInfo, long pAllocator, long pSwapchain);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkDestroySwapchainKHR(long device, long swapchain, long pAllocator);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native in");
+		source.append("t vkGetSwapchainImagesKHR(long device, long swapchain, long pSwapchainImageCount,\n\t\t\tlong pSwapchainImages);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkAcquireNextImageKHR(long device, long swapchain, long timeout, long semaphore,\n\t\t\tlong fen");
+		source.append("ce, long pImageIndex);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkQueuePresentKHR(long queue, long pPresentInfo);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkCreateSemaphore(long device, long pCreateInfo, long pAllocator, long pSe");
+		source.append("maphore);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkDestroySemaphore(long device, long semaphore, long pAllocator);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkCmdBlitImage(long commandBuffer, long srcImage, int srcImageLayout,");
+		source.append(" long dstImage,\n\t\t\tint dstImageLayout, int regionCount, long pRegions, int filter);\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native void vkCmdClearColorImage(long commandBuffer, long image, int imageLayout, long pColor,\n\t\t\tint rangeCount, long pRanges);");
+		source.append("\n\n\t@Import(\"libvulkan.so.1\")\n\tpublic static native int vkCreateXlibSurfaceKHR(long instance, long pCreateInfo, long pAllocator, long pSurface);\n}\n");
+		return source.toString();
+	}
+
+	private static String file199()
+	{
+		StringBuilder source = new StringBuilder(1113);
+		source.append("package java.platform;\n\nimport java.vulkan.*;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\npublic final class VulkanWindow implements VulkanSurface\n{\n\tprivate long view;\n\n\tstatic long generation()\n\t{\n\t\treturn 1;\n\t}\n\n\tpublic static void viewport(int wid");
+		source.append("th, int height)\n\t{\n\t}\n\n\t@Override\n\tpublic String extension()\n\t{\n\t\treturn \"VK_EXT_metal_surface\";\n\t}\n\n\t@Override\n\tpublic long create(VulkanDevice gpu)\n\t{\n\t\tNativeLibrary.resolve(\"/System/Library/Frameworks/QuartzCore.framework/QuartzCore\", \"kCAGravityCente");
+		source.append("r\");\n\t\tview = MacWindow.view;\n\t\tlong layer = MacWindow.send(MacWindow.type(\"CAMetalLayer\"), \"layer\");\n\t\tMacWindow.send(view, \"setLayer:\", layer);\n\t\tMacWindow.send(view, \"setWantsLayer:\", 1);\n\n\t\tlong create = gpu.info(1000217000, 32);\n\t\tMAGIC.wMem64(create");
+		source.append(" + 24, layer);\n\t\tlong out = gpu.allocate(8);\n\t\tVulkanDevice.check(VK.vkCreateMetalSurfaceEXT(gpu.instance, create, 0, out));\n\t\treturn MAGIC.rMem64(out);\n\t}\n\n\t@Override\n\tpublic void close()\n\t{\n\t\tif (view != 0 && view == MacWindow.view)\n\t\t{\n\t\t\tMacWindow.sen");
+		source.append("d(view, \"setWantsLayer:\", 0);\n\t\t\tMacWindow.send(view, \"setLayer:\", 0);\n\t\t}\n\n\t\tview = 0;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file200()
+	{
+		StringBuilder source = new StringBuilder(10565);
+		source.append("package java.vulkan;\n\n/**\n * Generated by generate.py from the Vulkan registry.\n *\n * @author Konloch\n * @date 12/21/2026\n */\npublic final class VK\n{\n\tstatic final boolean PORTABILITY = true, ANDROID = false;\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static ");
+		source.append("native int vkEnumerateInstanceExtensionProperties(long pLayerName, long pPropertyCount,\n\t\t\tlong pProperties);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkEnumerateDeviceExtensionProperties(long physicalDevice, long pLayerName,\n\t\t\tlong pProp");
+		source.append("ertyCount, long pProperties);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkCreateInstance(long pCreateInfo, long pAllocator, long pInstance);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkDestroyInstance(long instance, long pAl");
+		source.append("locator);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkEnumeratePhysicalDevices(long instance, long pPhysicalDeviceCount,\n\t\t\tlong pPhysicalDevices);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkGetPhysicalDeviceProperties(long");
+		source.append(" physicalDevice, long pProperties);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkGetPhysicalDeviceQueueFamilyProperties(long physicalDevice,\n\t\t\tlong pQueueFamilyPropertyCount, long pQueueFamilyProperties);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpu");
+		source.append("blic static native void vkGetPhysicalDeviceMemoryProperties(long physicalDevice, long pMemoryProperties);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkGetPhysicalDeviceFormatProperties(long physicalDevice, int format,\n\t\t\tlong pFormatPropert");
+		source.append("ies);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkCreateDevice(long physicalDevice, long pCreateInfo, long pAllocator, long pDevice);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkDestroyDevice(long device, long pAllocator);\n\n");
+		source.append("\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkGetDeviceQueue(long device, int queueFamilyIndex, int queueIndex, long pQueue);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkCreateBuffer(long device, long pCreateInfo, long pAllocat");
+		source.append("or, long pBuffer);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkGetBufferMemoryRequirements(long device, long buffer, long pMemoryRequirements);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkBindBufferMemory(long device, long b");
+		source.append("uffer, long memory, long memoryOffset);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkDestroyBuffer(long device, long buffer, long pAllocator);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkAllocateMemory(long device, long pAllo");
+		source.append("cateInfo, long pAllocator, long pMemory);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkFreeMemory(long device, long memory, long pAllocator);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkMapMemory(long device, long memory, lon");
+		source.append("g offset, long size, int flags, long ppData);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkUnmapMemory(long device, long memory);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkCreateImage(long device, long pCreateInfo, long pAl");
+		source.append("locator, long pImage);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkDestroyImage(long device, long image, long pAllocator);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkGetImageMemoryRequirements(long device, long image, long");
+		source.append(" pMemoryRequirements);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkBindImageMemory(long device, long image, long memory, long memoryOffset);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkCreateImageView(long device, long pCreat");
+		source.append("eInfo, long pAllocator, long pView);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkDestroyImageView(long device, long imageView, long pAllocator);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkCreateRenderPass(long device, long ");
+		source.append("pCreateInfo, long pAllocator, long pRenderPass);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkDestroyRenderPass(long device, long renderPass, long pAllocator);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkCreateFramebuffer(lon");
+		source.append("g device, long pCreateInfo, long pAllocator, long pFramebuffer);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkDestroyFramebuffer(long device, long framebuffer, long pAllocator);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkCre");
+		source.append("ateShaderModule(long device, long pCreateInfo, long pAllocator,\n\t\t\tlong pShaderModule);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkDestroyShaderModule(long device, long shaderModule, long pAllocator);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpubli");
+		source.append("c static native int vkCreateGraphicsPipelines(long device, long pipelineCache, int createInfoCount,\n\t\t\tlong pCreateInfos, long pAllocator, long pPipelines);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkDestroyPipeline(long device, long pipe");
+		source.append("line, long pAllocator);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkCreatePipelineLayout(long device, long pCreateInfo, long pAllocator,\n\t\t\tlong pPipelineLayout);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkDestroyPipelineLa");
+		source.append("yout(long device, long pipelineLayout, long pAllocator);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkCreateDescriptorSetLayout(long device, long pCreateInfo, long pAllocator,\n\t\t\tlong pSetLayout);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic stati");
+		source.append("c native void vkDestroyDescriptorSetLayout(long device, long descriptorSetLayout, long pAllocator);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkCreateDescriptorPool(long device, long pCreateInfo, long pAllocator,\n\t\t\tlong pDescriptorPool);\n\n");
+		source.append("\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkDestroyDescriptorPool(long device, long descriptorPool, long pAllocator);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkAllocateDescriptorSets(long device, long pAllocateInfo, long pD");
+		source.append("escriptorSets);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkUpdateDescriptorSets(long device, int descriptorWriteCount, long pDescriptorWrites,\n\t\t\tint descriptorCopyCount, long pDescriptorCopies);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic sta");
+		source.append("tic native int vkCreateCommandPool(long device, long pCreateInfo, long pAllocator, long pCommandPool);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkDestroyCommandPool(long device, long commandPool, long pAllocator);\n\n\t@Import(\"libvulkan.1.d");
+		source.append("ylib\")\n\tpublic static native int vkAllocateCommandBuffers(long device, long pAllocateInfo, long pCommandBuffers);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkBeginCommandBuffer(long commandBuffer, long pBeginInfo);\n\n\t@Import(\"libvulkan.1.dy");
+		source.append("lib\")\n\tpublic static native int vkEndCommandBuffer(long commandBuffer);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkCmdBeginRenderPass(long commandBuffer, long pRenderPassBegin, int contents);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static ");
+		source.append("native void vkCmdEndRenderPass(long commandBuffer);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkCmdBindPipeline(long commandBuffer, int pipelineBindPoint, long pipeline);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkCmdBindD");
+		source.append("escriptorSets(long commandBuffer, int pipelineBindPoint, long layout,\n\t\t\tint firstSet, int descriptorSetCount, long pDescriptorSets, int dynamicOffsetCount, long pDynamicOffsets);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkCmdDraw(long co");
+		source.append("mmandBuffer, int vertexCount, int instanceCount, int firstVertex,\n\t\t\tint firstInstance);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkCmdCopyImageToBuffer(long commandBuffer, long srcImage, int srcImageLayout,\n\t\t\tlong dstBuffer, int regionC");
+		source.append("ount, long pRegions);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkCmdPipelineBarrier(long commandBuffer, int srcStageMask, int dstStageMask,\n\t\t\tint dependencyFlags, int memoryBarrierCount, long pMemoryBarriers, int bufferMemoryBarrierCount");
+		source.append(",\n\t\t\tlong pBufferMemoryBarriers, int imageMemoryBarrierCount, long pImageMemoryBarriers);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkQueueSubmit(long queue, int submitCount, long pSubmits, long fence);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpubli");
+		source.append("c static native int vkQueueWaitIdle(long queue);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkDeviceWaitIdle(long device);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native long vkGetInstanceProcAddr(long instance, long pName);\n\n\t@Import(");
+		source.append("\"libvulkan.1.dylib\")\n\tpublic static native void vkDestroySurfaceKHR(long instance, long surface, long pAllocator);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkGetPhysicalDeviceSurfaceSupportKHR(long physicalDevice, int queueFamilyIndex,\n\t\t\t");
+		source.append("long surface, long pSupported);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkGetPhysicalDeviceSurfaceCapabilitiesKHR(long physicalDevice, long surface,\n\t\t\tlong pSurfaceCapabilities);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int v");
+		source.append("kGetPhysicalDeviceSurfaceFormatsKHR(long physicalDevice, long surface,\n\t\t\tlong pSurfaceFormatCount, long pSurfaceFormats);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkCreateSwapchainKHR(long device, long pCreateInfo, long pAllocator, long p");
+		source.append("Swapchain);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkDestroySwapchainKHR(long device, long swapchain, long pAllocator);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkGetSwapchainImagesKHR(long device, long swapchain, long p");
+		source.append("SwapchainImageCount,\n\t\t\tlong pSwapchainImages);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkAcquireNextImageKHR(long device, long swapchain, long timeout, long semaphore,\n\t\t\tlong fence, long pImageIndex);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpub");
+		source.append("lic static native int vkQueuePresentKHR(long queue, long pPresentInfo);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native int vkCreateSemaphore(long device, long pCreateInfo, long pAllocator, long pSemaphore);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic sta");
+		source.append("tic native void vkDestroySemaphore(long device, long semaphore, long pAllocator);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkCmdBlitImage(long commandBuffer, long srcImage, int srcImageLayout, long dstImage,\n\t\t\tint dstImageLayout, int reg");
+		source.append("ionCount, long pRegions, int filter);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic static native void vkCmdClearColorImage(long commandBuffer, long image, int imageLayout, long pColor,\n\t\t\tint rangeCount, long pRanges);\n\n\t@Import(\"libvulkan.1.dylib\")\n\tpublic sta");
+		source.append("tic native int vkCreateMetalSurfaceEXT(long instance, long pCreateInfo, long pAllocator,\n\t\t\tlong pSurface);\n}\n");
+		return source.toString();
+	}
+
+	private static String file201()
+	{
+		StringBuilder source = new StringBuilder(1218);
+		source.append("package java.platform;\n\nimport java.vulkan.*;\nimport kernel.android.Android;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\npublic final class VulkanWindow implements VulkanSurface\n{\n\tstatic long generation()\n\t{\n\t\tAndroid.lock();\n\n\t\ttry\n\t\t{\n\t\t\tlong state");
+		source.append(" = Android.state();\n\t\t\tif (MAGIC.rMem64(state + 8) == 0 || MAGIC.rMem64(state + 24) == 0)\n\t\t\t\treturn 0;\n\n\t\t\treturn MAGIC.rMem64(state + 56);\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tAndroid.unlock();\n\t\t}\n\t}\n\n\tpublic static void viewport(int width, int height)\n\t{\n\t\tWindowBack");
+		source.append("end.viewport(width, height);\n\t}\n\n\t@Override\n\tpublic String extension()\n\t{\n\t\treturn \"VK_KHR_android_surface\";\n\t}\n\n\t@Override\n\tpublic long create(VulkanDevice gpu)\n\t{\n\t\tlong create = gpu.info(1000008000, 32);\n\t\tlong out = gpu.allocate(8);\n\t\tAndroid.lock();\n");
+		source.append("\n\t\ttry\n\t\t{\n\t\t\tlong window = MAGIC.rMem64(Android.state() + 8);\n\t\t\tif (window == 0)\n\t\t\t\tthrow new VulkanException(\"Android window unavailable\");\n\n\t\t\t// Vulkan retains the native window until the surface is destroyed.\n\t\t\tMAGIC.wMem64(create + 24, window);\n\t");
+		source.append("\t\tVulkanDevice.check(VK.vkCreateAndroidSurfaceKHR(gpu.instance, create, 0, out));\n\t\t\treturn MAGIC.rMem64(out);\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tAndroid.unlock();\n\t\t}\n\t}\n\n\t@Override\n\tpublic void close()\n\t{\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file202()
+	{
+		StringBuilder source = new StringBuilder(10207);
+		source.append("package java.vulkan;\n\n/**\n * Generated by generate.py from the Vulkan registry.\n *\n * @author Konloch\n * @date 12/21/2026\n */\npublic final class VK\n{\n\tstatic final boolean PORTABILITY = false, ANDROID = true;\n\n\t@Import(\"libvulkan.so\")\n\tpublic static nativ");
+		source.append("e int vkEnumerateInstanceExtensionProperties(long pLayerName, long pPropertyCount,\n\t\t\tlong pProperties);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkEnumerateDeviceExtensionProperties(long physicalDevice, long pLayerName,\n\t\t\tlong pPropertyCount,");
+		source.append(" long pProperties);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkCreateInstance(long pCreateInfo, long pAllocator, long pInstance);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkDestroyInstance(long instance, long pAllocator);\n\n\t@Import(");
+		source.append("\"libvulkan.so\")\n\tpublic static native int vkEnumeratePhysicalDevices(long instance, long pPhysicalDeviceCount,\n\t\t\tlong pPhysicalDevices);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkGetPhysicalDeviceProperties(long physicalDevice, long pPropert");
+		source.append("ies);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkGetPhysicalDeviceQueueFamilyProperties(long physicalDevice,\n\t\t\tlong pQueueFamilyPropertyCount, long pQueueFamilyProperties);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkGetPhysicalDev");
+		source.append("iceMemoryProperties(long physicalDevice, long pMemoryProperties);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkGetPhysicalDeviceFormatProperties(long physicalDevice, int format,\n\t\t\tlong pFormatProperties);\n\n\t@Import(\"libvulkan.so\")\n\tpublic stati");
+		source.append("c native int vkCreateDevice(long physicalDevice, long pCreateInfo, long pAllocator, long pDevice);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkDestroyDevice(long device, long pAllocator);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkG");
+		source.append("etDeviceQueue(long device, int queueFamilyIndex, int queueIndex, long pQueue);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkCreateBuffer(long device, long pCreateInfo, long pAllocator, long pBuffer);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static nativ");
+		source.append("e void vkGetBufferMemoryRequirements(long device, long buffer, long pMemoryRequirements);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkBindBufferMemory(long device, long buffer, long memory, long memoryOffset);\n\n\t@Import(\"libvulkan.so\")\n\tpublic s");
+		source.append("tatic native void vkDestroyBuffer(long device, long buffer, long pAllocator);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkAllocateMemory(long device, long pAllocateInfo, long pAllocator, long pMemory);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static na");
+		source.append("tive void vkFreeMemory(long device, long memory, long pAllocator);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkMapMemory(long device, long memory, long offset, long size, int flags, long ppData);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native v");
+		source.append("oid vkUnmapMemory(long device, long memory);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkCreateImage(long device, long pCreateInfo, long pAllocator, long pImage);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkDestroyImage(long device, l");
+		source.append("ong image, long pAllocator);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkGetImageMemoryRequirements(long device, long image, long pMemoryRequirements);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkBindImageMemory(long device, long imag");
+		source.append("e, long memory, long memoryOffset);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkCreateImageView(long device, long pCreateInfo, long pAllocator, long pView);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkDestroyImageView(long device, lon");
+		source.append("g imageView, long pAllocator);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkCreateRenderPass(long device, long pCreateInfo, long pAllocator, long pRenderPass);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkDestroyRenderPass(long device, ");
+		source.append("long renderPass, long pAllocator);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkCreateFramebuffer(long device, long pCreateInfo, long pAllocator, long pFramebuffer);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkDestroyFramebuffer(long d");
+		source.append("evice, long framebuffer, long pAllocator);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkCreateShaderModule(long device, long pCreateInfo, long pAllocator,\n\t\t\tlong pShaderModule);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkDestroyShade");
+		source.append("rModule(long device, long shaderModule, long pAllocator);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkCreateGraphicsPipelines(long device, long pipelineCache, int createInfoCount,\n\t\t\tlong pCreateInfos, long pAllocator, long pPipelines);\n\n\t@Impor");
+		source.append("t(\"libvulkan.so\")\n\tpublic static native void vkDestroyPipeline(long device, long pipeline, long pAllocator);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkCreatePipelineLayout(long device, long pCreateInfo, long pAllocator,\n\t\t\tlong pPipelineLayout");
+		source.append(");\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkDestroyPipelineLayout(long device, long pipelineLayout, long pAllocator);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkCreateDescriptorSetLayout(long device, long pCreateInfo, long pAlloca");
+		source.append("tor,\n\t\t\tlong pSetLayout);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkDestroyDescriptorSetLayout(long device, long descriptorSetLayout, long pAllocator);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkCreateDescriptorPool(long device, lo");
+		source.append("ng pCreateInfo, long pAllocator,\n\t\t\tlong pDescriptorPool);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkDestroyDescriptorPool(long device, long descriptorPool, long pAllocator);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkAllocateDescr");
+		source.append("iptorSets(long device, long pAllocateInfo, long pDescriptorSets);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkUpdateDescriptorSets(long device, int descriptorWriteCount, long pDescriptorWrites,\n\t\t\tint descriptorCopyCount, long pDescriptorCopies");
+		source.append(");\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkCreateCommandPool(long device, long pCreateInfo, long pAllocator, long pCommandPool);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkDestroyCommandPool(long device, long commandPool, long pA");
+		source.append("llocator);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkAllocateCommandBuffers(long device, long pAllocateInfo, long pCommandBuffers);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkBeginCommandBuffer(long commandBuffer, long pBeginInfo);\n");
+		source.append("\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkEndCommandBuffer(long commandBuffer);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkCmdBeginRenderPass(long commandBuffer, long pRenderPassBegin, int contents);\n\n\t@Import(\"libvulkan.so\")\n\tpubl");
+		source.append("ic static native void vkCmdEndRenderPass(long commandBuffer);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkCmdBindPipeline(long commandBuffer, int pipelineBindPoint, long pipeline);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkCmdBindD");
+		source.append("escriptorSets(long commandBuffer, int pipelineBindPoint, long layout,\n\t\t\tint firstSet, int descriptorSetCount, long pDescriptorSets, int dynamicOffsetCount, long pDynamicOffsets);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkCmdDraw(long command");
+		source.append("Buffer, int vertexCount, int instanceCount, int firstVertex,\n\t\t\tint firstInstance);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkCmdCopyImageToBuffer(long commandBuffer, long srcImage, int srcImageLayout,\n\t\t\tlong dstBuffer, int regionCount, long");
+		source.append(" pRegions);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkCmdPipelineBarrier(long commandBuffer, int srcStageMask, int dstStageMask,\n\t\t\tint dependencyFlags, int memoryBarrierCount, long pMemoryBarriers, int bufferMemoryBarrierCount,\n\t\t\tlong pBuff");
+		source.append("erMemoryBarriers, int imageMemoryBarrierCount, long pImageMemoryBarriers);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkQueueSubmit(long queue, int submitCount, long pSubmits, long fence);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkQue");
+		source.append("ueWaitIdle(long queue);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkDeviceWaitIdle(long device);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native long vkGetInstanceProcAddr(long instance, long pName);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static nati");
+		source.append("ve void vkDestroySurfaceKHR(long instance, long surface, long pAllocator);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkGetPhysicalDeviceSurfaceSupportKHR(long physicalDevice, int queueFamilyIndex,\n\t\t\tlong surface, long pSupported);\n\n\t@Import(\"li");
+		source.append("bvulkan.so\")\n\tpublic static native int vkGetPhysicalDeviceSurfaceCapabilitiesKHR(long physicalDevice, long surface,\n\t\t\tlong pSurfaceCapabilities);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkGetPhysicalDeviceSurfaceFormatsKHR(long physicalDevice");
+		source.append(", long surface,\n\t\t\tlong pSurfaceFormatCount, long pSurfaceFormats);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkCreateSwapchainKHR(long device, long pCreateInfo, long pAllocator, long pSwapchain);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native ");
+		source.append("void vkDestroySwapchainKHR(long device, long swapchain, long pAllocator);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkGetSwapchainImagesKHR(long device, long swapchain, long pSwapchainImageCount,\n\t\t\tlong pSwapchainImages);\n\n\t@Import(\"libvulkan.s");
+		source.append("o\")\n\tpublic static native int vkAcquireNextImageKHR(long device, long swapchain, long timeout, long semaphore,\n\t\t\tlong fence, long pImageIndex);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkQueuePresentKHR(long queue, long pPresentInfo);\n\n\t@Impor");
+		source.append("t(\"libvulkan.so\")\n\tpublic static native int vkCreateSemaphore(long device, long pCreateInfo, long pAllocator, long pSemaphore);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkDestroySemaphore(long device, long semaphore, long pAllocator);\n\n\t@Impor");
+		source.append("t(\"libvulkan.so\")\n\tpublic static native void vkCmdBlitImage(long commandBuffer, long srcImage, int srcImageLayout, long dstImage,\n\t\t\tint dstImageLayout, int regionCount, long pRegions, int filter);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native void vkCm");
+		source.append("dClearColorImage(long commandBuffer, long image, int imageLayout, long pColor,\n\t\t\tint rangeCount, long pRanges);\n\n\t@Import(\"libvulkan.so\")\n\tpublic static native int vkCreateAndroidSurfaceKHR(long instance, long pCreateInfo, long pAllocator,\n\t\t\tlong pSurfa");
+		source.append("ce);\n}\n");
+		return source.toString();
+	}
+
+	private static String file203()
+	{
+		StringBuilder source = new StringBuilder(1393);
+		source.append("package kernel;\n\nimport java.platform.Platform;\nimport kernel.linux.Linux;\nimport kernel.linux.LinNetwork;\nimport kernel.linux.LinClock;\nimport kernel.linux.LinLibraries;\nimport kernel.linux.LinFileSystem;\nimport rte.LinConsole;\nimport rte.LinFile;\nimport");
+		source.append(" rte.CurlHttp;\nimport rte.LinServices;\n\n/**\n * @author Konloch\n * @date 12/22/2026\n */\nclass Backend\n{\n\tstatic String[] getCommandLineArgs()\n\t{\n\t\treturn LinFile.arguments();\n\t}\n\n\tstatic void setup()\n\t{\n\t\t//FreeBSD libc resolves environ and __progname in t");
+		source.append("he executable.\n\t\tlong argc = Linux.argument(0);\n\t\tlong environment = Linux.stack() + (argc + 2) * MAGIC.ptrSize;\n\n\t\tif (MAGIC.ptrSize == 8)\n\t\t\tMAGIC.wMem64(MAGIC.imageBase - 32, environment);\n\t\telse\n\t\t\tMAGIC.wMem32(MAGIC.imageBase - 16, (int) environment)");
+		source.append(";\n\n\t\tif (argc > 0)\n\t\t{\n\t\t\tlong name = Linux.argument(1);\n\t\t\tfor (long p = name; Linux.readByte(p) != 0; p++)\n\t\t\t\tif (Linux.readByte(p) == '/')\n\t\t\t\t\tname = p + 1;\n\n\t\t\tif (MAGIC.ptrSize == 8)\n\t\t\t\tMAGIC.wMem64(MAGIC.imageBase - 40, name);\n\t\t\telse\n\t\t\t\tMAGIC.w");
+		source.append("Mem32(MAGIC.imageBase - 20, (int) name);\n\t\t}\n\n\t\tLinServices services = new LinServices();\n\n\t\tPlatform.console(new LinConsole()).fileSystem(new LinFileSystem(services))\n\t\t\t\t.network(new LinNetwork()).clock(new LinClock())\n\t\t\t\t.environment(services).process");
+		source.append("(services).permissions(services)\n\t\t\t\t.libraries(new LinLibraries()).http(new CurlHttp(\"libcurl.so.4\")).define();\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file204()
+	{
+		StringBuilder source = new StringBuilder(1020);
+		source.append("package kernel.linux;\n\nimport java.platform.Clock;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\npublic class LinClock implements Clock\n{\n\tprivate static final int CLOCK_GETTIME = 232, CLOCK_REALTIME = 0, CLOCK_MONOTONIC = 4;\n\tprivate final long[] times");
+		source.append("pec = new long[2];\n\n\t@Override\n\tpublic long currentTimeMillis()\n\t{\n\t\treturn millis(CLOCK_REALTIME);\n\t}\n\n\t@Override\n\tpublic long nanoTime()\n\t{\n\t\tif (Linux.call(CLOCK_GETTIME, CLOCK_MONOTONIC, MAGIC.addr(timespec[0]), 0) != 0)\n\t\t\tthrow new RuntimeException(");
+		source.append("\"Could not read FreeBSD clock\");\n\n\t\tif (MAGIC.ptrSize == 4)\n\t\t\treturn (int) timespec[0] * 1000000000L + (timespec[0] >>> 32);\n\n\t\treturn timespec[0] * 1000000000L + timespec[1];\n\t}\n\n\tpublic long millis(int clock)\n\t{\n\t\tif (Linux.call(CLOCK_GETTIME, clock, M");
+		source.append("AGIC.addr(timespec[0]), 0) != 0)\n\t\t\tthrow new RuntimeException(\"Could not read FreeBSD clock\");\n\n\t\tif (MAGIC.ptrSize == 4)\n\t\t\treturn (int) timespec[0] * 1000L + (timespec[0] >>> 32) / 1000000L;\n\n\t\treturn timespec[0] * 1000L + timespec[1] / 1000000L;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file205()
+	{
+		StringBuilder source = new StringBuilder(1948);
+		source.append("package kernel.linux;\n\nimport java.io.IOException;\nimport java.platform.NativeLibraries;\n\n/**\n * @author Konloch\n * @date 12/22/2026\n */\npublic class LinLibraries implements NativeLibraries\n{\n\tprivate static final int DLOPEN = 3, DLSYM = 2, RTLD_NOW = 2, ");
+		source.append("RTLD_DEFAULT = -2;\n\tprivate long dlclose;\n\n\tprivate static byte[] bytes(String name) throws IOException\n\t{\n\t\tif (name == null || name.length() == 0 || name.indexOf((char) 0) >= 0)\n\t\t\tthrow new IOException(\"Invalid native name\");\n\n\t\treturn (name + (char) 0");
+		source.append(").toByteArray();\n\t}\n\n\t@Override\n\tpublic long load(String name) throws IOException\n\t{\n\t\tlong dlopen = Native.slot(DLOPEN);\n\n\t\tif (dlopen == 0 || Native.slot(DLSYM) == 0)\n\t\t\tthrow new IOException(\"FreeBSD executable has no dynamic loader\");\n\n\t\tbyte[] path =");
+		source.append(" bytes(name);\n\t\tlong handle = call(dlopen, MAGIC.addr(path[0]), RTLD_NOW, 0, 0, 0, 0);\n\t\tif (handle == 0)\n\t\t\tthrow new IOException(\"Could not load library \" + name);\n\n\t\treturn handle;\n\t}\n\n\t@Override\n\tpublic long function(long handle, String name) throws I");
+		source.append("OException\n\t{\n\t\tlong dlsym = Native.slot(DLSYM);\n\t\tif (dlsym == 0)\n\t\t\tthrow new IOException(\"FreeBSD executable has no dynamic loader\");\n\n\t\tbyte[] symbol = bytes(name);\n\t\tlong address = call(dlsym, handle, MAGIC.addr(symbol[0]), 0, 0, 0, 0);\n\t\tif (address");
+		source.append(" == 0)\n\t\t\tthrow new IOException(\"Could not find function \" + name);\n\n\t\treturn address;\n\t}\n\n\t@Override\n\tpublic void close(long handle) throws IOException\n\t{\n\t\tif (handle == 0)\n\t\t\treturn;\n\n\t\tif (dlclose == 0)\n\t\t\tdlclose = function(RTLD_DEFAULT, \"dlclose\");\n");
+		source.append("\n\t\tif ((int) call(dlclose, handle, 0, 0, 0, 0, 0) != 0)\n\t\t\tthrow new IOException(\"Could not close library\");\n\t}\n\n\t@Override\n\tpublic long call(long address, long a, long b, long c, long d, long e, long f)\n\t{\n\t\tif (address == 0)\n\t\t\tthrow new IllegalArgument");
+		source.append("Exception(\"Missing native function\");\n\n\t\treturn Native.call(address, a, b, c, d, e, f);\n\t}\n\n\t@Override\n\tpublic long callback()\n\t{\n\t\treturn Native.callback();\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file206()
+	{
+		StringBuilder source = new StringBuilder(3484);
+		source.append("package kernel.linux;\n\nimport java.net.SocketHandle;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\nfinal class LinSocket extends SocketHandle\n{\n\tprivate static final int AF_INET = 2, AF_INET6 = 28;\n\tprivate static final int READ = 3, CLOSE = 6, POLL = 2");
+		source.append("09, IOCTL = 54;\n\tprivate static final int SOCKET = 97, CONNECT = 98, SENDTO = 133, SHUTDOWN = 134, BIND = 104;\n\tprivate static final int LISTEN = 106, GETSOCKNAME = 32, SETSOCKOPT = 105, ACCEPT4 = 541;\n\tprivate static final int SOCK_STREAM = 1, SOCK_CLOEX");
+		source.append("EC = 0x10000000, MSG_NOSIGNAL = 0x20000;\n\tprivate static final int IPPROTO_IPV6 = 41, IPV6_V6ONLY = 27, FIONREAD = 0x4004667F;\n\tprivate static final int CLOCK_MONOTONIC = 4, EINTR = -4, EISCONN = -56;\n\tprivate final LinClock clock = new LinClock();\n\n\tpriv");
+		source.append("ate static int call(int number, long a, long b, long c, long d, long e)\n\t{\n\t\tint result;\n\t\tdo\n\t\t{\n\t\t\tresult = (int) Linux.syscall(number, a, b, c, d, e, 0);\n\t\t} while (result == EINTR);\n\n\t\treturn result;\n\t}\n\n\t@Override\n\tprotected int family(boolean ipv6)\n");
+		source.append("\t{\n\t\treturn ipv6 ? AF_INET6 : AF_INET;\n\t}\n\n\t@Override\n\tprotected int create(boolean ipv6)\n\t{\n\t\tint result = (int) Linux.call(SOCKET, family(ipv6), SOCK_STREAM | SOCK_CLOEXEC, 0);\n\t\treturn result < 0 ? -1 : result;\n\t}\n\n\t@Override\n\tprotected int dualStack(i");
+		source.append("nt fd)\n\t{\n\t\tint off = 0;\n\t\treturn call(SETSOCKOPT, fd, IPPROTO_IPV6, IPV6_V6ONLY, MAGIC.addr(off), 4);\n\t}\n\n\t@Override\n\tprotected int bindSocket(int fd, byte[] address, int size)\n\t{\n\t\taddress[1] = address[0];\n\t\taddress[0] = (byte) size;\n\t\treturn (int) Linu");
+		source.append("x.call(BIND, fd, MAGIC.addr(address[0]), size);\n\t}\n\n\t@Override\n\tprotected int connectSocket(int fd, byte[] address, int size)\n\t{\n\t\taddress[1] = address[0];\n\t\taddress[0] = (byte) size;\n\t\tint result = (int) Linux.call(CONNECT, fd, MAGIC.addr(address[0]), si");
+		source.append("ze);\n\t\treturn result == EISCONN ? 0 : result;\n\t}\n\n\t@Override\n\tprotected int listenSocket(int fd, int backlog)\n\t{\n\t\treturn (int) Linux.call(LISTEN, fd, backlog, 0);\n\t}\n\n\t@Override\n\tprotected int acceptSocket(int fd, byte[] address)\n\t{\n\t\tint length = addres");
+		source.append("s.length;\n\t\tint result = call(ACCEPT4, fd, MAGIC.addr(address[0]), MAGIC.addr(length), SOCK_CLOEXEC, 0);\n\t\treturn result < 0 ? -1 : result;\n\t}\n\n\t@Override\n\tprotected int localAddress(int fd, byte[] address)\n\t{\n\t\tint length = address.length;\n\t\treturn (int)");
+		source.append(" Linux.call(GETSOCKNAME, fd, MAGIC.addr(address[0]), MAGIC.addr(length));\n\t}\n\n\t@Override\n\tprotected int receive(int fd, byte[] b, int off, int len)\n\t{\n\t\treturn (int) Linux.call(READ, fd, MAGIC.addr(b[off]), len);\n\t}\n\n\t@Override\n\tprotected int sendBytes(in");
+		source.append("t fd, byte[] b, int off, int len)\n\t{\n\t\treturn call(SENDTO, fd, MAGIC.addr(b[off]), len, MSG_NOSIGNAL, 0);\n\t}\n\n\t@Override\n\tprotected int pending(int fd)\n\t{\n\t\tint count = 0;\n\t\treturn Linux.call(IOCTL, fd, FIONREAD, MAGIC.addr(count)) < 0 ? -1 : count;\n\t}\n\n\t");
+		source.append("@Override\n\tprotected int pollInput(int fd, int timeout)\n\t{\n\t\tlong pollfd = (fd & 0xFFFFFFFFL) | (1L << 32);\n\t\tlong deadline = clock.millis(CLOCK_MONOTONIC) + timeout;\n\n\t\tfor (;;)\n\t\t{\n\t\t\tint result = (int) Linux.syscall(POLL, MAGIC.addr(pollfd), 1, timeout");
+		source.append(", 0, 0, 0);\n\t\t\tif (result != EINTR)\n\t\t\t\treturn result;\n\n\t\t\tlong left = deadline - clock.millis(CLOCK_MONOTONIC);\n\t\t\tif (left <= 0)\n\t\t\t\treturn 0;\n\n\t\t\ttimeout = (int) left;\n\t\t}\n\t}\n\n\t@Override\n\tprotected int shutdownWrite(int fd)\n\t{\n\t\treturn (int) Linux.call");
+		source.append("(SHUTDOWN, fd, 1, 0);\n\t}\n\n\t@Override\n\tprotected int closeSocket(int fd)\n\t{\n\t\tint result = (int) Linux.call(CLOSE, fd, 0, 0);\n\t\treturn result == EINTR ? 0 : result;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file207()
+	{
+		StringBuilder source = new StringBuilder(6306);
+		source.append("package rte;\n\nimport java.io.*;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\npublic class LinFile extends FileHandle\n{\n\tprivate static final int O_WRONLY = 1, O_CREAT = 0x200, O_EXCL = 0x800, O_TRUNC = 0x400, O_APPEND = 8;\n\tprivate static final int O_D");
+		source.append("IRECTORY = 0x20000, O_CLOEXEC = 0x100000;\n\tprivate static final int S_IFMT = 0170000, S_IFDIR = 0040000, S_IFREG = 0100000;\n\n\tprivate final byte[] stat = new byte[LinNative.STAT_BYTES];\n\n\tLinFile(int handle)\n\t{\n\t\tsuper(handle);\n\t}\n\n\tpublic static String[]");
+		source.append(" arguments()\n\t{\n\t\tint argc = (int) LinNative.stack(0);\n\t\tString[] args = new String[argc > 0 ? argc - 1 : 0];\n\t\tfor (int i = 0; i < args.length; i++)\n\t\t\targs[i] = LinuxPath.string(LinNative.stack(i + 2));\n\n\t\treturn args;\n\t}\n\n\tprivate static byte[] stat(St");
+		source.append("ring name)\n\t{\n\t\tbyte[] data = new byte[LinNative.STAT_BYTES];\n\t\treturn LinNative.stat(name, data, 0) < 0 ? null : data;\n\t}\n\n\tpublic static boolean exists(String name)\n\t{\n\t\treturn stat(name) != null;\n\t}\n\n\tpublic static boolean isDirectory(String name)\n\t{\n\t");
+		source.append("\tbyte[] data = stat(name);\n\t\treturn data != null && (MAGIC.rMem32(MAGIC.addr(data[LinNative.ST_MODE])) & S_IFMT) == S_IFDIR;\n\t}\n\n\tpublic static boolean isFile(String name)\n\t{\n\t\tbyte[] data = stat(name);\n\t\treturn data != null && (MAGIC.rMem32(MAGIC.addr(da");
+		source.append("ta[LinNative.ST_MODE])) & S_IFMT) == S_IFREG;\n\t}\n\n\tpublic static long length(String name)\n\t{\n\t\tbyte[] data = stat(name);\n\t\treturn data == null ? 0 : MAGIC.rMem64(MAGIC.addr(data[LinNative.ST_SIZE]));\n\t}\n\n\tpublic static boolean mkdir(String name)\n\t{\n\t\tbyte");
+		source.append("[] path = LinuxPath.bytes(name);\n\t\treturn path != null && LinNative.call(LinNative.MKDIR, MAGIC.addr(path[0]), 0777, 0) == 0;\n\t}\n\n\tpublic static boolean delete(String name)\n\t{\n\t\tbyte[] path = LinuxPath.bytes(name);\n\t\tif (path == null)\n\t\t\treturn false;\n\n\t\t");
+		source.append("int result = LinNative.call(LinNative.UNLINK, MAGIC.addr(path[0]), 0, 0);\n\t\treturn result == 0 || ((result == -21 || result == -1) && LinNative.call(LinNative.RMDIR, MAGIC.addr(path[0]), 0, 0) == 0);\n\t}\n\n\tpublic static boolean rename(String from, String t");
+		source.append("o)\n\t{\n\t\tbyte[] a = LinuxPath.bytes(from);\n\t\tbyte[] b = LinuxPath.bytes(to);\n\t\treturn a != null && b != null && LinNative.call(LinNative.RENAME, MAGIC.addr(a[0]), MAGIC.addr(b[0]), 0) == 0;\n\t}\n\n\tstatic int open(String name, int flags)\n\t{\n\t\treturn open(name");
+		source.append(", flags, 0666);\n\t}\n\n\tprivate static int open(String name, int flags, int mode)\n\t{\n\t\tbyte[] path = LinuxPath.bytes(name);\n\t\treturn path == null ? -22 : LinNative.call(LinNative.OPEN, MAGIC.addr(path[0]), flags | O_CLOEXEC, mode);\n\t}\n\n\tpublic static String[");
+		source.append("] list(String name)\n\t{\n\t\tint fd = open(name, O_DIRECTORY);\n\t\tif (fd < 0)\n\t\t\treturn null;\n\n\t\ttry\n\t\t{\n\t\t\tFileNames names = new FileNames();\n\t\t\tbyte[] data = new byte[8192];\n\n\t\t\tint count;\n\t\t\twhile ((count = LinNative.call(LinNative.GETDIRENTRIES, fd, MAGIC.");
+		source.append("addr(data[0]), data.length)) > 0)\n\t\t\t{\n\t\t\t\tfor (int i = 0; i < count; )\n\t\t\t\t{\n\t\t\t\t\tif (count - i < 25)\n\t\t\t\t\t\treturn null;\n\n\t\t\t\t\tint length = MAGIC.rMem16(MAGIC.addr(data[i + 16])) & 65535;\n\t\t\t\t\tif (length < 25 || length > count - i)\n\t\t\t\t\t\treturn null;\n\n\t\t");
+		source.append("\t\t\tint end = 24;\n\t\t\t\t\twhile (end < length && data[i + end] != 0)\n\t\t\t\t\t\tend++;\n\n\t\t\t\t\tif (end == length)\n\t\t\t\t\t\treturn null;\n\n\t\t\t\t\tnames.add(LinuxPath.string(MAGIC.addr(data[i + 24]), end - 24));\n\t\t\t\t\ti += length;\n\t\t\t\t}\n\t\t\t}\n\n\t\t\treturn count == 0 ? names.toA");
+		source.append("rray() : null;\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tLinNative.call(LinNative.CLOSE, fd, 0, 0);\n\t\t}\n\t}\n\n\tpublic static boolean create(String name) throws IOException\n\t{\n\t\treturn create(name, 0666);\n\t}\n\n\tstatic boolean create(String name, int mode) throws IOException\n\t{\n\t\t");
+		source.append("int fd = open(name, O_WRONLY | O_CREAT | O_EXCL, mode);\n\n\t\tif (fd == -17)\n\t\t\treturn false;\n\n\t\tif (fd < 0)\n\t\t\tthrow new IOException(\"Could not create file\");\n\n\t\tif (LinNative.call(LinNative.CLOSE, fd, 0, 0) < 0)\n\t\t\tthrow new IOException(\"Could not close fi");
+		source.append("le\");\n\n\t\treturn true;\n\t}\n\n\tpublic static InputStream openInput(String name) throws IOException\n\t{\n\t\tint fd = open(name, 0);\n\t\tif (fd < 0)\n\t\t\tthrow new FileNotFoundException(name);\n\n\t\tLinFile file = new LinFile(fd);\n\n\t\tif (LinNative.call(LinNative.FSTAT, f");
+		source.append("d, MAGIC.addr(file.stat[0]), 0) < 0 ||\n\t\t\t\t(MAGIC.rMem32(MAGIC.addr(file.stat[LinNative.ST_MODE])) & S_IFMT) == S_IFDIR)\n\t\t{\n\t\t\tfile.close();\n\t\t\tthrow new FileNotFoundException(name);\n\t\t}\n\n\t\treturn file.input();\n\t}\n\n\tprivate static LinFile openWriter(Stri");
+		source.append("ng name, int offset, boolean append) throws IOException\n\t{\n\t\tif (offset < 0)\n\t\t\tthrow new IOException(\"Negative file offset\");\n\n\t\tint flags = O_WRONLY | O_CREAT;\n\t\tif (append)\n\t\t\tflags |= O_APPEND;\n\t\telse if (offset == 0)\n\t\t\tflags |= O_TRUNC;\n\n\t\tint fd = ");
+		source.append("open(name, flags);\n\t\tif (fd < 0)\n\t\t\tthrow new FileNotFoundException(name);\n\n\t\tLinFile file = new LinFile(fd);\n\t\tif (!append && offset != 0)\n\t\t\tfile.positionWriter(offset);\n\n\t\treturn file;\n\t}\n\n\tpublic static OutputStream openOutput(String name, boolean app");
+		source.append("end) throws IOException\n\t{\n\t\treturn openWriter(name, 0, append).output();\n\t}\n\n\tpublic static void write(String name, int offset, InputStream stream, boolean append) throws IOException\n\t{\n\t\tif (stream == null)\n\t\t\tthrow new NullPointerException(\"Stream is n");
+		source.append("ull\");\n\n\t\topenWriter(name, offset, append).copyFrom(stream);\n\t}\n\n\t@Override\n\tint readBytes(byte[] buffer, int off, int len) throws IOException\n\t{\n\t\tint count = LinNative.call(LinNative.READ, handle, MAGIC.addr(buffer[off]), len);\n\t\tif (count < 0)\n\t\t\tthrow");
+		source.append(" new IOException(\"Could not read file\");\n\n\t\treturn count;\n\t}\n\n\t@Override\n\tint writeBytes(byte[] buffer, int off, int len) throws IOException\n\t{\n\t\tint count = LinNative.call(LinNative.WRITE, handle, MAGIC.addr(buffer[off]), len);\n\t\tif (count < 0)\n\t\t\tthrow ");
+		source.append("new IOException(\"Could not write file\");\n\n\t\treturn count;\n\t}\n\n\t@Override\n\tlong seek(long offset, int origin) throws IOException\n\t{\n\t\tlong position = LinNative.seek(handle, offset, origin);\n\t\tif (position < 0)\n\t\t\tthrow new IOException(\"Could not seek file\"");
+		source.append(");\n\n\t\treturn position;\n\t}\n\n\t@Override\n\tlong size() throws IOException\n\t{\n\t\tif (LinNative.call(LinNative.FSTAT, handle, MAGIC.addr(stat[0]), 0) < 0)\n\t\t\tthrow new IOException(\"Could not get file size\");\n\n\t\treturn MAGIC.rMem64(MAGIC.addr(stat[LinNative.ST_SI");
+		source.append("ZE]));\n\t}\n\n\t@Override\n\tvoid closeHandle(int handle) throws IOException\n\t{\n\t\tif (LinNative.call(LinNative.CLOSE, handle, 0, 0) < 0)\n\t\t\tthrow new IOException(\"Could not close file\");\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file208()
+	{
+		StringBuilder source = new StringBuilder(1502);
+		source.append("package rte;\n\nimport kernel.linux.Linux;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\nclass LinNative\n{\n\tstatic final String ARCH = Linux.ARCH;\n\tstatic final int READ = 3, WRITE = 4, OPEN = 5, CLOSE = 6, WAIT4 = 7, UNLINK = 10, CHMOD = 15;\n\tstatic fina");
+		source.append("l int GETPID = 20, ACCESS = 33, RENAME = 128, FLOCK = 131, MKDIR = 136, RMDIR = 137;\n\tstatic final int SYSCTL = 202, POLL = 209, FSTAT = 551, FSTATAT = 552, GETDIRENTRIES = 554, REALPATHAT = 574;\n\tstatic final int AT_FDCWD = -100, AT_SYMLINK_NOFOLLOW = 0x");
+		source.append("200;\n\n\t//i386 adds a 32-bit extension before each 8-byte timespec.\n\tstatic final int STAT_BYTES = MAGIC.ptrSize == 4 ? 208 : 224, ST_INO = 8, ST_MODE = 24, ST_SIZE = MAGIC.ptrSize == 4 ? 96 : 112;\n\n\tstatic long stack(int index)\n\t{\n\t\treturn Linux.argument(");
+		source.append("index);\n\t}\n\n\tstatic long environment()\n\t{\n\t\treturn Linux.stack() + (stack(0) + 2) * MAGIC.ptrSize;\n\t}\n\n\tstatic byte readByte(long address)\n\t{\n\t\treturn Linux.readByte(address);\n\t}\n\n\tstatic int syscall(int number, long a, long b, long c, long d, long e)\n\t{\n");
+		source.append("\t\treturn (int) Linux.syscall(number, a, b, c, d, e, 0);\n\t}\n\n\tstatic int call(int number, long a, long b, long c)\n\t{\n\t\treturn (int) Linux.call(number, a, b, c);\n\t}\n\n\tstatic int stat(String name, byte[] data, int flags)\n\t{\n\t\tbyte[] path = LinuxPath.bytes(na");
+		source.append("me);\n\t\treturn path == null ? -22 : syscall(FSTATAT, AT_FDCWD, MAGIC.addr(path[0]), MAGIC.addr(data[0]), flags, 0);\n\t}\n\n\tstatic long seek(int handle, long offset, int origin)\n\t{\n\t\treturn Linux.seek(handle, offset, origin);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file209()
+	{
+		StringBuilder source = new StringBuilder(6566);
+		source.append("package rte;\n\nimport java.io.*;\nimport java.nio.file.AtomicMoveNotSupportedException;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\npublic class LinServices extends UnixServices\n{\n\tprivate static final int O_CREAT = 0x200, O_NONBLOCK = 4, O_DIRECTORY = ");
+		source.append("0x20000, O_NOFOLLOW = 0x100;\n\tprivate static final int LOCK_EX = 2, LOCK_NB = 4, EWOULDBLOCK = 35, EXDEV = 18, LINK = 9;\n\tprivate static final int CTL_KERN = 1, KERN_PROC = 14, KERN_PROC_PATHNAME = 12;\n\n\tpublic String platform()\n\t{\n\t\treturn \"FreeBSD\";\n\t}\n");
+		source.append("\n\tpublic String architecture()\n\t{\n\t\treturn LinNative.ARCH;\n\t}\n\n\tpublic int run(File executable, String[] arguments) throws IOException\n\t{\n\t\tNativeLibrary library = NativeLibrary.load(\"libc.so.7\");\n\n\t\ttry\n\t\t{\n\t\t\tint pid = spawn(library, executable, argumen");
+		source.append("ts, LinNative.environment());\n\n\t\t\tint status = 0, result;\n\t\t\tdo\n\t\t\t{\n\t\t\t\tresult = LinNative.syscall(LinNative.WAIT4, pid, MAGIC.addr(status), 0, 0, 0);\n\t\t\t} while (result == -4);\n\n\t\t\tif (result != pid)\n\t\t\t\tthrow new IOException(\"Could not wait for \" + exe");
+		source.append("cutable.getPath());\n\n\t\t\treturn exitCode(status);\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tlibrary.close();\n\t\t}\n\t}\n\n\tpublic String getenv(String name)\n\t{\n\t\tbyte[] key = LinuxPath.bytes(name);\n\t\tif (key == null)\n\t\t\treturn null;\n\n\t\t// The environment follows argc, argv and the ");
+		source.append("null pointer after argv.\n\t\tlong entry;\n\t\tint env = (int) LinNative.stack(0) + 2;\n\t\twhile ((entry = LinNative.stack(env++)) != 0)\n\t\t{\n\t\t\tint i = 0;\n\t\t\twhile (key[i] != 0 && key[i] == LinNative.readByte(entry + i))\n\t\t\t\ti++;\n\n\t\t\tif (key[i] == 0 && LinNative.");
+		source.append("readByte(entry + i) == '=')\n\t\t\t\treturn LinuxPath.string(entry + i + 1);\n\t\t}\n\n\t\treturn null;\n\t}\n\n\tpublic File executable()\n\t{\n\t\tint[] mib = {CTL_KERN, KERN_PROC, KERN_PROC_PATHNAME, -1};\n\t\tbyte[] data = new byte[4096];\n\t\tlong size = data.length;\n\n\t\tif (Lin");
+		source.append("Native.syscall(LinNative.SYSCTL, MAGIC.addr(mib[0]), 4, MAGIC.addr(data[0]), MAGIC.addr(size), 0) < 0 || size <= 1)\n\t\t\treturn null;\n\n\t\treturn new File(LinuxPath.string(MAGIC.addr(data[0])));\n\t}\n\n\tpublic int processId()\n\t{\n\t\treturn LinNative.call(LinNative");
+		source.append(".GETPID, 0, 0, 0);\n\t}\n\n\tpublic String realPath(File file) throws IOException\n\t{\n\t\tbyte[] path = LinuxPath.bytes(file.getPath());\n\t\tbyte[] data = new byte[4096];\n\n\t\tif (path == null || LinNative.syscall(LinNative.REALPATHAT, LinNative.AT_FDCWD, MAGIC.addr(");
+		source.append("path[0]), MAGIC.addr(data[0]), data.length, 0) < 0)\n\t\t\tthrow new IOException(\"Cannot resolve \" + file.getPath());\n\n\t\treturn LinuxPath.string(MAGIC.addr(data[0]));\n\t}\n\n\tpublic boolean isLink(File file) throws IOException\n\t{\n\t\tbyte[] data = new byte[LinNati");
+		source.append("ve.STAT_BYTES];\n\t\tint status = LinNative.stat(file.getPath(), data, LinNative.AT_SYMLINK_NOFOLLOW);\n\n\t\tif (status == -2 || status == -20)\n\t\t\treturn false;\n\n\t\tif (status < 0)\n\t\t\tthrow new IOException(\"Cannot inspect \" + file.getPath());\n\n\t\treturn (MAGIC.rM");
+		source.append("em32(MAGIC.addr(data[LinNative.ST_MODE])) & 0170000) == 0120000;\n\t}\n\n\tpublic boolean canExecute(File file)\n\t{\n\t\tbyte[] path = LinuxPath.bytes(file.getPath());\n\t\treturn path != null && LinNative.call(LinNative.ACCESS, MAGIC.addr(path[0]), 1, 0) == 0;\n\t}\n\n\t");
+		source.append("public boolean create(File file, int mode) throws IOException\n\t{\n\t\treturn LinFile.create(file.getPath(), mode);\n\t}\n\n\tpublic int mode(File file) throws IOException\n\t{\n\t\tbyte[] data = new byte[LinNative.STAT_BYTES];\n\t\tif (LinNative.stat(file.getPath(), data");
+		source.append(", 0) < 0)\n\t\t\tthrow new IOException(\"Cannot inspect \" + file.getPath());\n\n\t\treturn MAGIC.rMem32(MAGIC.addr(data[LinNative.ST_MODE])) & 07777;\n\t}\n\n\tpublic void setMode(File file, int mode) throws IOException\n\t{\n\t\tbyte[] path = LinuxPath.bytes(file.getPath()");
+		source.append(");\n\t\tif (path == null || LinNative.call(LinNative.CHMOD, MAGIC.addr(path[0]), mode, 0) < 0)\n\t\t\tthrow new IOException(\"Cannot change permissions on \" + file.getPath());\n\t}\n\n\tpublic boolean move(File source, File destination, boolean replace)\n\t{\n\t\treturn re");
+		source.append("name(source, destination, replace) == 0;\n\t}\n\n\tpublic boolean atomicMove(File source, File destination, boolean replace) throws IOException\n\t{\n\t\tif (!replace)\n\t\t\tthrow new AtomicMoveNotSupportedException(source.getPath(), destination.getPath(), \"Atomic ren");
+		source.append("ame without replacement unavailable\");\n\n\t\tint result = rename(source, destination, true);\n\t\tif (result == -EXDEV)\n\t\t\tthrow new AtomicMoveNotSupportedException(source.getPath(), destination.getPath(), \"Atomic rename unavailable\");\n\n\t\treturn result == 0;\n\t}");
+		source.append("\n\n\tprivate int rename(File source, File destination, boolean replace)\n\t{\n\t\tbyte[] from = LinuxPath.bytes(source.getPath()), to = LinuxPath.bytes(destination.getPath());\n\t\tif (from == null || to == null)\n\t\t\treturn -1;\n\n\t\tif (replace)\n\t\t\treturn LinNative.ca");
+		source.append("ll(LinNative.RENAME, MAGIC.addr(from[0]), MAGIC.addr(to[0]), 0);\n\n\t\t//Link first so a concurrent creator can never be overwritten.\n\t\tint result = LinNative.call(LINK, MAGIC.addr(from[0]), MAGIC.addr(to[0]), 0);\n\t\tif (result < 0)\n\t\t\treturn result;\n\n\t\tretur");
+		source.append("n LinNative.call(LinNative.UNLINK, MAGIC.addr(from[0]), 0, 0);\n\t}\n\n\tboolean sameFile(long fd, File file)\n\t{\n\t\tbyte[] name = new byte[LinNative.STAT_BYTES], handle = new byte[LinNative.STAT_BYTES];\n\n\t\tif (LinNative.stat(file.getPath(), name, LinNative.AT_S");
+		source.append("YMLINK_NOFOLLOW) < 0 || LinNative.call(LinNative.FSTAT, (int) fd, MAGIC.addr(handle[0]), 0) < 0)\n\t\t\treturn false;\n\n\t\treturn (MAGIC.rMem32(MAGIC.addr(handle[LinNative.ST_MODE])) & 0170000) == 0100000 &&\n\t\t\t\tMAGIC.rMem64(MAGIC.addr(handle[LinNative.ST_SIZE]");
+		source.append(")) == 0 &&\n\t\t\t\tMAGIC.rMem64(MAGIC.addr(handle[0])) == MAGIC.rMem64(MAGIC.addr(name[0])) &&\n\t\t\t\tMAGIC.rMem64(MAGIC.addr(handle[LinNative.ST_INO])) == MAGIC.rMem64(MAGIC.addr(name[LinNative.ST_INO]));\n\t}\n\n\tlong lockFile(File file, boolean create) throws IOE");
+		source.append("xception\n\t{\n\t\tint fd = LinFile.open(file.getPath(), 1 | O_NONBLOCK | O_NOFOLLOW | (create ? O_CREAT : 0));\n\n\t\tif (fd >= 0)\n\t\t{\n\t\t\tif (LinNative.call(LinNative.FLOCK, fd, LOCK_EX | LOCK_NB, 0) == 0 && sameFile(fd, file))\n\t\t\t\treturn (long) fd;\n\n\t\t\tcloseLock");
+		source.append("(fd);\n\t\t}\n\n\t\tthrow new IOException(\"Cannot lock \" + file.getPath());\n\t}\n\n\tlong lockDirectory(File directory, int timeout) throws IOException\n\t{\n\t\tint fd = LinFile.open(directory.getPath(), O_DIRECTORY);\n\n\t\tif (fd >= 0)\n\t\t{\n\t\t\tint status;\n\t\t\twhile ((status");
+		source.append(" = LinNative.call(LinNative.FLOCK, fd, LOCK_EX | LOCK_NB, 0)) == -EWOULDBLOCK && timeout > 0)\n\t\t\t{\n\t\t\t\tint delay = timeout < 50 ? timeout : 50;\n\t\t\t\tLinNative.call(LinNative.POLL, 0, 0, delay);\n\t\t\t\ttimeout -= delay;\n\t\t\t}\n\n\t\t\tif (status == 0)\n\t\t\t\treturn (lo");
+		source.append("ng) fd;\n\n\t\t\tcloseLock(fd);\n\t\t}\n\n\t\tthrow new IOException(\"Cannot lock \" + directory.getPath());\n\t}\n\n\tvoid closeLock(long handle)\n\t{\n\t\tLinNative.call(LinNative.CLOSE, (int) handle, 0, 0);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file210()
+	{
+		StringBuilder source = new StringBuilder(1659);
+		source.append("package kernel.linux;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\npublic class Linux\n{\n\tpublic static final String ARCH = \"amd64\";\n\tprivate static final int CLOSE = 6, EINTR = -4;\n\n\tpublic static long stack()\n\t{\n\t\treturn MAGIC.rMem64(MAGIC.imageBase -");
+		source.append(" 8);\n\t}\n\n\tpublic static long argument(int index)\n\t{\n\t\treturn MAGIC.rMem64(stack() + index * 8L);\n\t}\n\n\tpublic static byte readByte(long address)\n\t{\n\t\treturn MAGIC.rMem8(address);\n\t}\n\n\tpublic static long seek(int handle, long offset, int origin)\n\t{\n\t\treturn");
+		source.append(" call(478, handle, offset, origin);\n\t}\n\n\tpublic static long syscall(int number, long a, long b, long c, long d, long e, long f)\n\t{\n\t\tlong result = 0;\n\n\t\t//Preserve SJC's class and instance registers across the FreeBSD syscall.\n\t\tMAGIC.inline(0x57, 0x56);\n");
+		source.append("\t\tMAGIC.inline(0x8B, 0x45); MAGIC.inlineOffset(1, number);\n\t\tMAGIC.inline(0x48, 0x8B, 0x7D); MAGIC.inlineOffset(1, a); //rdi\n\t\tMAGIC.inline(0x48, 0x8B, 0x75); MAGIC.inlineOffset(1, b); //rsi\n\t\tMAGIC.inline(0x48, 0x8B, 0x55); MAGIC.inlineOffset(1, c); //rd");
+		source.append("x\n\t\tMAGIC.inline(0x4C, 0x8B, 0x55); MAGIC.inlineOffset(1, d); //r10\n\t\tMAGIC.inline(0x4C, 0x8B, 0x45); MAGIC.inlineOffset(1, e); //r8\n\t\tMAGIC.inline(0x4C, 0x8B, 0x4D); MAGIC.inlineOffset(1, f); //r9\n\t\tMAGIC.inline(0x0F, 0x05);\n\t\tMAGIC.inline(0x73, 0x03, 0x");
+		source.append("48, 0xF7, 0xD8); //FreeBSD sets carry on error. Return -errno.\n\t\tMAGIC.inline(0x5E, 0x5F);\n\t\tMAGIC.inline(0x48, 0x89, 0x45); MAGIC.inlineOffset(1, result);\n\n\t\treturn result;\n\t}\n\n\tpublic static long call(int number, long a, long b, long c)\n\t{\n\t\tlong result");
+		source.append(";\n\t\tdo\n\t\t{\n\t\t\tresult = syscall(number, a, b, c, 0, 0, 0);\n\t\t} while (result == EINTR && number != CLOSE);\n\n\t\treturn result;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file211()
+	{
+		StringBuilder source = new StringBuilder(4024);
+		source.append("package rte;\n\nimport kernel.linux.Linux;\n\n/**\n * FreeBSD AMD64 runtime with S. Frenz's SJC type and array checks.\n *\n * @author Konloch\n * @author S. Frenz\n * @date 12/21/2026\n */\npublic class DynamicRuntime\n{\n\tprivate static final int MMAP = 477, EXIT = ");
+		source.append("1, MEMBLOCK = 1024 * 1024;\n\tprivate static final int PROT_READ = 1, PROT_WRITE = 2, MAP_PRIVATE = 2, MAP_ANONYMOUS = 0x1000;\n\tprivate static long nextFreeAddr, memFree;\n\tpublic static int objCnt;\n\tpublic static long currentThrowFrame;\n\n\tpublic static Obje");
+		source.append("ct newInstance(int scalarSize, int relocEntries, SClassDesc type)\n\t{\n\t\tlong refs = (long) relocEntries * MAGIC.ptrSize;\n\t\tlong size = refs + ((scalarSize + 7L) & ~7L);\n\t\tif (size <= 0 || size > 0x7FFFFFFF)\n\t\t\trtError();\n\n\t\t//Anonymous mappings are zero-fi");
+		source.append("lled. Allocate small objects from the current block.\n\t\tlong base;\n\n\t\tif (size > MEMBLOCK)\n\t\t\tbase = allocMem(size);\n\t\telse\n\t\t{\n\t\t\tif (size > memFree)\n\t\t\t{\n\t\t\t\tnextFreeAddr = allocMem(MEMBLOCK);\n\t\t\t\tmemFree = MEMBLOCK;\n\t\t\t}\n\n\t\t\tbase = nextFreeAddr;\n\t\t\tnext");
+		source.append("FreeAddr += size;\n\t\t\tmemFree -= size;\n\t\t}\n\n\t\tObject instance = MAGIC.cast2Obj(base + refs);\n\t\tinstance._r_type = type;\n\t\tobjCnt++;\n\t\treturn instance;\n\t}\n\n\tprivate static long allocMem(long size)\n\t{\n\t\tlong address = Linux.syscall(MMAP, 0, size, PROT_READ |");
+		source.append(" PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);\n\t\tif (address < 0)\n\t\t\texit(-1);\n\n\t\treturn address;\n\t}\n\n\tpublic static SArray newArray(int length, int arrDim, int entrySize, int stdType, Object unitType)\n\t{\n\t\tif (length < 0)\n\t\t\tthrow new NegativeArraySiz");
+		source.append("eException();\n\n\t\tint scS = MAGIC.getInstScalarSize(\"SArray\");\n\t\tint rlE = MAGIC.getInstRelocEntries(\"SArray\");\n\n\t\tif (arrDim > 1 || entrySize < 0)\n\t\t{\n\t\t\tif (length > 0x7FFFFFFF - rlE)\n\t\t\t\trtError();\n\n\t\t\trlE += length;\n\t\t}\n\t\telse\n\t\t{\n\t\t\tlong size = (long)");
+		source.append(" length * entrySize + scS;\n\t\t\tif (size > 0x7FFFFFFF)\n\t\t\t\trtError();\n\n\t\t\tscS = (int) size;\n\t\t}\n\n\t\tSArray me = (SArray) newInstance(scS, rlE, MAGIC.clssDesc(\"SArray\"));\n\t\tme.length = length;\n\t\tme._r_dim = arrDim;\n\t\tme._r_stdType = stdType;\n\t\tme._r_unitType ");
+		source.append("= unitType;\n\t\treturn me;\n\t}\n\n\tpublic static void newMultArray(SArray[] parent, int curLevel, int destLevel, int length, int arrDim, int entrySize, int stdType, Object unitType)\n\t{\n\t\tif (length < 0)\n\t\t\tthrow new NegativeArraySizeException();\n\n\t\tif (curLeve");
+		source.append("l + 1 < destLevel)\n\t\t{\n\t\t\tcurLevel++;\n\t\t\tfor (int i = 0; i < parent.length; i++)\n\t\t\t\tnewMultArray((SArray[]) ((Object) parent[i]), curLevel, destLevel, length, arrDim, entrySize, stdType, unitType);\n\t\t}\n\t\telse\n\t\t{\n\t\t\tdestLevel = arrDim - curLevel;\n\t\t\tfor ");
+		source.append("(int i = 0; i < parent.length; i++)\n\t\t\t\tparent[i] = newArray(length, destLevel, entrySize, stdType, unitType);\n\t\t}\n\t}\n\n\tpublic static boolean isInstance(Object o, SClassDesc dest, boolean asCast)\n\t{\n\t\treturn SClassDesc.check(o, dest, asCast);\n\t}\n\n\tpublic ");
+		source.append("static SIntfMap isImplementation(Object o, SIntfDesc dest, boolean asCast)\n\t{\n\t\treturn SIntfMap.find(o, dest, asCast);\n\t}\n\n\tpublic static boolean isArray(SArray o, int stdType, Object unitType, int arrDim, boolean asCast)\n\t{\n\t\treturn SArray.check(o, stdTy");
+		source.append("pe, unitType, arrDim, asCast);\n\t}\n\n\tpublic static void checkArrayStore(SArray dest, SArray newEntry)\n\t{\n\t\tSArray.checkStore(dest, newEntry);\n\t}\n\n\tpublic static void doThrow(Throwable t)\n\t{\n\t\tif (currentThrowFrame != 0)\n\t\t\tunwind(currentThrowFrame, t);\n\n\t\t");
+		source.append("if (t != null)\n\t\t\tRuntimeChecks.diagnostic(t.detailMessage);\n\n\t\trtError();\n\t}\n\n\tprivate static void unwind(long frame, Throwable exception)\n\t{\n\t\tMAGIC.wMem64(frame + 48, MAGIC.cast2Ref(exception));\n\n\t\tMAGIC.inline(0x48, 0x8B, 0x45); MAGIC.inlineOffset(1, ");
+		source.append("frame);\n\t\tMAGIC.inline(0x48, 0x8B, 0x78, 0x10); //restore rdi\n\t\tMAGIC.inline(0x48, 0x8B, 0x70, 0x18); //restore rsi\n\t\tMAGIC.inline(0x48, 0x8B, 0x68, 0x20); //restore rbp\n\t\tMAGIC.inline(0x48, 0x8B, 0x60, 0x28); //restore rsp\n\t\tMAGIC.inline(0xFF, 0x60, 0x08");
+		source.append("); //jump to handler\n\t}\n\n\tpublic static void rtError()\n\t{\n\t\tRuntimeChecks.diagnostic(\"Runtime error\");\n\n\t\texit(-1);\n\t}\n\n\tpublic static void exit(int status)\n\t{\n\t\tLinux.call(EXIT, status, 0, 0);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file212()
+	{
+		StringBuilder source = new StringBuilder(1229);
+		source.append("package kernel.linux;\n\n/**\n * @author Konloch\n * @date 12/22/2026\n */\npublic class Linux\n{\n\tpublic static final String ARCH = \"arm64\";\n\tprivate static final int CLOSE = 6, EINTR = -4;\n\n\tpublic static long stack()\n\t{\n\t\treturn MAGIC.rMem64(MAGIC.imageBase -");
+		source.append(" 8);\n\t}\n\n\tpublic static long argument(int index)\n\t{\n\t\treturn MAGIC.rMem64(stack() + index * 8L);\n\t}\n\n\tpublic static byte readByte(long address)\n\t{\n\t\treturn MAGIC.rMem8(address);\n\t}\n\n\tpublic static long seek(int handle, long offset, int origin)\n\t{\n\t\treturn");
+		source.append(" call(478, handle, offset, origin);\n\t}\n\n\tpublic static long syscall(int number, long a, long b, long c, long d, long e, long f)\n\t{\n\t\tlong result = 0;\n\n\t\tMAGIC.inline32(0xF9403BA8); //syscall number in x8\n\t\tMAGIC.inline32(0xF94033A0, 0xF9402BA1, 0xF94023A2");
+		source.append("); //a, b, c\n\t\tMAGIC.inline32(0xF9401BA3, 0xF94013A4, 0xF9400BA5); //d, e, f\n\t\tMAGIC.inline32(0xD4000001); //svc #0\n\t\tMAGIC.inline32(0xDA803400); //cneg x0,x0,cs returns -errno on carry\n\t\tMAGIC.inline32(0xF81F83A0); //stur x0,[x29,#-8]\n\n\t\treturn result;\n\t");
+		source.append("}\n\n\tpublic static long call(int number, long a, long b, long c)\n\t{\n\t\tlong result;\n\t\tdo\n\t\t{\n\t\t\tresult = syscall(number, a, b, c, 0, 0, 0);\n\t\t} while (result == EINTR && number != CLOSE);\n\n\t\treturn result;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file213()
+	{
+		StringBuilder source = new StringBuilder(3920);
+		source.append("package rte;\n\nimport kernel.linux.Linux;\n\n/**\n * FreeBSD ARM64 runtime with S. Frenz's SJC type and array checks.\n *\n * @author Konloch\n * @author S. Frenz\n * @date 12/22/2026\n */\npublic class DynamicRuntime\n{\n\tprivate static final int MMAP = 477, EXIT = ");
+		source.append("1, MEMBLOCK = 1024 * 1024;\n\tprivate static final int PROT_READ = 1, PROT_WRITE = 2, MAP_PRIVATE = 2, MAP_ANONYMOUS = 0x1000;\n\tprivate static long nextFreeAddr, memFree;\n\tpublic static int objCnt;\n\tpublic static long currentThrowFrame;\n\n\tpublic static Obje");
+		source.append("ct newInstance(int scalarSize, int relocEntries, SClassDesc type)\n\t{\n\t\tlong refs = (long) relocEntries * MAGIC.ptrSize;\n\t\tlong size = refs + ((scalarSize + 7L) & ~7L);\n\t\tif (size <= 0 || size > 0x7FFFFFFF)\n\t\t\trtError();\n\n\t\t//Anonymous mappings are zero-fi");
+		source.append("lled. Allocate small objects from the current block.\n\t\tlong base;\n\n\t\tif (size > MEMBLOCK)\n\t\t\tbase = allocMem(size);\n\t\telse\n\t\t{\n\t\t\tif (size > memFree)\n\t\t\t{\n\t\t\t\tnextFreeAddr = allocMem(MEMBLOCK);\n\t\t\t\tmemFree = MEMBLOCK;\n\t\t\t}\n\n\t\t\tbase = nextFreeAddr;\n\t\t\tnext");
+		source.append("FreeAddr += size;\n\t\t\tmemFree -= size;\n\t\t}\n\n\t\tObject instance = MAGIC.cast2Obj(base + refs);\n\t\tinstance._r_type = type;\n\t\tobjCnt++;\n\t\treturn instance;\n\t}\n\n\tprivate static long allocMem(long size)\n\t{\n\t\tlong address = Linux.syscall(MMAP, 0, size, PROT_READ |");
+		source.append(" PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);\n\t\tif (address < 0)\n\t\t\texit(-1);\n\n\t\treturn address;\n\t}\n\n\tpublic static SArray newArray(int length, int arrDim, int entrySize, int stdType, Object unitType)\n\t{\n\t\tif (length < 0)\n\t\t\tthrow new NegativeArraySiz");
+		source.append("eException();\n\n\t\tint scS = MAGIC.getInstScalarSize(\"SArray\");\n\t\tint rlE = MAGIC.getInstRelocEntries(\"SArray\");\n\n\t\tif (arrDim > 1 || entrySize < 0)\n\t\t{\n\t\t\tif (length > 0x7FFFFFFF - rlE)\n\t\t\t\trtError();\n\n\t\t\trlE += length;\n\t\t}\n\t\telse\n\t\t{\n\t\t\tlong size = (long)");
+		source.append(" length * entrySize + scS;\n\t\t\tif (size > 0x7FFFFFFF)\n\t\t\t\trtError();\n\n\t\t\tscS = (int) size;\n\t\t}\n\n\t\tSArray me = (SArray) newInstance(scS, rlE, MAGIC.clssDesc(\"SArray\"));\n\t\tme.length = length;\n\t\tme._r_dim = arrDim;\n\t\tme._r_stdType = stdType;\n\t\tme._r_unitType ");
+		source.append("= unitType;\n\t\treturn me;\n\t}\n\n\tpublic static void newMultArray(SArray[] parent, int curLevel, int destLevel, int length, int arrDim, int entrySize, int stdType, Object unitType)\n\t{\n\t\tif (length < 0)\n\t\t\tthrow new NegativeArraySizeException();\n\n\t\tif (curLeve");
+		source.append("l + 1 < destLevel)\n\t\t{\n\t\t\tcurLevel++;\n\t\t\tfor (int i = 0; i < parent.length; i++)\n\t\t\t\tnewMultArray((SArray[]) ((Object) parent[i]), curLevel, destLevel, length, arrDim, entrySize, stdType, unitType);\n\t\t}\n\t\telse\n\t\t{\n\t\t\tdestLevel = arrDim - curLevel;\n\t\t\tfor ");
+		source.append("(int i = 0; i < parent.length; i++)\n\t\t\t\tparent[i] = newArray(length, destLevel, entrySize, stdType, unitType);\n\t\t}\n\t}\n\n\tpublic static boolean isInstance(Object o, SClassDesc dest, boolean asCast)\n\t{\n\t\treturn SClassDesc.check(o, dest, asCast);\n\t}\n\n\tpublic ");
+		source.append("static SIntfMap isImplementation(Object o, SIntfDesc dest, boolean asCast)\n\t{\n\t\treturn SIntfMap.find(o, dest, asCast);\n\t}\n\n\tpublic static boolean isArray(SArray o, int stdType, Object unitType, int arrDim, boolean asCast)\n\t{\n\t\treturn SArray.check(o, stdTy");
+		source.append("pe, unitType, arrDim, asCast);\n\t}\n\n\tpublic static void checkArrayStore(SArray dest, SArray newEntry)\n\t{\n\t\tSArray.checkStore(dest, newEntry);\n\t}\n\n\tpublic static void doThrow(Throwable t)\n\t{\n\t\tif (currentThrowFrame != 0)\n\t\t\tunwind(currentThrowFrame, t);\n\n\t\t");
+		source.append("if (t != null)\n\t\t\tRuntimeChecks.diagnostic(t.detailMessage);\n\n\t\trtError();\n\t}\n\n\tprivate static void unwind(long frame, Throwable exception)\n\t{\n\t\tMAGIC.inline32(0xF94013A9, 0xF9400BAA); //frame, exception\n\t\tMAGIC.inline32(0xF900192A, 0xF940052B); //store e");
+		source.append("xception, load handler\n\n\t\tMAGIC.inline32(0xA9415133, 0xA942293D); //restore class, instance, frame and stack\n\t\tMAGIC.inline32(0x9100015F, 0xD61F0160); //mov sp,x10; br x11\n\t}\n\n\tpublic static void rtError()\n\t{\n\t\tRuntimeChecks.diagnostic(\"Runtime error\");\n\n");
+		source.append("\t\texit(-1);\n\t}\n\n\tpublic static void exit(int status)\n\t{\n\t\tLinux.call(EXIT, status, 0, 0);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file214()
+	{
+		StringBuilder source = new StringBuilder(1925);
+		source.append("package kernel.linux;\n\n/**\n * @author Konloch\n * @date 12/22/2026\n */\npublic class Linux\n{\n\tpublic static final String ARCH = \"x86\";\n\tprivate static final int CLOSE = 6, EINTR = -4, LSEEK = 478;\n\n\tpublic static long stack()\n\t{\n\t\treturn (long) MAGIC.rMem32");
+		source.append("(MAGIC.imageBase - 4) & 0xFFFFFFFFL;\n\t}\n\n\tpublic static long argument(int index)\n\t{\n\t\treturn (long) MAGIC.rMem32((int) stack() + index * 4) & 0xFFFFFFFFL;\n\t}\n\n\tpublic static byte readByte(long address)\n\t{\n\t\treturn MAGIC.rMem8((int) address);\n\t}\n\n\tpublic s");
+		source.append("tatic long seek(int handle, long offset, int origin)\n\t{\n\t\tlong result;\n\t\tdo\n\t\t{\n\t\t\tresult = syscall(LSEEK, handle, (int) offset, offset >>> 32, origin, 0, 0);\n\t\t} while (result == EINTR);\n\n\t\treturn result;\n\t}\n\n\tpublic static long syscall(int number, long ");
+		source.append("a, long b, long c, long d, long e, long f)\n\t{\n\t\tint low = 0, high = 0;\n\n\t\t//FreeBSD i386 takes stack arguments after a return address. mmap uses a 64-bit offset.\n\t\tMAGIC.inline(0x6A, 0x00);\n\t\tMAGIC.inline(0xFF, 0x75); MAGIC.inlineOffset(1, f);\n\t\tMAGIC.inl");
+		source.append("ine(0xFF, 0x75); MAGIC.inlineOffset(1, e);\n\t\tMAGIC.inline(0xFF, 0x75); MAGIC.inlineOffset(1, d);\n\t\tMAGIC.inline(0xFF, 0x75); MAGIC.inlineOffset(1, c);\n\t\tMAGIC.inline(0xFF, 0x75); MAGIC.inlineOffset(1, b);\n\t\tMAGIC.inline(0xFF, 0x75); MAGIC.inlineOffset(1, ");
+		source.append("a);\n\t\tMAGIC.inline(0x50);\n\t\tMAGIC.inline(0x8B, 0x45); MAGIC.inlineOffset(1, number);\n\t\tMAGIC.inline(0xCD, 0x80);\n\t\tMAGIC.inline(0x73, 0x03, 0xF7, 0xD8, 0x99); //Return -errno in edx:eax on carry.\n\t\tMAGIC.inline(0x83, 0xC4, 0x20);\n\t\tMAGIC.inline(0x89, 0x45");
+		source.append("); MAGIC.inlineOffset(1, low);\n\t\tMAGIC.inline(0x89, 0x55); MAGIC.inlineOffset(1, high);\n\n\t\tif (number == LSEEK)\n\t\t\treturn (long) high << 32 | ((long) low & 0xFFFFFFFFL);\n\n\t\treturn low;\n\t}\n\n\tpublic static long call(int number, long a, long b, long c)\n\t{\n\t\t");
+		source.append("long result;\n\t\tdo\n\t\t{\n\t\t\tresult = syscall(number, a, b, c, 0, 0, 0);\n\t\t} while (result == EINTR && number != CLOSE);\n\n\t\treturn result;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file215()
+	{
+		StringBuilder source = new StringBuilder(3627);
+		source.append("package rte;\n\nimport kernel.linux.Linux;\n\n/**\n * FreeBSD i386 runtime with S. Frenz's SJC type and array checks.\n *\n * @author Konloch\n * @author S. Frenz\n * @date 12/22/2026\n */\npublic class DynamicRuntime\n{\n\tprivate static final int MMAP = 477, EXIT = 1");
+		source.append(", MEMBLOCK = 1024 * 1024;\n\tprivate static final int PROT_READ = 1, PROT_WRITE = 2, MAP_PRIVATE = 2, MAP_ANONYMOUS = 0x1000;\n\tprivate static int nextFreeAddr, memFree;\n\tpublic static int objCnt;\n\tpublic static int currentThrowFrame;\n\n\tpublic static Object ");
+		source.append("newInstance(int scalarSize, int relocEntries, SClassDesc type)\n\t{\n\t\tlong refs = (long) relocEntries * MAGIC.ptrSize;\n\t\tlong bytes = refs + ((scalarSize + 3L) & ~3L);\n\t\tif (bytes <= 0 || bytes > 0x7FFFFFFF)\n\t\t\trtError();\n\n\t\t//Anonymous mappings are zero-fi");
+		source.append("lled. Allocate small objects from the current block.\n\t\tint size = (int) bytes, base;\n\n\t\tif (size > MEMBLOCK)\n\t\t\tbase = allocMem(size);\n\t\telse\n\t\t{\n\t\t\tif (size > memFree)\n\t\t\t{\n\t\t\t\tnextFreeAddr = allocMem(MEMBLOCK);\n\t\t\t\tmemFree = MEMBLOCK;\n\t\t\t}\n\n\t\t\tbase = ne");
+		source.append("xtFreeAddr;\n\t\t\tnextFreeAddr += size;\n\t\t\tmemFree -= size;\n\t\t}\n\n\t\tObject instance = MAGIC.cast2Obj(base + (int) refs);\n\t\tinstance._r_type = type;\n\t\tobjCnt++;\n\t\treturn instance;\n\t}\n\n\tprivate static int allocMem(int size)\n\t{\n\t\tint address = (int) Linux.syscal");
+		source.append("l(MMAP, 0, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);\n\t\tif (address < 0 && address >= -4095)\n\t\t\texit(-1);\n\n\t\treturn address;\n\t}\n\n\tpublic static SArray newArray(int length, int arrDim, int entrySize, int stdType, Object unitType)\n\t{");
+		source.append("\n\t\tif (length < 0)\n\t\t\tthrow new NegativeArraySizeException();\n\n\t\tint scS = MAGIC.getInstScalarSize(\"SArray\");\n\t\tint rlE = MAGIC.getInstRelocEntries(\"SArray\");\n\n\t\tif (arrDim > 1 || entrySize < 0)\n\t\t{\n\t\t\tif (length > 0x7FFFFFFF - rlE)\n\t\t\t\trtError();\n\n\t\t\trlE");
+		source.append(" += length;\n\t\t}\n\t\telse\n\t\t{\n\t\t\tlong size = (long) length * entrySize + scS;\n\t\t\tif (size > 0x7FFFFFFF)\n\t\t\t\trtError();\n\n\t\t\tscS = (int) size;\n\t\t}\n\n\t\tSArray me = (SArray) newInstance(scS, rlE, MAGIC.clssDesc(\"SArray\"));\n\t\tme.length = length;\n\t\tme._r_dim = arrD");
+		source.append("im;\n\t\tme._r_stdType = stdType;\n\t\tme._r_unitType = unitType;\n\t\treturn me;\n\t}\n\n\tpublic static void newMultArray(SArray[] parent, int curLevel, int destLevel, int length, int arrDim, int entrySize, int stdType, Object unitType)\n\t{\n\t\tif (length < 0)\n\t\t\tthrow ");
+		source.append("new NegativeArraySizeException();\n\n\t\tif (curLevel + 1 < destLevel)\n\t\t{\n\t\t\tcurLevel++;\n\t\t\tfor (int i = 0; i < parent.length; i++)\n\t\t\t\tnewMultArray((SArray[]) ((Object) parent[i]), curLevel, destLevel, length, arrDim, entrySize, stdType, unitType);\n\t\t}\n\t\tel");
+		source.append("se\n\t\t{\n\t\t\tdestLevel = arrDim - curLevel;\n\t\t\tfor (int i = 0; i < parent.length; i++)\n\t\t\t\tparent[i] = newArray(length, destLevel, entrySize, stdType, unitType);\n\t\t}\n\t}\n\n\tpublic static boolean isInstance(Object o, SClassDesc dest, boolean asCast)\n\t{\n\t\treturn");
+		source.append(" SClassDesc.check(o, dest, asCast);\n\t}\n\n\tpublic static SIntfMap isImplementation(Object o, SIntfDesc dest, boolean asCast)\n\t{\n\t\treturn SIntfMap.find(o, dest, asCast);\n\t}\n\n\tpublic static boolean isArray(SArray o, int stdType, Object unitType, int arrDim, b");
+		source.append("oolean asCast)\n\t{\n\t\treturn SArray.check(o, stdType, unitType, arrDim, asCast);\n\t}\n\n\tpublic static void checkArrayStore(SArray dest, SArray newEntry)\n\t{\n\t\tSArray.checkStore(dest, newEntry);\n\t}\n\n\tpublic static void doThrow(Throwable t)\n\t{\n\t\tif (currentThrow");
+		source.append("Frame != 0)\n\t\t\tThrowFrame.unwind(currentThrowFrame, t);\n\n\t\tif (t != null)\n\t\t\tRuntimeChecks.diagnostic(t.detailMessage);\n\n\t\trtError();\n\t}\n\n\tpublic static void rtError()\n\t{\n\t\tRuntimeChecks.diagnostic(\"Runtime error\");\n\n\t\texit(-1);\n\t}\n\n\tpublic static void ex");
+		source.append("it(int status)\n\t{\n\t\tLinux.call(EXIT, status, 0, 0);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file216()
+	{
+		StringBuilder source = new StringBuilder(7463);
+		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/18/2026\n */\nclass LinWindow\n{\n\tstatic final int POSITION = 8, STATE = 12, CROSSING_STATE = 16, SIZE = 8;\n\tprivate static final int Z_PIXMAP = 2, GRAB_MODE_ASYNC = 1;\n\tprivate static final int POIN");
+		source.append("TER_MASK = 4 | 8 | 64;\n\tprivate static final int EVENT_MASK = 1 | 2 | POINTER_MASK | 16 | 32 | 1 << 17 | 1 << 21;\n\tprivate static int display, window, screen, gc, protocol, delete;\n\tprivate static int image, buffer, width, height;\n\n\tstatic void open(Strin");
+		source.append("g title, int w, int h)\n\t{\n\t\tdisplay = XOpenDisplay(0);\n\t\tif (display == 0)\n\t\t\tthrow new RuntimeException(\"Could not open the X11 display\");\n\n\t\ttry\n\t\t{\n\t\t\tscreen = XDefaultScreen(display);\n\t\t\tgc = XDefaultGC(display, screen);\n\t\t\twindow = XCreateSimpleWindo");
+		source.append("w(display, XDefaultRootWindow(display), 0, 0, w, h, 0, 0, 0);\n\t\t\tif (window == 0)\n\t\t\t\tthrow new RuntimeException(\"Could not create the X11 window\");\n\n\t\t\tbyte[] protocols = MAGIC.toByteArray(\"WM_PROTOCOLS\", true);\n\t\t\tbyte[] close = MAGIC.toByteArray(\"WM_DE");
+		source.append("LETE_WINDOW\", true);\n\t\t\tprotocol = XInternAtom(display, MAGIC.addr(protocols[0]), 0);\n\t\t\tdelete = XInternAtom(display, MAGIC.addr(close[0]), 0);\n\t\t\tXSetWMProtocols(display, window, MAGIC.addr(delete), 1);\n\n\t\t\tint supported = 0;\n\t\t\tXkbSetDetectableAutoRepe");
+		source.append("at(display, 1, MAGIC.addr(supported));\n\t\t\tsetTitle(title);\n\t\t\tXSelectInput(display, window, EVENT_MASK);\n\t\t\tXMapWindow(display, window);\n\t\t\tXFlush(display);\n\t\t}\n\t\tcatch (RuntimeException e)\n\t\t{\n\t\t\tclose();\n\t\t\tthrow e;\n\t\t}\n\t}\n\n\tstatic void close()\n\t{\n\t\tif ");
+		source.append("(image != 0)\n\t\t\tXDestroyImage(image);\n\n\t\tif (display != 0)\n\t\t\tXCloseDisplay(display);\n\n\t\timage = 0;\n\t\tdisplay = 0;\n\t\twindow = 0;\n\t}\n\n\tstatic void setTitle(String title)\n\t{\n\t\tbyte[] caption = (title + (char) 0).toByteArray();\n\t\tXStoreName(display, window, ");
+		source.append("MAGIC.addr(caption[0]));\n\t}\n\n\tstatic void resize(int w, int h)\n\t{\n\t\tXResizeWindow(display, window, w, h);\n\t\tXFlush(display);\n\t}\n\n\tstatic boolean poll(int[] event)\n\t{\n\t\tif (XPending(display) == 0)\n\t\t\treturn false;\n\n\t\tXNextEvent(display, MAGIC.addr(event[0]");
+		source.append("));\n\t\treturn true;\n\t}\n\n\tstatic boolean closing(int[] event)\n\t{\n\t\treturn event[5] == protocol && event[6] == 32 && event[7] == delete;\n\t}\n\n\tstatic int symbol(int[] event)\n\t{\n\t\treturn XLookupKeysym(MAGIC.addr(event[0]), 0);\n\t}\n\n\tstatic int character(int[] e");
+		source.append("vent)\n\t{\n\t\tbyte value = 0;\n\t\treturn XLookupString(MAGIC.addr(event[0]), MAGIC.addr(value), 1, 0, 0) == 1 ? value & 255 : -1;\n\t}\n\n\tstatic boolean grab(boolean lock)\n\t{\n\t\tif (lock)\n\t\t\treturn XGrabPointer(display, window, 0, POINTER_MASK, GRAB_MODE_ASYNC, GR");
+		source.append("AB_MODE_ASYNC, window, 0, 0) == 0;\n\n\t\tXUngrabPointer(display, 0);\n\t\treturn false;\n\t}\n\n\tstatic void center(int x, int y)\n\t{\n\t\tXWarpPointer(display, 0, window, 0, 0, 0, 0, x, y);\n\t}\n\n\tprivate static void createImage(int w, int h)\n\t{\n\t\tif (w <= 0 || h <= 0 |");
+		source.append("| w > 32767 || h > 32767 || w > 0x1FFFFFFF / h)\n\t\t\tthrow new IllegalArgumentException(\"Invalid X11 image size\");\n\n\t\tint depth = XDefaultDepth(display, screen);\n\t\tif (depth != 24 && depth != 32)\n\t\t\tthrow new RuntimeException(\"Expected a 24 or 32 bit X11 di");
+		source.append("splay\");\n\n\t\t// XDestroyImage owns and frees the pixel buffer, including on resize.\n\t\tint data = malloc(w * h * 4);\n\t\tif (data == 0)\n\t\t\tthrow new RuntimeException(\"Could not allocate the X11 framebuffer\");\n\n\t\tint next = XCreateImage(display, XDefaultVisual");
+		source.append("(display, screen), depth, Z_PIXMAP, 0, data, w, h, 32, w * 4);\n\t\tif (next == 0)\n\t\t{\n\t\t\tfree(data);\n\t\t\tthrow new RuntimeException(\"Could not create the X11 image\");\n\t\t}\n\n\t\tif (image != 0)\n\t\t\tXDestroyImage(image);\n\n\t\timage = next;\n\t\tbuffer = data;\n\t\twidth =");
+		source.append(" w;\n\t\theight = h;\n\t}\n\n\tstatic void present(int[] pixels, int offset, int w, int h, int targetWidth, int targetHeight)\n\t{\n\t\tif (image == 0 || width != targetWidth || height != targetHeight)\n\t\t\tcreateImage(targetWidth, targetHeight);\n\n\t\t// Convert the share");
+		source.append("d ABGR surface to the default X11 TrueColor pixel order.\n\t\tint dest = buffer;\n\t\tfor (int y = 0; y < height; y++)\n\t\t{\n\t\t\tint row = offset + y * h / height * w;\n\t\t\tfor (int x = 0; x < width; x++)\n\t\t\t{\n\t\t\t\tint color = pixels[row + (width == w ? x : x * w / w");
+		source.append("idth)];\n\t\t\t\tMAGIC.wMem32(dest, (color & 255) << 16 | color & 0xFF00 | color >> 16 & 255);\n\t\t\t\tdest += 4;\n\t\t\t}\n\t\t}\n\n\t\tXPutImage(display, window, gc, image, 0, 0, 0, 0, width, height);\n\t\tXFlush(display);\n\t}\n\n\tstatic void sleep(int microseconds)\n\t{\n\t\tif (mic");
+		source.append("roseconds > 0)\n\t\t\tusleep(microseconds);\n\t}\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XOpenDisplay(int name);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XCloseDisplay(int display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDef");
+		source.append("aultScreen(int display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDefaultRootWindow(int display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDefaultDepth(int display, int screen);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int X");
+		source.append("DefaultVisual(int display, int screen);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDefaultGC(int display, int screen);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XCreateSimpleWindow(int display, int parent, int x, int y, int width, int ");
+		source.append("height,\n\t\t\tint borderWidth, int border, int background);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XInternAtom(int display, int name, int onlyIfExists);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XSetWMProtocols(int display, int window,");
+		source.append(" int protocols, int count);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XStoreName(int display, int window, int title);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XSelectInput(int display, int window, int mask);\n\n\t@Import(\"libX11.so.6\")\n\t");
+		source.append("private static native int XMapWindow(int display, int window);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XResizeWindow(int display, int window, int width, int height);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XPending(int display);\n\n\t");
+		source.append("@Import(\"libX11.so.6\")\n\tprivate static native int XNextEvent(int display, int event);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XLookupKeysym(int event, int index);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XLookupString(int event, int");
+		source.append(" buffer, int length, int symbol, int status);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XkbSetDetectableAutoRepeat(int display, int enabled, int supported);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XWarpPointer(int display, int source");
+		source.append(", int target, int sourceX, int sourceY,\n\t\t\tint width, int height, int x, int y);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XGrabPointer(int display, int window, int ownerEvents, int mask, int pointerMode,\n\t\t\tint keyboardMode, int confineTo, int ");
+		source.append("cursor, int time);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XUngrabPointer(int display, int time);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XCreateImage(int display, int visual, int depth, int format, int offset,\n\t\t\tint data, int wid");
+		source.append("th, int height, int pad, int stride);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDestroyImage(int image);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XPutImage(int display, int window, int gc, int image, int sourceX, int sourceY,\n\t\t\tint ");
+		source.append("x, int y, int width, int height);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XFlush(int display);\n\n\t@Import(\"libc.so.7\")\n\tprivate static native int malloc(int size);\n\n\t@Import(\"libc.so.7\")\n\tprivate static native void free(int address);\n\n\t@Import(");
+		source.append("\"libc.so.7\")\n\tprivate static native int usleep(int microseconds);\n}\n");
+		return source.toString();
+	}
+
+	private static String file217()
+	{
+		StringBuilder source = new StringBuilder(7630);
+		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/21/2026\n */\nclass LinWindow\n{\n\tstatic final int POSITION = 16, STATE = 20, CROSSING_STATE = 24, SIZE = 14;\n\tprivate static final int Z_PIXMAP = 2, GRAB_MODE_ASYNC = 1;\n\tprivate static final int PO");
+		source.append("INTER_MASK = 4 | 8 | 64;\n\tprivate static final int EVENT_MASK = 1 | 2 | POINTER_MASK | 16 | 32 | 1 << 17 | 1 << 21;\n\tstatic long display, window;\n\tprivate static long gc, protocol, delete;\n\tprivate static long image, buffer;\n\tprivate static int screen, wi");
+		source.append("dth, height;\n\n\tstatic void open(String title, int w, int h)\n\t{\n\t\tdisplay = XOpenDisplay(0);\n\t\tif (display == 0)\n\t\t\tthrow new RuntimeException(\"Could not open the X11 display\");\n\n\t\ttry\n\t\t{\n\t\t\tscreen = XDefaultScreen(display);\n\t\t\tgc = XDefaultGC(display, sc");
+		source.append("reen);\n\t\t\twindow = XCreateSimpleWindow(display, XDefaultRootWindow(display), 0, 0, w, h, 0, 0, 0);\n\t\t\tif (window == 0)\n\t\t\t\tthrow new RuntimeException(\"Could not create the X11 window\");\n\n\t\t\tbyte[] protocols = MAGIC.toByteArray(\"WM_PROTOCOLS\", true);\n\t\t\tby");
+		source.append("te[] close = MAGIC.toByteArray(\"WM_DELETE_WINDOW\", true);\n\t\t\tprotocol = XInternAtom(display, MAGIC.addr(protocols[0]), 0);\n\t\t\tdelete = XInternAtom(display, MAGIC.addr(close[0]), 0);\n\t\t\tXSetWMProtocols(display, window, MAGIC.addr(delete), 1);\n\n\t\t\tint suppo");
+		source.append("rted = 0;\n\t\t\tXkbSetDetectableAutoRepeat(display, 1, MAGIC.addr(supported));\n\t\t\tsetTitle(title);\n\t\t\tXSelectInput(display, window, EVENT_MASK);\n\t\t\tXMapWindow(display, window);\n\t\t\tXFlush(display);\n\t\t}\n\t\tcatch (RuntimeException e)\n\t\t{\n\t\t\tclose();\n\t\t\tthrow e;\n");
+		source.append("\t\t}\n\t}\n\n\tstatic void close()\n\t{\n\t\tif (image != 0)\n\t\t\tXDestroyImage(image);\n\n\t\tif (display != 0)\n\t\t\tXCloseDisplay(display);\n\n\t\timage = 0;\n\t\tdisplay = 0;\n\t\twindow = 0;\n\t}\n\n\tstatic void setTitle(String title)\n\t{\n\t\tbyte[] caption = (title + (char) 0).toByteAr");
+		source.append("ray();\n\t\tXStoreName(display, window, MAGIC.addr(caption[0]));\n\t}\n\n\tstatic void resize(int w, int h)\n\t{\n\t\tXResizeWindow(display, window, w, h);\n\t\tXFlush(display);\n\t}\n\n\tstatic boolean poll(int[] event)\n\t{\n\t\tif (XPending(display) == 0)\n\t\t\treturn false;\n\n\t\tXN");
+		source.append("extEvent(display, MAGIC.addr(event[0]));\n\t\treturn true;\n\t}\n\n\tstatic boolean closing(int[] event)\n\t{\n\t\treturn MAGIC.rMem64(MAGIC.addr(event[10])) == protocol && event[12] == 32 && MAGIC.rMem64(MAGIC.addr(event[14])) == delete;\n\t}\n\n\tstatic int symbol(int[] ");
+		source.append("event)\n\t{\n\t\treturn (int) XLookupKeysym(MAGIC.addr(event[0]), 0);\n\t}\n\n\tstatic int character(int[] event)\n\t{\n\t\tbyte value = 0;\n\t\treturn XLookupString(MAGIC.addr(event[0]), MAGIC.addr(value), 1, 0, 0) == 1 ? value & 255 : -1;\n\t}\n\n\tstatic boolean grab(boolean");
+		source.append(" lock)\n\t{\n\t\tif (lock)\n\t\t\treturn XGrabPointer(display, window, 0, POINTER_MASK, GRAB_MODE_ASYNC, GRAB_MODE_ASYNC, window, 0, 0) == 0;\n\n\t\tXUngrabPointer(display, 0);\n\t\treturn false;\n\t}\n\n\tstatic void center(int x, int y)\n\t{\n\t\tXWarpPointer(display, 0, window,");
+		source.append(" 0, 0, 0, 0, x, y);\n\t}\n\n\tprivate static void createImage(int w, int h)\n\t{\n\t\tif (w <= 0 || h <= 0 || w > 32767 || h > 32767 || w > 0x1FFFFFFF / h)\n\t\t\tthrow new IllegalArgumentException(\"Invalid X11 image size\");\n\n\t\tint depth = XDefaultDepth(display, screen");
+		source.append(");\n\t\tif (depth != 24 && depth != 32)\n\t\t\tthrow new RuntimeException(\"Expected a 24 or 32 bit X11 display\");\n\n\t\t// XDestroyImage owns and frees the pixel buffer, including on resize.\n\t\tlong data = malloc(w * h * 4);\n\t\tif (data == 0)\n\t\t\tthrow new RuntimeExce");
+		source.append("ption(\"Could not allocate the X11 framebuffer\");\n\n\t\tlong next = XCreateImage(display, XDefaultVisual(display, screen), depth, Z_PIXMAP, 0, data, w, h, 32, w * 4);\n\t\tif (next == 0)\n\t\t{\n\t\t\tfree(data);\n\t\t\tthrow new RuntimeException(\"Could not create the X11 ");
+		source.append("image\");\n\t\t}\n\n\t\tif (image != 0)\n\t\t\tXDestroyImage(image);\n\n\t\timage = next;\n\t\tbuffer = data;\n\t\twidth = w;\n\t\theight = h;\n\t}\n\n\tstatic void present(int[] pixels, int offset, int w, int h, int targetWidth, int targetHeight)\n\t{\n\t\tif (image == 0 || width != targe");
+		source.append("tWidth || height != targetHeight)\n\t\t\tcreateImage(targetWidth, targetHeight);\n\n\t\t// Convert the shared ABGR surface to the default X11 TrueColor pixel order.\n\t\tlong dest = buffer;\n\t\tfor (int y = 0; y < height; y++)\n\t\t{\n\t\t\tint row = offset + y * h / height ");
+		source.append("* w;\n\t\t\tfor (int x = 0; x < width; x++)\n\t\t\t{\n\t\t\t\tint color = pixels[row + (width == w ? x : x * w / width)];\n\t\t\t\tMAGIC.wMem32(dest, (color & 255) << 16 | color & 0xFF00 | color >> 16 & 255);\n\t\t\t\tdest += 4;\n\t\t\t}\n\t\t}\n\n\t\tXPutImage(display, window, gc, image,");
+		source.append(" 0, 0, 0, 0, width, height);\n\t\tXFlush(display);\n\t}\n\n\tstatic void sleep(int microseconds)\n\t{\n\t\tif (microseconds > 0)\n\t\t\tusleep(microseconds);\n\t}\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native long XOpenDisplay(long name);\n\n\t@Import(\"libX11.so.6\")\n\tprivate");
+		source.append(" static native int XCloseDisplay(long display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDefaultScreen(long display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native long XDefaultRootWindow(long display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate stat");
+		source.append("ic native int XDefaultDepth(long display, int screen);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native long XDefaultVisual(long display, int screen);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native long XDefaultGC(long display, int screen);\n\n\t@Import(\"lib");
+		source.append("X11.so.6\")\n\tprivate static native long XCreateSimpleWindow(long display, long parent, int x, int y, int width, int height,\n\t\t\tint borderWidth, long border, long background);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native long XInternAtom(long display, lo");
+		source.append("ng name, int onlyIfExists);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XSetWMProtocols(long display, long window, long protocols, int count);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XStoreName(long display, long window, long title);\n\n");
+		source.append("\t@Import(\"libX11.so.6\")\n\tprivate static native int XSelectInput(long display, long window, long mask);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XMapWindow(long display, long window);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XResizeWi");
+		source.append("ndow(long display, long window, int width, int height);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XPending(long display);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XNextEvent(long display, long event);\n\n\t@Import(\"libX11.so.6\")\n\tprivate");
+		source.append(" static native long XLookupKeysym(long event, int index);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XLookupString(long event, long buffer, int length, long symbol, long status);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XkbSetDetectabl");
+		source.append("eAutoRepeat(long display, int enabled, long supported);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XWarpPointer(long display, long source, long target, int sourceX, int sourceY,\n\t\t\tint width, int height, int x, int y);\n\n\t@Import(\"libX11.so.6\")\n\tp");
+		source.append("rivate static native int XGrabPointer(long display, long window, int ownerEvents, int mask, int pointerMode,\n\t\t\tint keyboardMode, long confineTo, long cursor, long time);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XUngrabPointer(long display, lon");
+		source.append("g time);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native long XCreateImage(long display, long visual, int depth, int format, int offset,\n\t\t\tlong data, int width, int height, int pad, int stride);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XDestro");
+		source.append("yImage(long image);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XPutImage(long display, long window, long gc, long image, int sourceX, int sourceY,\n\t\t\tint x, int y, int width, int height);\n\n\t@Import(\"libX11.so.6\")\n\tprivate static native int XFlush");
+		source.append("(long display);\n\n\t@Import(\"libc.so.7\")\n\tprivate static native long malloc(long size);\n\n\t@Import(\"libc.so.7\")\n\tprivate static native void free(long address);\n\n\t@Import(\"libc.so.7\")\n\tprivate static native int usleep(int microseconds);\n}\n");
+		return source.toString();
+	}
+
+	private static String file218()
+	{
+		StringBuilder source = new StringBuilder(5156);
+		source.append("package java.platform;\n\nimport java.io.IOException;\nimport kernel.Kernel;\nimport kernel.macos.Darwin;\n\n/**\n * @author Konloch\n * @date 12/22/2026\n */\npublic final class IOS extends NativeCallback\n{\n\tprivate static byte[] buffer;\n\tprivate static long conne");
+		source.append("ct, activate, deactivate, disconnect, scene, window;\n\tstatic long controller;\n\n\tprivate IOS()\n\t{\n\t}\n\n\tprivate static long ascii(String text)\n\t{\n\t\tint length = text.length();\n\n\t\tif (buffer == null || buffer.length <= length)\n\t\t\tbuffer = new byte[length < 1");
+		source.append("28 ? 128 : length + 1];\n\n\t\tfor (int i = 0; i < length; i++)\n\t\t\tbuffer[i] = (byte) text.charAt(i);\n\n\t\tbuffer[length] = 0;\n\t\treturn MAGIC.addr(buffer[0]);\n\t}\n\n\tstatic long type(String name)\n\t{\n\t\tlong cls = objc_getClass(ascii(name));\n\n\t\tif (cls == 0)\n\t\t\tthr");
+		source.append("ow new RuntimeException(\"Missing UIKit class \" + name);\n\n\t\treturn cls;\n\t}\n\n\tstatic long selector(String name)\n\t{\n\t\treturn sel_registerName(ascii(name));\n\t}\n\n\tstatic long send(long object, String name)\n\t{\n\t\treturn send(object, name, 0, 0);\n\t}\n\n\tstatic long");
+		source.append(" send(long object, String name, long value)\n\t{\n\t\treturn send(object, name, value, 0);\n\t}\n\n\tstatic long send(long object, String name, long a, long b)\n\t{\n\t\treturn send(object, name, a, b, 0);\n\t}\n\n\tstatic long send(long object, String name, long a, long b, ");
+		source.append("long c)\n\t{\n\t\treturn objc_msgSend(object, selector(name), a, b, c);\n\t}\n\n\tstatic long string(String value)\n\t{\n\t\tbyte[] text = (value + (char) 0).toByteArray();\n\t\treturn send(type(\"NSString\"), \"stringWithUTF8String:\", MAGIC.addr(text[0]));\n\t}\n\n\tstatic long s");
+		source.append("ubclass(String parent, String name)\n\t{\n\t\tlong base = type(parent);\n\t\tlong cls = objc_allocateClassPair(base, ascii(name), 0);\n\n\t\tif (cls == 0)\n\t\t\tthrow new RuntimeException(\"Cannot create \" + name);\n\n\t\treturn cls;\n\t}\n\n\tstatic void protocol(long cls, Strin");
+		source.append("g name)\n\t{\n\t\tif (!class_addProtocol(cls, objc_getProtocol(ascii(name))))\n\t\t\tthrow new RuntimeException(\"Cannot adopt \" + name);\n\t}\n\n\tstatic long method(long cls, String name, String encoding)\n\t{\n\t\tlong id = selector(name);\n\n\t\tif (!class_addMethod(cls, id,");
+		source.append(" NativeCallback.address(), ascii(encoding)))\n\t\t\tthrow new RuntimeException(\"Cannot register \" + name);\n\n\t\treturn id;\n\t}\n\n\tstatic void register(long cls)\n\t{\n\t\tobjc_registerClassPair(cls);\n\t}\n\n\tpublic static void launch() throws IOException\n\t{\n\t\tNativeLibra");
+		source.append("ry kit = NativeLibrary.load(\"/System/Library/Frameworks/UIKit.framework/UIKit\");\n\n\t\ttry\n\t\t{\n\t\t\tlong pool = send(type(\"NSAutoreleasePool\"), \"new\");\n\n\t\t\ttry\n\t\t\t{\n\t\t\t\tlong app = subclass(\"NSObject\", \"JaxonAppDelegate\");\n\t\t\t\tprotocol(app, \"UIApplicationDelega");
+		source.append("te\");\n\t\t\t\tregister(app);\n\n\t\t\t\tlong delegate = subclass(\"NSObject\", \"JaxonSceneDelegate\");\n\t\t\t\tprotocol(delegate, \"UIWindowSceneDelegate\");\n\t\t\t\tconnect = method(delegate, \"scene:willConnectToSession:options:\", \"v@:@@@\");\n\t\t\t\tactivate = method(delegate, \"sc");
+		source.append("eneDidBecomeActive:\", \"v@:@\");\n\t\t\t\tdeactivate = method(delegate, \"sceneWillResignActive:\", \"v@:@\");\n\t\t\t\tdisconnect = method(delegate, \"sceneDidDisconnect:\", \"v@:@\");\n\t\t\t\tregister(delegate);\n\n\t\t\t\tNativeFunction main = kit.function(\"UIApplicationMain\");\n\t\t\t");
+		source.append("\tmain.call(new IOS(), Darwin.slot(0), Darwin.slot(1), 0, string(\"JaxonAppDelegate\"), 0, 0);\n\t\t\t}\n\t\t\tfinally\n\t\t\t{\n\t\t\t\tsend(pool, \"drain\");\n\t\t\t}\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tkit.close();\n\t\t}\n\t}\n\n\tprivate static void detach()\n\t{\n\t\tWindowBackend.focus(false);\n\t\tsend(");
+		source.append("window, \"setRootViewController:\", 0);\n\t\tsend(window, \"release\");\n\t\twindow = scene = 0;\n\t}\n\n\t@Override\n\tpublic long invoke(long self, long selector, long arg, long data)\n\t{\n\t\tif (selector == connect)\n\t\t{\n\t\t\tif (window != 0)\n\t\t\t\tdetach();\n\n\t\t\t// UIKit may r");
+		source.append("econnect the scene after the application has already started.\n\t\t\tboolean start = controller == 0;\n\t\t\tif (start)\n\t\t\t\tcontroller = send(type(\"UIViewController\"), \"new\");\n\n\t\t\tscene = arg;\n\t\t\twindow = send(send(type(\"UIWindow\"), \"alloc\"), \"initWithWindowScene");
+		source.append(":\", scene);\n\t\t\tsend(window, \"setRootViewController:\", controller);\n\n\t\t\tif (start)\n\t\t\t\tKernel.start();\n\n\t\t\tsend(window, \"makeKeyAndVisible\");\n\t\t}\n\t\telse if (selector == activate || selector == deactivate)\n\t\t{\n\t\t\tif (arg == scene)\n\t\t\t\tWindowBackend.focus(se");
+		source.append("lector == activate);\n\t\t}\n\t\telse if (selector == disconnect)\n\t\t{\n\t\t\tif (arg == scene)\n\t\t\t\tdetach();\n\t\t}\n\t\telse\n\t\t\treturn WindowBackend.invoke(self, selector, arg, data);\n\n\t\treturn 0;\n\t}\n\n\t@Import(\"/usr/lib/libobjc.A.dylib\")\n\tprivate static native long objc");
+		source.append("_getClass(long name);\n\n\t@Import(\"/usr/lib/libobjc.A.dylib\")\n\tprivate static native long objc_getProtocol(long name);\n\n\t@Import(\"/usr/lib/libobjc.A.dylib\")\n\tprivate static native long sel_registerName(long name);\n\n\t@Import(\"/usr/lib/libobjc.A.dylib\")\n\tpriv");
+		source.append("ate static native long objc_msgSend(long object, long selector, long a, long b, long c);\n\n\t@Import(\"/usr/lib/libobjc.A.dylib\")\n\tprivate static native long objc_allocateClassPair(long parent, long name, long extra);\n\n\t@Import(\"/usr/lib/libobjc.A.dylib\")\n\tp");
+		source.append("rivate static native boolean class_addProtocol(long cls, long protocol);\n\n\t@Import(\"/usr/lib/libobjc.A.dylib\")\n\tprivate static native boolean class_addMethod(long cls, long selector, long method, long types);\n\n\t@Import(\"/usr/lib/libobjc.A.dylib\")\n\tprivate");
+		source.append(" static native void objc_registerClassPair(long cls);\n}\n");
+		return source.toString();
+	}
+
+	private static String file219()
+	{
+		StringBuilder source = new StringBuilder(3263);
+		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/22/2026\n */\nclass IosSurface\n{\n\tprivate static final int ALPHA_NONE_SKIP_LAST = 5;\n\tprivate static long context;\n\tprivate static int width, height;\n\n\tstatic void close()\n\t{\n\t\tif (context != 0)\n\t\t{");
+		source.append("\n\t\t\tCGContextRelease(context);\n\t\t\tcontext = 0;\n\t\t}\n\t}\n\n\tprivate static void create(int w, int h)\n\t{\n\t\tlong space = CGColorSpaceCreateDeviceRGB();\n\n\t\ttry\n\t\t{\n\t\t\tif (space == 0)\n\t\t\t\tthrow new RuntimeException(\"Could not create iOS color space\");\n\n\t\t\tlong ne");
+		source.append("xt = CGBitmapContextCreate(0, w, h, 8, w * 4L, space, ALPHA_NONE_SKIP_LAST);\n\n\t\t\tif (next == 0)\n\t\t\t\tthrow new RuntimeException(\"Could not create iOS framebuffer\");\n\n\t\t\tclose();\n\t\t\tcontext = next;\n\t\t\twidth = w;\n\t\t\theight = h;\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tif (space");
+		source.append(" != 0)\n\t\t\t\tCGColorSpaceRelease(space);\n\t\t}\n\t}\n\n\tprivate static void scale(long dest, int[] pixels, int offset, int w, int h)\n\t{\n\t\tfor (int y = 0; y < height; y++)\n\t\t{\n\t\t\tint start = offset + (int) ((long) y * h / height) * w;\n\t\t\tfor (int x = 0; x < width;");
+		source.append(" x++)\n\t\t\t{\n\t\t\t\tMAGIC.wMem32(dest, pixels[start + (int) ((long) x * w / width)]);\n\t\t\t\tdest += 4;\n\t\t\t}\n\t\t}\n\t}\n\n\tstatic void present(long view, int[] pixels, int offset, int w, int h, int columns, int rows)\n\t{\n\t\t// UIKit fits the image to the device. Match t");
+		source.append("he logical canvas used for touch input.\n\t\tboolean fit = (long) w * rows == (long) h * columns;\n\t\tint targetWidth = fit ? w : columns, targetHeight = fit ? h : rows;\n\n\t\tif (context == 0 || width != targetWidth || height != targetHeight)\n\t\t\tcreate(targetWid");
+		source.append("th, targetHeight);\n\n\t\t// ABGR words are RGBA bytes on ARM64. UIKit retains the image past this frame.\n\t\tlong dest = CGBitmapContextGetData(context);\n\n\t\tif (fit)\n\t\t\tmemcpy(dest, MAGIC.addr(pixels[offset]), w * 4L * h);\n\t\telse\n\t\t\tscale(dest, pixels, offset,");
+		source.append(" w, h);\n\n\t\tlong image = CGBitmapContextCreateImage(context);\n\n\t\ttry\n\t\t{\n\t\t\tif (image == 0)\n\t\t\t\tthrow new RuntimeException(\"Could not snapshot iOS framebuffer\");\n\n\t\t\tIOS.send(view, \"setImage:\", IOS.send(IOS.type(\"UIImage\"), \"imageWithCGImage:\", image));\n\t\t");
+		source.append("}\n\t\tfinally\n\t\t{\n\t\t\tif (image != 0)\n\t\t\t\tCGImageRelease(image);\n\t\t}\n\t}\n\n\t@Import(\"/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics\")\n\tprivate static native long CGColorSpaceCreateDeviceRGB();\n\n\t@Import(\"/System/Library/Frameworks/CoreGraphics.");
+		source.append("framework/CoreGraphics\")\n\tprivate static native void CGColorSpaceRelease(long space);\n\n\t@Import(\"/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics\")\n\tprivate static native long CGBitmapContextCreate(long data, long width, long height, long bi");
+		source.append("ts, long stride,\n\t\t\tlong space, int format);\n\n\t@Import(\"/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics\")\n\tprivate static native long CGBitmapContextGetData(long context);\n\n\t@Import(\"/System/Library/Frameworks/CoreGraphics.framework/CoreGra");
+		source.append("phics\")\n\tprivate static native long CGBitmapContextCreateImage(long context);\n\n\t@Import(\"/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics\")\n\tprivate static native void CGContextRelease(long context);\n\n\t@Import(\"/System/Library/Frameworks/Cor");
+		source.append("eGraphics.framework/CoreGraphics\")\n\tprivate static native void CGImageRelease(long image);\n\n\t@Import(\"/usr/lib/libSystem.B.dylib\")\n\tstatic native long memcpy(long destination, long source, long size);\n}\n");
+		return source.toString();
+	}
+
+	private static String file220()
+	{
+		StringBuilder source = new StringBuilder(7917);
+		source.append("package java.platform;\n\nimport java.awt.event.InputEvent;\nimport java.awt.event.KeyEvent;\nimport java.awt.event.MouseEvent;\nimport java.awt.event.TouchEvent;\n\n/**\n * @author Konloch\n * @date 12/22/2026\n */\nclass WindowBackend\n{\n\tprivate static final int A");
+		source.append("SPECT_FIT = 1;\n\tprivate static long imageView, link, primary;\n\tstatic long view;\n\tprivate static long frame, began, moved, ended, cancelled, responder, hasText, insert, delete;\n\tprivate static int lastX, lastY;\n\tstatic int width, height;\n\tprivate static b");
+		source.append("oolean locked, keyboard, focused;\n\tprivate static double[] bounds, point;\n\n\tprivate static void register()\n\t{\n\t\tlong cls = IOS.subclass(\"UIImageView\", \"JaxonImageView\");\n\t\tIOS.protocol(cls, \"UIKeyInput\");\n\t\tframe = IOS.method(cls, \"jaxonFrame:\", \"v@:@\");\n");
+		source.append("\t\tbegan = IOS.method(cls, \"touchesBegan:withEvent:\", \"v@:@@\");\n\t\tmoved = IOS.method(cls, \"touchesMoved:withEvent:\", \"v@:@@\");\n\t\tended = IOS.method(cls, \"touchesEnded:withEvent:\", \"v@:@@\");\n\t\tcancelled = IOS.method(cls, \"touchesCancelled:withEvent:\", \"v@:@");
+		source.append("@\");\n\t\tresponder = IOS.method(cls, \"canBecomeFirstResponder\", \"B@:\");\n\t\thasText = IOS.method(cls, \"hasText\", \"B@:\");\n\t\tinsert = IOS.method(cls, \"insertText:\", \"v@:@\");\n\t\tdelete = IOS.method(cls, \"deleteBackward\", \"v@:\");\n\t\tIOS.register(cls);\n\n\t\timageView ");
+		source.append("= cls;\n\t\tbounds = new double[4];\n\t\tpoint = new double[2];\n\t}\n\n\tstatic void open(String title, int w, int h)\n\t{\n\t\tif (imageView == 0)\n\t\t\tregister();\n\n\t\tlong next = IOS.send(imageView, \"new\");\n\n\t\ttry\n\t\t{\n\t\t\tif (next == 0)\n\t\t\t\tthrow new RuntimeException(\"Cou");
+		source.append("ld not create iOS image view\");\n\n\t\t\tIOS.send(next, \"setContentMode:\", ASPECT_FIT);\n\t\t\tIOS.send(next, \"setUserInteractionEnabled:\", 1);\n\t\t\tIOS.send(next, \"setMultipleTouchEnabled:\", 1);\n\t\t\tIOS.send(next, \"setBackgroundColor:\", IOS.send(IOS.type(\"UIColor\"),");
+		source.append(" \"blackColor\"));\n\t\t\tsetTitle(title);\n\t\t\tresize(w, h);\n\t\t\tIOS.send(IOS.controller, \"setView:\", next);\n\t\t\tview = next;\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tIOS.send(next, \"release\");\n\t\t}\n\t}\n\n\tstatic void close()\n\t{\n\t\tif (link != 0)\n\t\t{\n\t\t\tIOS.send(link, \"invalidate\");\n\t\t\tl");
+		source.append("ink = 0;\n\t\t}\n\n\t\tsetKeyboardVisible(false);\n\t\tIOS.send(IOS.controller, \"setView:\", 0);\n\t\tIosSurface.close();\n\t\tview = primary = 0;\n\t\tlocked = false;\n\t}\n\n\tstatic void setTitle(String title)\n\t{\n\t\tIOS.send(IOS.controller, \"setTitle:\", IOS.string(title));\n\t}\n\n");
+		source.append("\tstatic void resize(int w, int h)\n\t{\n\t\twidth = w;\n\t\theight = h;\n\t}\n\n\tstatic void present(int[] pixels, int offset, int w, int h)\n\t{\n\t\tIosSurface.present(view, pixels, offset, w, h, width, height);\n\t}\n\n\tstatic void setPointerLock(boolean lock)\n\t{\n\t\tlocked ");
+		source.append("= lock;\n\t}\n\n\tstatic void setKeyboardVisible(boolean visible)\n\t{\n\t\tkeyboard = visible;\n\n\t\tif (visible && focused)\n\t\t\tIOS.send(view, \"becomeFirstResponder\");\n\t\telse if (!visible)\n\t\t\tIOS.send(view, \"resignFirstResponder\");\n\t}\n\n\tstatic void focus(boolean acti");
+		source.append("ve)\n\t{\n\t\tfocused = active;\n\n\t\tif (view == 0)\n\t\t\treturn;\n\n\t\tif (link != 0)\n\t\t\tIOS.send(link, \"setPaused:\", active ? 0 : 1);\n\n\t\tif (!active && primary != 0)\n\t\t{\n\t\t\tprimary = 0;\n\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_RELEASED, lastX, lastY, MouseEven");
+		source.append("t.BUTTON1, 0);\n\t\t}\n\n\t\tWindowSystem.dispatchFocus(active);\n\n\t\tif (active && keyboard)\n\t\t\tsetKeyboardVisible(true);\n\t}\n\n\tstatic void run()\n\t{\n\t\tif (link != 0)\n\t\t\treturn;\n\n\t\tlong modes = NativeLibrary.resolve(\"/System/Library/Frameworks/Foundation.framework/");
+		source.append("Foundation\", \"NSRunLoopCommonModes\");\n\t\tlong loop = IOS.send(IOS.type(\"NSRunLoop\"), \"mainRunLoop\");\n\t\tlink = IOS.send(IOS.type(\"CADisplayLink\"), \"displayLinkWithTarget:selector:\", view, frame);\n\n\t\tif (link == 0)\n\t\t\tthrow new RuntimeException(\"Could not sc");
+		source.append("hedule iOS frames\");\n\n\t\t// Return to UIApplicationMain so UIKit can deliver input and display callbacks.\n\t\tIOS.send(link, \"addToRunLoop:forMode:\", loop, MAGIC.rMem64(modes));\n\n\t\tif (focused)\n\t\t\tfocus(true);\n\t}\n\n\tprivate static void key(int character)\n\t{\n\t");
+		source.append("\tint code = character;\n\n\t\tif (character >= 'a' && character <= 'z')\n\t\t\tcode = character - 'a' + KeyEvent.VK_A;\n\t\telse if (character > 126)\n\t\t\tcode = KeyEvent.VK_UNDEFINED;\n\n\t\tWindowSystem.dispatchKey(KeyEvent.KEY_PRESSED, code, KeyEvent.CHAR_UNDEFINED, 0)");
+		source.append(";\n\t\tWindowSystem.dispatchKey(KeyEvent.KEY_TYPED, KeyEvent.VK_UNDEFINED, character, 0);\n\t\tWindowSystem.dispatchKey(KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, 0);\n\t}\n\n\t// NSInvocation collects CGRect and CGPoint results from the floating-point re");
+		source.append("gisters.\n\tstatic void result(long object, String name, long argument, long address)\n\t{\n\t\tinvoke(object, name, argument == 0 ? 0 : MAGIC.addr(argument), address);\n\t}\n\n\tstatic void invoke(long object, String name, long argument, long address)\n\t{\n\t\tlong sele");
+		source.append("ctor = IOS.selector(name);\n\t\tlong signature = IOS.send(object, \"methodSignatureForSelector:\", selector);\n\t\tlong call = IOS.send(IOS.type(\"NSInvocation\"), \"invocationWithMethodSignature:\", signature);\n\t\tIOS.send(call, \"setTarget:\", object);\n\t\tIOS.send(call");
+		source.append(", \"setSelector:\", selector);\n\n\t\tif (argument != 0)\n\t\t\tIOS.send(call, \"setArgument:atIndex:\", argument, 2);\n\n\t\tIOS.send(call, \"invoke\");\n\n\t\tif (address != 0)\n\t\t\tIOS.send(call, \"getReturnValue:\", address);\n\t}\n\n\tprivate static void touch(long pointer, int id");
+		source.append(", int x, int y)\n\t{\n\t\tboolean inside = x >= 0 && y >= 0 && x < width && y < height;\n\n\t\tif (id == TouchEvent.TOUCH_PRESSED && !inside)\n\t\t\treturn;\n\n\t\tlong target = view;\n\t\tWindowSystem.dispatchTouch(id, (int) (pointer & 0x7FFFFFFF), x, y);\n\n\t\tif (view != tar");
+		source.append("get)\n\t\t\treturn;\n\n\t\t// Mirror the primary touch for existing mouse listeners.\n\t\tif (id == TouchEvent.TOUCH_PRESSED && primary == 0)\n\t\t{\n\t\t\tprimary = pointer;\n\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_PRESSED, x, y, MouseEvent.BUTTON1, InputEvent.BUTTO");
+		source.append("N1_DOWN_MASK);\n\t\t}\n\t\telse if (pointer != primary)\n\t\t\treturn;\n\t\telse if (id == TouchEvent.TOUCH_MOVED)\n\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_DRAGGED, x, y, MouseEvent.NOBUTTON, InputEvent.BUTTON1_DOWN_MASK,\n\t\t\t\t\tlocked ? x - lastX : 0, locked ? y ");
+		source.append("- lastY : 0);\n\t\telse\n\t\t{\n\t\t\tprimary = 0;\n\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_RELEASED, x, y, MouseEvent.BUTTON1, 0);\n\n\t\t\tif (view == target && id == TouchEvent.TOUCH_RELEASED && inside)\n\t\t\t\tWindowSystem.dispatchMouse(MouseEvent.MOUSE_CLICKED, x");
+		source.append(", y, MouseEvent.BUTTON1, 0);\n\t\t}\n\n\t\tlastX = x;\n\t\tlastY = y;\n\t}\n\n\tprivate static void touches(long set, int id)\n\t{\n\t\tresult(view, \"bounds\", 0, MAGIC.addr(bounds[0]));\n\n\t\tif (bounds[2] <= 0 || bounds[3] <= 0)\n\t\t\treturn;\n\n\t\t// Invert UIImageView's aspect fit");
+		source.append(" transform after any device rotation.\n\t\tdouble scale = bounds[2] / width;\n\t\tif (scale * height > bounds[3])\n\t\t\tscale = bounds[3] / height;\n\n\t\tdouble left = bounds[0] + (bounds[2] - width * scale) / 2;\n\t\tdouble top = bounds[1] + (bounds[3] - height * scale");
+		source.append(") / 2;\n\n\t\tlong target = view;\n\t\tlong pointers = IOS.send(set, \"objectEnumerator\");\n\t\twhile (view == target)\n\t\t{\n\t\t\tlong pointer = IOS.send(pointers, \"nextObject\");\n\t\t\tif (pointer == 0)\n\t\t\t\tbreak;\n\n\t\t\tresult(pointer, \"locationInView:\", view, MAGIC.addr(poi");
+		source.append("nt[0]));\n\t\t\tint x = point[0] < left ? -1 : (int) ((point[0] - left) / scale);\n\t\t\tint y = point[1] < top ? -1 : (int) ((point[1] - top) / scale);\n\t\t\ttouch(pointer, id, x, y);\n\t\t}\n\t}\n\n\tstatic long invoke(long self, long selector, long arg, long event)\n\t{\n\t\t");
+		source.append("if (self != view)\n\t\t\treturn 0;\n\n\t\tif (selector == frame)\n\t\t{\n\t\t\tif (arg == link && focused)\n\t\t\t\tWindowSystem.dispatchFrame();\n\n\t\t\treturn 0;\n\t\t}\n\n\t\tif (selector == responder || selector == hasText)\n\t\t\treturn 1;\n\n\t\tif (selector == insert)\n\t\t{\n\t\t\tint length ");
+		source.append("= (int) IOS.send(arg, \"length\");\n\t\t\tfor (int i = 0; i < length && self == view; i++)\n\t\t\t\tkey((char) IOS.send(arg, \"characterAtIndex:\", i));\n\t\t}\n\t\telse if (selector == delete)\n\t\t\tkey(KeyEvent.VK_BACK_SPACE);\n\t\telse if (selector == began)\n\t\t\ttouches(arg, To");
+		source.append("uchEvent.TOUCH_PRESSED);\n\t\telse if (selector == moved)\n\t\t\ttouches(arg, TouchEvent.TOUCH_MOVED);\n\t\telse if (selector == ended)\n\t\t\ttouches(arg, TouchEvent.TOUCH_RELEASED);\n\t\telse if (selector == cancelled)\n\t\t\ttouches(arg, TouchEvent.TOUCH_CANCELLED);\n\n\t\tret");
+		source.append("urn 0;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file221()
+	{
+		StringBuilder source = new StringBuilder(743);
+		source.append("package kernel;\n\nimport java.platform.Platform;\nimport kernel.macos.MacNetwork;\nimport kernel.macos.MacClock;\nimport kernel.macos.MacLibraries;\nimport kernel.macos.MacFileSystem;\nimport rte.MacConsole;\nimport rte.CurlHttp;\nimport rte.IosServices;\n\n/**\n * ");
+		source.append("@author Konloch\n * @date 12/22/2026\n */\nclass Backend\n{\n\tstatic String[] getCommandLineArgs()\n\t{\n\t\treturn new String[0];\n\t}\n\n\tstatic void setup()\n\t{\n\t\tIosServices services = new IosServices();\n\n\t\tPlatform.console(new MacConsole()).fileSystem(new MacFileSy");
+		source.append("stem(services))\n\t\t\t\t.network(new MacNetwork()).clock(new MacClock())\n\t\t\t\t.environment(services).process(services).permissions(services)\n\t\t\t\t.libraries(new MacLibraries()).http(new CurlHttp(\"/usr/lib/libcurl.4.dylib\")).define();\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file222()
+	{
+		StringBuilder source = new StringBuilder(461);
+		source.append("package kernel;\n\nimport app.Main;\nimport java.platform.IOS;\n\n/**\n * @author Konloch\n * @date 12/22/2026\n */\npublic class Kernel\n{\n\tpublic static void main() throws Throwable\n\t{\n\t\tBackend.setup();\n\t\tMAGIC.doStaticInit();\n\n\t\tIOS.launch();\n\t}\n\n\tpublic static");
+		source.append(" void start()\n\t{\n\t\ttry\n\t\t{\n\t\t\tMain.main(Backend.getCommandLineArgs());\n\t\t}\n\t\tcatch (Throwable e)\n\t\t{\n\t\t\t// Never unwind an application exception through UIKit.\n\t\t\tSystem.err.println(e.toString());\n\t\t}\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file223()
+	{
+		StringBuilder source = new StringBuilder(169);
+		source.append("package rte;\n\n/**\n * @author Konloch\n * @date 12/22/2026\n */\npublic class IosServices extends MacServices\n{\n\t@Override\n\tpublic String platform()\n\t{\n\t\treturn \"iOS\";\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file224()
+	{
+		StringBuilder source = new StringBuilder(9790);
+		source.append("package java.platform;\n\n/**\n * Metal triangle renderer for an Apple window. The two shader entry points\n * vertexMain and fragmentMain share the uploaded words at buffer index zero.\n *\n * @author Konloch\n * @date 12/22/2026\n */\npublic final class MetalRen");
+		source.append("derer\n{\n\tprivate static final int DEPTH32_FLOAT = 252, LESS = 1, PRIVATE = 2, RENDER_TARGET = 4;\n\tprivate static final int BGRA8_UNORM = 80, CLEAR = 2, STORE = 1, TRIANGLE = 3, COMPLETED = 4;\n\tprivate long device, queue, pipeline, layer, buffer, depth, st");
+		source.append("ate;\n\tprivate long command, encoder, drawable;\n\tprivate int width, height, capacity, uploaded;\n\tprivate boolean failed, hidden;\n\tprivate final String source;\n\tprivate final boolean depthTest;\n\tprivate final double[] bounds = new double[4], frame = new dou");
+		source.append("ble[4], size = new double[2], clear = new double[4];\n\n\tpublic MetalRenderer(String source, boolean depthTest)\n\t{\n\t\tthis.source = source;\n\t\tthis.depthTest = depthTest;\n\t}\n\n\tpublic boolean available()\n\t{\n\t\treturn !failed && MetalWindow.view() != 0;\n\t}\n\n\tpri");
+		source.append("vate long attachment(long descriptor)\n\t{\n\t\treturn MetalWindow.send(MetalWindow.send(descriptor, \"colorAttachments\"), \"objectAtIndexedSubscript:\", 0);\n\t}\n\n\tprivate boolean open()\n\t{\n\t\tdevice = MTLCreateSystemDefaultDevice();\n\n\t\tif (device == 0)\n\t\t\treturn f");
+		source.append("alse;\n\n\t\tqueue = MetalWindow.send(device, \"newCommandQueue\");\n\n\t\tif (queue == 0)\n\t\t\treturn false;\n\n\t\tlong library = MetalWindow.send(device, \"newLibraryWithSource:options:error:\", MetalWindow.string(source), 0, 0);\n\n\t\ttry\n\t\t{\n\t\t\tif (library == 0)\n\t\t\t\tretu");
+		source.append("rn false;\n\n\t\t\tlong vertex = 0, fragment = 0, descriptor = 0;\n\n\t\t\ttry\n\t\t\t{\n\t\t\t\tvertex = MetalWindow.send(library, \"newFunctionWithName:\", MetalWindow.string(\"vertexMain\"));\n\t\t\t\tfragment = MetalWindow.send(library, \"newFunctionWithName:\", MetalWindow.string");
+		source.append("(\"fragmentMain\"));\n\n\t\t\t\tif (vertex == 0 || fragment == 0)\n\t\t\t\t\treturn false;\n\n\t\t\t\tdescriptor = MetalWindow.send(MetalWindow.type(\"MTLRenderPipelineDescriptor\"), \"new\");\n\t\t\t\tMetalWindow.send(descriptor, \"setVertexFunction:\", vertex);\n\t\t\t\tMetalWindow.send(d");
+		source.append("escriptor, \"setFragmentFunction:\", fragment);\n\t\t\t\tMetalWindow.send(attachment(descriptor), \"setPixelFormat:\", BGRA8_UNORM);\n\n\t\t\t\tif (depthTest)\n\t\t\t\t\tMetalWindow.send(descriptor, \"setDepthAttachmentPixelFormat:\", DEPTH32_FLOAT);\n\n\t\t\t\tpipeline = MetalWindow");
+		source.append(".send(device, \"newRenderPipelineStateWithDescriptor:error:\", descriptor, 0);\n\t\t\t}\n\t\t\tfinally\n\t\t\t{\n\t\t\t\tMetalWindow.send(descriptor, \"release\");\n\t\t\t\tMetalWindow.send(fragment, \"release\");\n\t\t\t\tMetalWindow.send(vertex, \"release\");\n\t\t\t}\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tMe");
+		source.append("talWindow.send(library, \"release\");\n\t\t}\n\n\t\tif (pipeline == 0)\n\t\t\treturn false;\n\n\t\tlayer = MetalWindow.send(MetalWindow.type(\"CAMetalLayer\"), \"new\");\n\n\t\tif (layer == 0)\n\t\t\treturn false;\n\n\t\tMetalWindow.send(layer, \"setDevice:\", device);\n\t\tMetalWindow.send(l");
+		source.append("ayer, \"setPixelFormat:\", BGRA8_UNORM);\n\t\treturn MetalWindow.attach(layer);\n\t}\n\n\tprivate boolean createDepth(int width, int height)\n\t{\n\t\tMetalWindow.send(depth, \"release\");\n\t\tdepth = 0;\n\n\t\tlong texture = MetalWindow.send(MetalWindow.type(\"MTLTextureDescrip");
+		source.append("tor\"), \"new\");\n\n\t\ttry\n\t\t{\n\t\t\tMetalWindow.send(texture, \"setPixelFormat:\", DEPTH32_FLOAT);\n\t\t\tMetalWindow.send(texture, \"setWidth:\", width);\n\t\t\tMetalWindow.send(texture, \"setHeight:\", height);\n\t\t\tMetalWindow.send(texture, \"setStorageMode:\", PRIVATE);\n\t\t\tMe");
+		source.append("talWindow.send(texture, \"setUsage:\", RENDER_TARGET);\n\t\t\tdepth = MetalWindow.send(device, \"newTextureWithDescriptor:\", texture);\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tMetalWindow.send(texture, \"release\");\n\t\t}\n\n\t\tif (depth == 0 || state != 0)\n\t\t\treturn depth != 0;\n\n\t\tlong d");
+		source.append("escriptor = MetalWindow.send(MetalWindow.type(\"MTLDepthStencilDescriptor\"), \"new\");\n\n\t\ttry\n\t\t{\n\t\t\tMetalWindow.send(descriptor, \"setDepthCompareFunction:\", LESS);\n\t\t\tMetalWindow.send(descriptor, \"setDepthWriteEnabled:\", 1);\n\t\t\tstate = MetalWindow.send(devi");
+		source.append("ce, \"newDepthStencilStateWithDescriptor:\", descriptor);\n\t\t}\n\t\tfinally\n\t\t{\n\t\t\tMetalWindow.send(descriptor, \"release\");\n\t\t}\n\n\t\treturn state != 0;\n\t}\n\n\tprivate boolean layout(int w, int h)\n\t{\n\t\tMetalWindow.bounds(bounds);\n\n\t\tif (bounds[2] <= 0 || bounds[3] <");
+		source.append("= 0)\n\t\t\treturn false;\n\n\t\t// Aspect fit the logical window, even when present() supplies a smaller image.\n\t\tdouble scale = bounds[2] / MetalWindow.width();\n\t\tif (scale * MetalWindow.height() > bounds[3])\n\t\t\tscale = bounds[3] / MetalWindow.height();\n\n\t\tdoub");
+		source.append("le columns = MetalWindow.width() * scale, rows = MetalWindow.height() * scale;\n\t\tdouble left = bounds[0] + (bounds[2] - columns) / 2, top = bounds[1] + (bounds[3] - rows) / 2;\n\n\t\tif (width == w && height == h && frame[0] == left && frame[1] == top && fram");
+		source.append("e[2] == columns && frame[3] == rows)\n\t\t\treturn true;\n\n\t\tframe[0] = left;\n\t\tframe[1] = top;\n\t\tframe[2] = columns;\n\t\tframe[3] = rows;\n\t\tsize[0] = width = w;\n\t\tsize[1] = height = h;\n\n\t\tlong transaction = MetalWindow.type(\"CATransaction\");\n\t\tMetalWindow.send(");
+		source.append("transaction, \"begin\");\n\n\t\ttry\n\t\t{\n\t\t\tMetalWindow.send(transaction, \"setDisableActions:\", 1);\n\t\t\tMetalWindow.invoke(layer, \"setFrame:\", MAGIC.addr(frame[0]), 0);\n\t\t\tMetalWindow.invoke(layer, \"setDrawableSize:\", MAGIC.addr(size[0]), 0);\n\t\t}\n\t\tfinally\n\t\t{\n\t\t");
+		source.append("\tMetalWindow.send(transaction, \"commit\");\n\t\t}\n\n\t\treturn true;\n\t}\n\n\tprivate boolean encode(int[] data, int words, int clearColor)\n\t{\n\t\tif (buffer == 0 || capacity < words)\n\t\t{\n\t\t\tMetalWindow.send(buffer, \"release\");\n\t\t\tbuffer = MetalWindow.send(device, \"ne");
+		source.append("wBufferWithLength:options:\", Math.max(data.length, 1) * 4L, 0);\n\t\t\tcapacity = data.length;\n\t\t}\n\n\t\tlong address = MetalWindow.send(buffer, \"contents\");\n\n\t\tif (address == 0)\n\t\t\treturn false;\n\n\t\tuploaded = words;\n\n\t\tif (words > 0)\n\t\t\tMetalWindow.memcpy(addre");
+		source.append("ss, MAGIC.addr(data[0]), words * 4L);\n\n\t\tlong pass = MetalWindow.send(MetalWindow.type(\"MTLRenderPassDescriptor\"), \"renderPassDescriptor\");\n\t\tlong color = attachment(pass);\n\t\tMetalWindow.send(color, \"setTexture:\", MetalWindow.send(drawable, \"texture\"));\n\t");
+		source.append("\tMetalWindow.send(color, \"setLoadAction:\", CLEAR);\n\t\tMetalWindow.send(color, \"setStoreAction:\", STORE);\n\n\t\tclear[0] = (clearColor >> 16 & 255) / 255.0;\n\t\tclear[1] = (clearColor >> 8 & 255) / 255.0;\n\t\tclear[2] = (clearColor & 255) / 255.0;\n\t\tclear[3] = 1;\n");
+		source.append("\t\tMetalWindow.invoke(color, \"setClearColor:\", MAGIC.addr(clear[0]), 0);\n\n\t\tif (depthTest)\n\t\t{\n\t\t\tlong depthAttachment = MetalWindow.send(pass, \"depthAttachment\");\n\t\t\tMetalWindow.send(depthAttachment, \"setTexture:\", depth);\n\t\t\tMetalWindow.send(depthAttachm");
+		source.append("ent, \"setLoadAction:\", CLEAR);\n\t\t}\n\n\t\tcommand = MetalWindow.send(queue, \"commandBuffer\");\n\t\tencoder = MetalWindow.send(command, \"renderCommandEncoderWithDescriptor:\", pass);\n\n\t\tif (encoder == 0)\n\t\t\treturn false;\n\n\t\tMetalWindow.send(encoder, \"setRenderPipe");
+		source.append("lineState:\", pipeline);\n\t\tMetalWindow.send(encoder, \"setVertexBuffer:offset:atIndex:\", buffer, 0, 0);\n\t\tMetalWindow.send(encoder, \"setFragmentBuffer:offset:atIndex:\", buffer, 0, 0);\n\n\t\tif (depthTest)\n\t\t\tMetalWindow.send(encoder, \"setDepthStencilState:\", s");
+		source.append("tate);\n\n\t\treturn true;\n\t}\n\n\tpublic boolean begin(int[] data, int words, int w, int h, int clearColor)\n\t{\n\t\tif (data == null || words < 0 || words > data.length || w <= 0 || h <= 0)\n\t\t\tthrow new IllegalArgumentException(\"Invalid Metal frame\");\n\n\t\tif (encod");
+		source.append("er != 0)\n\t\t\tthrow new IllegalStateException(\"Metal frame already open\");\n\n\t\tif (!available())\n\t\t\treturn false;\n\n\t\ttry\n\t\t{\n\t\t\tif (device == 0 && !open())\n\t\t\t\treturn disable();\n\n\t\t\tif (depthTest && (width != w || height != h) && !createDepth(w, h))\n\t\t\t\tretu");
+		source.append("rn disable();\n\n\t\t\tif (!layout(w, h))\n\t\t\t\treturn false;\n\n\t\t\tdrawable = MetalWindow.send(layer, \"nextDrawable\");\n\n\t\t\tif (drawable == 0)\n\t\t\t\treturn false;\n\n\t\t\tif (!encode(data, words, clearColor))\n\t\t\t\treturn disable();\n\n\t\t\treturn true;\n\t\t}\n\t\tcatch (RuntimeEx");
+		source.append("ception e)\n\t\t{\n\t\t\treturn disable();\n\t\t}\n\t}\n\n\tpublic void draw(int start, int count)\n\t{\n\t\tdraw(start, count, -1);\n\t}\n\n\t// An optional second vertex binding points at a draw header in the same buffer.\n\tpublic void draw(int start, int count, int header)\n\t{\n\t");
+		source.append("\tif (encoder == 0)\n\t\t\tthrow new IllegalStateException(\"Metal frame not open\");\n\n\t\tif (start < 0 || count < 0 || header < -1 || header >= uploaded)\n\t\t\tthrow new IllegalArgumentException(\"Invalid Metal draw\");\n\n\t\tif (header >= 0)\n\t\t\tMetalWindow.send(encoder");
+		source.append(", \"setVertexBuffer:offset:atIndex:\", buffer, header * 4L, 1);\n\n\t\tMetalWindow.send(encoder, \"drawPrimitives:vertexStart:vertexCount:\", TRIANGLE, start, count);\n\t}\n\n\tpublic boolean finish()\n\t{\n\t\tif (encoder == 0)\n\t\t\treturn false;\n\n\t\ttry\n\t\t{\n\t\t\tMetalWindow.s");
+		source.append("end(encoder, \"endEncoding\");\n\t\t\tMetalWindow.send(command, \"presentDrawable:\", drawable);\n\t\t\tMetalWindow.send(command, \"commit\");\n\n\t\t\t// The upload buffer can be reused once the GPU finishes consuming it.\n\t\t\tMetalWindow.send(command, \"waitUntilCompleted\");");
+		source.append("\n\n\t\t\tif (MetalWindow.send(command, \"status\") != COMPLETED)\n\t\t\t\treturn disable();\n\n\t\t\tif (hidden)\n\t\t\t{\n\t\t\t\tMetalWindow.send(layer, \"setHidden:\", 0);\n\t\t\t\thidden = false;\n\t\t\t}\n\n\t\t\treturn true;\n\t\t}\n\t\tcatch (RuntimeException e)\n\t\t{\n\t\t\treturn disable();\n\t\t}\n\t\tf");
+		source.append("inally\n\t\t{\n\t\t\tencoder = command = drawable = 0;\n\t\t}\n\t}\n\n\tpublic void hide()\n\t{\n\t\tif (layer != 0 && !hidden)\n\t\t{\n\t\t\tMetalWindow.send(layer, \"setHidden:\", 1);\n\t\t\thidden = true;\n\t\t}\n\t}\n\n\tprivate boolean disable()\n\t{\n\t\tclose();\n\t\treturn false;\n\t}\n\n\tpublic voi");
+		source.append("d close()\n\t{\n\t\tif (layer != 0)\n\t\t{\n\t\t\tMetalWindow.send(layer, \"removeFromSuperlayer\");\n\t\t\tMetalWindow.send(layer, \"release\");\n\t\t}\n\n\t\tMetalWindow.send(state, \"release\");\n\t\tMetalWindow.send(depth, \"release\");\n\t\tMetalWindow.send(buffer, \"release\");\n\t\tMetalWi");
+		source.append("ndow.send(pipeline, \"release\");\n\t\tMetalWindow.send(queue, \"release\");\n\t\tMetalWindow.send(device, \"release\");\n\t\tencoder = command = drawable = 0;\n\t\tstate = depth = layer = buffer = pipeline = queue = device = 0;\n\t\tfailed = true;\n\t}\n\n\t@Import(\"/System/Libra");
+		source.append("ry/Frameworks/Metal.framework/Metal\")\n\tprivate static native long MTLCreateSystemDefaultDevice();\n}\n");
+		return source.toString();
+	}
+
+	private static String file225()
+	{
+		StringBuilder source = new StringBuilder(1558);
+		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/22/2026\n */\nfinal class MetalWindow\n{\n\tstatic long type(String name)\n\t{\n\t\treturn IOS.type(name);\n\t}\n\n\tstatic long string(String value)\n\t{\n\t\treturn IOS.string(value);\n\t}\n\n\tstatic long send(long obj");
+		source.append("ect, String name)\n\t{\n\t\treturn IOS.send(object, name);\n\t}\n\n\tstatic long send(long object, String name, long value)\n\t{\n\t\treturn IOS.send(object, name, value);\n\t}\n\n\tstatic long send(long object, String name, long a, long b)\n\t{\n\t\treturn IOS.send(object, name,");
+		source.append(" a, b);\n\t}\n\n\tstatic long send(long object, String name, long a, long b, long c)\n\t{\n\t\treturn IOS.send(object, name, a, b, c);\n\t}\n\n\tstatic void invoke(long object, String selector, long argument, long address)\n\t{\n\t\tWindowBackend.invoke(object, selector, arg");
+		source.append("ument, address);\n\t}\n\n\tstatic long view()\n\t{\n\t\treturn WindowBackend.view;\n\t}\n\n\tstatic boolean attach(long layer)\n\t{\n\t\tlong parent = IOS.send(WindowBackend.view, \"layer\");\n\n\t\tif (parent == 0)\n\t\t\treturn false;\n\n\t\tIOS.send(parent, \"addSublayer:\", layer);\n\t\tre");
+		source.append("turn true;\n\t}\n\n\tstatic void bounds(double[] bounds)\n\t{\n\t\tWindowBackend.result(WindowBackend.view, \"bounds\", 0, MAGIC.addr(bounds[0]));\n\t}\n\n\tstatic int width()\n\t{\n\t\treturn WindowBackend.width;\n\t}\n\n\tstatic int height()\n\t{\n\t\treturn WindowBackend.height;\n\t}\n\n");
+		source.append("\tstatic void present(int[] pixels, int w, int h)\n\t{\n\t\tIosSurface.present(WindowBackend.view, pixels, 0, w, h, WindowBackend.width, WindowBackend.height);\n\t}\n\n\tstatic long memcpy(long destination, long source, long size)\n\t{\n\t\treturn IosSurface.memcpy(desti");
+		source.append("nation, source, size);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file226()
+	{
+		StringBuilder source = new StringBuilder(1455);
+		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/22/2026\n */\nfinal class MetalWindow extends MacWindow\n{\n\tstatic long type(String name)\n\t{\n\t\tif (name.equals(\"CAMetalLayer\"))\n\t\t\tNativeLibrary.resolve(\"/System/Library/Frameworks/QuartzCore.framewo");
+		source.append("rk/QuartzCore\", \"kCAGravityCenter\");\n\n\t\treturn MacWindow.type(name);\n\t}\n\n\tstatic long string(String value)\n\t{\n\t\tint length = value.length();\n\t\tchar[] text = new char[length + 1];\n\t\tvalue.getChars(0, length, text, 0);\n\t\treturn send(type(\"NSString\"), \"strin");
+		source.append("gWithCharacters:length:\", MAGIC.addr(text[0]), length);\n\t}\n\n\tstatic void invoke(long object, String selector, long argument, long address)\n\t{\n\t\tlong call = invocation(object, selector);\n\n\t\tif (argument != 0)\n\t\t\tsend(call, \"setArgument:atIndex:\", argument,");
+		source.append(" 2);\n\n\t\tsend(call, \"invoke\");\n\n\t\tif (address != 0)\n\t\t\tsend(call, \"getReturnValue:\", address);\n\t}\n\n\tstatic long view()\n\t{\n\t\treturn MacWindow.view;\n\t}\n\n\tstatic boolean attach(long layer)\n\t{\n\t\tsend(MacWindow.view, \"setWantsLayer:\", 1);\n\t\tlong parent = send(M");
+		source.append("acWindow.view, \"layer\");\n\n\t\tif (parent == 0)\n\t\t\treturn false;\n\n\t\tsend(parent, \"addSublayer:\", layer);\n\t\treturn true;\n\t}\n\n\tstatic void bounds(double[] bounds)\n\t{\n\t\tresult(MacWindow.view, \"bounds\", MAGIC.addr(bounds[0]));\n\t}\n\n\tstatic int width()\n\t{\n\t\treturn");
+		source.append(" WindowBackend.width;\n\t}\n\n\tstatic int height()\n\t{\n\t\treturn WindowBackend.height;\n\t}\n\n\tstatic void present(int[] pixels, int w, int h)\n\t{\n\t\tMacWindow.present(pixels, 0, w, h);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file227()
+	{
+		StringBuilder source = new StringBuilder(228);
+		source.append("package java.platform;\n\n/**\n * @author Konloch\n * @date 12/22/2026\n */\nfinal class ConsoleClock\n{\n\t@Link(\"xboxTime\")\n\tstatic native int gettimeofday(int address, int zone);\n\n\t@Link(\"xboxNanos\")\n\tstatic native long nanoTime();\n}\n");
+		return source.toString();
+	}
+
+	private static String file228()
+	{
+		StringBuilder source = new StringBuilder(2002);
+		source.append("package java.platform;\n\nimport java.awt.Frame;\nimport java.awt.event.KeyEvent;\nimport java.awt.image.BufferedImage;\nimport java.awt.image.DataBufferInt;\n\n/**\n * @author Konloch\n * @date 12/22/2026\n */\nfinal class Screen\n{\n\tstatic final boolean HAS_POINTER");
+		source.append(" = false, RETAINS_FRAME = false;\n\tprivate static boolean opened;\n\n\t@Link\n\tprivate static native int xboxInput();\n\n\t@Link\n\tprivate static native void xboxPresent(int pixels, int width, int height, int bgr);\n\n\tpublic static void open(int width, int height)\n");
+		source.append("\t{\n\t\tif (opened || width <= 0 || height <= 0)\n\t\t\trte.DynamicRuntime.rtError();\n\n\t\topened = true;\n\t}\n\n\tpublic static void close()\n\t{\n\t\topened = false;\n\t}\n\n\tpublic static void run(Frame frame)\n\t{\n\t\tframe.dispatchFocus(true);\n\n\t\tint previous = 0;\n\t\twhile (fr");
+		source.append("ame.isVisible())\n\t\t{\n\t\t\tint keys = xboxInput();\n\t\t\tif ((keys & 32) != 0)\n\t\t\t\tbreak;\n\n\t\t\tbutton(frame, previous, keys, 1, KeyEvent.VK_UP);\n\t\t\tbutton(frame, previous, keys, 2, KeyEvent.VK_DOWN);\n\t\t\tbutton(frame, previous, keys, 4, KeyEvent.VK_LEFT);\n\t\t\tbutt");
+		source.append("on(frame, previous, keys, 8, KeyEvent.VK_RIGHT);\n\t\t\tbutton(frame, previous, keys, 16, KeyEvent.VK_SPACE);\n\t\t\tbutton(frame, previous, keys, 64, KeyEvent.VK_ESCAPE);\n\t\t\tprevious = keys;\n\n\t\t\tif (frame.isVisible())\n\t\t\t\tframe.dispatchFrame();\n\t\t}\n\n\t\tif (frame.");
+		source.append("isVisible())\n\t\t\tframe.dispatchClose();\n\t}\n\n\tprivate static void button(Frame frame, int previous, int keys, int mask, int code)\n\t{\n\t\tboolean pressed = (keys & mask) != 0;\n\t\tif (pressed != ((previous & mask) != 0))\n\t\t\tframe.dispatchKey(pressed ? KeyEvent.K");
+		source.append("EY_PRESSED : KeyEvent.KEY_RELEASED, code, KeyEvent.CHAR_UNDEFINED, 0);\n\t}\n\n\tpublic static void present(BufferedImage image)\n\t{\n\t\tif (!opened)\n\t\t\treturn;\n\n\t\tDataBufferInt buffer = image.getRaster().getDataBuffer();\n\t\tint[] pixels = buffer.getData();\n\t\tbool");
+		source.append("ean rgb = image.getType() == BufferedImage.TYPE_INT_ARGB || image.getType() == BufferedImage.TYPE_INT_RGB;\n\t\txboxPresent(MAGIC.addr(pixels[buffer.getOffset()]), image.getWidth(), image.getHeight(), rgb ? 0 : 1);\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file229()
+	{
+		StringBuilder source = new StringBuilder(3088);
+		source.append("package java.net;\n\nimport java.io.Closeable;\nimport java.platform.HttpRequestHandle;\n\n/**\n * One reusable, nonblocking HTTP request. Poll from the application's update loop.\n * Keep the response buffer available until the request completes or is closed.\n ");
+		source.append("*\n * @author Konloch\n * @date 12/24/2026\n */\npublic final class AsyncHttp implements Closeable\n{\n\tpublic static final int PENDING = 0, FAILED = -1;\n\tprivate static final int LIMIT = 4 * 1024 * 1024;\n\tprivate final HttpRequestHandle handle = new HttpReques");
+		source.append("tHandle();\n\tprivate byte[] response;\n\tprivate int status = FAILED, size;\n\n\tpublic boolean get(String url, byte[] response, int timeout)\n\t{\n\t\treturn start(url, null, 0, response, timeout);\n\t}\n\n\tpublic boolean post(String url, byte[] body, int length, byte[");
+		source.append("] response, int timeout)\n\t{\n\t\tif (body == null)\n\t\t\tthrow new NullPointerException(\"Missing HTTP body\");\n\n\t\tif (length < 0 || length > body.length || length > LIMIT)\n\t\t\tthrow new IllegalArgumentException(\"Invalid HTTP body length\");\n\n\t\treturn start(url, bo");
+		source.append("dy, length, response, timeout);\n\t}\n\n\tprivate static void check(String url)\n\t{\n\t\tif (url == null)\n\t\t\tthrow new NullPointerException(\"Missing HTTP URL\");\n\n\t\tint first = url.startsWith(\"https://\") ? 8 : url.startsWith(\"http://\") ? 7 : 0;\n\n\t\tif (first == 0 ||");
+		source.append(" url.length() <= first || url.length() > 4096)\n\t\t\tthrow new IllegalArgumentException(\"Expected an absolute HTTP URL\");\n\n\t\tboolean authority = true;\n\t\tfor (int i = first; i < url.length(); i++)\n\t\t{\n\t\t\tchar c = url.charAt(i);\n\n\t\t\tif (c <= 32 || c >= 127 || ");
+		source.append("c == '\\\\' || c == '#')\n\t\t\t\tthrow new IllegalArgumentException(\"Invalid HTTP URL character\");\n\n\t\t\tif (i == first && (c == '/' || c == '?' || c == ':'))\n\t\t\t\tthrow new IllegalArgumentException(\"Missing HTTP host\");\n\n\t\t\tif (c == '/' || c == '?')\n\t\t\t\tauthority");
+		source.append(" = false;\n\n\t\t\tif (authority && c == '@')\n\t\t\t\tthrow new IllegalArgumentException(\"HTTP URL contains credentials\");\n\t\t}\n\t}\n\n\tprivate boolean start(String url, byte[] body, int length, byte[] buffer, int timeout)\n\t{\n\t\tif (response != null)\n\t\t\tthrow new Illeg");
+		source.append("alStateException(\"HTTP request pending\");\n\n\t\tcheck(url);\n\n\t\tif (buffer == null)\n\t\t\tthrow new NullPointerException(\"Missing HTTP response buffer\");\n\n\t\tif (buffer.length > LIMIT || timeout < 1 || timeout > 120000)\n\t\t\tthrow new IllegalArgumentException(\"Inva");
+		source.append("lid HTTP capacity or timeout\");\n\n\t\tsize = 0;\n\t\tstatus = FAILED;\n\n\t\tif (!handle.start(url, body, length, buffer.length, timeout))\n\t\t{\n\t\t\thandle.close();\n\t\t\treturn false;\n\t\t}\n\n\t\tresponse = buffer;\n\t\tstatus = PENDING;\n\t\treturn true;\n\t}\n\n\t/**\n\t * Returns PEND");
+		source.append("ING, FAILED or the HTTP status code, including non-2xx responses.\n\t * A completed request keeps its status until close or the next request.\n\t */\n\tpublic int poll()\n\t{\n\t\tif (response == null)\n\t\t\treturn status;\n\n\t\tstatus = handle.poll(response);\n\n\t\tif (stat");
+		source.append("us != PENDING)\n\t\t{\n\t\t\tif (status > 0)\n\t\t\t\tsize = handle.length();\n\n\t\t\thandle.close();\n\t\t\tresponse = null;\n\t\t}\n\n\t\treturn status;\n\t}\n\n\tpublic int length()\n\t{\n\t\treturn size;\n\t}\n\n\t@Override\n\tpublic void close()\n\t{\n\t\thandle.close();\n\t\tresponse = null;\n\t\tstatus");
+		source.append(" = FAILED;\n\t\tsize = 0;\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file230()
+	{
+		StringBuilder source = new StringBuilder(516);
+		source.append("package rte;\n\n/**\n * @author Konloch\n * @since 12/8/2026\n */\nclass ThrowFrame\n{\n\tstatic void unwind(int frame, Throwable exception)\n\t{\n\t\tMAGIC.wMem32(frame + 24, (int) MAGIC.cast2Ref(exception));\n\n\t\tMAGIC.inline(0x8B, 0x45);\n\t\tMAGIC.inlineOffset(1, frame)");
+		source.append(";                   // mov eax,[ebp+frame]\n\t\tMAGIC.inline(0x8B, 0x78, 0x08, 0x8B, 0x70, 0x0C); // restore edi, esi\n\t\tMAGIC.inline(0x8B, 0x68, 0x10, 0x8B, 0x60, 0x14); // restore ebp, esp\n\t\tMAGIC.inline(0xFF, 0x60, 0x04);                 // jump to handler");
+		source.append("\n\t}\n}\n");
+		return source.toString();
+	}
+
+	private static String file231()
+	{
+		StringBuilder source = new StringBuilder(2211);
+		source.append("#include <hal/debug.h>\n#include <hal/video.h>\n#include <windows.h>\n#include <stdint.h>\n#include <string.h>\n#define USBH_USE_EXTERNAL_CONFIG \"usbh_config_xbox.h\"\n#include <xid_driver.h>\n\nextern unsigned char image[];\nstatic volatile int buttons;\n\nstatic vo");
+		source.append("id input(UTR_T *transfer)\n{\n\tif (transfer->status != 0 || transfer->xfer_len < sizeof(xid_gamepad_in))\n\t\treturn;\n\n\txid_gamepad_in *pad = (xid_gamepad_in *) transfer->buff;\n\tint keys = pad->dButtons & 63;\n\n\tif (pad->leftStickX < -12000)\n\t\tkeys |= 4;\n\tif (p");
+		source.append("ad->leftStickX > 12000)\n\t\tkeys |= 8;\n\tif (pad->a > 30)\n\t\tkeys |= 16;\n\tif (pad->b > 30)\n\t\tkeys |= 64;\n\n\tbuttons = keys;\n}\n\nint xboxInput(void)\n{\n\tusbh_pooling_hubs();\n\n\tfor (xid_dev_t *pad = usbh_xid_get_device_list(); pad != NULL; pad = pad->next)\n\t{\n\t\tif");
+		source.append(" (pad->xid_desc.bType == XID_TYPE_GAMECONTROLLER)\n\t\t{\n\t\t\tusbh_xid_read(pad, 0, input);\n\t\t\treturn buttons;\n\t\t}\n\t}\n\n\tbuttons = 0;\n\treturn 0;\n}\n\nvoid xboxPresent(const uint32_t *pixels, int width, int height, int bgr)\n{\n\tuint32_t *frame = (uint32_t *) XVideo");
+		source.append("GetFB();\n\tXVideoWaitForVBlank();\n\n\tif (width == 640 && height == 480 && !bgr)\n\t\tmemcpy(frame, pixels, 640 * 480 * 4);\n\telse\n\t{\n\t\tfor (int y = 0; y < 480; y++)\n\t\t{\n\t\t\tconst uint32_t *row = pixels + (y * height / 480) * width;\n\t\t\tfor (int x = 0; x < 640; x+");
+		source.append("+)\n\t\t\t{\n\t\t\t\tuint32_t color = row[x * width / 640];\n\t\t\t\t*frame++ = bgr ? (color & 0xFF00) | (color & 255) << 16 | (color >> 16 & 255) : color;\n\t\t\t}\n\t\t}\n\t}\n\n\tXVideoFlushFB();\n}\n\nint xboxTime(uint32_t *time, int zone)\n{\n\tFILETIME now;\n\tGetSystemTimeAsFileTim");
+		source.append("e(&now);\n\tuint64_t ticks = ((uint64_t) now.dwHighDateTime << 32 | now.dwLowDateTime) - 116444736000000000ULL;\n\tuint64_t seconds = ticks / 10000000;\n\n\ttime[0] = seconds;\n\ttime[1] = seconds >> 32;\n\ttime[2] = ticks % 10000000 / 10;\n\treturn 0;\n}\n\nuint64_t xbo");
+		source.append("xNanos(void)\n{\n\treturn (uint64_t) GetTickCount() * 1000000;\n}\n\nint write(int stream, const char *text, int length)\n{\n\tdebugPrint(\"%.*s\", length, text);\n\treturn length;\n}\n\nint main(void)\n{\n\tif (!XVideoSetMode(640, 480, 32, REFRESH_DEFAULT))\n\t\treturn 1;\n\n\tu");
+		source.append("sbh_core_init();\n\tusbh_xid_init();\n\n\t__asm__ volatile (\n\t\t\"pushal\\n\"\n\t\t\"movl _image+8, %%edi\\n\"\n\t\t\"call *_image+12\\n\"\n\t\t\"popal\\n\"\n\t\t: : : \"memory\", \"cc\"\n\t);\n\n\treturn 0;\n}\n");
+		return source.toString();
+	}
+
+	private static String file232()
+	{
+		StringBuilder source = new StringBuilder(3597);
+		source.append("#include <stdint.h>\n\ntypedef struct\n{\n\tuint32_t *begin, *end, *current, callback;\n} Context;\n\nextern uint8_t ioBuffer[];\nextern void exit(int status);\nextern int gcmInitBody(Context **context, int size, int bytes, void *io);\nextern void gcmGetConfiguratio");
+		source.append("n(uint32_t *config);\nextern int gcmSetDisplayBuffer(int id, int offset, int pitch, int width, int height);\nextern volatile uint32_t *gcmGetControlRegister(void);\nextern int gcmGetFlipStatus(void);\nextern void gcmResetFlipStatus(void);\nextern int gcmSetFli");
+		source.append("p(Context *context, int id);\nextern int videoConfigure(int output, uint32_t *config, int option, int wait);\nextern int ioPadInit(int ports);\nextern int ioPadGetData(int port, uint16_t *data);\n\nstatic Context *context;\nstatic volatile uint32_t *control;\nst");
+		source.append("atic uint32_t *local, *first;\nstatic int back, buttons, pad;\nstatic uint8_t heap[64 * 1024 * 1024] __attribute__((aligned(16)));\nstatic uint32_t used;\n\nvoid abort(void)\n{\n\texit(1);\n}\n\nvoid *calloc(uint32_t count, uint32_t size)\n{\n\tif (count == 0 || size =");
+		source.append("= 0 || size > (sizeof(heap) - used) / count)\n\t\treturn 0;\n\n\t// The PPU loader clears BSS and the console runtime never reuses an allocation.\n\tvoid *data = heap + used;\n\tused += (count * size + 15) & ~15;\n\treturn data;\n}\n\nint ps3Input(void)\n{\n\tif (!pad)\n\t\tp");
+		source.append("ad = ioPadInit(1) == 0;\n\n\tuint16_t data[66];\n\n\tif (!pad || ioPadGetData(0, data) != 0)\n\t\treturn 0;\n\n\tif (data[0] == 0 && data[1] == 0)\n\t\treturn buttons;\n\n\tint a = data[4], b = data[5];\n\tbuttons = (a >> 4 & 1) | (a >> 5 & 2) | (a >> 5 & 4) | (a >> 2 & 8);\n");
+		source.append("\n\tif (b & 64)\n\t\tbuttons |= 16;\n\tif (a & 1)\n\t\tbuttons |= 32;\n\tif (b & 32)\n\t\tbuttons |= 64;\n\n\treturn buttons;\n}\n\nint ps3Open(void)\n{\n\tif (local != 0)\n\t\treturn 1;\n\n\tuint32_t video[] = {0x02000000, 0, 0, 1280 * 4};\n\tuint32_t config[6];\n\n\tif (gcmInitBody(&cont");
+		source.append("ext, 1024 * 1024, 2 * 1024 * 1024, ioBuffer) != 0)\n\t\treturn 0;\n\n\tgcmGetConfiguration(config);\n\n\tif (videoConfigure(0, video, 0, 1) != 0)\n\t\treturn 0;\n\n\tfor (int i = 0; i < 2; i++)\n\t\tif (gcmSetDisplayBuffer(i, i * 1280 * 720 * 4, 1280 * 4, 1280, 720) != 0)\n");
+		source.append("\t\t\treturn 0;\n\n\tcontrol = gcmGetControlRegister();\n\tfirst = context->current;\n\tlocal = (uint32_t *) config[0];\n\treturn 1;\n}\n\nuint32_t *ps3Buffer(void)\n{\n\treturn local + back * 1280 * 720;\n}\n\nstatic void flush(void)\n{\n\t__asm__ volatile(\"sync\" ::: \"memory\");");
+		source.append("\n\tcontrol[0] = (uint8_t *) context->current - ioBuffer;\n}\n\nstatic void wait(void)\n{\n\t__asm__ volatile(\"li 3, 1000; li 11, 141; sc\" ::: \"r3\", \"r11\", \"memory\");\n}\n\nuint32_t *ps3Reserve(int words)\n{\n\tif (words <= 0 || words >= context->end - first - 16)\n\t\tex");
+		source.append("it(2);\n\n\tif (words + 16 >= context->end - context->current)\n\t{\n\t\t// Drain the tail before publishing a jump back to the same GET offset.\n\t\tflush();\n\n\t\twhile (control[1] != control[0])\n\t\t\twait();\n\n\t\t*context->current++ = 0x20000000 | ((uint8_t *) first - i");
+		source.append("oBuffer);\n\t\tcontext->current = first;\n\t\tflush();\n\n\t\twhile (control[1] != control[0])\n\t\t\twait();\n\t}\n\n\tuint32_t *data = context->current;\n\tcontext->current += words;\n\treturn data;\n}\n\nint ps3Flip(void)\n{\n\tgcmResetFlipStatus();\n\n\tif (gcmSetFlip(context, back)");
+		source.append(" != 0)\n\t\treturn 0;\n\n\tflush();\n\n\twhile (gcmGetFlipStatus() != 0)\n\t\twait();\n\n\tback ^= 1;\n\treturn 1;\n}\n\nvoid ps3Present(const uint32_t *pixels, int width, int height, int bgr)\n{\n\tif (!ps3Open())\n\t\texit(3);\n\n\tuint32_t *frame = ps3Buffer();\n\tfor (int y = 0; y ");
+		source.append("< 720; y++)\n\t{\n\t\tconst uint32_t *row = pixels + y * height / 720 * width;\n\t\tfor (int x = 0; x < 1280; x++)\n\t\t{\n\t\t\tuint32_t color = row[x * width / 1280];\n\t\t\t*frame++ = bgr ? (color & 0xFF00) | (color & 255) << 16 | (color >> 16 & 255) : color;\n\t\t}\n\t}\n\n\tif");
+		source.append(" (!ps3Flip())\n\t\texit(4);\n}\n");
+		return source.toString();
+	}
+
+	private static String file233()
+	{
+		StringBuilder source = new StringBuilder(2267);
+		source.append("\t.data\n\t.globl _start\n_start:\n\t.long entry, 0\n\n\t.text\nentry:\n\tbl main\n\n\t.globl exit\nexit:\n\tli 11, 3\n\tsc\n\tb exit\n\n\t.globl write\nwrite:\n\tstwu 1, -32(1)\n\taddi 6, 1, 16\n\tli 3, 0\n\tli 11, 403\n\tsc\n\tlwz 3, 16(1)\n\taddi 1, 1, 32\n\tblr\n\n\t.globl ps3Time\nps3Time:\n\tstwu");
+		source.append(" 1, -32(1)\n\tmr 7, 3\n\taddi 3, 1, 8\n\taddi 4, 1, 16\n\tli 11, 145\n\tsc\n\tlwz 8, 8(1)\n\tlwz 9, 12(1)\n\tlwz 10, 20(1)\n\tli 11, 1000\n\tdivwu 10, 10, 11\n\tstw 8, 0(7)\n\tstw 9, 4(7)\n\tstw 10, 8(7)\n\taddi 1, 1, 32\n\tblr\n\n\t.globl ps3Nanos\nps3Nanos:\n\t// Cell's time base runs at ");
+		source.append("79.8 MHz.\n\tmftb 3\n\tli 4, 399\n\tdivdu 3, 3, 4\n\tli 4, 5000\n\tmulld 4, 3, 4\n\tsrdi 3, 4, 32\n\tblr\n\n\t// PSL1GHT process parameters for a private PPU image with a 1 MiB stack.\n\t.section .sys_proc_param,\"a\"\n\t.balign 8\n\t.long 32, 0x13bcc5f6, 0x9000, 0x192001\n\t.long ");
+		source.append("1001, 0x100000, 0x100000, 0\n\n\t.section .sys_proc_prx_param,\"a\"\n\t.long 40, 0x1b434cec, 2, 0\n\t.long imports, imports, imports, endImports, 0x01010000, 0\n\n\t.macro library name, count\n\t.byte 44, 0\n\t.short 1, 9, \\count, 0, 0\n\t.long 0, \\name, \\name\\()Ids, \\name");
+		source.append("\\()Slots, 0, 0, 0, 0\n\t.endm\n\n\t.section .rodata\n\t.balign 4\nimports:\n\tlibrary cellGcmSys, 7\n\tlibrary cellSysutil, 2\n\tlibrary sys_io, 2\nendImports:\ncellGcmSys:\n\t.asciz \"cellGcmSys\"\ncellSysutil:\n\t.asciz \"cellSysutil\"\nsys_io:\n\t.asciz \"sys_io\"\n\n\t// Each import ");
+		source.append("slot receives a PPU function descriptor from the loader.\n\t.macro function name, nid\n\t.section .rodata\n\t.long \\nid\n\t.data\n\\name\\()Slot:\n\t.long 0\n\t.text\n\t.globl \\name\n\\name:\n\tmflr 0\n\tstwu 1, -128(1)\n\tstw 0, 124(1)\n\tstw 2, 120(1)\n\tlis 12, \\name\\()Slot@ha\n\tlw");
+		source.append("z 12, \\name\\()Slot@l(12)\n\tlwz 0, 0(12)\n\tlwz 2, 4(12)\n\tmtctr 0\n\tbctrl\n\tlwz 2, 120(1)\n\tlwz 0, 124(1)\n\tmtlr 0\n\taddi 1, 1, 128\n\tblr\n\t.endm\n\n\t.section .rodata\n\t.balign 4\ncellGcmSysIds:\n\t.data\ncellGcmSysSlots:\n\tfunction gcmInitBody, 0x15bae46b\n\tfunction gcmSetD");
+		source.append("isplayBuffer, 0xa53d12ae\n\tfunction gcmGetControlRegister, 0xa547adde\n\tfunction gcmGetFlipStatus, 0x72a577ce\n\tfunction gcmResetFlipStatus, 0xb2e761d4\n\tfunction gcmSetFlip, 0xdc09357e\n\tfunction gcmGetConfiguration, 0xe315a0b2\n\n\t.section .rodata\ncellSysutilI");
+		source.append("ds:\n\t.data\ncellSysutilSlots:\n\tfunction videoConfigure, 0x0bae8772\n\tfunction videoGetConfiguration, 0x15b0b0cd\n\n\t.section .rodata\nsys_ioIds:\n\t.data\nsys_ioSlots:\n\tfunction ioPadInit, 0x1cf98800\n\tfunction ioPadGetData, 0x8b72cda1\n");
+		return source.toString();
+	}
+
+	private static String file234()
+	{
+		StringBuilder source = new StringBuilder(574);
+		source.append("OUTPUT_FORMAT(\"elf64-powerpc\")\nENTRY(_start)\n\nPHDRS\n{\n\ttext PT_LOAD FILEHDR PHDRS FLAGS(5);\n\tdata PT_LOAD FLAGS(6);\n\tprocess 0x60000001 FLAGS(0);\n\tprx 0x60000002 FLAGS(0);\n}\n\nSECTIONS\n{\n\t. = 0x10000 + SIZEOF_HEADERS;\n\t.text : { *(.text .text.*) } :text\n\t.");
+		source.append("rodata : { *(.rodata .rodata.*) } :text\n\t.sys_proc_param : { *(.sys_proc_param) } :text :process\n\t.sys_proc_prx_param : { *(.sys_proc_prx_param) } :text :prx\n\n\t. = ALIGN(64K);\n\t.data : { *(.data .data.*) } :data\n\t.bss : { *(.bss .bss.* COMMON) } :data\n\t. ");
+		source.append("= ALIGN(1M);\n\t.io (NOLOAD) : { ioBuffer = .; . += 2M; } :data\n}\n");
 		return source.toString();
 	}
 }

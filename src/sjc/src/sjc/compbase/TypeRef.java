@@ -368,6 +368,10 @@ public class TypeRef extends Token
 		if (!searchParent)
 			return C_NP;
 
+		// A native function pointer cannot be widened to a Java object.
+		if (((qid.unitDest.marker | cmp.qid.unitDest.marker) & Marks.K_CALLBACK) != 0)
+			return C_NP;
+
 		// Interfaces have no explicit Object edge.
 		if (qid.unitDest == ctx.langRoot && (cmp.qid.unitDest.modifier & Modifier.M_INDIR) != 0)
 			return C_TT;

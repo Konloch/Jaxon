@@ -112,25 +112,25 @@ public class TerminalPrompter extends Task
 		this.ptr = 0;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public String getCommandInputted()
 	{
 		return commandInputted;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public String[] getArgsInputted()
 	{
 		return argsInputted;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public boolean isPrompting()
 	{
 		return prompting;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public boolean isCommandReady()
 	{
 		return !prompting;

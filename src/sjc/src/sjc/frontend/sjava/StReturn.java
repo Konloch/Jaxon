@@ -57,7 +57,7 @@ public class StReturn extends Stmt
 	Instruction tailDest;
 	private final StBreakable outer;
 	private StBreakable outest;
-	private int returnOffset;
+	int returnOffset;
 	
 	protected StReturn(StBreakable io, int fid, int il, int ic)
 	{
@@ -186,6 +186,18 @@ public class StReturn extends Stmt
 		return false;
 	}
 	
+	private boolean saveFloating(int type, Context ctx)
+	{
+		if (returnOffset != 0 || type != StdTypes.T_FLT && type != StdTypes.T_DBL || !(ctx.arch instanceof sjc.backend.x86.X86Base))
+			return false;
+
+		for (StBreakable block = outer; block != null; block = block.outer)
+			if (block instanceof StBlock && ((StBlock) block).hasOwners())
+				return true;
+
+		return false;
+	}
+
 	protected void innerGenOutput(Context ctx)
 	{
 		if (tailDest != null)
@@ -210,7 +222,15 @@ public class StReturn extends Stmt
 				ctx.arch.deallocRestoreReg(reg, 0, 0);
 			}
 
+			boolean save = saveFloating(type, ctx);
+
+			if (save)
+				ctx.arch.genSaveFloating(type);
+
 			outer.genOutputCleanup(null, ctx);
+
+			if (save)
+				ctx.arch.genRestFloating(type, false);
 
 			if (returnOffset != 0)
 			{

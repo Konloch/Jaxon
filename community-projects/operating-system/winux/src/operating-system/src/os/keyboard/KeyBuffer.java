@@ -22,7 +22,7 @@ public class KeyBuffer
 		this.end = 0;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public boolean isEmpty()
 	{
 		return start == end;

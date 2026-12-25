@@ -19,7 +19,7 @@ public class QueueKeyEvent
 		_count = 0;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int capacity()
 	{
 		return _capacity;
@@ -43,32 +43,32 @@ public class QueueKeyEvent
 		return c;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int count()
 	{
 		return _count;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public boolean isEmpty()
 	{
 		return _count == 0;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public boolean containsNewElements()
 	{
 		return _headIdx != _tailIdx;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void incHead()
 	{
 		_headIdx = (_headIdx + 1) % _capacity;
 		_count++;
 	}
 	
-	@SJC.Inline
+	@Inline
 	private void incTail()
 	{
 		_tailIdx = (_tailIdx + 1) % _capacity;

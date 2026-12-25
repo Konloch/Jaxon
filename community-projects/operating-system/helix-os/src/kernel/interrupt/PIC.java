@@ -14,7 +14,7 @@ public class PIC
 		programmChip(SLAVE, 0x28, 0x02); // init offset and slave config of slave
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static void acknowledge(int irq)
 	{
 		if (irq >= 8)

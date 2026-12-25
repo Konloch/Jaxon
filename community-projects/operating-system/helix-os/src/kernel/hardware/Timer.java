@@ -6,7 +6,7 @@ public class Timer
 {
 	private static int _tickCount = 0;
 	
-	@SJC.Inline
+	@Inline
 	public static void doTick()
 	{
 		_tickCount++;
@@ -14,7 +14,7 @@ public class Timer
 			_tickCount = 0;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int ticks()
 	{
 		return _tickCount;
@@ -32,20 +32,20 @@ public class Timer
 		}
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int tickDifferenceMs(int start, int end)
 	{
 		double rate = PIT.rateHz();
 		return (int) ((end - start) / rate * 1000.0);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int tickDifferenceMs(int ticks)
 	{
 		return tickDifferenceMs(0, ticks);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int ticksToMs(int ticks)
 	{
 		double rate = PIT.rateHz();

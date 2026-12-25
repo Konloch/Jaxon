@@ -39,7 +39,7 @@ public class LazyPciDeviceReader extends PCI
 		return device;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public boolean hasNext()
 	{
 		return !_isFinished;

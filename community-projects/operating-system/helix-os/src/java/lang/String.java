@@ -13,19 +13,19 @@ public class String
 		this.count = value.length;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int length()
 	{
 		return count;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public byte get(int i)
 	{
 		return value[i];
 	}
 	
-	@SJC.Inline
+	@Inline
 	public byte[] getBytes()
 	{
 		return value;

@@ -2,7 +2,9 @@ package jaxon;
 
 import java.io.*;
 import java.util.Enumeration;
-import java.util.zip.*;
+import java.util.zip.CRC32;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 /**
  * @author Konloch

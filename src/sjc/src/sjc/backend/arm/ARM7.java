@@ -191,7 +191,28 @@ public class ARM7 extends Architecture
 	public void genReserveNativeStack(int size)
 	{
 		if (size != 0)
-			insDataImm(IC_AL, IOD_SUB, RegSP, RegSP, size, 0);
+			insStackSize(IOD_SUB, RegSP, size);
+	}
+
+	private void insStackSize(int op, int reg, int size)
+	{
+		int rotation = getEvenByteRol(size);
+		if (rotation != -1)
+		{
+			insDataImm(IC_AL, op, reg, reg, rotateLeft(size, rotation), rotation);
+			return;
+		}
+
+		// Split large adjustments without clobbering a return value or loading a literal.
+		for (int shift = 0; size != 0; shift += 8, size >>>= 8)
+		{
+			if ((size & 255) == 0)
+				continue;
+
+			insDataImm(IC_AL, op, reg, reg, size & 255, -shift & 31);
+			if (op == IOD_MOV)
+				op = IOD_OR;
+		}
 	}
 
 	@Override
@@ -516,7 +537,7 @@ public class ARM7 extends Architecture
 				}
 				else
 				{
-					insDataImm(IC_AL, IOD_MOV, 0, 0, curMthd.varSize >>> 2, 0);
+					insStackSize(IOD_MOV, 0, curMthd.varSize >>> 2);
 					Instruction redo = getUnlinkedInstruction();
 					appendInstruction(redo);
 					insBlockTransfer(IC_AL, IOBT_STMFDu, RegSP, 1 << RegHLP);
@@ -530,17 +551,12 @@ public class ARM7 extends Architecture
 	public void codeEpilog(Mthd outline)
 	{
 		if (curMthd.varSize > 0)
-			insDataImm(IC_AL, IOD_ADD, RegSP, RegSP, curMthd.varSize, 0);
+			insStackSize(IOD_ADD, RegSP, curMthd.varSize);
 
 		insBlockTransfer(IC_AL, IOBT_LDMFDu, RegSP, (1 << RegBASE) | (1 << RegLR));
 
 		if (curMthd.parSize > 0)
-		{
-			if (curMthd.parSize > 0xFF)
-				fatalError("too many parameters");
-
-			insDataImm(IC_AL, IOD_ADD, RegSP, RegSP, curMthd.parSize, 0);
-		}
+			insStackSize(IOD_ADD, RegSP, curMthd.parSize);
 
 		if (curInlineLevel > 0)
 		{
@@ -607,20 +623,36 @@ public class ARM7 extends Architecture
 		{
 			if (src == 1 << RegBASE && off >= 0)
 				off += 8; //skip old base pointer and old pc
+
 			if ((srcReg = getReg(1, src, false)) == -1)
 				return;
+
 			if (off == 0)
 			{
 				if (src == dst)
 					return; //nothing to do
+
 				insDataReg(IC_AL, IOD_MOV, dstReg, 0, srcReg);
+				return;
 			}
-			else
-			{ //off!=0
-				if (off > 0)
-					insDataImm(IC_AL, IOD_ADD, dstReg, srcReg, off, 0);
-				else
-					insDataImm(IC_AL, IOD_SUB, dstReg, srcReg, -off, 0);
+
+			int op = off > 0 ? IOD_ADD : IOD_SUB;
+			int value = off > 0 ? off : -off;
+			int rotation = getEvenByteRol(value);
+			if (rotation != -1)
+			{
+				insDataImm(IC_AL, op, dstReg, srcReg, rotateLeft(value, rotation), rotation);
+				return;
+			}
+
+			// Accumulate the nonzero bytes without borrowing a register from the caller.
+			for (int shift = 0; value != 0; shift += 8, value >>>= 8)
+			{
+				if ((value & 255) == 0)
+					continue;
+
+				insDataImm(IC_AL, op, dstReg, srcReg, value & 255, -shift & 31);
+				srcReg = dstReg;
 			}
 		}
 	}

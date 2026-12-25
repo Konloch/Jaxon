@@ -28,7 +28,7 @@ class MacMachO
 			"_access", "_chmod", "_renamex_np", "_flock", "_usleep", "_dlopen", "_dlsym", "_dlclose"
 	};
 
-	static byte[] executable(ImageContainer image, int codeOffset, ImageReferences layout) throws IOException
+	static byte[] executable(ImageContainer image, int codeOffset, ImageReferences layout, boolean ios) throws IOException
 	{
 		int code = IMAGE + codeOffset, end = IMAGE + image.memBlockLen;
 		if (image.baseAddress != IMAGE || codeOffset <= 0 || code >= end || (code % PAGE) != 0
@@ -77,7 +77,7 @@ class MacMachO
 		}
 
 		int signature = align(strings + strtab.size(), 16);
-		int total = signature + MacCodeSignature.length(signature);
+		int total = ios ? signature : signature + MacCodeSignature.length(signature);
 		ByteBuffer out = ByteBuffer.allocate(total).order(ByteOrder.LITTLE_ENDIAN);
 		out.putInt(0xfeedfacf).putInt(arm ? 0x0100000c : 0x01000007).putInt(arm ? 0 : 3).putInt(2);
 		out.putInt(14).putInt(0).putInt(0x85 | (arm ? 0x200000 : 0)).putInt(0);
@@ -106,15 +106,22 @@ class MacMachO
 		loadPath(out, 0xe, "/usr/lib/dyld", false);
 		loadPath(out, 0xc, "/usr/lib/libSystem.B.dylib", true);
 
+		//UIKit replaces the macOS signature command in the unsigned image.
+		if (ios)
+			loadPath(out, 0xc, "/System/Library/Frameworks/UIKit.framework/UIKit", true);
+
 		out.putInt(0x1b).putInt(24);
 		Sha256 digest = new Sha256();
 		digest.update(image.memBlock, 0, image.memBlockLen);
 		out.put(digest.digest(), 0, 16);
 
-		int minimum = arm ? 0x000b0000 : 0x000a0e00;
-		out.putInt(0x32).putInt(24).putInt(1).putInt(minimum).putInt(minimum).putInt(0);
+		int minimum = ios ? 0x000f0000 : arm ? 0x000b0000 : 0x000a0e00;
+		out.putInt(0x32).putInt(24).putInt(ios ? 2 : 1).putInt(minimum).putInt(minimum).putInt(0);
 		out.putInt(0x80000028).putInt(24).putLong(ENTRY).putLong(0);
-		out.putInt(0x1d).putInt(16).putInt(signature).putInt(total - signature);
+
+		if (!ios)
+			out.putInt(0x1d).putInt(16).putInt(signature).putInt(total - signature);
+
 		if (out.position() > ENTRY)
 			throw new IOException("Mach-O load commands exceed the entry page");
 
@@ -138,7 +145,9 @@ class MacMachO
 		out.position(strings);
 		out.put(strtab.toByteArray());
 
-		MacCodeSignature.sign(out.array(), signature, PAGE);
+		if (!ios)
+			MacCodeSignature.sign(out.array(), signature, PAGE);
+
 		return out.array();
 	}
 
@@ -322,7 +331,17 @@ class MacMachO
 
 			adrp(out, 19, unit);
 			out.putInt(0x91000273 | ((unit & 4095) << 10));
-			out.putInt(0x94000000 | (((code - (ENTRY + out.position())) >> 2) & 0x03ffffff));
+
+			int distance = code - (ENTRY + out.position());
+			if (distance >= -0x08000000 && distance < 0x08000000)
+				out.putInt(0x94000000 | (distance >> 2 & 0x03ffffff));
+			else
+			{
+				adrp(out, 16, code);
+				out.putInt(0x91000210 | ((code & 4095) << 10)); //add x16,x16,#lo12
+				out.putInt(0xd63f0200); //blr x16
+			}
+
 			out.putInt(0x52800000); //mov w0,0
 
 			for (int reg = 14; reg >= 8; reg -= 2)

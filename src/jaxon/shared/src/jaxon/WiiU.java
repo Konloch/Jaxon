@@ -24,13 +24,13 @@ class WiiU extends ConsoleSDK
 	}
 
 	@Override
-	int link(File output, File object, File elf, String version) throws IOException
+	int link(File output, File object, File elf, String version, String[] libraries) throws IOException
 	{
 		// Pass the wut.specs flags directly so the linker uses the configured devkitPro root.
 		String[] args = {"-mcpu=750", "-meabi", "-mhard-float", "-T", script.getPath(),
 				"-Wl,--gc-sections,--emit-relocs,--no-eh-frame-hdr,-z,nocopyreloc", object.getPath(),
 				"-L" + library.getParentFile(), "-lwut", "-lm", "-o", elf.getPath()};
-		int status = Host.run(gcc, args);
+		int status = runLink(gcc, args, object, libraries);
 		if (status != 0)
 			return status;
 

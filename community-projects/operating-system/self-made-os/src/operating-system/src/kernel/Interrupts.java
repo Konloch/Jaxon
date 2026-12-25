@@ -93,7 +93,7 @@ public class Interrupts
 	
 	//endregion
 	
-	@SJC.Interrupt
+	@Interrupt
 	private static void noopHandler()
 	{
 		return;
@@ -101,7 +101,7 @@ public class Interrupts
 	
 	//region CPU Interrupts
 	//hex 00 Divide Error
-	@SJC.Interrupt
+	@Interrupt
 	private static void divHandler()
 	{
 		Console.debug("div by 0");
@@ -110,14 +110,14 @@ public class Interrupts
 	}
 	
 	//hex 01 Debug Exception
-	@SJC.Interrupt
+	@Interrupt
 	private static void debugHandler()
 	{
 		Console.debug("debug");
 	}
 	
 	//hex 02 Non maskable interrupt
-	@SJC.Interrupt
+	@Interrupt
 	private static void nmiHandler()
 	{
 		Console.debug("non maskable interrupt");
@@ -126,7 +126,7 @@ public class Interrupts
 	}
 	
 	//hex 03 Breakpoint
-	@SJC.Interrupt
+	@Interrupt
 	private static void breakpointHandler()
 	{
 		int ebp = 0;
@@ -139,7 +139,7 @@ public class Interrupts
 	}
 	
 	//hex 04 INTO (overflow)
-	@SJC.Interrupt
+	@Interrupt
 	private static void intoHandler()
 	{
 		Console.debug("INTO");
@@ -148,7 +148,7 @@ public class Interrupts
 	}
 	
 	//hex 05 index out of range
-	@SJC.Interrupt
+	@Interrupt
 	private static void indexOutOfRangeHandler()
 	{
 		int ebp = 0;
@@ -161,7 +161,7 @@ public class Interrupts
 	}
 	
 	//hex 06 invalid opcode
-	@SJC.Interrupt
+	@Interrupt
 	private static void invalidOpcodeHandler()
 	{
 		int ebp = 0;
@@ -175,7 +175,7 @@ public class Interrupts
 	
 	//hex 07 reserved
 	//hex 08 double fault (handler exception)
-	@SJC.Interrupt
+	@Interrupt
 	private static void doubleFaultHandler()
 	{
 		Console.debug("double fault");
@@ -185,7 +185,7 @@ public class Interrupts
 	
 	//hex 09-0C reserved
 	//hex 0D general protection error (memory protection)
-	@SJC.Interrupt
+	@Interrupt
 	private static void gpeHandler()
 	{
 		Console.debug("memory protection");
@@ -194,7 +194,7 @@ public class Interrupts
 	}
 	
 	//hex 0E page fault
-	@SJC.Interrupt
+	@Interrupt
 	private static void pageFaultHandler(int errorCode)
 	{
 		int CR2 = VirtualMemory.getCR2();
@@ -211,7 +211,7 @@ public class Interrupts
 	//region HARDWARE INTERRUPTS
 	//hex 0F-1F reserved
 	//hex 20 - IRQ0 Timer
-	@SJC.Interrupt
+	@Interrupt
 	private static void timerHandler()
 	{
 		Time.increaseSystemTime(55);
@@ -219,7 +219,7 @@ public class Interrupts
 	}
 	
 	//hex 21 - IRQ1 Keyboard
-	@SJC.Interrupt
+	@Interrupt
 	private static void keyboardHandler()
 	{
 		Keyboard.storeKeycode();

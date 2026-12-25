@@ -44,6 +44,9 @@ public class Jaxon
 			return 0;
 		}
 
+		if (args[0].equals("key"))
+			return AndroidSigning.run(args);
+
 		if(args[0].equals("new") || args[0].equals("add") || args[0].equals("remove") || args[0].equals("outdated"))
 			return Deploy.run(args);
 
@@ -58,22 +61,35 @@ public class Jaxon
 
 		if (args[0].equals("build"))
 		{
-			boolean analyze = false;
+			boolean analyze = false, release = false;
 			for (int i = args.length - 1; i > 0; i--)
 			{
-				if (!args[i].equals("--analyze"))
+				if (args[i].equals("--release"))
+				{
+					if (release)
+						return error("Duplicate --release option");
+
+					release = true;
+				}
+				else if (args[i].equals("--analyze"))
+				{
+					if (analyze)
+						return error("Duplicate --analyze option");
+
+					analyze = true;
+				}
+				else
 					continue;
 
-				if (analyze)
-					return error("Duplicate --analyze option");
-
-				analyze = true;
 				String[] options = new String[args.length - 1];
 				for (int j = 0; j < options.length; j++)
 					options[j] = args[j < i ? j : j + 1];
 
 				args = options;
 			}
+
+			if (release && (args.length > 2 || args.length == 2 && args[1].endsWith(".java")))
+				return error("Usage: jaxon build android-arm64 --release");
 
 			if (args.length > 1 && args[1].endsWith(".java"))
 			{
@@ -87,7 +103,7 @@ public class Jaxon
 			}
 
 			if (args.length <= 2)
-				return ProjectBuild.run(args.length == 2 ? args[1] : null, null, analyze);
+				return ProjectBuild.run(args.length == 2 ? args[1] : null, null, analyze, release);
 
 			return Build.run(args, analyze);
 		}
@@ -106,7 +122,7 @@ public class Jaxon
 			if (!project)
 				return ProjectBuild.single(args[1], null, arguments, false);
 
-			return ProjectBuild.run(null, arguments, false);
+			return ProjectBuild.run(null, arguments, false, false);
 		}
 
 		String command = args[0];
@@ -114,7 +130,8 @@ public class Jaxon
 
 		if(args.length == 1 && version)
 		{
-			System.out.println("Jaxon Version: " + Host.version());
+			String hash = Host.versionHash();
+			System.out.println("Jaxon Version: " + Host.version() + (hash.length() == 0 ? "" : " (" + hash.substring(0, 6) + ")"));
 			return 0;
 		}
 

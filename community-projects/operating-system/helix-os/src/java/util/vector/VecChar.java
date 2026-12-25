@@ -31,7 +31,7 @@ public class VecChar
 		size = 0;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void add(char element)
 	{
 		ensureCapacity(size + 1);
@@ -47,7 +47,7 @@ public class VecChar
 		size += toAdd.length;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public char get(int index)
 	{
 		if (index < 0 || index >= size)
@@ -56,13 +56,13 @@ public class VecChar
 		return elements[index];
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int size()
 	{
 		return size;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int capacity()
 	{
 		return elements.length;

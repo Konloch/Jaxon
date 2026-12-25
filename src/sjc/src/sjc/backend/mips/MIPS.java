@@ -40,6 +40,9 @@ public class MIPS extends SSA
 	private final int alignment;
 	private int[] registers = new int[64];
 	private int locals, spills;
+	private int stored, source;
+	private Instruction delayed;
+	private int pending;
 	private Mthd method;
 
 	public MIPS(String arch)
@@ -148,6 +151,8 @@ public class MIPS extends SSA
 
 	private void emit(Instruction i, int word)
 	{
+		stored = 0;
+		delayed = null;
 		i.putInt(order(word));
 	}
 
@@ -200,11 +205,20 @@ public class MIPS extends SSA
 		if (off < -32768 || off > 32767)
 			fatalError("MIPS displacement exceeds 16 bits");
 
+		boolean loading = code >= 32 && code <= 37;
+
+		// An independent second load can fill the R3000 load delay slot.
+		if (delayed == i && loading && base != pending && reg != pending)
+			i.size -= 4;
+
 		imm(i, code, reg, base, off);
 
-		// The R3000 exposes the delay slot after a load to software.
-		if (r3000 && code >= 32 && code <= 37)
+		if (r3000 && loading)
+		{
 			emit(i, 0);
+			delayed = i;
+			pending = reg;
+		}
 	}
 
 	private void read(Instruction i, int dst, int base, int off, int type)
@@ -261,11 +275,57 @@ public class MIPS extends SSA
 				return STACK;
 		}
 
-		return 0;
+		return assigned(reg, 0);
+	}
+
+	private int assigned(int reg, int fallback)
+	{
+		return r3000 && reg >= SSADef.R_GPRS && registers[reg] > 0 ? registers[reg] : fallback;
+	}
+
+	// Keep a single word in a0-a3 only when its entire lifetime is in one
+	// straight-line block. Calls, native words and helper routines own those registers.
+	private boolean temporary(Instruction allocation)
+	{
+		if (allocation.iPar1 == -2 || allocation.iPar1 >= 5)
+			return false;
+
+		for (Instruction i = allocation.next; i != null; i = i.next)
+		{
+			if (i.type == SSADef.I_KILLREG && i.reg0 == allocation.reg0)
+				return true;
+
+			if (i.isDest || i.jDest != null || i.type < 0 || i.type == SSADef.I_CALL || i.type == SSADef.I_CALLind ||
+					i.type == SSADef.I_CALLim_p || i.type == SSADef.I_MOVEMAP || i.type == SSADef.I_CONV && i.iPar2 == 5)
+				return false;
+
+			if ((i.type & SSADef.IP_size) != 0 && (i.iPar1 == -2 || i.iPar1 >= 5))
+				return false;
+		}
+
+		return false;
+	}
+
+	private int operand(Instruction i, int dst, int src, int type)
+	{
+		int reg = assigned(src, 0);
+
+		if (reg != 0)
+			return reg;
+
+		load(i, dst, src, type);
+		return dst;
 	}
 
 	private void load(Instruction i, int dst, int src, int type)
 	{
+		// The last single-word spill is still in its source register on fallthrough.
+		if (stored != 0 && stored == src && type != 8 && type != -2)
+		{
+			move(i, dst, source);
+			return;
+		}
+
 		int reg = physical(src);
 
 		if (reg == 0)
@@ -294,6 +354,11 @@ public class MIPS extends SSA
 
 			if (type == 8 || type == -2)
 				memory(i, 43, src + 1, FRAME, registers[dst] - locals + 4);
+			else if (r3000)
+			{
+				stored = dst;
+				source = src;
+			}
 
 			return;
 		}
@@ -366,6 +431,9 @@ public class MIPS extends SSA
 		int depth = 0;
 		for (Instruction i = first; i != null; i = i.next)
 		{
+			if (i.jDest != null)
+				i.jDest.isDest = true;
+
 			if (i.type == SSADef.I_ALLOCREG)
 			{
 				depth += 8;
@@ -381,9 +449,17 @@ public class MIPS extends SSA
 		if (depth != 0)
 			fatalError("MIPS unbalanced SSA registers");
 
+		stored = 0;
+		delayed = null;
 		int offset = 0;
 		for (Instruction i = first; i != null; i = i.next)
 		{
+			if (i.isDest || i.type == I_MAGC || i.reg0 == stored && (i.type == SSADef.I_KILLREG || i.type == SSADef.I_ALLOCREG))
+				stored = 0;
+
+			if (r3000 && i.type == SSADef.I_ALLOCREG && registers[i.reg0] >= -32 && temporary(i))
+				registers[i.reg0] = 3 - registers[i.reg0] / 8;
+
 			i.iPar3 = offset;
 			lower(i);
 			offset += i.size;
@@ -1062,32 +1138,35 @@ public class MIPS extends SSA
 				if (i.type == SSADef.I_LOADim_p)
 					type = -1;
 
-				constant(i, RESULT, i.type == SSADef.I_LOADim_l ? (int) i.lPar : i.iPar2);
+				int dst = assigned(i.reg0, RESULT);
+				constant(i, dst, i.type == SSADef.I_LOADim_l ? (int) i.lPar : i.iPar2);
 
 				if (type == 8 || type == -2)
 					constant(i, RESULT + 1, (int) (i.lPar >>> 32));
 
-				store(i, i.reg0, RESULT, type);
+				store(i, i.reg0, dst, type);
 				break;
 
 			case SSADef.I_LOADaddr:
-				load(i, LEFT, i.reg1, 4);
-				address(i, RESULT, LEFT, i.reg1 == SSADef.R_BASE && type >= 0 ? alignment + stackBytes(type) : type);
-				store(i, i.reg0, RESULT, 4);
+				int base = operand(i, LEFT, i.reg1, 4);
+				dst = assigned(i.reg0, RESULT);
+				address(i, dst, base, i.reg1 == SSADef.R_BASE && type >= 0 ? alignment + stackBytes(type) : type);
+				store(i, i.reg0, dst, 4);
 				break;
 
 			case SSADef.I_LOADval:
 			case SSADef.I_LOADcmplx:
-				load(i, LEFT, i.reg1, 4);
-				read(i, RESULT, LEFT, i.iPar2, type);
-				store(i, i.reg0, RESULT, type);
+				base = operand(i, LEFT, i.reg1, 4);
+				dst = assigned(i.reg0, RESULT);
+				read(i, dst, base, i.iPar2, type);
+				store(i, i.reg0, dst, type);
 				break;
 
 			case SSADef.I_ASSIGN:
 			case SSADef.I_ASSIGNcmplx:
-				load(i, LEFT, i.reg0, 4);
-				load(i, RIGHT, i.reg1, type);
-				write(i, RIGHT, LEFT, i.iPar2, type);
+				base = operand(i, LEFT, i.reg0, 4);
+				int value = operand(i, RIGHT, i.reg1, type);
+				write(i, value, base, i.iPar2, type);
 				break;
 
 			case SSADef.I_COPY:

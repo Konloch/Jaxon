@@ -23,7 +23,7 @@ public class StringBuilder
 		strBuffer.clearKeepCapacity();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public int length()
 	{
 		return strBuffer.size();
@@ -35,32 +35,32 @@ public class StringBuilder
 		return new String(buffer);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public StringBuilder appendLine()
 	{
 		return append('\n');
 	}
 	
-	@SJC.Inline
+	@Inline
 	public StringBuilder append(byte c)
 	{
 		strBuffer.add(c);
 		return this;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public StringBuilder appendLine(byte c)
 	{
 		return append(c).appendLine();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public StringBuilder append(IDebug dbg)
 	{
 		return append(dbg.debug());
 	}
 	
-	@SJC.Inline
+	@Inline
 	public StringBuilder appendLine(IDebug dbg)
 	{
 		return append(dbg.debug()).appendLine();
@@ -76,67 +76,67 @@ public class StringBuilder
 		return this;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public StringBuilder appendLine(String str)
 	{
 		return append(str).appendLine();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public StringBuilder append(char c)
 	{
 		return append((byte) c);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public StringBuilder appendLine(char c)
 	{
 		return append(c).appendLine();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public StringBuilder append(int i, int base)
 	{
 		return append(Integer.toString(i, base));
 	}
 	
-	@SJC.Inline
+	@Inline
 	public StringBuilder appendLine(int i, int base)
 	{
 		return append(i, base).appendLine();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public StringBuilder append(int i)
 	{
 		return append(Integer.toString(i, 10));
 	}
 	
-	@SJC.Inline
+	@Inline
 	public StringBuilder appendLine(int i)
 	{
 		return append(i, 10).appendLine();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public StringBuilder append(long i, int base)
 	{
 		return append(Long.toString(i, base));
 	}
 	
-	@SJC.Inline
+	@Inline
 	public StringBuilder appendLine(long i, int base)
 	{
 		return append(i, base).appendLine();
 	}
 	
-	@SJC.Inline
+	@Inline
 	public StringBuilder append(boolean b)
 	{
 		return append(b ? "true" : "false");
 	}
 	
-	@SJC.Inline
+	@Inline
 	public StringBuilder appendLine(boolean b)
 	{
 		return append(b).appendLine();

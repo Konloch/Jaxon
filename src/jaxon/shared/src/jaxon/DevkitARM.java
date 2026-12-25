@@ -62,13 +62,16 @@ class DevkitARM
 
 	private static boolean powerPC(String target)
 	{
-		return target.equals("gamecube") || target.equals("wii") || target.equals("wiiu");
+		return target.equals("gamecube") || target.equals("wii") || target.equals("wiiu") || target.equals("ps3") || target.equals("xbox360");
 	}
 
 	private static String processor(String target)
 	{
 		if (target.equals("switch"))
 			return "arm64";
+
+		if (target.equals("ps3") || target.equals("xbox360"))
+			return "ppc64ilp32";
 
 		if (powerPC(target))
 			return "ppc";
@@ -90,6 +93,9 @@ class DevkitARM
 
 	private static String variable(String target)
 	{
+		if (Console64.supports(target))
+			return target.equals("ps4") ? "OO_PS4_TOOLCHAIN" : "XBOX_UWP";
+
 		if (target.equals("vita"))
 			return "VITASDK";
 
@@ -105,11 +111,17 @@ class DevkitARM
 		if (target.equals("ps2"))
 			return "PS2DEV";
 
+		if (target.equals("xbox"))
+			return "NXDK";
+
 		return "DEVKITPRO";
 	}
 
 	private static String kit(String target)
 	{
+		if (Console64.supports(target))
+			return target.equals("ps4") ? "openorbis" : "uwp";
+
 		return target.equals("n64") ? "libdragon" : Jaxon.lower(variable(target));
 	}
 
@@ -122,7 +134,7 @@ class DevkitARM
 	{
 		if (args.length == 2 && args[1].equals("list"))
 		{
-			String[] targets = {"", "vita", "psp", "n64", "ps1", "ps2"};
+			String[] targets = {"", "vita", "psp", "n64", "ps1", "ps2", "xbox", "ps4", "xboxone"};
 			for (String target : targets)
 			{
 				DevkitARM sdk = new DevkitARM(target);
@@ -142,8 +154,9 @@ class DevkitARM
 		}
 
 		boolean check = args.length == 3 && args[1].equals("check") && ProjectBuild.handheld(args[2]);
+		boolean prepare = args.length >= 3 && args[1].equals("prepare") && (args[2].equals("xbox360") || Console64.supports(args[2]));
 		boolean set = args.length == 4 && args[1].equals("set");
-		String target = check ? args[2] : "";
+		String target = check || prepare ? args[2] : "";
 
 		if (set && !args[2].equals("devkitpro"))
 		{
@@ -157,6 +170,12 @@ class DevkitARM
 				target = "ps1";
 			else if (args[2].equals("ps2dev"))
 				target = "ps2";
+			else if (args[2].equals("nxdk"))
+				target = "xbox";
+			else if (args[2].equals("openorbis"))
+				target = "ps4";
+			else if (args[2].equals("uwp"))
+				target = "xboxone";
 			else
 				return Jaxon.error("Unknown toolchain " + args[2]);
 		}
@@ -165,6 +184,25 @@ class DevkitARM
 
 		try
 		{
+			if (prepare)
+			{
+				if (Console64.supports(target))
+				{
+					if (args.length != 4)
+						return Jaxon.error("Usage: jaxon toolchain prepare " + target + " <Jaxon3D>");
+
+					sdk.locate();
+					return ((Console64) sdk.console).prepare(new File(args[3]));
+				}
+
+				if (args.length != 4 && (args.length != 5 || !args[4].equals("--readback")))
+					return Jaxon.error("Usage: jaxon toolchain prepare xbox360 <Jaxon3D> [--readback]");
+
+				Xbox360 xbox = new Xbox360();
+				sdk.locate(xbox);
+				return xbox.prepare(new File(args[3]), args.length == 5);
+			}
+
 			if (set)
 			{
 				File root = new File(args[3]);
@@ -181,7 +219,12 @@ class DevkitARM
 				DeployFiles.write(config, root.getPath());
 			}
 			else if (check)
+			{
 				sdk.locate();
+
+				if (sdk.console instanceof Console64)
+					((Console64) sdk.console).ready();
+			}
 			else
 				return Jaxon.error("Usage: jaxon toolchain list | check <toolchain> | set <toolchain> <folder>");
 
@@ -204,6 +247,11 @@ class DevkitARM
 	}
 
 	private void locate() throws IOException
+	{
+		locate(null);
+	}
+
+	private void locate(Xbox360 prepare) throws IOException
 	{
 		boolean windows = Host.separator().equals("\\");
 		boolean nx = target.equals("switch");
@@ -236,7 +284,11 @@ class DevkitARM
 
 		File root = new File(path == null ? windows ? "C:/devkitPro" : "/opt/devkitpro" : path);
 		File tools = !devkit ? root : arm == null ? new File(root, bin) : new File(arm);
-		check(root, tools);
+
+		if (prepare != null)
+			prepare.locate(root, tools, windows ? ".exe" : "");
+		else
+			check(root, tools);
 	}
 
 	private void check(File root, File tools) throws IOException
@@ -267,6 +319,14 @@ class DevkitARM
 			console = new PS2();
 		else if (target.equals("wiiu"))
 			console = new WiiU();
+		else if (target.equals("xbox"))
+			console = new Xbox();
+		else if (target.equals("ps3"))
+			console = new PS3();
+		else if (target.equals("xbox360"))
+			console = new Xbox360();
+		else if (Console64.supports(target))
+			console = new Console64(target);
 		else if (powerPC(target))
 			console = new DevkitPPC(target.equals("wii"));
 
@@ -310,7 +370,7 @@ class DevkitARM
 		require(tools, "arm-none-eabi/lib/gba_cart.ld");
 	}
 
-	static int build(String target, SourcePaths inputs, String mainClass, File output, boolean analyze, String version) throws IOException
+	static int build(String target, SourcePaths inputs, String mainClass, File output, boolean analyze, String version, String[] libraries) throws IOException
 	{
 		DevkitARM sdk = new DevkitARM(target);
 		sdk.locate();
@@ -329,9 +389,23 @@ class DevkitARM
 		host.mainClass = mainClass;
 		host.targetPlatform = target;
 		host.output = folder;
+
+		if (target.equals("xbox"))
+			return ((Xbox) sdk.console).build(host, inputs, output, analyze, version, libraries);
+
+		if (sdk.console instanceof Console64)
+			return ((Console64) sdk.console).build(host, inputs, output, analyze, version, libraries);
+
+		if (target.equals("xbox360") && !ProjectBuild.forceSoftware())
+		{
+			File renderer = ((Xbox360) sdk.console).renderer;
+			if (renderer.isDirectory())
+				host.sdkRoot = renderer.getPath() + Host.separator();
+		}
+
 		Context compiler = new DesktopContext(host);
 		boolean nds = target.equals("nds"), nx = target.equals("switch");
-		int size = target.equals("gba") ? 256 : nds ? 2048 : 4096;
+		int size = target.equals("gba") ? 256 : nds ? 2048 : target.equals("ps2") ? 6144 : 4096;
 
 		String arch = processor(target);
 		int base = nx ? ARM64Object.BASE : ARMObject.BASE;
@@ -339,7 +413,7 @@ class DevkitARM
 		if (powerPC(target))
 		{
 			base = PPCObject.BASE;
-			compiler.imgOut = new PPCObject(size * 1024, target.equals("wiiu"));
+			compiler.imgOut = new PPCObject(size * 1024, target.equals("wiiu") || target.equals("ps3") || target.equals("xbox360"));
 		}
 		else if (mips(target))
 		{
@@ -352,6 +426,9 @@ class DevkitARM
 			compiler.imgOut = new ARMObject(size * 1024, target);
 		else
 			compiler.imgOut = new ARMObject(nds, size * 1024);
+
+		// These formats link the entire image into one writable section.
+		compiler.writableCode = nds || mips(target) || target.equals("gamecube") || target.equals("wii");
 
 		String[] flags = {"-t", arch, "-s", size + "k", "-a", String.valueOf(base),
 				"-P", "none", "-l", "-b"};
@@ -386,10 +463,10 @@ class DevkitARM
 			analysis.print(data.length);
 		}
 
-		return sdk.link(output, data, version);
+		return sdk.link(output, data, version, libraries);
 	}
 
-	private int link(File output, byte[] data, String version) throws IOException
+	private int link(File output, byte[] data, String version, String[] libraries) throws IOException
 	{
 		File object = new File(output.getPath() + ".o");
 		File elf = target.equals("ps2") ? output : new File(output.getPath() + ".elf");
@@ -408,16 +485,16 @@ class DevkitARM
 		}
 
 		if (console != null)
-			return console.link(output, object, elf, version);
+			return console.link(output, object, elf, version, libraries);
 
 		if (target.equals("switch"))
-			return linkSwitch(output, object, elf, version);
+			return linkSwitch(output, object, elf, version, libraries);
 
 		if (target.equals("nds"))
 		{
 			String[] args = {"-mcpu=arm946e-s", "-mthumb", "-mthumb-interwork", "-L" + calico.getParentFile(),
 					"-specs=" + specs.getPath(), object.getPath(), library.getPath(), calico.getPath(), "-o", elf.getPath()};
-			int status = Host.run(gcc, args);
+			int status = ConsoleSDK.runLink(gcc, args, object, libraries);
 			if (status != 0)
 				return status;
 
@@ -427,7 +504,7 @@ class DevkitARM
 
 		String[] args = {"-mcpu=arm7tdmi", "-mthumb", "-mthumb-interwork", "-specs=gba.specs",
 				object.getPath(), library.getPath(), "-o", elf.getPath()};
-		int status = Host.run(gcc, args);
+		int status = ConsoleSDK.runLink(gcc, args, object, libraries);
 		if (status != 0)
 			return status;
 
@@ -438,7 +515,7 @@ class DevkitARM
 		return Host.run(fix, new String[]{output.getPath(), "-tJAXON", "-cJAXN", "-m00"});
 	}
 
-	private int linkSwitch(File output, File object, File elf, String version) throws IOException
+	private int linkSwitch(File output, File object, File elf, String version, String[] libraries) throws IOException
 	{
 		File local = new File(output.getPath() + ".specs");
 		File nacp = new File(output.getPath() + ".nacp");
@@ -456,7 +533,7 @@ class DevkitARM
 		File script = new File(specs.getParentFile(), "switch.ld");
 		String[] args = {"-march=armv8-a+crc+crypto", "-mtune=cortex-a57", "-mtp=soft", "-fPIE",
 				"-specs=" + local.getPath(), "-T", script.getPath(), object.getPath(), library.getPath(), "-o", elf.getPath()};
-		int status = Host.run(gcc, args);
+		int status = ConsoleSDK.runLink(gcc, args, object, libraries);
 		if (status != 0)
 			return status;
 

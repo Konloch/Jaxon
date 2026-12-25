@@ -120,7 +120,7 @@ public class Interrupts
 		MAGIC.wMem64(KernelConst.KM_GDTADDR + (dstSel << 3), MAGIC.rMem64(KernelConst.KM_GDTADDR + (1 << 3)));
 	}
 	
-	@SJC.Interrupt
+	@Interrupt
 	protected static void firstLevelHandlerWOE()
 	{
 		int cs = 0, no;
@@ -151,7 +151,7 @@ public class Interrupts
 			handler[no].handle(no, false, 0);
 	}
 	
-	@SJC.Interrupt
+	@Interrupt
 	protected static void firstLevelHandlerWEC(int ec)
 	{
 		int cs = 0, no;

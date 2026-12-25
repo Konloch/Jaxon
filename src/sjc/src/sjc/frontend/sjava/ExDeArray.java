@@ -21,6 +21,7 @@ package sjc.frontend.sjava;
 import sjc.backend.Instruction;
 import sjc.compbase.*;
 import sjc.debug.CodePrinter;
+import sjc.output.SharedLibrary;
 
 /**
  * ExDeArray: array dereferenzation
@@ -78,6 +79,7 @@ public class ExDeArray extends Expr
 	private ExCheckType intfConv;
 	private Param bufferLength;
 	private int bufferOffset;
+	private JMthd arrayMethod;
 	
 	protected ExDeArray(int fid, int il, int ic)
 	{
@@ -163,6 +165,16 @@ public class ExDeArray extends Expr
 			getTypeOf(le);
 		arrDim--;
 
+		if (ctx.imgOut instanceof SharedLibrary && ind != null && bufferLength == null && le.typeSpecial == TypeRef.S_NOSPECIAL)
+		{
+			arrayMethod = (JMthd) mthdContext;
+			arrayMethod.needsArraySlot = true;
+
+			if ((resolveFlags & RF_CHECKREAD) != 0 && getAssignType(ctx) == StdTypes.T_PTR && le instanceof ExVar &&
+					ind.calcConstantType(ctx) == StdTypes.T_INT)
+				arrayMethod.borrow(this, le);
+		}
+
 		// Enhanced loops load directly into the loop variable, including its interface map.
 		TypeRef resultType = ind == null && preferredElemType != null ? preferredElemType : this;
 
@@ -210,6 +222,11 @@ public class ExDeArray extends Expr
 		return (regType = getRegType(ctx)) == StdTypes.T_PTR || regType == StdTypes.T_DPTR ? -ctx.arch.relocBytes : TypeRef.getMinSize(regType);
 	}
 	
+	boolean retainedStore(Context ctx)
+	{
+		return arrayMethod != null && !arenaAccess && getAssignType(ctx) == StdTypes.T_PTR;
+	}
+
 	public int getAssignType(Context ctx)
 	{
 		return (baseType < 0 || arrDim > 0) ? StdTypes.T_PTR : baseType;
@@ -261,15 +278,24 @@ public class ExDeArray extends Expr
 					ctx.arch.genSaveFloating(newValue.getRegType(ctx));
 				}
 
-				if (bufferLength != null)
+				if (bufferLength != null || arrayMethod != null)
 				{
-					genBufferAddress(addrReg, obj, index, ctx);
+					if (size < 0 && newValue != null && !newValue.isConstZero())
+						genCheckArrayStore(obj, newValueReg, index, ctx);
+
+					genBufferAddress(addrReg, obj, index, size, ctx);
+
+					if (newValue != null)
+						ctx.arch.genRestFloating(newValue.getRegType(ctx), false);
+
 					ctx.arch.deallocRestoreReg(index, 0, restore);
 					break;
 				}
 
+				boolean libraryLoop = elem0Reg != 0 && ctx.imgOut instanceof SharedLibrary;
+
 				// The counted loop already checked this reference when loading its length.
-				if (!countedElement)
+				if (!countedElement && !libraryLoop)
 					ExDeRef.genNullCheck(obj, runtimeClass, ctx);
 
 				if (elem0Reg == 0)
@@ -308,9 +334,11 @@ public class ExDeArray extends Expr
 						ctx.arch.genRestFloating(newValue.getRegType(ctx), false);
 
 						if (needsStoreCheck(newValue, ctx))
-							genCheckArrayStore(obj, newValueReg, ctx);
+							genCheckArrayStore(obj, newValueReg, index, ctx);
 					}
 				}
+				else if (libraryLoop)
+					genArrayLength(index, obj, ctx);
 				else
 					ctx.arch.genLoadVarVal(index, obj, null, lenPos, StdTypes.T_INT); //calculate address of stop element
 
@@ -483,8 +511,56 @@ public class ExDeArray extends Expr
 		ctx.arch.genLoadDerefAddr(addr, obj, index, pos, size);
 	}
 
-	private void genBufferAddress(int addr, int obj, int index, Context ctx)
+	static void genArrayLength(int reg, int obj, Context ctx)
 	{
+		Instruction done = ctx.arch.getUnlinkedInstruction();
+		ctx.arch.genLoadConstVal(reg, 0, StdTypes.T_INT);
+		ctx.arch.genCondJmp(done, ctx.arch.genCompPtrToNull(obj, Ops.C_EQ));
+		ctx.arch.genLoadVarVal(reg, obj, null, ctx.rteSArrayLength, StdTypes.T_INT);
+		ctx.arch.appendInstruction(done);
+	}
+
+	// A fixed library array is embedded in each copy. A nonnegative mask
+	// bounds every possible index, including negative inputs.
+	private boolean maskedIndex(Context ctx)
+	{
+		if (!(le instanceof ExVar) || le.arrDim != 1 || le.baseType <= 0 || !(ind instanceof ExBin))
+			return false;
+
+		ExBin index = (ExBin) ind;
+
+		if (index.op != (Ops.S_ARI << 16 | Ops.A_AND) || !index.isIntType() || index.ri.calcConstantType(ctx) != StdTypes.T_INT)
+			return false;
+
+		AccVar field = le.getDestVar();
+
+		if (!(field instanceof Vrbl) || (field.modifier & (Modifier.M_STAT | Modifier.M_FIN)) != (Modifier.M_STAT | Modifier.M_FIN))
+			return false;
+
+		ExConstInitObj array = field.getConstInitObj(ctx);
+		int mask = index.ri.getConstIntValue(ctx);
+
+		if (mask < 0)
+			return false;
+
+		if (array instanceof ExArrayInit)
+			return mask < ((ExArrayInit) array).len;
+
+		if (!(array instanceof ExConstNew))
+			return false;
+
+		FilledParam size = ((ExConstNew) array).arrSizes;
+		return size != null && size.expr.calcConstantType(ctx) == StdTypes.T_INT && mask < size.expr.getConstIntValue(ctx);
+	}
+
+	private void genBufferAddress(int addr, int obj, int index, int size, Context ctx)
+	{
+		if (bufferLength == null && maskedIndex(ctx))
+		{
+			ctx.arch.genLoadDerefAddr(addr, obj, index, ctx.rteSArray.instScalarTableSize, size);
+			return;
+		}
+
 		Instruction invalid = ctx.arch.getUnlinkedInstruction();
 		Instruction done = ctx.arch.getUnlinkedInstruction();
 		int restore = ctx.arch.prepareFreeReg(obj, index, 0, StdTypes.T_INT);
@@ -492,16 +568,32 @@ public class ExDeArray extends Expr
 
 		ctx.arch.genCondJmp(invalid, ctx.arch.genCompPtrToNull(obj, Ops.C_EQ));
 		ctx.arch.genCondJmp(invalid, ctx.arch.genCompValToConstVal(index, 0, StdTypes.T_INT, Ops.C_LW));
-		ctx.arch.genLoadVarVal(length, ctx.arch.regBase, null, bufferLength.relOff, StdTypes.T_INT);
+
+		if (bufferLength != null)
+			ctx.arch.genLoadVarVal(length, ctx.arch.regBase, null, bufferLength.relOff, StdTypes.T_INT);
+		else
+			ctx.arch.genLoadVarVal(length, obj, null, ctx.rteSArrayLength, StdTypes.T_INT);
+
 		ctx.arch.genCondJmp(invalid, ctx.arch.genComp(index, length, StdTypes.T_INT, Ops.C_GE));
-		ctx.arch.genLoadDerefAddr(addr, obj, index, 0, 1);
+		int pos = size > 0 ? ctx.rteSArray.instScalarTableSize : -(ctx.rteSArray.instRelocTableEntries + 1) * ctx.arch.relocBytes;
+		ctx.arch.genLoadDerefAddr(addr, obj, index, bufferLength != null ? 0 : pos, size);
 		ctx.arch.genJmp(done);
 
-		// Never read a Jaxon array header from a caller's byte pointer.
+		// Invalid reads return zero and writes go to a scratch slot in this invocation.
 		ctx.arch.appendInstruction(invalid);
-		ctx.arch.genLoadVarAddr(addr, ctx.arch.regBase, null, bufferOffset);
-		ctx.arch.genLoadConstVal(length, 0, StdTypes.T_BYTE);
-		ctx.arch.genAssign(addr, length, StdTypes.T_BYTE);
+
+		if (bufferLength != null)
+		{
+			ctx.arch.genLoadVarAddr(addr, ctx.arch.regBase, null, bufferOffset);
+			ctx.arch.genLoadConstVal(length, 0, StdTypes.T_BYTE);
+			ctx.arch.genAssign(addr, length, StdTypes.T_BYTE);
+		}
+		else
+		{
+			ctx.arch.genStoreVarConstDoubleOrLongVal(ctx.arch.regBase, null, arrayMethod.arrayOffset, 0, false);
+			ctx.arch.genLoadVarAddr(addr, ctx.arch.regBase, null, arrayMethod.arrayOffset);
+		}
+
 		ctx.arch.appendInstruction(done);
 		ctx.arch.deallocRestoreReg(length, 0, restore);
 	}
@@ -525,8 +617,50 @@ public class ExDeArray extends Expr
 		int lePtr = ctx.arch.allocReg();
 		genOutputAddr(lePtr, destReg, 0, 0, null, ctx);
 		newValueEx.genOutputVal(newValueReg, ctx);
-		genCheckArrayStore(lePtr, newValueReg, ctx);
+
+		if (arrayMethod != null)
+		{
+			// Compound assignments have already consumed the index and read the element.
+			Instruction valid = ctx.arch.getUnlinkedInstruction();
+			int indexRestore = ctx.arch.prepareFreeReg(lePtr | destReg, newValueReg, 0, StdTypes.T_INT);
+			int index = ctx.arch.allocReg();
+			ctx.arch.genLoadConstVal(index, 0, StdTypes.T_INT);
+			genCheckArrayStore(lePtr, newValueReg, index, ctx);
+			ctx.arch.genCondJmp(valid, ctx.arch.genCompValToConstVal(index, 0, StdTypes.T_INT, Ops.C_EQ));
+			ctx.arch.genLoadVarAddr(destReg, ctx.arch.regBase, null, arrayMethod.arrayOffset);
+			ctx.arch.appendInstruction(valid);
+			ctx.arch.deallocRestoreReg(index, 0, indexRestore);
+		}
+		else
+			genCheckArrayStore(lePtr, newValueReg, 0, ctx);
+
 		ctx.arch.deallocRestoreReg(lePtr, 0, restore);
+	}
+
+	@Override
+	protected void genLibraryStore(int addr, int value, int type, Context ctx)
+	{
+		if (arrayMethod == null)
+		{
+			super.genLibraryStore(addr, value, type, ctx);
+			return;
+		}
+
+		// Invalid indices and rejected array stores select the scratch slot.
+		Instruction done = ctx.arch.getUnlinkedInstruction();
+		int restore = ctx.arch.prepareFreeReg(addr, value, 0, StdTypes.T_PTR);
+		int scratch = ctx.arch.allocReg();
+		ctx.arch.genLoadVarAddr(scratch, ctx.arch.regBase, null, arrayMethod.arrayOffset);
+		int condition = ctx.arch.genComp(addr, scratch, StdTypes.T_PTR, Ops.C_EQ);
+		ctx.arch.deallocRestoreReg(scratch, 0, restore);
+		ctx.arch.genCondJmp(done, condition);
+
+		if (arenaAccess || ctx.arenaBody)
+			ctx.arch.genAssign(addr, value, StdTypes.T_PTR);
+		else
+			genLibraryAssign(addr, value, ctx);
+
+		ctx.arch.appendInstruction(done);
 	}
 
 	private boolean needsStoreCheck(Expr value, Context ctx)
@@ -534,13 +668,14 @@ public class ExDeArray extends Expr
 		return ctx.doArrayStoreCheck && (value.isObjType() || value.isIntfType()) && !value.isConstZero();
 	}
 
-	private void genCheckArrayStore(int lePtr, int newValueReg, Context ctx)
+	private void genCheckArrayStore(int lePtr, int newValueReg, int index, Context ctx)
 	{
 		if (ctx.reified != null && ctx.reified.arrayStore != null)
 			ctx.reified.arrayStore.genGuard(newValueReg, lePtr, ctx);
 
-		// Preserve the array, index and full assignment value, including any interface map.
-		int restore = ctx.arch.ensureFreeRegs(0, 0, lePtr, newValueReg);
+		// Library stores return the original index or -1 to select the scratch slot.
+		int result = ctx.imgOut instanceof SharedLibrary ? index : 0;
+		int restore = ctx.arch.ensureFreeRegs(result, 0, lePtr | result, newValueReg);
 
 		if (ctx.dynaMem)
 			ctx.arch.genSaveUnitContext();
@@ -548,7 +683,14 @@ public class ExDeArray extends Expr
 		ctx.arch.genPush(lePtr, StdTypes.T_PTR);
 		ctx.arch.genPush(newValueReg, StdTypes.T_PTR);
 
-		if (ctx.dynaMem)
+		if (ctx.imgOut instanceof SharedLibrary)
+		{
+			Mthd store = ((SharedLibrary) ctx.imgOut).arrayHelper("store");
+			ctx.arch.genPush(index, StdTypes.T_INT);
+			ctx.arch.genCallConst(store, store.parSize);
+			ctx.arch.genMoveFromPrimary(index, StdTypes.T_INT);
+		}
+		else if (ctx.dynaMem)
 		{
 			ctx.arch.genLoadUnitContext(ctx.arch.regClss, runtimeClass.relOff);
 			ctx.arch.genCall(ctx.rteDRCheckArrayStoreMd.relOff, ctx.arch.regClss, ctx.rteDRCheckArrayStoreMd.parSize);
@@ -557,13 +699,33 @@ public class ExDeArray extends Expr
 		else
 			ctx.arch.genCallConst(ctx.rteDRCheckArrayStoreMd, ctx.rteDRCheckArrayStoreMd.parSize);
 
-		ctx.arch.deallocRestoreReg(0, 0, restore);
+		ctx.arch.deallocRestoreReg(0, result, restore);
 	}
 	
 	public void genOutputVal(int reg, Context ctx)
 	{
 		int restore, addr;
-		
+
+		if (ctx.imgOut instanceof SharedLibrary && isIntType() && LibraryLifetime.temporary(le, ctx))
+		{
+			restore = ctx.arch.ensureFreeRegs(reg, 0, 0, 0);
+			int arrayRestore = ctx.arch.prepareFreeReg(reg, 0, 0, StdTypes.T_PTR);
+			int array = ctx.arch.allocReg();
+			int addrRestore = ctx.arch.prepareFreeReg(array, 0, reg, StdTypes.T_PTR);
+			addr = ctx.arch.allocReg();
+			genOutputAddr(array, addr, 0, 0, null, ctx);
+			genOutputValOfElemAddr(reg, addr, ctx);
+			ctx.arch.deallocRestoreReg(addr, reg, addrRestore);
+
+			ctx.arch.genPush(reg, StdTypes.T_INT);
+			ctx.arch.genPush(array, StdTypes.T_PTR);
+			LibraryLifetime.drop(ctx);
+			ctx.arch.genPop(reg, StdTypes.T_INT);
+			ctx.arch.deallocRestoreReg(array, reg, arrayRestore);
+			ctx.arch.deallocRestoreReg(0, reg, restore);
+			return;
+		}
+
 		restore = ctx.arch.prepareFreeReg(0, 0, reg, StdTypes.T_PTR);
 		addr = ctx.arch.allocReg();
 		genOutputAddr(addr, ctx);
@@ -576,6 +738,13 @@ public class ExDeArray extends Expr
 		if (qid != null && (qid.unitDest.modifier & Modifier.M_STRUCT) != 0)
 		{ //struct de-array
 			ctx.arch.genDup(reg, addrReg, StdTypes.T_PTR);
+		}
+		else if (!arenaAccess && !ctx.arenaBody && ctx.imgOut instanceof SharedLibrary && getAssignType(ctx) == StdTypes.T_PTR && le.typeSpecial == TypeRef.S_NOSPECIAL)
+		{
+			genLibraryBorrow(reg, addrReg, ctx);
+
+			if (intfConv != null)
+				intfConv.genIsType(reg, reg, true, ctx);
 		}
 		else if (intfConv != null)
 		{ //interface de-array

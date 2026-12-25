@@ -13,7 +13,7 @@ public class Cursor
 	}
 	
 	// setColor and setCursor
-	@SJC.Inline
+	@Inline
 	public void setColor(int fg, int bg)
 	{
 		// Layout
@@ -22,13 +22,13 @@ public class Cursor
 		color = (byte) Color.mix(fg, bg);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public void setColor(byte c)
 	{
 		this.color = c;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public byte getColor()
 	{
 		return this.color;

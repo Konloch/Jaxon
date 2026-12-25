@@ -40,6 +40,15 @@ class RuntimeSources
 
 		SourceCatalog.checkName(name);
 		SourceCatalog.checkVersion(version);
+
+		if (name.equals("stdlib-micro"))
+		{
+			if (directory != null && !directory.equals("src"))
+				throw new IOException("The stdlib-micro runtime root is src");
+
+			directory = "src";
+		}
+
 		root = directory == null ? null : ProjectBuild.projectPath(null, directory, "Runtime root").getPath();
 		mount = target == null ? root : ProjectBuild.projectPath(null, target, "Runtime mount").getPath();
 
@@ -102,12 +111,24 @@ class RuntimeSources
 
 			Map<String, String> files = new HashMap<>();
 			String destination = mount == null ? path : mount;
-			File inherited = ProjectBuild.projectPath(snapshot, root == null ? path : root, "Runtime root");
 
-			if (inherited.isDirectory() && (destination.equals(path) || destination.startsWith(path + Host.separator())))
+			if (destination.equals(path) || destination.startsWith(path + Host.separator()))
 			{
-				inherit(inherited, destination, files);
-				included = true;
+				if (snapshot == null)
+				{
+					inheritMicro(destination, files);
+					included = true;
+				}
+				else
+				{
+					File inherited = ProjectBuild.projectPath(snapshot, root == null ? path : root, "Runtime root");
+
+					if (inherited.isDirectory())
+					{
+						inherit(inherited, destination, files);
+						included = true;
+					}
+				}
 			}
 
 			File local = ProjectBuild.projectPath(project, path, "Source directory");
@@ -142,6 +163,45 @@ class RuntimeSources
 		inputs.runtime = this;
 	}
 
+	private void inheritMicro(String destination, Map<String, String> files) throws IOException
+	{
+		if (roots == null)
+		{
+			for (String source : MicroRuntime.sources.keySet())
+				addMicro(destination, files, source);
+
+			return;
+		}
+
+		for (String entry : roots)
+		{
+			if (excluded(entry))
+				continue;
+
+			String path = entry.replace('\\', '/');
+			boolean found = false;
+			for (String source : MicroRuntime.sources.keySet())
+			{
+				if (!source.equals(path) && !source.startsWith(path + "/"))
+					continue;
+
+				addMicro(destination, files, source);
+				found = true;
+			}
+
+			if (!found)
+				throw new IOException("Missing runtime source: " + entry);
+		}
+	}
+
+	private void addMicro(String destination, Map<String, String> files, String source)
+	{
+		String path = new File(source).getPath();
+
+		if (!excluded(path))
+			files.put(new File(destination, path).getPath(), MicroRuntime.PREFIX + source);
+	}
+
 	private void inherit(File directory, String destination, Map<String, String> files) throws IOException
 	{
 		int prefix = destination.length() + 1;
@@ -170,7 +230,7 @@ class RuntimeSources
 
 	boolean excludedDependency(File file)
 	{
-		return file.getPath().startsWith(snapshot.getPath() + Host.separator()) &&
+		return snapshot != null && file.getPath().startsWith(snapshot.getPath() + Host.separator()) &&
 				excluded("java" + Host.separator() + "lang" + Host.separator() + file.getName());
 	}
 

@@ -25,14 +25,11 @@ class PackageDownload
 		return true;
 	}
 
-	static void fetch(String source, File target, boolean archive) throws IOException
+	private static int split(String source, String[] parts) throws IOException
 	{
-		String url = source, repo = null, ref = null, folder = null, subtree = null;
-
 		if(!source.startsWith("https://github.com/"))
 			throw new IOException("Invalid GitHub package URL");
 
-		String[] parts = new String[6];
 		String path = source.substring(19);
 		int n = 0, start = 0;
 		for(int i = 0; i <= path.length(); i++)
@@ -48,6 +45,26 @@ class PackageDownload
 				n++;
 				start = i + 1;
 			}
+
+		return n;
+	}
+
+	static void checkTree(String source) throws IOException
+	{
+		String[] parts = new String[4];
+
+		if (split(source, parts) < 4 || !parts[2].equals("tree") || source.indexOf("..") >= 0)
+			throw new IOException("Expected a GitHub tree pinned to a full commit ID");
+
+		SourceCatalog.checkCommit(parts[3]);
+	}
+
+	static void fetch(String source, File target, boolean archive) throws IOException
+	{
+		String url = source, repo = null, ref = null, folder = null, subtree = null;
+		String[] parts = new String[6];
+		int n = split(source, parts);
+		String path = source.substring(19);
 
 		if(n >= 4 && parts[2].equals("tree"))
 		{

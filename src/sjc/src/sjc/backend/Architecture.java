@@ -269,6 +269,17 @@ public abstract class Architecture
 	public abstract void genJmp(Instruction dest);
 	
 	public abstract void genCondJmp(Instruction dest, int condHnd);
+
+	public boolean supportsVectorLoops()
+	{
+		return false;
+	}
+
+	// The scalar loop follows with its counter initialized to zero. Advance it
+	// only for complete groups after guarding every reference and length.
+	public void genVectorLoop(VectorLoop loop)
+	{
+	}
 	
 	//compares return a condition handle for a following genCondJmp
 	public int comparisonCondition(int type, int condition, boolean jumpOnTrue)
@@ -387,10 +398,47 @@ public abstract class Architecture
 		fatalError("inlineCodeAddress not supported");
 	}
 	
+	public boolean supportsPrimitiveCopy()
+	{
+		return false;
+	}
+
+	public void genPrimitiveCopy(VectorLoop loop, AccVar srcPos, AccVar destPos)
+	{
+	}
+
+	// The loop test has succeeded. With no end variable use a positive bound or array.length.
+	// Return the entry for the next iteration or keep the original scalar condition.
+	public Instruction genArrayScan(AccVar array, AccVar index, AccVar end, int bound, int value, Instruction match, Instruction done, Instruction fallback)
+	{
+		return fallback;
+	}
+
+	public Instruction genArrayCount(VectorLoop loop, AccVar count, boolean decrement, int key, Instruction done, Instruction fallback)
+	{
+		return fallback;
+	}
+
+	// The scalar match falls through here. A generated scan must jump over its entry to the matching arm.
+	public Instruction genScanReduction(VectorLoop loop, AccVar element, AccVar state, int key, Instruction match, Instruction done, Instruction fallback)
+	{
+		return fallback;
+	}
+
 	//special call for native methods (not implemented by all architectures)
 	public void genCallIntCallback(boolean windows)
 	{
 		fatalError("genCallIntCallback not supported");
+	}
+
+	public void genCallCallback(Mthd dest, int resultType)
+	{
+		fatalError("genCallCallback not supported");
+	}
+
+	public void genCallImport(Mthd dest, int resultType)
+	{
+		fatalError("genCallImport not supported");
 	}
 
 	public void genCallNative(Object loc, int off, boolean relative, int parSize, int resultType)
@@ -527,7 +575,17 @@ public abstract class Architecture
 	{
 		return curMthdSize;
 	}
-	
+
+	protected Instruction lastInstruction()
+	{
+		return lastInstr;
+	}
+
+	public int methodPadding()
+	{
+		return 0;
+	}
+
 	public void copyMethodCode(Mthd generatingMthd, Object loc, int offset)
 	{
 		Instruction ins = firstInstr.next, last;

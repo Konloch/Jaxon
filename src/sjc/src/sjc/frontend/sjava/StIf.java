@@ -54,6 +54,8 @@ public class StIf extends Stmt
 {
 	protected Expr cond;
 	protected Stmt trStmt, faStmt;
+	StFor scan;
+	ScanReduction reduction;
 	
 	protected StIf(int fid, int il, int ic)
 	{
@@ -120,6 +122,9 @@ public class StIf extends Stmt
 	{
 		Instruction trIns, faIns = null, afterwards;
 		int id;
+
+		StFor loop = scan;
+		scan = null;
 		
 		//check if condition is constant
 		if (cond.calcConstantType(ctx) == StdTypes.T_INT)
@@ -139,6 +144,7 @@ public class StIf extends Stmt
 		afterwards = ctx.arch.getUnlinkedInstruction();
 		id = ctx.arch.insertFlowHint(Architecture.F_BLOCKSTART, 0);
 		ctx.arch.insertFlowHint(Architecture.F_CONDSTART, id);
+
 		if (faStmt != null)
 		{
 			faIns = ctx.arch.getUnlinkedInstruction();
@@ -146,9 +152,20 @@ public class StIf extends Stmt
 		}
 		else
 			cond.genOutputCondJmp(afterwards, false, trIns, ctx);
+
 		ctx.arch.insertFlowHint(Architecture.F_TRUESTART, id);
+
+		if (reduction != null)
+		{
+			reduction.generate(trIns, ctx);
+			reduction = null;
+		}
+		else if (loop != null)
+			Vectorizer.scan(loop, this, trIns, true, ctx);
+
 		ctx.arch.appendInstruction(trIns);
 		trStmt.genOutput(ctx);
+
 		if (faStmt != null)
 		{
 			ctx.arch.genJmp(afterwards);
@@ -156,6 +173,9 @@ public class StIf extends Stmt
 			ctx.arch.appendInstruction(faIns);
 			faStmt.genOutput(ctx);
 		}
+		else if (loop != null)
+			Vectorizer.scan(loop, this, afterwards, false, ctx);
+
 		ctx.arch.appendInstruction(afterwards);
 		ctx.arch.insertFlowHint(Architecture.F_BLOCKEND, id);
 	}

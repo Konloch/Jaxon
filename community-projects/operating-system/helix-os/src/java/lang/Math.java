@@ -118,7 +118,7 @@ public class Math
 		return sign * n;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static double cosSlow(double n)
 	{
 		return sinSlow(n + 1.57079632679489662);
@@ -148,7 +148,7 @@ public class Math
 		return result;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static double sqrt(double nr)
 	{
 		// fld qword [ebp+8]
@@ -162,7 +162,7 @@ public class Math
 		return nr;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static float sqrt(float nr)
 	{
 		// fld dword [ebp+8]
@@ -225,19 +225,19 @@ public class Math
 		return nr;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static double pow(double nr, double exp)
 	{
 		return exp(exp * ln(nr));
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static int floor(float nr)
 	{
 		return (int) nr;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static double sin(double nr)
 	{
 		// fld qword [ebp+8]
@@ -251,7 +251,7 @@ public class Math
 		return nr;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static float sin(float nr)
 	{
 		// fld dword [ebp+8]
@@ -265,7 +265,7 @@ public class Math
 		return nr;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static double cos(double nr)
 	{
 		// fld qword [ebp+8]
@@ -279,7 +279,7 @@ public class Math
 		return nr;
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static float cos(float nr)
 	{
 		// fld dword [ebp+8]

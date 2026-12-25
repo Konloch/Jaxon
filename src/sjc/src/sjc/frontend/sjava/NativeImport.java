@@ -10,6 +10,7 @@ package sjc.frontend.sjava;
 
 import sjc.compbase.*;
 import sjc.frontend.ExVal;
+import sjc.output.SharedLibrary;
 import sjc.output.Win64;
 import sjc.output.WinDLL;
 
@@ -50,6 +51,13 @@ class NativeImport
 			if (!supported(p.type) || p.varargs)
 				return "Unsupported native @Import parameter";
 
+		if (ctx.imgOut instanceof SharedLibrary)
+		{
+			method.importModule = module;
+			method.importSymbol = symbol;
+			return null;
+		}
+
 		// The private native method and its address share a name, as required by SJC.
 		String name = "<import" + line + "_" + col + ">";
 		int flags = Modifier.M_PRIV | Modifier.M_STAT;
@@ -75,7 +83,7 @@ class NativeImport
 			return false;
 
 		if (type.baseType == StdTypes.T_FLT || type.baseType == StdTypes.T_DBL)
-			return windows && ctx.arch instanceof sjc.backend.x86.AMD64;
+			return (windows || ctx.imgOut instanceof SharedLibrary) && ctx.arch instanceof sjc.backend.x86.AMD64;
 
 		return true;
 	}

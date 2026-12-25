@@ -15,7 +15,6 @@ import sjc.compbase.*;
  *
  * @author Konloch
  * @since 12/11/2026
- * @date 12/11/2026
  */
 class CallSignature
 {

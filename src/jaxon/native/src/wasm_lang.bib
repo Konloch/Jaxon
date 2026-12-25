@@ -2407,7 +2407,7 @@ package java.lang;
  */
 class ArmMath extends PortableMath
 {
-	@SJC.NoInline
+	@NoInline
 	static double sqrt(double nr)
 	{
 		MAGIC.inline32(0xFD400BA0); //ldr d0,[x29,#16]
@@ -2417,7 +2417,7 @@ class ArmMath extends PortableMath
 		return nr;
 	}
 
-	@SJC.NoInline
+	@NoInline
 	static double abs(double nr)
 	{
 		MAGIC.inline32(0xFD400BA0); //ldr d0,[x29,#16]
@@ -5247,15 +5247,22 @@ public final class Long extends Number implements Comparable<Long>
 		char first = value.charAt(0);
 		boolean negative = first == '-';
 		int start = negative || first == '+' ? 1 : 0;
+		int end = value.length();
 
-		if (start == value.length())
+		if (start == end)
 			throw new NumberFormatException(value);
+
+		if (radix == 10 && end - start <= 18)
+		{
+			long decimal = parseDecimal(value, start, end);
+			return negative ? -decimal : decimal;
+		}
 
 		// Accumulate negative values so MIN_VALUE stays in range.
 		long limit = negative ? MIN_VALUE : -MAX_VALUE;
 		long threshold = limit / radix;
 		long result = 0;
-		for (int i = start; i < value.length(); i++)
+		for (int i = start; i < end; i++)
 		{
 			int digit = parseDigit(value.charAt(i));
 
@@ -5271,6 +5278,37 @@ public final class Long extends Number implements Comparable<Long>
 		}
 
 		return negative ? result : -result;
+	}
+
+	private static long parseDecimal(String value, int start, int end)
+	{
+		// Nine decimal digits always fit in an int and two such groups fit in a long.
+		if (end - start <= 9)
+			return parseDecimalGroup(value, start, end);
+
+		return parseDecimalGroup(value, start, end - 9) * 1000000000L + parseDecimalGroup(value, end - 9, end);
+	}
+
+	private static int parseDecimalGroup(String value, int start, int end)
+	{
+		int result = 0;
+		for (int i = start; i < end; i++)
+		{
+			char c = value.charAt(i);
+			int digit = c - '0';
+
+			if (digit < 0 || digit > 9)
+			{
+				digit = parseDigit(c);
+
+				if (digit < 0 || digit > 9)
+					throw new NumberFormatException(value);
+			}
+
+			result = result * 10 + digit;
+		}
+
+		return result;
 	}
 
 	private static int parseDigit(int c)
@@ -5315,14 +5353,18 @@ public final class Long extends Number implements Comparable<Long>
 			throw new NumberFormatException(value);
 
 		int start = value.charAt(0) == '+' ? 1 : 0;
+		int end = value.length();
 
-		if (start == value.length())
+		if (start == end)
 			throw new NumberFormatException(value);
+
+		if (radix == 10 && end - start <= 18)
+			return parseDecimal(value, start, end);
 
 		long threshold = divideUnsigned(-1L, radix);
 		int lastDigit = (int) (-1L - threshold * radix);
 		long result = 0;
-		for (int i = start; i < value.length(); i++)
+		for (int i = start; i < end; i++)
 		{
 			int digit = parseDigit(value.charAt(i));
 
@@ -11799,8 +11841,9 @@ package java.platform;
  */
 public final class BuildInfo
 {
-	// Jaxon sets this literal before resolving constants.
+	// Jaxon reserves the hash before resolving constants and fills it after code generation.
 	private static final String VERSION = "";
+	private static final String VERSION_HASH = "";
 
 	BuildInfo()
 	{
@@ -11809,6 +11852,11 @@ public final class BuildInfo
 	public String getVersion()
 	{
 		return VERSION;
+	}
+
+	public String getVersionHash()
+	{
+		return VERSION_HASH;
 	}
 }
 
@@ -13637,6 +13685,8 @@ import rte.SArray;
  */
 public final class Arrays
 {
+	private static final int INSERTION_SORT_THRESHOLD = 16;
+
 	private static void checkRange(int length, int fromIndex, int toIndex)
 	{
 		if (fromIndex > toIndex)
@@ -14235,18 +14285,127 @@ public final class Arrays
 		if (values == null)
 			throw new NullPointerException("Missing array");
 
-		for (int gap = values.length / 2; gap > 0; gap /= 2)
-			for (int i = gap; i < values.length; i++)
-			{
-				int value = values[i], j = i;
-				while (j >= gap && values[j - gap] > value)
-				{
-					values[j] = values[j - gap];
-					j -= gap;
-				}
+		int length = values.length;
 
-				values[j] = value;
+		if (length < 2)
+			return;
+
+		int depth = length <= INSERTION_SORT_THRESHOLD ? 0 : 2 * (31 - Integer.numberOfLeadingZeros(length));
+		introSort(values, 0, length, depth);
+	}
+
+	private static void introSort(int[] values, int start, int end, int depth)
+	{
+		while (end - start > INSERTION_SORT_THRESHOLD)
+		{
+			int i = start + 1;
+			while (i < end && values[i - 1] <= values[i])
+				i++;
+
+			if (i == end)
+				return;
+
+			if (depth == 0)
+			{
+				heapSort(values, start, end);
+				return;
 			}
+
+			depth--;
+
+			int first = values[start], last = values[end - 1], pivot = values[(start + end) >>> 1];
+
+			if (first > last)
+			{
+				values[start] = last;
+				values[end - 1] = first;
+			}
+
+			if (pivot < values[start])
+				pivot = values[start];
+			else if (pivot > values[end - 1])
+				pivot = values[end - 1];
+
+			int left = start, right = end - 1;
+			while (left <= right)
+			{
+				while (values[left] < pivot)
+					left++;
+
+				while (values[right] > pivot)
+					right--;
+
+				if (left > right)
+					break;
+
+				int value = values[left];
+				values[left++] = values[right];
+				values[right--] = value;
+			}
+
+			if (right + 1 - start < end - left)
+			{
+				introSort(values, start, right + 1, depth);
+				start = left;
+			}
+			else
+			{
+				introSort(values, left, end, depth);
+				end = right + 1;
+			}
+		}
+
+		for (int i = start + 1; i < end; i++)
+		{
+			int value = values[i], j = i;
+
+			if (values[j - 1] <= value)
+				continue;
+
+			do
+			{
+				values[j] = values[j - 1];
+				j--;
+			}
+			while (j > start && values[j - 1] > value);
+
+			values[j] = value;
+		}
+	}
+
+	private static void heapSort(int[] values, int start, int end)
+	{
+		int length = end - start;
+		for (int i = length / 2 - 1; i >= 0; i--)
+			siftDown(values, start, i, length);
+
+		for (int i = length - 1; i > 0; i--)
+		{
+			int value = values[start];
+			values[start] = values[start + i];
+			values[start + i] = value;
+			siftDown(values, start, 0, i);
+		}
+	}
+
+	private static void siftDown(int[] values, int start, int index, int length)
+	{
+		int value = values[start + index];
+		while (index < length / 2)
+		{
+			int child = index * 2 + 1;
+
+			if (child + 1 < length && values[start + child] < values[start + child + 1])
+				child++;
+
+			if (values[start + child] <= value)
+				break;
+
+			values[start + index] = values[start + child];
+			index = child;
+		}
+
+		values[start + index] = value;
 	}
 
 	public static void sort(Object[] values)
@@ -19551,7 +19710,7 @@ public class ArmCallback
 		return method + MAGIC.getCodeOff();
 	}
 
-	@SJC.NoInline
+	@NoInline
 	private static long dispatch()
 	{
 		long a = 0, b = 0, c = 0, d = 0;
@@ -20029,7 +20188,7 @@ abstract class FileHandle
 	private static class Input extends InputStream
 	{
 		private final FileHandle file;
-		private final byte[] single = new byte[1];
+		private byte[] single;
 
 		Input(FileHandle file)
 		{
@@ -20039,7 +20198,12 @@ abstract class FileHandle
 		@Override
 		public int read() throws IOException
 		{
-			return read(single, 0, 1) == -1 ? -1 : single[0] & 255;
+			byte[] buffer = single;
+
+			if (buffer == null)
+				single = buffer = new byte[1];
+
+			return read(buffer, 0, 1) == -1 ? -1 : buffer[0] & 255;
 		}
 
 		@Override
@@ -20098,7 +20262,7 @@ abstract class FileHandle
 	private static class Output extends OutputStream
 	{
 		private final FileHandle file;
-		private final byte[] single = new byte[1];
+		private byte[] single;
 
 		Output(FileHandle file)
 		{
@@ -20108,8 +20272,13 @@ abstract class FileHandle
 		@Override
 		public void write(int b) throws IOException
 		{
-			single[0] = (byte) b;
-			write(single, 0, 1);
+			byte[] buffer = single;
+
+			if (buffer == null)
+				single = buffer = new byte[1];
+
+			buffer[0] = (byte) b;
+			write(buffer, 0, 1);
 		}
 
 		@Override
@@ -20818,7 +20987,7 @@ package rte;
  */
 public class X86Callback
 {
-	@SJC.NoInline
+	@NoInline
 	public static long cdecl()
 	{
 		int a = 0, b = 0, c = 0, d = 0;
@@ -20844,7 +21013,7 @@ public class X86Callback
 		return result;
 	}
 
-	@SJC.NoInline
+	@NoInline
 	public static long systemV()
 	{
 		long a = 0, b = 0, c = 0, d = 0;
@@ -20874,7 +21043,7 @@ public class X86Callback
 		return result;
 	}
 
-	@SJC.NoInline
+	@NoInline
 	public static long windows()
 	{
 		long a = 0, b = 0, c = 0, d = 0;
@@ -20916,13 +21085,13 @@ package java.lang;
 class NativeMath extends PortableMath
 {
 	// The WebAssembly backend emits f64.sqrt and f64.abs at these call sites.
-	@SJC.NoInline
+	@NoInline
 	static double sqrt(double nr)
 	{
 		return nr;
 	}
 
-	@SJC.NoInline
+	@NoInline
 	static double abs(double nr)
 	{
 		return nr;
@@ -21106,13 +21275,13 @@ public class DynamicRuntime
 		trap();
 	}
 
-	@SJC.NoInline
+	@NoInline
 	private static int grow(int pages)
 	{
 		return -1;
 	}
 
-	@SJC.NoInline
+	@NoInline
 	private static void trap()
 	{
 	}
@@ -21197,7 +21366,7 @@ public class DynamicRuntime
 	}
 
 	@SJC.GenCode
-	@SJC.NoInline
+	@NoInline
 	public static int pin(Object value)
 	{
 		if (value == null)
@@ -21221,7 +21390,7 @@ public class DynamicRuntime
 	}
 
 	@SJC.GenCode
-	@SJC.NoInline
+	@NoInline
 	public static Object handle(int address)
 	{
 		for (Pin p = pins; p != null; p = p.next)
@@ -21232,7 +21401,7 @@ public class DynamicRuntime
 	}
 
 	@SJC.GenCode
-	@SJC.NoInline
+	@NoInline
 	public static void release(int address)
 	{
 		Pin previous = null;
@@ -21275,7 +21444,7 @@ public class DynamicRuntime
 
 	// Called between top-level exports, when no Java stack frame can own a root.
 	@SJC.GenCode
-	@SJC.NoInline
+	@NoInline
 	private static void collect()
 	{
 		if (allocated < 65536 || allocated < threshold)
@@ -21848,13 +22017,13 @@ public class DynamicRuntime
 		trap();
 	}
 
-	@SJC.NoInline
+	@NoInline
 	private static long grow(long pages)
 	{
 		return -1;
 	}
 
-	@SJC.NoInline
+	@NoInline
 	private static void trap()
 	{
 	}
@@ -21940,7 +22109,7 @@ public class DynamicRuntime
 	}
 
 	@SJC.GenCode
-	@SJC.NoInline
+	@NoInline
 	public static long pin(Object value)
 	{
 		if (value == null)
@@ -21964,7 +22133,7 @@ public class DynamicRuntime
 	}
 
 	@SJC.GenCode
-	@SJC.NoInline
+	@NoInline
 	public static Object handle(long address)
 	{
 		for (Pin p = pins; p != null; p = p.next)
@@ -21975,7 +22144,7 @@ public class DynamicRuntime
 	}
 
 	@SJC.GenCode
-	@SJC.NoInline
+	@NoInline
 	public static void release(long address)
 	{
 		Pin previous = null;
@@ -22018,7 +22187,7 @@ public class DynamicRuntime
 
 	// Called between top-level exports, when no Java stack frame can own a root.
 	@SJC.GenCode
-	@SJC.NoInline
+	@NoInline
 	private static void collect()
 	{
 		if (allocated < 65536 || allocated < threshold)

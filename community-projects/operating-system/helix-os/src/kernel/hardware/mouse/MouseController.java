@@ -51,7 +51,7 @@ public class MouseController
 		IDT.registerIrqHandler(IRQ_MOUSE, handlerOffset);
 	}
 	
-	@SJC.Interrupt
+	@Interrupt
 	public static void mouseHandler()
 	{
 		byte status = MAGIC.rIOs8(PORT_STATUS);

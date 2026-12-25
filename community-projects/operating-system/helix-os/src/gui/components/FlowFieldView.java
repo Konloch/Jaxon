@@ -75,7 +75,7 @@ public class FlowFieldView extends Widget
 			this.lifetime = random.range(20, 200);
 		}
 		
-		@SJC.Inline
+		@Inline
 		public void Run()
 		{
 			Move();
@@ -90,7 +90,7 @@ public class FlowFieldView extends Widget
 			
 		}
 		
-		@SJC.Inline
+		@Inline
 		public void Move()
 		{
 			float angle = noise.noise(this.loc.x / _controls.noiseScale, this.loc.y / _controls.noiseScale, (frameCount * _controls.noiseChangeSpeed) / _controls.noiseScale) * Math.TWO_PI * _controls.noiseStrength;
@@ -100,7 +100,7 @@ public class FlowFieldView extends Widget
 			this.loc.add(this.vel);
 		}
 		
-		@SJC.Inline
+		@Inline
 		public void CheckEdges()
 		{
 			if (this.loc.x > width || this.loc.x < 0)
@@ -114,7 +114,7 @@ public class FlowFieldView extends Widget
 			}
 		}
 		
-		@SJC.Inline
+		@Inline
 		public void CheckLifeTime()
 		{
 			if (lifetime <= 0)
@@ -138,21 +138,21 @@ public class FlowFieldView extends Widget
 			this.y = y;
 		}
 		
-		@SJC.Inline
+		@Inline
 		public void add(Vec2f v)
 		{
 			this.x += v.x;
 			this.y += v.y;
 		}
 		
-		@SJC.Inline
+		@Inline
 		public void mult(float n)
 		{
 			this.x *= n;
 			this.y *= n;
 		}
 		
-		@SJC.Inline
+		@Inline
 		public float mag()
 		{
 			return Math.sqrt(x * x + y * y);
@@ -171,20 +171,20 @@ public class FlowFieldView extends Widget
 			this.seed = seed;
 		}
 		
-		@SJC.Inline
+		@Inline
 		public int nextInt(int bound)
 		{
 			seed = (a * seed + c) % m;
 			return (int) (seed % bound);
 		}
 		
-		@SJC.Inline
+		@Inline
 		public float nextFloat()
 		{
 			return (float) nextInt(Integer.MAX) / Integer.MAX;
 		}
 		
-		@SJC.Inline
+		@Inline
 		public int range(int min, int max)
 		{
 			return nextInt(max - min) + min;
@@ -230,19 +230,19 @@ public class FlowFieldView extends Widget
 			return lerp(w, lerp(v, lerp(u, grad(p[AA], x, y, z), grad(p[BA], x - 1, y, z)), lerp(u, grad(p[AB], x, y - 1, z), grad(p[BB], x - 1, y - 1, z))), lerp(v, lerp(u, grad(p[AA + 1], x, y, z - 1), grad(p[BA + 1], x - 1, y, z - 1)), lerp(u, grad(p[AB + 1], x, y - 1, z - 1), grad(p[BB + 1], x - 1, y - 1, z - 1))));
 		}
 		
-		@SJC.Inline
+		@Inline
 		private float fade(float t)
 		{
 			return t * t * t * (t * (t * 6 - 15) + 10);
 		}
 		
-		@SJC.Inline
+		@Inline
 		private float lerp(float t, float a, float b)
 		{
 			return a + t * (b - a);
 		}
 		
-		@SJC.Inline
+		@Inline
 		private float grad(int hash, float x, float y, float z)
 		{
 			int h = hash & 15;

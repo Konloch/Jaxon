@@ -245,6 +245,23 @@ public class Vrbl extends AccVar
 				ctx.arch.insertZeroHint(reg, relOff, regType);
 			return;
 		}
+
+		// A declaration can replace a reference written by an earlier initializer.
+		if (location == L_INSTREL && !ctx.arenaBody && Expr.libraryReference(this, ctx))
+		{
+			int saved = ctx.arch.prepareFreeReg(reg, 0, 0, regType);
+			value = ctx.arch.allocReg();
+
+			if (toInit == null)
+				ctx.arch.genLoadConstVal(value, 0, regType);
+			else
+				toInit.genOutputVal(value, ctx);
+
+			Expr.genReferenceField(reg, relOff, value, ctx);
+			ctx.arch.deallocRestoreReg(value, 0, saved);
+			return;
+		}
+
 		//do initialization
 		if (toInit != null)
 			switch (toInit.calcConstantType(ctx))

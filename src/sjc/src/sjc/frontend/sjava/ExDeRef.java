@@ -96,6 +96,7 @@ public class ExDeRef extends Expr
 	private final static String ERREXT = " in deref";
 	
 	protected Expr le, ri;
+	ExNew arenaAllocation;
 	private UnitList leImportedClassIndexed;
 	private boolean isSuper, qualifiedSuper, noGenLeftSide, leftStatic, thisReceiver, nonNullReceiver;
 	private UnitList runtimeClass; //used for exception-call if not native
@@ -314,6 +315,25 @@ public class ExDeRef extends Expr
 				return false;
 			}
 
+			if (ctx.imgOut instanceof SharedLibrary && asCall.id.equals("alloc") && LibraryArena.arena(asCall.dest.owner, ctx))
+			{
+				if (!(le instanceof ExVar) || asCall.par == null || asCall.par.nextParam != null ||
+						!(asCall.par.expr instanceof ExNew) || !((ExNew) asCall.par.expr).useArena((ExVar) le, ctx))
+				{
+					printPos(ctx, "Arena.alloc requires a simple new object or a one-dimensional object array");
+					return false;
+				}
+
+				arenaAllocation = (ExNew) asCall.par.expr;
+				asCall.getTypeOf(arenaAllocation);
+			}
+
+			if ((inUnit.marker & Marks.K_CALLBACK) != 0 && asCall.dest.owner != inUnit)
+			{
+				printPos(ctx, "only the declared @Callback method can be called on a function pointer");
+				return false;
+			}
+
 			if (le.param != null && (asCall.dest.owner.modifier & Modifier.M_INDIR) != 0 && asCall.dest.owner != le.qid.unitDest)
 			{
 				TypeRef type = Generics.view(le, asCall.dest.owner, ctx);
@@ -431,6 +451,7 @@ public class ExDeRef extends Expr
 				}
 
 				thisReceiver = receiver instanceof ExVar && ((ExVar) receiver).isThis;
+				asVar.borrow(receiver, mthdContext, resolveFlags, ctx);
 
 				if (inPack != null)
 					leftStatic = noGenLeftSide = true;
@@ -635,7 +656,10 @@ public class ExDeRef extends Expr
 		int cond = ctx.arch.genCompPtrToNull(reg, Ops.C_NE);
 		ctx.arch.genCondJmp(done, cond);
 
-		if (ctx.dynaMem)
+		// Shared libraries have no Java exception runtime. Trap before accessing a null receiver.
+		if (ctx.imgOut instanceof SharedLibrary)
+			ctx.arch.genNativeBoundException();
+		else if (ctx.dynaMem)
 		{
 			ctx.arch.genSaveUnitContext();
 			ctx.arch.genLoadUnitContext(ctx.arch.regClss, runtimeClass.relOff);
@@ -732,6 +756,23 @@ public class ExDeRef extends Expr
 	@Override
 	public void genOutputRaw(int reg, Context ctx)
 	{
+		if (arenaAllocation != null)
+		{
+			arenaAllocation.genOutputVal(reg, ctx);
+			return;
+		}
+
+		if (bufferLength == null && ctx.imgOut instanceof SharedLibrary && le.arrDim > 0 &&
+				ri instanceof ExVar && ((ExVar) ri).id.equals("length"))
+		{
+			int restore = ctx.arch.prepareFreeReg(reg, 0, 0, StdTypes.T_PTR);
+			int pointer = ctx.arch.allocReg();
+			le.genOutputVal(pointer, ctx);
+			ExDeArray.genArrayLength(reg, pointer, ctx);
+			ctx.arch.deallocRestoreReg(pointer, 0, restore);
+			return;
+		}
+
 		if (bufferLength != null)
 		{
 			Instruction empty = ctx.arch.getUnlinkedInstruction();
@@ -767,6 +808,27 @@ public class ExDeRef extends Expr
 			if (ri instanceof ExCall)
 			{
 				asCall = (ExCall) ri;
+
+				if ((asCall.dest.owner.marker & Marks.K_CALLBACK) != 0)
+				{
+					restore = ctx.arch.ensureFreeRegs(reg, 0, 0, 0);
+					restore2 = ctx.arch.prepareFreeReg(0, 0, reg, StdTypes.T_PTR);
+					extReg = ctx.arch.allocReg();
+					le.genOutputVal(extReg, ctx);
+					ctx.arch.genPush(extReg, StdTypes.T_PTR);
+					ctx.arch.deallocRestoreReg(extReg, 0, restore2);
+
+					asCall.genOutputPar(ctx);
+					type = reg == 0 ? 0 : asCall.dest.retRegType;
+					ctx.arch.genCallCallback(asCall.dest, type);
+
+					if (type != 0)
+						ctx.arch.genMoveFromPrimary(reg, type);
+
+					ctx.arch.deallocRestoreReg(0, reg, restore);
+					return;
+				}
+
 				if (reg != 0 && !leftStatic && !isSuper && !ctx.indirScalars && le.getRegType(ctx) == StdTypes.T_PTR &&
 						asCall.par == null && asCall.forwardTarget == null && asCall.dest instanceof JMthd && !asCall.dest.inGenOutput)
 				{
@@ -809,7 +871,8 @@ public class ExDeRef extends Expr
 						if (asCall.outerLevel > 0)
 							asCall.loadOuterInstance(ctx);
 
-						ctx.arch.genCallConst(asCall.dest, asCall.dest.parSize);
+						Mthd target = ctx.arenaBody && !leftStatic ? ((JMthd) asCall.dest).arenaCopy(ctx) : asCall.dest;
+						ctx.arch.genCallConst(target, target.parSize);
 					}
 
 					if (asCall.outerLevel > 0)
@@ -857,6 +920,13 @@ public class ExDeRef extends Expr
 			else if (ri instanceof ExVar)
 			{
 				asVar = (ExVar) ri;
+
+				if (reg != 0 && sharedField(asVar, ctx))
+				{
+					genSharedRead(le, asVar.dest, reg, ctx);
+					return;
+				}
+
 				if (le.baseType == StdTypes.T_DESC && !ctx.dynaMem)
 				{
 					//variable access is statically bound, no class context needed
@@ -903,6 +973,93 @@ public class ExDeRef extends Expr
 		}
 	}
 	
+	// A primitive field read can finish before the receiver needs a persistent pin.
+	private boolean sharedField(ExVar member, Context ctx)
+	{
+		if (!(ctx.imgOut instanceof SharedLibrary) || !ctx.runtimeNull || ctx.indirScalars || ctx.arenaBody ||
+				leftStatic || isSuper || le.borrowOffset != 0 || le.arenaAccess ||
+				le.baseType != T_QID || le.arrDim != 0 || le.param != null || le.typeSpecial != TypeRef.S_NOSPECIAL ||
+				le.qid == null || le.qid.unitDest == null || le.isStructType() || le.getRegType(ctx) != StdTypes.T_PTR ||
+				(le.qid.unitDest.marker & Marks.K_CALLBACK) != 0)
+			return false;
+
+		Expr source = le;
+
+		if (source instanceof ExDeRef)
+		{
+			ExDeRef access = (ExDeRef) source;
+
+			if (!access.leftStatic || access.isSuper || access.le.baseType != StdTypes.T_DESC)
+				return false;
+
+			source = access.ri;
+		}
+
+		if (!(source instanceof ExVar) || source.borrowOffset != 0)
+			return false;
+
+		ExVar receiver = (ExVar) source;
+		AccVar slot = receiver.dest;
+		AccVar field = member.dest;
+
+		return receiver.outerLevel == 0 && !receiver.constObject && slot instanceof Vrbl && !((Vrbl) slot).addressTaken &&
+				libraryReference(slot, ctx) && slot.type.param == null && slot.type.typeSpecial == TypeRef.S_NOSPECIAL &&
+				slot.location == AccVar.L_CLSSREL && (slot.modifier & (Modifier.M_FIN | Modifier.M_VOLAT)) == 0 &&
+				field != null && field.location == AccVar.L_INSTSCL && LibraryConstructor.scalar(field.type) && field.type.typeSpecial == TypeRef.S_NOSPECIAL &&
+				(field.modifier & Modifier.M_VOLAT) == 0 && member.outerLevel == 0;
+	}
+
+	private static void genBeginRead(Expr slot, int pointer, Context ctx)
+	{
+		Mthd begin = ((SharedLibrary) ctx.imgOut).arrayHelper("beginRead");
+		slot.genOutputAddr(pointer, ctx);
+		ctx.arch.genPush(pointer, StdTypes.T_PTR);
+		ctx.arch.genCallConst(begin, begin.parSize);
+		ctx.arch.genMoveFromPrimary(pointer, StdTypes.T_PTR);
+
+		// A failed dereference must leave the reader count balanced before the trap.
+		Instruction valid = ctx.arch.getUnlinkedInstruction();
+		ctx.arch.genCondJmp(valid, ctx.arch.genCompPtrToNull(pointer, Ops.C_NE));
+		genEndRead(slot, pointer, ctx);
+		ctx.arch.genNativeBoundException();
+		ctx.arch.appendInstruction(valid);
+	}
+
+	private static void genEndRead(Expr slot, int pointer, Context ctx)
+	{
+		Mthd end = ((SharedLibrary) ctx.imgOut).arrayHelper("endRead");
+		ctx.arch.genLoadVarAddr(pointer, 0, slot.getDestVar(), 0);
+		ctx.arch.genPush(pointer, StdTypes.T_PTR);
+		ctx.arch.genCallConst(end, end.parSize);
+	}
+
+	static void genSharedRead(Expr slot, AccVar field, int reg, Context ctx)
+	{
+		int type = field.type.baseType;
+		int restore = ctx.arch.ensureFreeRegs(reg, 0, 0, 0);
+		int pointerRestore = ctx.arch.prepareFreeReg(0, 0, reg, StdTypes.T_PTR);
+		int pointer = ctx.arch.allocReg();
+		genBeginRead(slot, pointer, ctx);
+		ctx.arch.genLoadVarVal(reg, pointer, null, field.relOff, type);
+
+		// Keep the x87 register allocated while the value is on the machine stack.
+		if ((type == StdTypes.T_FLT || type == StdTypes.T_DBL) && ctx.arch instanceof sjc.backend.x86.X86Base)
+		{
+			ctx.arch.genSaveFloating(type);
+			genEndRead(slot, pointer, ctx);
+			ctx.arch.genRestFloating(type, false);
+		}
+		else
+		{
+			ctx.arch.genPush(reg, type);
+			genEndRead(slot, pointer, ctx);
+			ctx.arch.genPop(reg, type);
+		}
+
+		ctx.arch.deallocRestoreReg(pointer, reg, pointerRestore);
+		ctx.arch.deallocRestoreReg(0, reg, restore);
+	}
+
 	private void genFieldNullCheck(int reg, Context ctx)
 	{
 		// Native struct pointers are borrowed from C and have no Java exception runtime.

@@ -33,7 +33,13 @@ public final class ExportSignature
 
 	static boolean pointer(TypeRef type)
 	{
-		return type.arrDim == 0 && type.isStructType();
+		return type.arrDim == 0 && (type.isStructType() || type.baseType == StdTypes.T_QID &&
+				(type.qid.unitDest.marker & Marks.K_CALLBACK) != 0);
+	}
+
+	static boolean argument(Param p)
+	{
+		return scalar(p.type) || pointer(p.type) || buffer(p) || (p.type.arrDim == 0 && p.type.baseType == StdTypes.T_BYTE);
 	}
 
 	public static boolean buffer(Param p)

@@ -76,7 +76,7 @@ public class VideoController
 	}
 	
 	//inline for performance?
-	@SJC.Inline
+	@Inline
 	private static void writeCharToMemory(int as, int cl)
 	{
 		setCharacterAtPos(videoMemoryPosition, as, cl);
@@ -154,7 +154,7 @@ public class VideoController
 		MAGIC.wIOs8(0x3D5, (byte) ((MAGIC.rIOs8(0x3D5) & 0xE0) | 15));
 	}
 	
-	@SJC.Inline
+	@Inline
 	private static void setCharacterAtPos(int pos, int as, int cl)
 	{
 		vidMem.pos[pos].ascii = (byte) as;

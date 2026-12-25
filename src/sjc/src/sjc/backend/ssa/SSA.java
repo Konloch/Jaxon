@@ -24,6 +24,7 @@ import sjc.compbase.Marks;
 import sjc.compbase.Mthd;
 import sjc.compbase.Ops;
 import sjc.compbase.StdTypes;
+import sjc.output.SharedLibrary;
 
 /**
  * SSA: backend for artificial machine with "write once" register semantic
@@ -716,10 +717,14 @@ public class SSA extends Architecture
 	
 	public void genLoadInstContext(int src)
 	{
-		int restore, addr;
 		ins(SSADef.I_COPY, SSADef.R_INST, src, 0, getTypeID(StdTypes.T_PTR));
-		restore = prepareFreeReg(0, 0, 0, StdTypes.T_PTR);
-		addr = allocReg();
+
+		// Shared libraries use direct calls and have no class descriptor before the instance.
+		if (ctx.imgOut instanceof SharedLibrary)
+			return;
+
+		int restore = prepareFreeReg(0, 0, 0, StdTypes.T_PTR);
+		int addr = allocReg();
 		genLoadVarAddr(addr, src, null, -relocBytes);
 		ins(SSADef.I_LOADval, SSADef.R_CLSS, addr, 0, getTypeID(StdTypes.T_PTR));
 		deallocRestoreReg(addr, 0, restore);

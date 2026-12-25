@@ -10,13 +10,13 @@ public class FileSystem
 		files = new File[16];
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static boolean exists(String filename)
 	{
 		return get(filename) != null;
 	}
 	
-	@SJC.Inline
+	@Inline
 	private static int indexOf(String filename)
 	{
 		int i;
@@ -95,7 +95,7 @@ public class FileSystem
 		add(file);
 	}
 	
-	@SJC.Inline
+	@Inline
 	public static FileTraverser traverse()
 	{
 		return new FileTraverser();

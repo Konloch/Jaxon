@@ -19,9 +19,12 @@
 package sjc.backend.x86;
 
 import sjc.backend.Instruction;
+import sjc.backend.VectorLoop;
+import sjc.backend.VectorOp;
 import sjc.compbase.*;
 import sjc.memory.MemoryImage;
 import sjc.osio.TextPrinter;
+import sjc.output.AMD64Object;
 import sjc.output.ELF64;
 import sjc.output.SharedLibrary;
 import sjc.output.Win64;
@@ -156,6 +159,14 @@ public class AMD64 extends X86Registers
 	
 	//configuration
 	protected boolean noStackOptimization; //initialized to false
+	private FastPath paths;
+	private AMD64Object object;
+
+	private static class FastPath
+	{
+		Instruction before, last;
+		FastPath next;
+	}
 	
 	//initialization
 	public AMD64()
@@ -198,12 +209,25 @@ public class AMD64 extends X86Registers
 	public void init(MemoryImage imem, int ilev, Context ictx)
 	{
 		super.init(imem, ilev, ictx);
+		object = ictx.imgOut instanceof AMD64Object ? (AMD64Object) ictx.imgOut : null;
+	}
+
+	@Override
+	public void finalizeInstructionAddresses(Mthd method, Instruction first, Object loc, int offset)
+	{
+		super.finalizeInstructionAddresses(method, first, loc, offset);
+
+		if (object != null)
+			object.method(mem.getAddrAsInt(loc, offset), method.codeSize, ctx.codeStart);
 	}
 	
 	//references are treated as normal long values
 	public void putRef(Object loc, int offset, Object ptr, int ptrOff)
 	{
 		mem.putLong(loc, offset, mem.getAddrAsLong(ptr, ptrOff));
+
+		if (object != null && loc != null)
+			object.reference(mem.getAddrAsInt(loc, offset), ptr != null);
 	}
 	
 	public void putCodeRef(Object loc, int offset, Object ptr, int ptrOff)
@@ -222,7 +246,7 @@ public class AMD64 extends X86Registers
 	private int getFreeReg(int avoidRegs, int type)
 	{ //allow tmp-Regs, so we always find something
 		int ret;
-		if ((ret = freeRegSearch((rAll & ~usedRegs & ~avoidRegs) | Reg14 | Reg15, type)) == 0)
+		if ((ret = freeRegSearch((rAll & ~usedRegs & ~avoidRegs) | Reg14 | (object == null ? Reg15 : 0), type)) == 0)
 		{
 			fatalError("internal error in AMD64.getFreeReg: nothing free");
 			return 0;
@@ -432,6 +456,7 @@ public class AMD64 extends X86Registers
 		{
 			mthdContainer = mthd; //remember outest level method
 			curFPUReg = FPUREGSTART; //reset only if not inlining
+			paths = null;
 		}
 		popFPUDone = writtenRegs = usedRegs = 0;
 		curMthd = mthd;
@@ -569,6 +594,908 @@ public class AMD64 extends X86Registers
 		curMthd = null;
 	}
 	
+	@Override
+	public boolean supportsVectorLoops()
+	{
+		return ctx.imgOut instanceof Win64 || ctx.imgOut instanceof ELF64;
+	}
+
+	private void recordFastPath(Instruction before)
+	{
+		FastPath path = new FastPath();
+		path.before = before;
+		path.last = lastInstruction();
+		path.next = paths;
+		paths = path;
+	}
+
+	@Override
+	public int methodPadding()
+	{
+		if (paths == null)
+			return 0;
+
+		// Round the combined expansion to 64-byte cache lines after branch encoding.
+		// Branches that grow outside these spans can still shift later methods.
+		int size = 0;
+		for (FastPath path = paths; path != null; path = path.next)
+			for (Instruction i = path.last; i != path.before; i = i.prev)
+				size += i.size;
+
+		int aligned = (size + allocClearBits) & ~allocClearBits;
+		return -aligned & 63;
+	}
+
+	@Override
+	public void genPrimitiveCopy(VectorLoop loop, AccVar srcPos, AccVar destPos)
+	{
+		Instruction before = lastInstruction();
+		super.genPrimitiveCopy(loop, srcPos, destPos);
+
+		if (ctx.desktopStack || supportsVectorLoops())
+			recordFastPath(before);
+	}
+
+	@Override
+	public void genVectorLoop(VectorLoop loop)
+	{
+		if (ctx.embedded || ctx.dynaMem || !supportsVectorLoops() ||
+				((curMthd.marker | mthdContainer.marker) & (Marks.K_NOPT | Marks.K_NINL | Marks.K_INTR | Marks.K_NTCB | Marks.K_PROF | Marks.K_SEPC)) != 0)
+			return;
+
+		if (loop.elementSize != 2 && loop.elementSize != 4)
+			return;
+
+		if (loop.floating)
+		{
+			genFloatVectorLoop(loop);
+			return;
+		}
+
+		int lanes = 16 / loop.elementSize;
+		boolean words = loop.elementSize == 2;
+
+		// XMM0 holds the input. XMM1 through XMM5 are volatile on both desktop ABIs.
+		if (loop.bound == null && loop.boundValue < lanes || vectorRegisters(loop.result, words) > 5)
+			return;
+
+		Instruction before = lastInstruction();
+		int restore = storeReg(RegA | RegC | RegD | Reg8);
+		Instruction done = getUnlinkedInstruction(), start = getUnlinkedInstruction();
+		nextJumpsUnsigned = false;
+
+		ins(I_MOVregmem, REX | R_EDX, rBase, vectorOffset(loop.source));
+		ins(I_CMPregimm, REX | R_EDX, 0, 0, 0);
+		insJump(done, Ops.C_EQ);
+		ins(I_MOVregmem, REX | R_ECX, rBase, vectorOffset(loop.destination));
+		ins(I_CMPregimm, REX | R_ECX, 0, 0, 0);
+		insJump(done, Ops.C_EQ);
+
+		if (loop.bound == null)
+			ins(I_MOVregimm, R_8D, 0, 0, loop.boundValue);
+		else if (loop.arrayLength)
+			ins(I_MOVregmem, R_8D, loop.bound == loop.source ? REX | R_EDX : REX | R_ECX, loop.lengthOffset);
+		else
+			ins(I_MOVregmem, R_8D, rBase, vectorOffset(loop.bound));
+
+		ins(I_CMPregimm, R_8D, 0, 0, lanes);
+		insJump(done, Ops.C_LW);
+
+		if (loop.countOffset != AccVar.INV_RELOFF)
+		{
+			ins(I_CMPregmem, R_8D, REX | R_EDX, loop.countOffset);
+			insJump(done, Ops.C_GT);
+		}
+
+		if (loop.sourceOffset != AccVar.INV_RELOFF)
+		{
+			ins(I_MOVregmem, REX | R_EDX, REX | R_EDX, loop.sourceOffset);
+			ins(I_CMPregimm, REX | R_EDX, 0, 0, 0);
+			insJump(done, Ops.C_EQ);
+		}
+
+		ins(I_CMPregmem, R_8D, REX | R_EDX, loop.lengthOffset);
+		insJump(done, Ops.C_GT);
+		ins(I_CMPregmem, R_8D, REX | R_ECX, loop.lengthOffset);
+		insJump(done, Ops.C_GT);
+
+		// Leave the original loop to finish any partial group.
+		ins(I_ANDregimm, R_8D, 0, 0, -lanes);
+		ins(I_MOVmemreg, rBase, R_8D, vectorOffset(loop.counter));
+
+		appendInstruction(start);
+		vectorMemory(0x6F, 0, R_EDX, loop.dataOffset);
+		vectorExpression(loop.result, 1, words);
+		vectorMemory(0x7F, 1, R_ECX, loop.dataOffset);
+		ins(I_ADDregimm, REX | R_EDX, 0, 0, 16);
+		ins(I_ADDregimm, REX | R_ECX, 0, 0, 16);
+		ins(I_SUBregimm, R_8D, 0, 0, lanes);
+		insJump(start, Ops.C_NE);
+
+		appendInstruction(done);
+		restoreReg(restore);
+		recordFastPath(before);
+	}
+
+	@Override
+	public Instruction genArrayScan(AccVar array, AccVar index, AccVar end, int bound, int value, Instruction match, Instruction done, Instruction fallback)
+	{
+		if (ctx.embedded || ctx.dynaMem || !supportsVectorLoops() ||
+				((curMthd.marker | mthdContainer.marker) & (Marks.K_NOPT | Marks.K_NINL | Marks.K_INTR | Marks.K_NTCB | Marks.K_PROF | Marks.K_SEPC)) != 0)
+			return fallback;
+
+		int type = array.type.baseType;
+
+		if (type != StdTypes.T_BYTE && type != StdTypes.T_CHAR && type != StdTypes.T_INT)
+			return fallback;
+
+		int size = type == StdTypes.T_BYTE ? 1 : type == StdTypes.T_CHAR ? 2 : 4;
+		int lanes = 16 / size;
+		Instruction before = lastInstruction();
+		int restore = usedRegs & writtenRegs & (RegA | RegC | RegD | Reg8);
+		Instruction entry = getUnlinkedInstruction(), miss = getUnlinkedInstruction(), start = getUnlinkedInstruction();
+		Instruction tail = getUnlinkedInstruction(), scalar = getUnlinkedInstruction(), advance = getUnlinkedInstruction();
+		Instruction next = getUnlinkedInstruction(), invalid = restore == 0 ? fallback : getUnlinkedInstruction();
+		Instruction found = getUnlinkedInstruction(), save = getUnlinkedInstruction(), exhausted = getUnlinkedInstruction();
+		nextJumpsUnsigned = false;
+
+		// Reload the bound only on a miss. The match body can change it between scans.
+		appendInstruction(miss);
+
+		if (end == null && bound == 0)
+			ins(I_MOVregmem, R_8D, REX | R_EDX, ctx.rteSArrayLength);
+		else
+		{
+			if (end == null)
+				ins(I_MOVregimm, R_8D, 0, 0, bound);
+			else
+				ins(I_MOVregmem, R_8D, rBase, vectorOffset(end));
+
+			ins(I_CMPregmem, R_8D, REX | R_EDX, ctx.rteSArrayLength);
+			insJump(invalid, SC_AB);
+		}
+
+		ins(I_LEAarray, REX | R_EDX, REX | R_ECX, ctx.rteSArray.instScalarTableSize, REX | R_EDX, 0L, size);
+
+		// Compare against the last full group without overflowing the index.
+		ins(I_SUBregimm, R_8D, 0, 0, lanes);
+		ins(I_CMPregreg, R_ECX, R_8D);
+		insJump(advance, Ops.C_GT);
+
+		// A single miss between matches does not need a vector comparison.
+		ins(I_CMPmemimm, REX | R_EDX, 0, size, value, 0L, size);
+		insJump(next, Ops.C_EQ);
+
+		vectorConstant(1, size == 1 ? (value & 0xFF) * 0x01010101 : value, size == 2);
+		appendInstruction(start);
+		vectorMemory(0x6F, 0, R_EDX, 0);
+		vectorInstruction(size == 1 ? 0x74 : size == 2 ? 0x75 : 0x76, 0, 1);
+		vectorInstruction(0xD7, 0, 0); //pmovmskb eax,xmm0
+		ins(I_ORregreg, R_EAX, R_EAX);
+		insJump(found, Ops.C_NE);
+		ins(I_ADDregimm, REX | R_EDX, 0, 0, 16);
+		ins(I_ADDregimm, R_ECX, 0, 0, lanes);
+		ins(I_CMPregreg, R_ECX, R_8D);
+		insJump(start, Ops.C_LE);
+		insJump(tail, 0);
+
+		appendInstruction(advance);
+		ins(I_ADDregimm, REX | R_EDX, 0, 0, size);
+		ins(I_ADDregimm, R_ECX, 0, 0, 1);
+
+		appendInstruction(tail);
+		ins(I_ADDregimm, R_8D, 0, 0, lanes);
+		ins(I_CMPregreg, R_ECX, R_8D);
+		insJump(exhausted, Ops.C_EQ);
+
+		appendInstruction(scalar);
+		ins(I_CMPmemimm, REX | R_EDX, 0, 0, value, 0L, size);
+		insJump(save, Ops.C_EQ);
+		ins(I_ADDregimm, REX | R_EDX, 0, 0, size);
+		ins(I_ADDregimm, R_ECX, 0, 0, 1);
+		ins(I_CMPregreg, R_ECX, R_8D);
+		insJump(scalar, Ops.C_LW);
+
+		appendInstruction(exhausted);
+		ins(I_MOVmemreg, rBase, R_ECX, vectorOffset(index));
+		restoreReg(restore);
+		insJump(done, 0);
+
+		appendInstruction(next);
+		ins(I_ADDregimm, R_ECX, 0, 0, 1);
+		insJump(save, 0);
+
+		// Each matching element contributes one mask bit per byte.
+		appendInstruction(found);
+		Instruction scan = getUnlinkedInstruction();
+		appendInstruction(scan);
+		scan.type = I_MAGC;
+		scan.putByte(0x0F);
+		scan.putByte(0xBC);
+		scan.putByte(0xC0); //bsf eax,eax
+
+		if (size != 1)
+			ins(I_SHRregimm, R_EAX, 0, 0, size == 2 ? 1 : 2);
+
+		ins(I_ADDregreg, R_ECX, R_EAX);
+
+		appendInstruction(save);
+		ins(I_MOVmemreg, rBase, R_ECX, vectorOffset(index));
+		restoreReg(restore);
+		insJump(match, 0);
+
+		if (restore != 0)
+		{
+			appendInstruction(invalid);
+			restoreReg(restore);
+			insJump(fallback, 0);
+		}
+
+		// Enter here after the loop test so a current match falls through into the body.
+		appendInstruction(entry);
+		storeReg(restore);
+		ins(I_MOVregmem, REX | R_EDX, rBase, vectorOffset(array));
+		ins(I_MOVregmem, R_ECX, rBase, vectorOffset(index));
+		ins(I_CMPregimm, REX | R_EDX, 0, 0, 0);
+		insJump(invalid, Ops.C_EQ);
+		ins(I_CMPregmem, R_ECX, REX | R_EDX, ctx.rteSArrayLength);
+		insJump(invalid, SC_AE);
+		scanCompare(size, value);
+		insJump(miss, Ops.C_NE);
+		restoreReg(restore);
+		recordFastPath(before);
+		return entry;
+	}
+
+	@Override
+	public Instruction genArrayCount(VectorLoop loop, AccVar count, boolean decrement, int key, Instruction done, Instruction fallback)
+	{
+		if (ctx.embedded || ctx.dynaMem || !supportsVectorLoops() ||
+				((curMthd.marker | mthdContainer.marker) & (Marks.K_NOPT | Marks.K_NINL | Marks.K_INTR | Marks.K_NTCB | Marks.K_PROF | Marks.K_SEPC)) != 0)
+			return fallback;
+
+		int size = TypeRef.getMinSize(loop.source.type.baseType);
+		int lanes = 16 / size;
+		Instruction before = lastInstruction();
+		int restore = usedRegs & writtenRegs & (RegA | RegC | RegD | Reg8);
+		Instruction entry = getUnlinkedInstruction(), start = getUnlinkedInstruction(), tail = getUnlinkedInstruction();
+		Instruction scalar = getUnlinkedInstruction(), next = getUnlinkedInstruction(), save = getUnlinkedInstruction();
+		Instruction invalid = restore == 0 ? fallback : getUnlinkedInstruction();
+		nextJumpsUnsigned = false;
+
+		appendInstruction(entry);
+		storeReg(restore);
+		scanRange(loop, invalid);
+		ins(I_LEAarray, REX | R_EDX, REX | R_ECX, ctx.rteSArray.instScalarTableSize, REX | R_EDX, 0L, size);
+		ins(I_XORregreg, R_EAX, R_EAX);
+		ins(I_SUBregimm, R_8D, 0, 0, lanes);
+		ins(I_CMPregreg, R_ECX, R_8D);
+		insJump(tail, Ops.C_GT);
+
+		// Retain one bit per matching element. PSADBW sums each half into a separate dword.
+		vectorConstant(1, size == 1 ? (key & 0xFF) * 0x01010101 : key, size == 2);
+		vectorConstant(3, size == 1 ? 0x01010101 : 1, size == 2);
+		vectorInstruction(0xEF, 2, 2);
+		vectorInstruction(0xEF, 4, 4);
+		appendInstruction(start);
+		vectorMemory(0x6F, 0, R_EDX, 0);
+		vectorInstruction(size == 1 ? 0x74 : size == 2 ? 0x75 : 0x76, 0, 1);
+		vectorInstruction(0xDB, 0, 3);
+		vectorInstruction(0xF6, 0, 4);
+		vectorInstruction(0xFE, 2, 0);
+		ins(I_ADDregimm, REX | R_EDX, 0, 0, 16);
+		ins(I_ADDregimm, R_ECX, 0, 0, lanes);
+		ins(I_CMPregreg, R_ECX, R_8D);
+		insJump(start, Ops.C_LE);
+
+		vectorInstruction(0x70, 0, 2).putByte(0x4E);
+		vectorInstruction(0xFE, 0, 2);
+		vectorInstruction(0x7E, 0, 0);
+
+		appendInstruction(tail);
+		ins(I_ADDregimm, R_8D, 0, 0, lanes);
+		ins(I_CMPregreg, R_ECX, R_8D);
+		insJump(save, Ops.C_EQ);
+
+		appendInstruction(scalar);
+		ins(I_CMPmemimm, REX | R_EDX, 0, 0, key, 0L, size);
+		insJump(next, Ops.C_NE);
+		ins(I_ADDregimm, R_EAX, 0, 0, 1);
+		appendInstruction(next);
+		ins(I_ADDregimm, REX | R_EDX, 0, 0, size);
+		ins(I_ADDregimm, R_ECX, 0, 0, 1);
+		ins(I_CMPregreg, R_ECX, R_8D);
+		insJump(scalar, Ops.C_LW);
+
+		appendInstruction(save);
+
+		if (decrement)
+			ins(I_NEGreg, R_EAX);
+
+		ins(I_ADDregmem, R_EAX, rBase, vectorOffset(count));
+		ins(I_MOVmemreg, rBase, R_EAX, vectorOffset(count));
+		ins(I_MOVmemreg, rBase, R_ECX, vectorOffset(loop.counter));
+		restoreReg(restore);
+		insJump(done, 0);
+
+		if (restore != 0)
+		{
+			appendInstruction(invalid);
+			restoreReg(restore);
+			insJump(fallback, 0);
+		}
+
+		recordFastPath(before);
+		return entry;
+	}
+
+	private void scanRange(VectorLoop loop, Instruction invalid)
+	{
+		ins(I_MOVregmem, REX | R_EDX, rBase, vectorOffset(loop.source));
+		ins(I_MOVregmem, R_ECX, rBase, vectorOffset(loop.counter));
+		ins(I_CMPregimm, REX | R_EDX, 0, 0, 0);
+		insJump(invalid, Ops.C_EQ);
+		ins(I_CMPregmem, R_ECX, REX | R_EDX, ctx.rteSArrayLength);
+		insJump(invalid, SC_AE);
+
+		if (loop.arrayLength)
+			ins(I_MOVregmem, R_8D, REX | R_EDX, ctx.rteSArrayLength);
+		else
+		{
+			if (loop.bound == null)
+				ins(I_MOVregimm, R_8D, 0, 0, loop.boundValue);
+			else
+				ins(I_MOVregmem, R_8D, rBase, vectorOffset(loop.bound));
+
+			ins(I_CMPregmem, R_8D, REX | R_EDX, ctx.rteSArrayLength);
+			insJump(invalid, SC_AB);
+		}
+	}
+
+	@Override
+	public Instruction genScanReduction(VectorLoop loop, AccVar element, AccVar state, int key, Instruction match, Instruction done, Instruction fallback)
+	{
+		if (ctx.embedded || ctx.dynaMem || !supportsVectorLoops() ||
+				((curMthd.marker | mthdContainer.marker) & (Marks.K_NOPT | Marks.K_NINL | Marks.K_INTR | Marks.K_NTCB | Marks.K_PROF | Marks.K_SEPC)) != 0)
+			return fallback;
+
+		int size = TypeRef.getMinSize(loop.source.type.baseType);
+		Instruction before = lastInstruction();
+		int restore = usedRegs & writtenRegs & (RegA | RegB | RegC | RegD | Reg8 | (loop.position == null ? 0 : Reg9 | Reg10));
+		Instruction entry = getUnlinkedInstruction(), start = getUnlinkedInstruction(), found = getUnlinkedInstruction();
+		Instruction second = loop.position == null ? null : getUnlinkedInstruction();
+		Instruction next = second == null ? null : getUnlinkedInstruction(), last = second == null ? null : getUnlinkedInstruction();
+		Instruction invalid = restore == 0 ? fallback : getUnlinkedInstruction();
+		nextJumpsUnsigned = false;
+
+		genJmp(match);
+		appendInstruction(entry);
+		storeReg(restore);
+		scanRange(loop, invalid);
+		ins(I_MOVregmem, R_EBX, rBase, vectorOffset(state));
+
+		if (second != null)
+		{
+			ins(I_MOVregmem, REX | R_9D, rBase, vectorOffset(loop.destination));
+			ins(I_CMPregimm, REX | R_9D, 0, 0, 0);
+			insJump(invalid, Ops.C_EQ);
+			ins(I_MOVregmem, R_10D, rBase, vectorOffset(loop.position));
+
+			// For an odd count enter at the second load. Use the full index
+			// width so the displacement cancels the decrement even at zero.
+			ins(I_MOVregreg, R_EAX, R_ECX);
+			ins(I_XORregreg, R_EAX, R_8D);
+			ins(I_ANDregimm, R_EAX, 0, 0, 1);
+			insJump(start, Ops.C_EQ);
+			ins(I_SUBregimm, REX | R_ECX, 0, 0, 1);
+			insJump(second, 0);
+		}
+
+		appendInstruction(start);
+		scanElement(loop, size, 0, key, found);
+
+		if (second != null)
+		{
+			appendInstruction(second);
+			scanElement(loop, size, size, key, last);
+			appendInstruction(next);
+		}
+
+		ins(I_ADDregimm, R_ECX, 0, 0, second == null ? 1 : 2);
+		ins(I_CMPregreg, R_ECX, R_8D);
+		insJump(start, Ops.C_LW);
+
+		if (second != null)
+			ins(I_MOVmemreg, rBase, R_10D, vectorOffset(loop.position));
+
+		ins(I_MOVmemreg, rBase, R_EBX, vectorOffset(state));
+		ins(I_MOVmemreg, rBase, R_ECX, vectorOffset(loop.counter));
+		restoreReg(restore);
+		insJump(done, 0);
+
+		if (second != null)
+		{
+			// Leave the postincrement to the original assignment on a failed check.
+			Instruction failed = getUnlinkedInstruction(), failedLast = getUnlinkedInstruction();
+			appendInstruction(found);
+			scanAppend(loop, second, failed);
+			appendInstruction(last);
+			scanAppend(loop, next, failedLast);
+
+			appendInstruction(failedLast);
+			ins(I_ADDregimm, R_ECX, 0, 0, 1);
+			appendInstruction(failed);
+			ins(I_MOVmemreg, rBase, R_10D, vectorOffset(loop.position));
+		}
+		else
+			appendInstruction(found);
+
+		// Use the element already read, even when another thread writes the array.
+		ins(I_MOVmemreg, rBase, R_EBX, vectorOffset(state));
+		ins(I_MOVmemreg, rBase, R_ECX, vectorOffset(loop.counter));
+		ins(I_MOVmemreg, rBase, R_EAX, vectorOffset(element));
+		restoreReg(restore);
+		insJump(match, 0);
+
+		if (restore != 0)
+		{
+			appendInstruction(invalid);
+			restoreReg(restore);
+			insJump(fallback, 0);
+		}
+
+		recordFastPath(before);
+		return entry;
+	}
+
+	private void scanElement(VectorLoop loop, int size, int offset, int key, Instruction found)
+	{
+		ins(I_LEAarray, REX | R_EAX, REX | R_ECX, ctx.rteSArray.instScalarTableSize + offset, REX | R_EDX, 0L, size);
+
+		if (size == 4)
+			ins(I_MOVregmem, R_EAX, REX | R_EAX, 0);
+		else
+			ins(size == 1 ? I_MOVSXregmem : I_MOVZXregmem, R_EAX, REX | R_EAX, 0, 0, 0L, size);
+
+		ins(I_CMPregimm, R_EAX, 0, 0, key);
+		insJump(found, Ops.C_EQ);
+
+		for (VectorOp step = loop.result; step != null; step = step.left)
+		{
+			if (step.op == Ops.A_MUL && step.right.op == VectorOp.CONST && step.left != null &&
+					step.left.op == Ops.A_PLUS && step.left.right.op == VectorOp.LOAD && scanMultiplyAdd(step.right.value, step.left.left))
+				break;
+			else if (step.right.op == VectorOp.LOAD)
+				ins(step.op == Ops.A_PLUS ? I_ADDregreg : step.op == Ops.A_MINUS ? I_SUBregreg : step.op == Ops.A_MUL ? I_IMULregreg : I_XORregreg, R_EBX, R_EAX);
+			else if (step.op == Ops.A_MUL)
+				multiplyConstant(R_EBX, step.right.value);
+			else
+				ins(step.op == Ops.A_PLUS ? I_ADDregimm : step.op == Ops.A_MINUS ? I_SUBregimm : I_XORregimm, R_EBX, 0, 0, step.right.value);
+		}
+	}
+
+	private void scanAppend(VectorLoop loop, Instruction next, Instruction failed)
+	{
+		ins(I_CMPregmem, R_10D, REX | R_9D, ctx.rteSArrayLength);
+		insJump(failed, SC_AE);
+		ins(I_LEAarray, REX | R_EAX, REX | R_10D, ctx.rteSArray.instScalarTableSize, REX | R_9D, 0L, 4);
+		ins(I_MOVmemreg, REX | R_EAX, R_EBX, 0);
+		ins(I_ADDregimm, R_10D, 0, 0, 1);
+		ins(I_MOVregimm, R_EBX, 0, 0, loop.reset);
+		insJump(next, 0);
+	}
+
+	private boolean scanMultiplyAdd(int factor, VectorOp offset)
+	{
+		int displacement = 0;
+
+		if (offset != null)
+		{
+			if (offset.left != null || offset.right.op != VectorOp.CONST || offset.op != Ops.A_PLUS && offset.op != Ops.A_MINUS)
+				return false;
+
+			displacement = offset.op == Ops.A_PLUS ? offset.right.value : -offset.right.value;
+		}
+
+		int scale = 1;
+		while (scale < 8 && (factor & 1) == 0)
+		{
+			scale <<= 1;
+			factor >>= 1;
+		}
+
+		if (factor != 1 && factor != 3 && factor != 5 && factor != 9)
+			return false;
+
+		if (factor != 1)
+			multiplyConstant(R_EBX, factor);
+
+		ins(I_LEAarray, R_EBX, R_EBX, displacement, R_EAX, 0L, scale);
+		return true;
+	}
+
+	private void scanCompare(int size, int value)
+	{
+		Instruction i = getUnlinkedInstruction();
+		appendInstruction(i);
+		i.type = I_MAGC;
+
+		if (size == 2)
+			i.putByte(0x66);
+
+		// cmp [rdx + rcx * size + dataOffset],value
+		i.putByte(size == 1 ? 0x80 : 0x81);
+		putRegMemInx(i, 0x70, R_EDX, R_ECX, size, ctx.rteSArray.instScalarTableSize);
+
+		if (size == 1)
+			i.putByte(value);
+		else if (size == 2)
+			i.putShort(value);
+		else
+			i.putInt(value);
+	}
+
+	private int vectorOffset(AccVar var)
+	{
+		return var.relOff < 0 ? var.relOff : var.relOff + curVarOffParam;
+	}
+
+	private void genFloatVectorLoop(VectorLoop loop)
+	{
+		int registers = floatVectorRegisters(loop.result);
+
+		if (registers > 6)
+			return;
+
+		Instruction before = lastInstruction();
+		int restore = storeReg(RegA | RegC | RegD | Reg8 | (loop.source2 == null ? 0 : Reg9));
+		Instruction done = getUnlinkedInstruction(), start = getUnlinkedInstruction(), tail = getUnlinkedInstruction();
+		nextJumpsUnsigned = false;
+
+		floatVectorArray(loop.source, R_EDX, done);
+		floatVectorArray(loop.destination, R_ECX, done);
+
+		if (loop.source2 != null)
+			floatVectorArray(loop.source2, R_9D, done);
+
+		if (loop.bound == null)
+			ins(I_MOVregimm, R_8D, 0, 0, loop.boundValue);
+		else if (loop.arrayLength)
+		{
+			int base = loop.bound == loop.source ? R_EDX : loop.bound == loop.source2 ? R_9D : R_ECX;
+			ins(I_MOVregmem, R_8D, REX | base, loop.lengthOffset);
+		}
+		else
+			ins(I_MOVregmem, R_8D, rBase, vectorOffset(loop.bound));
+
+		ins(I_CMPregimm, R_8D, 0, 0, 0);
+		insJump(done, Ops.C_LE);
+		ins(I_CMPregmem, R_8D, REX | R_EDX, loop.lengthOffset);
+		insJump(done, Ops.C_GT);
+		ins(I_CMPregmem, R_8D, REX | R_ECX, loop.lengthOffset);
+		insJump(done, Ops.C_GT);
+
+		if (loop.source2 != null)
+		{
+			ins(I_CMPregmem, R_8D, REX | R_9D, loop.lengthOffset);
+			insJump(done, Ops.C_GT);
+		}
+
+		ins(I_MOVmemreg, rBase, R_8D, vectorOffset(loop.counter));
+
+		// Keep broadcasts in the volatile XMM registers left over by the expression.
+		VectorOp[] constants = new VectorOp[6];
+		floatVectorConstants(loop.result, constants, registers);
+
+		ins(I_CMPregimm, R_8D, 0, 0, 4);
+		insJump(tail, Ops.C_LW);
+		appendInstruction(start);
+		floatVectorStep(loop, constants, false);
+		insJump(done, Ops.C_EQ);
+		ins(I_CMPregimm, R_8D, 0, 0, 4);
+		insJump(start, Ops.C_GE);
+
+		// Round the last one to three elements at the same width as the packed operations.
+		appendInstruction(tail);
+		floatVectorStep(loop, constants, true);
+		insJump(tail, Ops.C_NE);
+
+		appendInstruction(done);
+		restoreReg(restore);
+		recordFastPath(before);
+	}
+
+	private void floatVectorArray(AccVar array, int base, Instruction done)
+	{
+		ins(I_MOVregmem, REX | base, rBase, vectorOffset(array));
+		ins(I_CMPregimm, REX | base, 0, 0, 0);
+		insJump(done, Ops.C_EQ);
+	}
+
+	private int floatVectorRegisters(VectorOp expr)
+	{
+		if (expr.op == VectorOp.LOAD || expr.op == VectorOp.CONST)
+			return 1;
+
+		int left = floatVectorRegisters(expr.left);
+		int right = floatVectorRegisters(expr.right) + 1;
+		return left > right ? left : right;
+	}
+
+	private void floatVectorConstants(VectorOp expr, VectorOp[] constants, int first)
+	{
+		if (expr.op == VectorOp.LOAD)
+			return;
+
+		if (expr.op != VectorOp.CONST)
+		{
+			floatVectorConstants(expr.left, constants, first);
+			floatVectorConstants(expr.right, constants, first);
+			return;
+		}
+
+		for (int i = constants.length - 1; i >= first; i--)
+		{
+			if (constants[i] == null)
+			{
+				constants[i] = expr;
+				vectorConstant(i, expr.value, false);
+				return;
+			}
+
+			if (constants[i].value == expr.value)
+				return;
+		}
+	}
+
+	private void floatVectorStep(VectorLoop loop, VectorOp[] constants, boolean scalar)
+	{
+		int size = scalar ? 4 : 16;
+		floatVectorExpression(loop.result, constants, 0, loop.dataOffset, scalar);
+		vectorMemory(scalar ? 0x11 : 0x7F, 0, R_ECX, loop.dataOffset);
+		ins(I_ADDregimm, REX | R_EDX, 0, 0, size);
+		ins(I_ADDregimm, REX | R_ECX, 0, 0, size);
+
+		if (loop.source2 != null)
+			ins(I_ADDregimm, REX | R_9D, 0, 0, size);
+
+		ins(I_SUBregimm, R_8D, 0, 0, scalar ? 1 : 4);
+	}
+
+	private void floatVectorExpression(VectorOp expr, VectorOp[] constants, int dst, int offset, boolean scalar)
+	{
+		int opcode;
+		switch (expr.op)
+		{
+			case VectorOp.LOAD:
+				vectorMemory(scalar ? 0x10 : 0x6F, dst, expr.value == 0 ? R_EDX : R_9D, offset);
+				return;
+			case VectorOp.CONST:
+				for (int i = constants.length - 1; i >= 0 && constants[i] != null; i--)
+				{
+					if (constants[i].value == expr.value)
+					{
+						vectorInstruction(0x6F, dst, i);
+						return;
+					}
+				}
+
+				vectorConstant(dst, expr.value, false);
+				return;
+			case Ops.A_PLUS:
+				opcode = 0x58;
+				break;
+			case Ops.A_MINUS:
+				opcode = 0x5C;
+				break;
+			case Ops.A_MUL:
+				opcode = 0x59;
+				break;
+			case Ops.A_DIV:
+				opcode = 0x5E;
+				break;
+			case VectorOp.MIN:
+				opcode = 0x5D;
+				break;
+			case VectorOp.MAX:
+				opcode = 0x5F;
+				break;
+			default:
+				fatalError(ERR_UNSOP_GENBINOP);
+				return;
+		}
+
+		int src = dst + 1;
+		floatVectorExpression(expr.left, constants, dst, offset, scalar);
+		floatVectorExpression(expr.right, constants, src, offset, scalar);
+
+		// MINPS and MAXPS select the second operand on ties and unordered comparisons.
+		if (expr.op == VectorOp.MIN || expr.op == VectorOp.MAX)
+		{
+			vectorInstruction(scalar ? 0xF3 : 0, opcode, src, dst);
+			vectorInstruction(0x6F, dst, src);
+		}
+		else
+			vectorInstruction(scalar ? 0xF3 : 0, opcode, dst, src);
+	}
+
+	private int vectorRegisters(VectorOp expr, boolean words)
+	{
+		switch (expr.op)
+		{
+			case VectorOp.LOAD:
+			case VectorOp.CONST:
+				return 1;
+			case Ops.B_SHRL:
+			case Ops.B_SHRA:
+				if (words)
+					return 6;
+			case Ops.B_SHL:
+				return vectorRegisters(expr.left, words);
+			case Ops.C_GT:
+				if (words)
+				{
+					VectorOp value = expr.left.op == VectorOp.LOAD ? expr.right : expr.left;
+
+					if (value.op != VectorOp.CONST || value.value < 0 || value.value > 0xFFFF ||
+							expr.left.op != VectorOp.LOAD && expr.right.op != VectorOp.LOAD)
+						return 6;
+
+					return 2;
+				}
+			case Ops.A_PLUS:
+			case Ops.A_MINUS:
+			case Ops.A_MUL:
+			case Ops.A_AND:
+			case Ops.A_OR:
+			case Ops.A_XOR:
+				break;
+			default:
+				return 6;
+		}
+
+		int left = vectorRegisters(expr.left, words);
+		int right = vectorRegisters(expr.right, words) + 1;
+
+		if (expr.op == Ops.A_MUL && !words && right < 3 && !narrowProduct(expr))
+			right = 3;
+
+		return left > right ? left : right;
+	}
+
+	private boolean narrowProduct(VectorOp expr)
+	{
+		VectorOp input = expr.left, scale = expr.right;
+
+		if (input.op != Ops.A_AND || input.right.op != VectorOp.CONST || scale.op != VectorOp.CONST)
+			return false;
+
+		// Both high words stay zero when the mask bounds the entire product.
+		int mask = input.right.value;
+		return mask >= 0 && scale.value >= 0 && (long) mask * scale.value <= 0xFFFF;
+	}
+
+	private void vectorExpression(VectorOp expr, int dst, boolean words)
+	{
+		int src = dst + 1;
+
+		switch (expr.op)
+		{
+			case VectorOp.LOAD:
+				vectorInstruction(0x6F, dst, 0);
+				return;
+			case VectorOp.CONST:
+				vectorConstant(dst, expr.value, words);
+				return;
+			case Ops.B_SHL:
+			case Ops.B_SHRL:
+			case Ops.B_SHRA:
+				vectorExpression(expr.left, dst, words);
+				int shift = expr.op == Ops.B_SHL ? 6 : expr.op == Ops.B_SHRL ? 2 : 4;
+				vectorInstruction(words ? 0x71 : 0x72, shift, dst).putByte(expr.right.value & 31);
+				return;
+			case Ops.C_GT:
+				if (words)
+				{
+					// Flip the sign bit to preserve unsigned char ordering with PCMPGTW.
+					int input = expr.left.op == VectorOp.LOAD ? dst : src;
+					int value = input == dst ? expr.right.value : expr.left.value;
+
+					vectorConstant(input, 0x8000, true);
+					vectorInstruction(0xEF, input, 0);
+					vectorConstant(input == dst ? src : dst, value ^ 0x8000, true);
+					vectorInstruction(0x65, dst, src);
+					return;
+				}
+		}
+
+		vectorExpression(expr.left, dst, words);
+		vectorExpression(expr.right, src, words);
+
+		switch (expr.op)
+		{
+			case Ops.A_PLUS:
+				vectorInstruction(words ? 0xFD : 0xFE, dst, src);
+				break;
+			case Ops.A_MINUS:
+				vectorInstruction(words ? 0xF9 : 0xFA, dst, src);
+				break;
+			case Ops.A_AND:
+				vectorInstruction(0xDB, dst, src);
+				break;
+			case Ops.A_OR:
+				vectorInstruction(0xEB, dst, src);
+				break;
+			case Ops.A_XOR:
+				vectorInstruction(0xEF, dst, src);
+				break;
+			case Ops.C_GT:
+				vectorInstruction(0x66, dst, src);
+				break;
+			case Ops.A_MUL:
+				if (words || narrowProduct(expr))
+					vectorInstruction(0xD5, dst, src);
+				else
+				{
+					// PMULUDQ multiplies even lanes. Interleave the low halves of both products.
+					int odd = src + 1;
+					vectorInstruction(0x70, odd, dst).putByte(0xF5);
+					vectorInstruction(0xF4, dst, src);
+					vectorInstruction(0x70, src, src).putByte(0xF5);
+					vectorInstruction(0xF4, odd, src);
+					vectorInstruction(0x70, dst, dst).putByte(0x88);
+					vectorInstruction(0x70, odd, odd).putByte(0x88);
+					vectorInstruction(0x62, dst, odd);
+				}
+				break;
+		}
+	}
+
+	private void vectorConstant(int dst, int value, boolean words)
+	{
+		if (words)
+			value = value << 16 | (value & 0xFFFF);
+
+		ins(I_MOVregimm, R_EAX, 0, 0, value);
+		vectorInstruction(0x6E, dst, 0);
+		vectorInstruction(0x70, dst, dst).putByte(0);
+	}
+
+	private Instruction vectorInstruction(int opcode, int dst, int src)
+	{
+		return vectorInstruction(0x66, opcode, dst, src);
+	}
+
+	private Instruction vectorInstruction(int prefix, int opcode, int dst, int src)
+	{
+		Instruction i = getUnlinkedInstruction();
+		appendInstruction(i);
+		i.type = I_MAGC;
+
+		if (prefix != 0)
+			i.putByte(prefix);
+
+		i.putByte(0x0F);
+		i.putByte(opcode);
+		i.putByte(0xC0 | dst << 3 | src);
+		return i;
+	}
+
+	private void vectorMemory(int opcode, int reg, int base, int offset)
+	{
+		Instruction i = getUnlinkedInstruction();
+		appendInstruction(i);
+		i.type = I_MAGC;
+		i.putByte(0xF3);
+
+		if (base == R_9D)
+			i.putByte(0x41);
+
+		i.putByte(0x0F);
+		i.putByte(opcode);
+		putMem(i, reg << 4, base & 0xFF, offset);
+	}
+
 	//general purpose instructions
 	public void genLoadConstVal(int dst, int val, int type)
 	{
@@ -641,11 +1568,25 @@ public class AMD64 extends X86Registers
 	
 	public void genLoadVarAddr(int dst, int src, Object loc, int off)
 	{
-		int pos = variableAddress(loc, off);
 		if ((dst = getReg(1, dst, StdTypes.T_PTR, true)) == 0)
 			return;
+
+		if (loc instanceof AccVar)
+		{
+			genStateAddress(dst, (AccVar) loc);
+			return;
+		}
+
+		int pos = variableAddress(loc, off);
+
 		if (src == 0)
 		{
+			if (object != null && loc != null)
+			{
+				ins(I_LEAregmem, dst, REX | R_15D, pos);
+				return;
+			}
+
 			long val;
 			if (((val = mem.getAddrAsLong(loc, off)) & 0xFFFFFFFF00000000l) != 0l)
 				ins(I_MOVregimmL, dst, 0, 0, 0, val, 0);
@@ -671,6 +1612,10 @@ public class AMD64 extends X86Registers
 				pos += curVarOffParam;
 		if (src != 0 && (src = getReg(1, src, StdTypes.T_PTR, false)) == 0)
 			return;
+
+		if (object != null && src == 0 && loc != null)
+			src = REX | R_15D;
+
 		if (src == 0)
 		{
 			//TODO
@@ -1048,6 +1993,10 @@ public class AMD64 extends X86Registers
 			pos += curVarOffParam;
 		if (objReg != 0 && (objReg = getReg(1, objReg, StdTypes.T_PTR, false)) == 0)
 			return;
+
+		if (object != null && objReg == 0 && loc != null)
+			objReg = REX | R_15D;
+
 		ins(I_MOVmemreg, objReg, srcR, pos);
 		if (type == StdTypes.T_DPTR)
 		{
@@ -1073,6 +2022,10 @@ public class AMD64 extends X86Registers
 		}
 		if (objReg != 0 && (objReg = getReg(1, objReg, StdTypes.T_PTR, false)) == 0)
 			return;
+
+		if (object != null && objReg == 0 && loc != null)
+			objReg = REX | R_15D;
+
 		switch (type)
 		{
 			case StdTypes.T_BYTE:
@@ -1704,7 +2657,10 @@ public class AMD64 extends X86Registers
 		long unitAddr = mem.getAddrAsLong(unitLoc, 0);
 		if ((dst = getReg(1, dst, StdTypes.T_PTR, true)) == 0)
 			return;
-		if ((unitAddr & 0xFFFFFFFF00000000l) == 0l)
+
+		if (object != null)
+			ins(I_LEAregmem, dst, REX | R_15D, (int) unitAddr);
+		else if ((unitAddr & 0xFFFFFFFF00000000l) == 0l)
 			ins(I_MOVregimm, dst & ~REX, 0, 0, (int) unitAddr);
 		else
 			ins(I_MOVregimmL, dst, 0, 0, 0, unitAddr, 0);
@@ -2001,19 +2957,33 @@ public class AMD64 extends X86Registers
 	{
 		if (relative)
 			ins(I_MOVregmem, REX | R_11D, REX | R_EDI, off);
+		else if (object != null)
+			ins(I_MOVregmem, REX | R_11D, REX | R_15D, off);
 		else
 		{
 			ins(I_MOVregimmL, REX | R_11D, 0, 0, 0, mem.getAddrAsLong(loc, off), 0);
 			ins(I_MOVregmem, REX | R_11D, REX | R_11D);
 		}
 
-		if (ctx.imgOut instanceof Win64 || ctx.imgOut instanceof WinDLL)
-			genCallWindows(parSize, resultType);
+		if (ctx.imgOut instanceof Win64 || ctx.imgOut instanceof WinDLL || object != null && object.windows)
+			genCallWindows(parSize, resultType, null);
 		else
-			genCallUnix(parSize);
+			genCallUnix(parSize, StdTypes.T_VOID, null);
 	}
 
-	private void genCallUnix(int parSize)
+	@Override
+	public void genCallImport(Mthd dest, int resultType)
+	{
+		if (dest.importModule == null)
+			ins(I_MOVregmem, REX | R_11D, REX | R_ESP, dest.parSize);
+
+		if (ctx.imgOut instanceof WinDLL)
+			genCallWindows(dest.parSize, resultType, dest);
+		else
+			genCallUnix(dest.parSize, resultType, dest);
+	}
+
+	private void genCallUnix(int parSize, int resultType, Mthd dest)
 	{
 		// System V uses the Java instance and class registers for the first two arguments.
 		ins(I_PUSHreg, REX | R_ESI);
@@ -2021,22 +2991,32 @@ public class AMD64 extends X86Registers
 		ins(I_MOVregreg, REX | R_EBX, REX | R_ESP);
 		ins(I_ANDregimm, REX | R_ESP, 0, 0, -16);
 
-		int registers = UNIX_PARAMETERS.length * 8;
-		if (parSize > registers)
-			ins(I_SUBregimm, REX | R_ESP, 0, 0, (parSize - registers + 15) & -16);
+		int space = dest == null ? parSize - UNIX_PARAMETERS.length * 8 : parSize + 8;
+		if (space > 0)
+			ins(I_SUBregimm, REX | R_ESP, 0, 0, (space + 15) & -16);
 
+		Param param = dest == null ? null : dest.param;
+		int general = 0, vector = 0, stack = 0;
 		for (int offset = 0; offset < parSize; offset += 8)
 		{
-			if (offset < registers)
-				ins(I_MOVregmem, REX | UNIX_PARAMETERS[offset / 8], REX | R_EBX, offset + 16);
+			boolean floating = param != null && (param.type.baseType == StdTypes.T_FLT || param.type.baseType == StdTypes.T_DBL);
+
+			if (floating && vector < 8)
+				loadVectorParameter(vector++, offset + 16);
+			else if (!floating && general < UNIX_PARAMETERS.length)
+				ins(I_MOVregmem, REX | UNIX_PARAMETERS[general++], REX | R_EBX, offset + 16);
 			else
 			{
 				ins(I_MOVregmem, REX | R_EAX, REX | R_EBX, offset + 16);
-				ins(I_MOVmemreg, REX | R_ESP, REX | R_EAX, offset - registers);
+				ins(I_MOVmemreg, REX | R_ESP, REX | R_EAX, stack);
+				stack += 8;
 			}
+
+			if (param != null)
+				param = param.nextParam;
 		}
 
-		ins(I_CALLreg, REX | R_11D);
+		callNative(dest, resultType);
 		ins(I_MOVregreg, REX | R_ESP, REX | R_EBX);
 		ins(I_POPreg, REX | R_EDI);
 		ins(I_POPreg, REX | R_ESI);
@@ -2045,7 +3025,7 @@ public class AMD64 extends X86Registers
 			ins(I_ADDregimm, REX | R_ESP, 0, 0, parSize);
 	}
 
-	private void genCallWindows(int parSize, int resultType)
+	private void genCallWindows(int parSize, int resultType, Mthd dest)
 	{
 		//The caller owns the shadow space. RBX is preserved by the Windows ABI.
 		ins(I_MOVregreg, REX | R_EBX, REX | R_ESP);
@@ -2057,15 +3037,7 @@ public class AMD64 extends X86Registers
 			if (offset < 32)
 			{
 				ins(I_MOVregmem, REX | WINDOWS_PARAMETERS[offset / 8], REX | R_EBX, offset);
-
-				Instruction i = getUnlinkedInstruction();
-				appendInstruction(i);
-				i.type = I_MAGC;
-				i.putByte(0xF3); //movq xmmN, [rbx + offset]
-				i.putByte(0x0F);
-				i.putByte(0x7E);
-				i.putByte(0x43 | offset);
-				i.putByte(offset);
+				loadVectorParameter(offset / 8, offset);
 			}
 			else
 			{
@@ -2074,12 +3046,43 @@ public class AMD64 extends X86Registers
 			}
 		}
 
-		ins(I_CALLreg, REX | R_11D);
+		callNative(dest, resultType);
+		ins(I_MOVregreg, REX | R_ESP, REX | R_EBX);
+
+		if (parSize > 0)
+			ins(I_ADDregimm, REX | R_ESP, 0, 0, parSize);
+	}
+
+	private void loadVectorParameter(int reg, int offset)
+	{
+		Instruction i = getUnlinkedInstruction();
+		appendInstruction(i);
+		i.type = I_MOVQ;
+		i.putByte(0xF3); //movq xmmN, [rbx + offset]
+		i.putByte(0x0F);
+		i.putByte(0x7E);
+		i.putByte((offset < 128 ? 0x43 : 0x83) | reg << 3);
+
+		if (offset < 128)
+			i.putByte(offset);
+		else
+			i.putInt(offset);
+	}
+
+	private void callNative(Mthd dest, int resultType)
+	{
+		if (dest == null)
+			ins(I_CALLreg, REX | R_11D);
+		else if (dest.importModule == null)
+			ins(I_CALLreg, REX | R_11D).type = I_INTCALL;
+		else
+			insImportCall(dest);
+
 		if (resultType == StdTypes.T_FLT || resultType == StdTypes.T_DBL)
 		{
 			Instruction i = getUnlinkedInstruction();
 			appendInstruction(i);
-			i.type = I_MAGC;
+			i.type = I_MOVQ;
 			i.putByte(0x66); //movq [rsp], xmm0
 			i.putByte(0x0F);
 			i.putByte(0xD6);
@@ -2087,10 +3090,6 @@ public class AMD64 extends X86Registers
 			i.putByte(0x24);
 			ins(I_FLDmem, REX | R_ESP, 0, 0, 0, 0L, resultType == StdTypes.T_DBL ? FPU64 : FPU32);
 		}
-
-		ins(I_MOVregreg, REX | R_ESP, REX | R_EBX);
-		if (parSize > 0)
-			ins(I_ADDregimm, REX | R_ESP, 0, 0, parSize);
 	}
 	
 	public void genReserveNativeStack(int size)
