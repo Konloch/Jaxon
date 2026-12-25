@@ -5,7 +5,7 @@
 [atmega]
 path = embedded/atmega
 1.1.4 | 613aa57c7077d883bcda990f28a640b4fd049ead
-1.1.5 | 114d7733476f5e62fa849f68a1668d901498f084
+1.1.5 | 5eccbb8acb0226af1abcaca6e3a221e154252fbc
 
 [json]
 path = libraries/json
@@ -22,7 +22,7 @@ path = libraries/standard-library/src/shared
 
 [stdlib]
 path = libraries/stdlib/src/shared
-1.1.5 | 114d7733476f5e62fa849f68a1668d901498f084
+1.1.5 | 5eccbb8acb0226af1abcaca6e3a221e154252fbc
 
 [stdlib-baremetal]
 path = libraries/standard-library/src/baremetal
@@ -30,7 +30,7 @@ path = libraries/standard-library/src/baremetal
 
 [stdlib-baremetal]
 path = libraries/stdlib/src/baremetal
-1.1.5 | stdlib | 114d7733476f5e62fa849f68a1668d901498f084
+1.1.5 | stdlib | 5eccbb8acb0226af1abcaca6e3a221e154252fbc
 
 [stdlib-linux]
 path = libraries/standard-library/src/linux
@@ -38,7 +38,7 @@ path = libraries/standard-library/src/linux
 
 [stdlib-linux]
 path = libraries/stdlib/src/linux
-1.1.5 | stdlib | 114d7733476f5e62fa849f68a1668d901498f084
+1.1.5 | stdlib | 5eccbb8acb0226af1abcaca6e3a221e154252fbc
 
 [stdlib-macos]
 path = libraries/standard-library/src/macos
@@ -46,11 +46,11 @@ path = libraries/standard-library/src/macos
 
 [stdlib-macos]
 path = libraries/stdlib/src/macos
-1.1.5 | stdlib | 114d7733476f5e62fa849f68a1668d901498f084
+1.1.5 | stdlib | 5eccbb8acb0226af1abcaca6e3a221e154252fbc
 
 [stdlib-micro]
 path = libraries/stdlib-micro
-1.1.5 | 114d7733476f5e62fa849f68a1668d901498f084
+1.1.5 | 5eccbb8acb0226af1abcaca6e3a221e154252fbc
 
 [stdlib-windows]
 path = libraries/standard-library/src/windows
@@ -58,7 +58,7 @@ path = libraries/standard-library/src/windows
 
 [stdlib-windows]
 path = libraries/stdlib/src/windows
-1.1.5 | stdlib | 114d7733476f5e62fa849f68a1668d901498f084
+1.1.5 | stdlib | 5eccbb8acb0226af1abcaca6e3a221e154252fbc
 
 [yaml]
 path = libraries/yaml
